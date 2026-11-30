@@ -69,6 +69,7 @@ impl Default for PartitioningRuntimeConfig {
 
 /// Result of period transition and partition rotation
 #[derive(Debug, Serialize, Deserialize)]
+#[derive(Default)]
 pub struct PartitionTransitionResult {
     pub period_changed: bool,
     pub current_period: String,
@@ -79,19 +80,6 @@ pub struct PartitionTransitionResult {
     pub errors: Vec<String>,
 }
 
-impl Default for PartitionTransitionResult {
-    fn default() -> Self {
-        Self {
-            period_changed: false,
-            current_period: String::new(),
-            previous_period: String::new(),
-            partitions_created: 0,
-            data_migrated_mb: 0,
-            overlap_maintained: false,
-            errors: Vec::new(),
-        }
-    }
-}
 
 /// Smart query execution plan for historical data queries
 #[derive(Debug, Clone)]
@@ -155,7 +143,7 @@ impl ApplicationConfigService {
             _ => "json".to_string(),
         };
 
-        let existing = Self::get_config(db, &key, user_id.clone(), device_serial.clone(), panel_id.clone()).await?;
+        let existing = Self::get_config(db, &key, user_id, device_serial.clone(), panel_id).await?;
 
         if let Some(existing_config) = existing {
             // Update existing config
@@ -340,7 +328,7 @@ impl DatabasePartitionService {
         let partition = database_partitions::Entity::find_by_id(partition_id)
             .one(db)
             .await?
-            .ok_or_else(|| crate::error::Error::NotFound)?;
+            .ok_or(crate::error::Error::NotFound)?;
 
         let mut active_model: database_partitions::ActiveModel = partition.into();
         active_model.record_count = Set(record_count);
@@ -358,9 +346,7 @@ impl DatabasePartitionService {
             .all(db)
             .await?;
 
-        let mut cleaned_up = 0;
-        let mut total_records_removed = 0i64;
-        let mut total_bytes_freed = 0i64;
+        let mut touched = 0;
 
         let now = Utc::now().naive_utc();
 
@@ -377,30 +363,38 @@ impl DatabasePartitionService {
                     active_model.updated_at = Set(now);
                     active_model.update(db).await?;
 
-                    // TODO: Implement actual data cleanup based on table_name
-                    // This would involve dropping partition tables or deleting records
+                    // Archive the partition. Nothing is deleted yet: dropping the
+                    // partition's tables is still unimplemented, so this must not
+                    // report space or rows as freed.
+                    let mut active_model: database_partitions::ActiveModel = partition.clone().into();
+                    active_model.is_archived = Set(true);
+                    active_model.is_active = Set(false);
+                    active_model.last_cleanup_at = Set(Some(now));
+                    active_model.updated_at = Set(now);
+                    active_model.update(db).await?;
 
-                    cleaned_up += 1;
-                    total_records_removed += partition.record_count;
-                    total_bytes_freed += partition.size_bytes;
+                    touched += 1;
                 }
             }
         }
 
-        let space_saved = CleanupResult::format_bytes(total_bytes_freed);
-        let message = if cleaned_up > 0 {
-            format!("Successfully cleaned up {} old partitions", cleaned_up)
+        let message = if touched > 0 {
+            format!(
+                "Archived {} old partition(s). No data was deleted - dropping archived \
+                 partitions is not implemented, so no space was reclaimed.",
+                touched
+            )
         } else {
             "No old partitions found to clean up".to_string()
         };
 
         Ok(CleanupResult {
-            files_deleted: cleaned_up,
-            space_saved,
-            space_saved_bytes: total_bytes_freed,
-            deleted_files: vec![], // partitions don't have file names
+            files_deleted: 0,
+            space_saved: CleanupResult::format_bytes(0),
+            space_saved_bytes: 0,
+            deleted_files: vec![],
             message,
-            records_removed: total_records_removed,
+            records_removed: 0,
         })
     }
 }
@@ -589,9 +583,9 @@ impl DatabaseConfigService {
         config: &database_partition_config::DatabasePartitionConfig
     ) -> Result<database_partition_config::DatabasePartitionConfig> {
         // Validate configuration
-        config.validate().map_err(|e| crate::error::Error::ValidationError(e))?;
+        config.validate().map_err(crate::error::Error::ValidationError)?;
 
-        // 🆕 FIX: Use explicit transaction to prevent "database is locked" errors
+        // FIX: Use explicit transaction to prevent "database is locked" errors
         // This ensures both UPDATE and INSERT happen atomically without intermediate locks
         let txn = db.begin().await?;
 
@@ -1602,7 +1596,7 @@ impl DatabaseConfigService {
                         "url={}, file_exists={}, parent_exists={}",
                         partition_db_url,
                         partition_file_path.exists(),
-                        partition_file_path.parent().map_or(false, |p| p.exists())
+                        partition_file_path.parent().is_some_and(|p| p.exists())
                     )),
                 )
                 .await;
@@ -3210,7 +3204,7 @@ impl DatabaseConfigService {
         // For longer timebases (1day+), we can sample partitions instead of querying all
         if timebase_minutes >= 1440 { // 1 day or longer
             // Sort partitions by date and sample every N partitions based on timebase
-            query_plan.partition_files.sort_by(|a, b| a.start_date.cmp(&b.start_date));
+            query_plan.partition_files.sort_by_key(|a| a.start_date);
 
             let sample_rate = match timebase_minutes {
                 1440..=2880 => 1,      // 1-2 days: query all partitions
@@ -3426,11 +3420,11 @@ impl DatabaseConfigService {
         while current < end_time {
             let period = match config.strategy {
                 database_partition_config::PartitionStrategy::Daily => {
-                    current = current + chrono::Duration::days(1);
+                    current += chrono::Duration::days(1);
                     current.format("%Y-%m-%d").to_string()
                 },
                 database_partition_config::PartitionStrategy::Weekly => {
-                    current = current + chrono::Duration::weeks(1);
+                    current += chrono::Duration::weeks(1);
                     let week_string = current.format("%Y-%U").to_string();
                     if let Some((year, week)) = week_string.split_once('-') {
                         format!("{}-W{}", year, week)
@@ -3440,7 +3434,7 @@ impl DatabaseConfigService {
                 },
                 database_partition_config::PartitionStrategy::Monthly => {
                     // Add one month (approximate)
-                    current = current + chrono::Duration::days(30);
+                    current += chrono::Duration::days(30);
                     current.format("%Y-%m").to_string()
                 },
                 _ => break,

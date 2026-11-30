@@ -38,7 +38,7 @@ fn test_device_list_has_optional_filter() {
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("filter_name"), "should have optional 'filter_name'");
     let required = tool.input_schema.get("required");
-    assert!(required.is_none() || required.unwrap().as_array().map_or(true, |a| a.is_empty()),
+    assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()),
         "device_list should have no required params");
 }
 
@@ -118,7 +118,7 @@ async fn test_device_list_returns_devices() {
         println!("device_list: {} devices (total field = {})", devices.len(), total);
         // First device should be a non-empty object
         let first = &devices[0];
-        assert!(!first.as_object().map_or(true, |o| o.is_empty()),
+        assert!(!first.as_object().is_none_or(|o| o.is_empty()),
             "device should not be empty");
     }).await;
 }

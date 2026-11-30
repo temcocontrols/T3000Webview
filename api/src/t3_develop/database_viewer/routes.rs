@@ -60,9 +60,9 @@ pub async fn list_databases() -> impl IntoResponse {
             if ext == "db" || ext == "db3" || ext == "sqlite" {
                 if let Ok(metadata) = entry.metadata() {
                     let name = entry.file_name().to_string_lossy().to_string();
-                    let modified = metadata.modified().ok().and_then(|time| {
+                    let modified = metadata.modified().ok().map(|time| {
                         let datetime: chrono::DateTime<chrono::Utc> = time.into();
-                        Some(datetime.to_rfc3339())
+                        datetime.to_rfc3339()
                     });
 
                     databases.push(DatabaseInfo {

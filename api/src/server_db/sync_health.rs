@@ -389,7 +389,7 @@ async fn build_sync_health_response(state: &T3AppState) -> Result<SyncHealthResp
     let total_started = Instant::now();
 
     let resolve_status_started = Instant::now();
-    let server_status = crate::web_routing::resolve_server_db_status(&state).await;
+    let server_status = crate::web_routing::resolve_server_db_status(state).await;
     let resolve_status_elapsed_ms = resolve_status_started.elapsed().as_millis() as u64;
     let hostname = server_status.hostname.clone();
 
@@ -417,7 +417,7 @@ async fn build_sync_health_response(state: &T3AppState) -> Result<SyncHealthResp
 
     let resolve_db_info_started = Instant::now();
     let (db_size_bytes, db_size_human, db_folder_path, db_file_path) =
-        resolve_db_info(&state, &server_status).await;
+        resolve_db_info(state, &server_status).await;
     let resolve_db_info_elapsed_ms = resolve_db_info_started.elapsed().as_millis() as u64;
 
     // Query DATA_SYNC_METADATA for last sync + records today
@@ -427,7 +427,7 @@ async fn build_sync_health_response(state: &T3AppState) -> Result<SyncHealthResp
     let mut devices_synced_today: i64 = 0;
 
     let metadata_started = Instant::now();
-    if let Some(db) = get_device_db_conn(&state).await {
+    if let Some(db) = get_device_db_conn(state).await {
         let backend = db.get_database_backend();
         // -- Last sync time (most recent LOGGING_DATA_CYCLE or any FFI record)
         let raw_last = db
@@ -517,7 +517,7 @@ async fn build_sync_health_response(state: &T3AppState) -> Result<SyncHealthResp
         devices_synced_today = 0;
     }
 
-    let sync_interval_secs = if let Some(db) = get_local_log_db_conn(&state).await {
+    let sync_interval_secs = if let Some(db) = get_local_log_db_conn(state).await {
         crate::server_db::config_api::get_sync_interval_secs(&db)
             .await
             .unwrap_or(300)
@@ -626,7 +626,7 @@ pub async fn ensure_app_log_table(db: &sea_orm::DatabaseConnection) {
         let _ = db
             .execute(sea_orm::Statement::from_string(
                 sea_orm::DatabaseBackend::Sqlite,
-                sql.to_string(),
+                String::from(*sql),
             ))
             .await;
     }
@@ -1135,7 +1135,7 @@ async fn get_event_log(
         // Merge and sort descending by ts_unix
         let mut all_rows: Vec<(i64, serde_json::Value)> = mssql_rows
             .into_iter()
-            .chain(sqlite_rows.into_iter())
+            .chain(sqlite_rows)
             .map(|v| (v["ts_unix"].as_i64().unwrap_or(0), v))
             .collect();
         all_rows.sort_unstable_by(|a, b| b.0.cmp(&a.0));
@@ -1312,7 +1312,7 @@ async fn ping_center_db() -> impl axum::response::IntoResponse {
     };
 
     let t0 = std::time::Instant::now();
-    let result = (|| async {
+    let result = async {
         let mut conn = pool.get().await.map_err(|e| e.to_string())?;
         conn.simple_query("SELECT 1 AS alive")
             .await
@@ -1321,7 +1321,7 @@ async fn ping_center_db() -> impl axum::response::IntoResponse {
             .await
             .map_err(|e| e.to_string())?;
         Ok::<(), String>(())
-    })()
+    }
     .await;
 
     let latency_ms = t0.elapsed().as_millis() as u64;
@@ -2228,7 +2228,7 @@ async fn get_server_sync_diagnostics(
 
     let server_ip = if let Some(ref local_conn) = state.local_config_conn {
         let db = local_conn.lock().await;
-        crate::server_db::db_backend_config::load_active_config(&*db)
+        crate::server_db::db_backend_config::load_active_config(&db)
             .await
             .ok()
             .and_then(|cfg| cfg.host)
@@ -2383,7 +2383,7 @@ async fn get_server_sync_metrics(
     // Get the configured server host (SQL Server host == server PC IP)
     let server_ip = if let Some(ref local_conn) = state.local_config_conn {
         let db = local_conn.lock().await;
-        crate::server_db::db_backend_config::load_active_config(&*db)
+        crate::server_db::db_backend_config::load_active_config(&db)
             .await
             .ok()
             .and_then(|cfg| cfg.host)

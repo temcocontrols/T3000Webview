@@ -100,11 +100,10 @@ pub fn scan_parent_sub_ports(
             // C++ `ScanTCPSubPortThreadNoCritical`: sub-port 1 (Zigbee) is only
             // probed when the parent reports hardware_info == 0x74, and its baud
             // is forced to 19200.
-            if sub_com == 1 {
-                if parent.hardware_info != 0x74 {
+            if sub_com == 1
+                && parent.hardware_info != 0x74 {
                     break;
                 }
-            }
             // Program the sub-port and baud rate (C++ `write_one_multy_thread`).
             if let Err(e) = write_reg(&mut stream, &mut trans_id, WRITE_SLAVE, SUB_PORT_REG, sub_com as u16) {
                 // No echo means this controller is not a programmable sub-port
@@ -325,7 +324,7 @@ fn read_device_info_tcp(
         | (regs[2] as u32) << 16
         | (regs[3] as u32) << 24;
     let product_id = regs[7] as u8;
-    let hardware_version = regs[8] as u16;
+    let hardware_version = regs[8];
     let sw_ver_raw = regs[4];
     let sw_ver_f = if (240..250).contains(&sw_ver_raw) {
         sw_ver_raw as f32 / 10.0

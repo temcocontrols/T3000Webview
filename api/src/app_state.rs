@@ -45,12 +45,12 @@ static SAMPLING_STATE: Lazy<RwLock<SamplingState>> =
 
 /// Returns true if sampling is currently paused.
 pub fn is_sampling_paused() -> bool {
-    matches!(*SAMPLING_STATE.read().unwrap(), SamplingState::Paused { .. })
+    matches!(*SAMPLING_STATE.read().unwrap_or_else(|e| e.into_inner()), SamplingState::Paused { .. })
 }
 
 /// Returns the pause reason, or None when active.
 pub fn get_pause_reason() -> Option<String> {
-    match &*SAMPLING_STATE.read().unwrap() {
+    match &*SAMPLING_STATE.read().unwrap_or_else(|e| e.into_inner()) {
         SamplingState::Paused { reason } => Some(reason.clone()),
         SamplingState::Active => None,
     }
@@ -58,12 +58,12 @@ pub fn get_pause_reason() -> Option<String> {
 
 /// Pause sampling with a human-readable reason.
 pub fn set_sampling_paused(reason: impl Into<String>) {
-    *SAMPLING_STATE.write().unwrap() = SamplingState::Paused { reason: reason.into() };
+    *SAMPLING_STATE.write().unwrap_or_else(|e| e.into_inner()) = SamplingState::Paused { reason: reason.into() };
 }
 
 /// Resume sampling.
 pub fn set_sampling_active() {
-    *SAMPLING_STATE.write().unwrap() = SamplingState::Active;
+    *SAMPLING_STATE.write().unwrap_or_else(|e| e.into_inner()) = SamplingState::Active;
 }
 
 // ============================================================================
@@ -152,7 +152,7 @@ pub async fn create_t3_app_state() -> Result<T3AppState, Box<dyn std::error::Err
             // Log to structured log for headless service with specific database info
             let timestamp = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S UTC");
             let error_message = format!(
-                "[{}] ❌ Failed to connect to PRIMARY database\n\
+                "[{}] Failed to connect to PRIMARY database\n\
                 [{}] Database URL: {}\n\
                 [{}] Error details: {:?}",
                 timestamp, timestamp, DATABASE_URL.as_str(), timestamp, e
@@ -230,7 +230,7 @@ pub async fn create_t3_app_state() -> Result<T3AppState, Box<dyn std::error::Err
         // Server DB mode: attempt server backend connection
         if let Some(ref lcfg) = local_config_conn {
             let cfg_guard = lcfg.lock().await;
-            match establish_device_conn_from_config(&*cfg_guard).await {
+            match establish_device_conn_from_config(&cfg_guard).await {
                 Ok((device_conn, config)) => {
                     if config.backend_type == crate::server_db::db_backend_config::BackendType::Sqlite {
                         crate::logging::service::emit_app_log(
@@ -332,7 +332,7 @@ pub async fn create_t3_app_state() -> Result<T3AppState, Box<dyn std::error::Err
         // Classic mode: use local SQLite directly (or backend-config for single-PC setups)
         if let Some(ref lcfg) = local_config_conn {
             let cfg_guard = lcfg.lock().await;
-            match establish_device_conn_from_config(&*cfg_guard).await {
+            match establish_device_conn_from_config(&cfg_guard).await {
                 Ok((device_conn, config)) => {
                     crate::logging::service::emit_app_log(
                         &conn,

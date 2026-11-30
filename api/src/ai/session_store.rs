@@ -72,7 +72,7 @@ pub fn save_session(session: &SessionFile) -> io::Result<()> {
 
     let path = session_path(&session.id);
     let json = serde_json::to_string_pretty(session)
-        .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+        .map_err(io::Error::other)?;
     fs::write(&path, &json)?;
     tracing::info!("[AI] save_session id={} path={} bytes={}", session.id, path.display(), json.len());
 
@@ -95,7 +95,7 @@ pub fn save_session(session: &SessionFile) -> io::Result<()> {
     index.sort_by(|a, b| b.created_at.cmp(&a.created_at));
 
     let index_json = serde_json::to_string_pretty(&index)
-        .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+        .map_err(io::Error::other)?;
     fs::write(index_path(), &index_json)?;
 
     Ok(())
@@ -111,7 +111,7 @@ pub fn load_session(id: &str) -> io::Result<Option<SessionFile>> {
     }
     let json = fs::read_to_string(&path)?;
     let session = serde_json::from_str(&json)
-        .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+        .map_err(io::Error::other)?;
     Ok(Some(session))
 }
 
@@ -125,7 +125,7 @@ pub fn delete_session(id: &str) -> io::Result<()> {
     let mut index = load_index().unwrap_or_default();
     index.retain(|e| e.id != id);
     let index_json = serde_json::to_string_pretty(&index)
-        .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+        .map_err(io::Error::other)?;
     fs::write(index_path(), &index_json)?;
 
     Ok(())
@@ -139,7 +139,7 @@ pub fn load_index() -> io::Result<Vec<SessionIndexEntry>> {
     }
     let json = fs::read_to_string(&path)?;
     let index: Vec<SessionIndexEntry> = serde_json::from_str(&json)
-        .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+        .map_err(io::Error::other)?;
     Ok(index)
 }
 
@@ -165,13 +165,13 @@ pub fn load_mcp_servers() -> io::Result<Vec<McpServerConfig>> {
         return Ok(vec![]);
     }
     let json = fs::read_to_string(&path)?;
-    serde_json::from_str(&json).map_err(|e| io::Error::new(io::ErrorKind::Other, e))
+    serde_json::from_str(&json).map_err(io::Error::other)
 }
 
 pub fn save_mcp_servers(configs: &[McpServerConfig]) -> io::Result<()> {
     ensure_dir()?;
     let json = serde_json::to_string_pretty(configs)
-        .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+        .map_err(io::Error::other)?;
     fs::write(mcp_servers_path(), &json)
 }
 
@@ -184,7 +184,7 @@ fn ai_settings_path() -> PathBuf {
 pub fn save_ai_settings(settings: &Value) -> io::Result<()> {
     ensure_dir()?;
     let json = serde_json::to_string_pretty(settings)
-        .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+        .map_err(io::Error::other)?;
     fs::write(ai_settings_path(), &json)
 }
 
@@ -194,5 +194,5 @@ pub fn load_ai_settings() -> io::Result<Value> {
         return Err(io::Error::new(io::ErrorKind::NotFound, "No saved settings"));
     }
     let json = fs::read_to_string(&path)?;
-    serde_json::from_str(&json).map_err(|e| io::Error::new(io::ErrorKind::Other, e))
+    serde_json::from_str(&json).map_err(io::Error::other)
 }

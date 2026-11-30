@@ -106,8 +106,8 @@ impl Win32Serial {
             // Set baud/8/N/1.
             dcb.BaudRate = baud as DWORD;
             dcb.ByteSize = 8;
-            dcb.Parity = NOPARITY as u8;
-            dcb.StopBits = ONESTOPBIT as u8;
+            dcb.Parity = NOPARITY;
+            dcb.StopBits = ONESTOPBIT;
             // Force RTS_CONTROL_TOGGLE (bits 12-13) — auto-drive RTS during TX.
             // The persistent DCB on this port was left with fRtsControl=Disable
             // (earlier serialport-crate runs, which set RTS/DTR to Disable),
@@ -159,8 +159,8 @@ impl Win32Serial {
             }
             dcb.BaudRate = baud as DWORD;
             dcb.ByteSize = 8;
-            dcb.Parity = NOPARITY as u8;
-            dcb.StopBits = ONESTOPBIT as u8;
+            dcb.Parity = NOPARITY;
+            dcb.StopBits = ONESTOPBIT;
             if SetCommState(self.handle, &mut dcb) == 0 {
                 return Err(std::io::Error::last_os_error());
             }
@@ -587,7 +587,7 @@ fn read_device_info(
         | (regs[2] as u32) << 16
         | (regs[3] as u32) << 24;
     let product_id = regs[7] as u8;
-    let hardware_version = regs[8] as u16;
+    let hardware_version = regs[8];
 
     // Software version (mirror C++ logic)
     let sw_ver_raw = regs[4];

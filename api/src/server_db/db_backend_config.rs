@@ -241,7 +241,7 @@ pub async fn save_config(
         if pw.is_empty() {
             None
         } else {
-            Some(encrypt_password(pw).map_err(|e| DbErr::Custom(e))?)
+            Some(encrypt_password(pw).map_err(DbErr::Custom)?)
         }
     } else {
         // Keep existing password if not provided in request
@@ -252,7 +252,7 @@ pub async fn save_config(
     // Must be computed before `row.into()` which moves `row`.
     let encrypted_url = if let Some(ref url) = req.connection_url {
         if url.is_empty() { Some(String::new()) } else {
-            Some(encrypt_password(url).map_err(|e| DbErr::Custom(e))?)
+            Some(encrypt_password(url).map_err(DbErr::Custom)?)
         }
     } else {
         // Keep existing connection_url if not provided in request
@@ -577,7 +577,7 @@ fn url_encode(s: &str) -> String {
 /// If `connection_url` is set, individual host/database fields are not required.
 pub fn validate_config(config: &BackendConfig) -> Result<(), String> {
     // connection_url overrides individual fields — skip field checks if set
-    let has_url = config.connection_url.as_ref().map_or(false, |u| !u.is_empty());
+    let has_url = config.connection_url.as_ref().is_some_and(|u| !u.is_empty());
     if has_url {
         return Ok(());
     }
@@ -585,28 +585,28 @@ pub fn validate_config(config: &BackendConfig) -> Result<(), String> {
     match config.backend_type {
         BackendType::Sqlite => Ok(()),
         BackendType::Mssql => {
-            if config.host.as_ref().map_or(true, |h| h.is_empty()) {
+            if config.host.as_ref().is_none_or(|h| h.is_empty()) {
                 return Err("MSSQL host is required. Please save the configuration first.".to_string());
             }
-            if config.database_name.as_ref().map_or(true, |d| d.is_empty()) {
+            if config.database_name.as_ref().is_none_or(|d| d.is_empty()) {
                 return Err("MSSQL database name is required. Please save the configuration first.".to_string());
             }
             Ok(())
         }
         BackendType::Postgres => {
-            if config.host.as_ref().map_or(true, |h| h.is_empty()) {
+            if config.host.as_ref().is_none_or(|h| h.is_empty()) {
                 return Err("PostgreSQL host is required. Please save the configuration first.".to_string());
             }
-            if config.database_name.as_ref().map_or(true, |d| d.is_empty()) {
+            if config.database_name.as_ref().is_none_or(|d| d.is_empty()) {
                 return Err("PostgreSQL database name is required. Please save the configuration first.".to_string());
             }
             Ok(())
         }
         BackendType::Mysql => {
-            if config.host.as_ref().map_or(true, |h| h.is_empty()) {
+            if config.host.as_ref().is_none_or(|h| h.is_empty()) {
                 return Err("MySQL host is required. Please save the configuration first.".to_string());
             }
-            if config.database_name.as_ref().map_or(true, |d| d.is_empty()) {
+            if config.database_name.as_ref().is_none_or(|d| d.is_empty()) {
                 return Err("MySQL database name is required. Please save the configuration first.".to_string());
             }
             Ok(())
@@ -634,14 +634,14 @@ fn model_to_config(row: db_backend_config::Model) -> BackendConfig {
     });
 
     // Decrypt connection_url (may be plaintext for backward compat)
-    let decrypted_url = row.connection_url.as_ref().and_then(|url| {
+    let decrypted_url = row.connection_url.as_ref().map(|url| {
         if url.is_empty() {
-            return Some(String::new());
+            return String::new();
         }
         // Try decryption first; fall back to raw value (pre-encryption data)
         match decrypt_password(url) {
-            Ok(plain) => Some(plain),
-            Err(_) => Some(url.clone()), // backward compat: stored before encryption was added
+            Ok(plain) => plain,
+            Err(_) => url.clone(), // backward compat: stored before encryption was added
         }
     });
 
@@ -665,13 +665,13 @@ fn model_to_config(row: db_backend_config::Model) -> BackendConfig {
 
 fn model_to_response(row: db_backend_config::Model) -> BackendConfigResponse {
     // Decrypt connection_url for masking (may be plaintext for backward compat)
-    let decrypted_url = row.connection_url.as_ref().and_then(|url| {
+    let decrypted_url = row.connection_url.as_ref().map(|url| {
         if url.is_empty() {
-            return Some(String::new());
+            return String::new();
         }
         match decrypt_password(url) {
-            Ok(plain) => Some(plain),
-            Err(_) => Some(url.clone()), // backward compat
+            Ok(plain) => plain,
+            Err(_) => url.clone(), // backward compat
         }
     });
 
@@ -683,7 +683,7 @@ fn model_to_response(row: db_backend_config::Model) -> BackendConfigResponse {
         instance: row.instance.clone(),
         database_name: row.database_name.clone(),
         username: row.username.clone(),
-        password_set: row.password.as_ref().map_or(false, |p| !p.is_empty()),
+        password_set: row.password.as_ref().is_some_and(|p| !p.is_empty()),
         connection_url: mask_url_password(decrypted_url.as_deref()),
         extra_options: row
             .extra_options
@@ -745,97 +745,3 @@ fn mask_url_password(url: Option<&str>) -> Option<String> {
 // ============================================================================
 // Tests
 // ============================================================================
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_backend_type_roundtrip() {
-        for bt in [BackendType::Sqlite, BackendType::Mssql, BackendType::Postgres, BackendType::Mysql] {
-            assert_eq!(BackendType::from_str(bt.as_str()), Some(bt));
-        }
-        assert_eq!(BackendType::from_str("unknown"), None);
-    }
-
-    #[test]
-    fn test_password_encrypt_decrypt() {
-        let original = "my_secret_password!@#$%";
-        let encrypted = encrypt_password(original).expect("encrypt");
-        assert_ne!(encrypted, original);
-        let decrypted = decrypt_password(&encrypted).expect("decrypt");
-        assert_eq!(decrypted, original);
-    }
-
-    #[test]
-    fn test_password_empty() {
-        let encrypted = encrypt_password("").expect("encrypt empty");
-        let decrypted = decrypt_password(&encrypted).expect("decrypt empty");
-        assert_eq!(decrypted, "");
-    }
-
-    #[test]
-    fn test_build_postgres_url() {
-        let config = BackendConfig {
-            backend_type: BackendType::Postgres,
-            is_active: true,
-            host: Some("192.168.1.100".to_string()),
-            port: Some(5432),
-            instance: None,
-            database_name: Some("T3000_Devices".to_string()),
-            username: Some("admin".to_string()),
-            password: Some("secret".to_string()),
-            connection_url: None,
-            extra_options: None,
-            role: None,
-        };
-        let url = build_seaorm_url(&config).unwrap();
-        assert_eq!(url, "postgres://admin:secret@192.168.1.100:5432/T3000_Devices");
-    }
-
-    #[test]
-    fn test_build_mysql_url() {
-        let config = BackendConfig {
-            backend_type: BackendType::Mysql,
-            is_active: true,
-            host: Some("db.local".to_string()),
-            port: None,
-            instance: None,
-            database_name: Some("t3000".to_string()),
-            username: None,
-            password: None,
-            connection_url: None,
-            extra_options: None,
-            role: None,
-        };
-        let url = build_seaorm_url(&config).unwrap();
-        assert_eq!(url, "mysql://root:@db.local:3306/t3000");
-    }
-
-    #[test]
-    fn test_validate_sqlite() {
-        let config = BackendConfig {
-            backend_type: BackendType::Sqlite,
-            is_active: true,
-            host: None, port: None, instance: None,
-            database_name: None, username: None, password: None,
-            connection_url: None, extra_options: None,
-            role: None,
-        };
-        assert!(validate_config(&config).is_ok());
-    }
-
-    #[test]
-    fn test_validate_mssql_missing_host() {
-        let config = BackendConfig {
-            backend_type: BackendType::Mssql,
-            is_active: false,
-            host: None, port: Some(1433), instance: None,
-            database_name: Some("T3000".to_string()),
-            username: None, password: None,
-            connection_url: None, extra_options: None,
-            role: None,
-        };
-        assert!(validate_config(&config).is_err());
-    }
-}

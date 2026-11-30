@@ -52,7 +52,7 @@ winapi = { version = "0.3", features = ["libloaderapi", "winnt", "commapi", "fil
 serialport = "4.6"
 
 # SQLite support for T3000 C++ database access (use compatible version with sea-orm)
-rusqlite = { version = "0.29.0", features = ["bundled"] }
+rusqlite = { version = "0.32.0", features = ["bundled"] }
 
 # ============================================================================
 # CENTRALIZED DATABASE - Backend connectivity and security
@@ -76,7 +76,7 @@ serde_yaml = "0.9"
 freetype = "0.7"
 
 [dependencies.sea-orm]
-version = "1.0.0"
+version = "1.1.20"
 features = [
   "runtime-tokio",
   "sqlx-postgres",

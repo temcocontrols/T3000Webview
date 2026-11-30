@@ -91,9 +91,9 @@ pub async fn list_files(Query(query): Query<ListFilesQuery>) -> impl IntoRespons
         let is_directory = metadata.as_ref().map(|m| m.is_dir()).unwrap_or(false);
         let size = metadata.as_ref().and_then(|m| if !m.is_dir() { Some(m.len()) } else { None });
         let modified = metadata.as_ref().and_then(|m| {
-            m.modified().ok().and_then(|time| {
+            m.modified().ok().map(|time| {
                 let dt: chrono::DateTime<chrono::Utc> = time.into();
-                Some(dt.to_rfc3339())
+                dt.to_rfc3339()
             })
         });
 

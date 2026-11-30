@@ -40,7 +40,7 @@ fn test_device_diagnostics_batch_no_required_params() {
         .find(|t| t.name == "t3000_device_diagnostics_batch")
         .unwrap();
     let required = tool.input_schema.get("required");
-    assert!(required.is_none() || required.unwrap().as_array().map_or(true, |a| a.is_empty()),
+    assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()),
         "diagnostics_batch should have no required params — omit serial_numbers for all devices");
 }
 
@@ -115,7 +115,7 @@ async fn test_device_diagnostics_batch_all_devices() {
             &json!({}),
             &db,
         ).await.expect("should succeed");
-        assert!(!result.as_object().map_or(true, |o| o.is_empty()),
+        assert!(!result.as_object().is_none_or(|o| o.is_empty()),
             "batch diagnostics for all devices should return data");
     }).await;
 }

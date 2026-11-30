@@ -84,7 +84,7 @@ pub async fn query_trendlog_data(
 
     // If the partition config table is missing (old DB schema) or returns an error,
     // fall back to a direct main-DB query rather than propagating HTTP 500.
-    let config = DatabaseConfigService::get_config(&db).await.unwrap_or_else(|_| {
+    let config = DatabaseConfigService::get_config(&db).await.unwrap_or({
         crate::entity::database_partition_config::DatabasePartitionConfig {
             id: None,
             strategy: crate::entity::database_partition_config::PartitionStrategy::Monthly,
@@ -272,13 +272,14 @@ async fn query_main_database(
     filters: &TrendlogFilters,
     log_db: &DatabaseConnection,
 ) -> Result<Vec<TrendlogDataRecord>> {
-    let query_sql = build_trendlog_query("main", start_date, end_date, filters);
+    let (query_sql, params) = build_trendlog_query("main", start_date, end_date, filters);
 
     emit_query_log(log_db, "info", "Executing query on main database...").await;
 
-    let results = db.query_all(Statement::from_string(
+    let results = db.query_all(Statement::from_sql_and_values(
         DatabaseBackend::Sqlite,
-        query_sql
+        query_sql,
+        params
     )).await?;
 
     parse_query_results(results)
@@ -312,12 +313,13 @@ async fn query_partition_file(
     emit_query_log(log_db, "info", "Partition attached successfully").await;
 
     // Query with filters
-    let query_sql = build_trendlog_query("partition_db", start_date, end_date, filters);
+    let (query_sql, params) = build_trendlog_query("partition_db", start_date, end_date, filters);
     emit_query_log(log_db, "info", "Executing query on partition...").await;
 
-    let results = db.query_all(Statement::from_string(
+    let results = db.query_all(Statement::from_sql_and_values(
         DatabaseBackend::Sqlite,
-        query_sql
+        query_sql,
+        params
     )).await?;
 
     // Detach partition
@@ -331,39 +333,51 @@ async fn query_partition_file(
     parse_query_results(results)
 }
 
-/// Build SQL query for trendlog data
-fn build_trendlog_query(
+/// Build SQL query for trendlog data.
+///
+/// Returns the statement plus its bound parameters. The point id/type filters come
+/// from the caller, so they travel as `?` parameters instead of interpolated
+/// string literals - nothing here relies on hand-rolled quote escaping.
+///
+/// Public so the query-shape tests in `tests/partition_query.rs` can call it.
+pub fn build_trendlog_query(
     db_alias: &str,
     start_date: NaiveDateTime,
     end_date: NaiveDateTime,
     filters: &TrendlogFilters,
-) -> String {
+) -> (String, Vec<sea_orm::Value>) {
     let mut where_clauses = vec![
-        format!("datetime(tdd.LoggingTime_Fmt) >= datetime('{}')", start_date.format("%Y-%m-%d %H:%M:%S")),
-        format!("datetime(tdd.LoggingTime_Fmt) <= datetime('{}')", end_date.format("%Y-%m-%d %H:%M:%S")),
+        "datetime(tdd.LoggingTime_Fmt) >= datetime(?)".to_string(),
+        "datetime(tdd.LoggingTime_Fmt) <= datetime(?)".to_string(),
+    ];
+    let mut values: Vec<sea_orm::Value> = vec![
+        start_date.format("%Y-%m-%d %H:%M:%S").to_string().into(),
+        end_date.format("%Y-%m-%d %H:%M:%S").to_string().into(),
     ];
 
     if let Some(serial) = filters.serial_number {
-        where_clauses.push(format!("td.SerialNumber = {}", serial));
+        where_clauses.push("td.SerialNumber = ?".to_string());
+        values.push(serial.into());
     }
 
     if let Some(panel) = filters.panel_id {
-        where_clauses.push(format!("td.PanelId = {}", panel));
+        where_clauses.push("td.PanelId = ?".to_string());
+        values.push(panel.into());
     }
 
     if let Some(ref point_id) = filters.point_id {
-        let escaped_point_id = point_id.replace("'", "''");
-        where_clauses.push(format!("td.PointId = '{}'", escaped_point_id));
+        where_clauses.push("td.PointId = ?".to_string());
+        values.push(point_id.clone().into());
     }
 
     if let Some(ref point_type) = filters.point_type {
-        let escaped_point_type = point_type.replace("'", "''");
-        where_clauses.push(format!("td.PointType = '{}'", escaped_point_type));
+        where_clauses.push("td.PointType = ?".to_string());
+        values.push(point_type.clone().into());
     }
 
     let where_clause = where_clauses.join(" AND ");
 
-    format!(
+    let sql = format!(
         r#"
         SELECT
             td.SerialNumber,
@@ -382,7 +396,9 @@ fn build_trendlog_query(
         ORDER BY tdd.LoggingTime_Fmt ASC
         "#,
         db_alias, db_alias, where_clause
-    )
+    );
+
+    (sql, values)
 }
 
 /// Parse query results into TrendlogDataRecord structs

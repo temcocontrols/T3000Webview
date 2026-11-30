@@ -23,7 +23,7 @@ fn test_ping_schema_is_object_with_no_required_params() {
     assert_eq!(tool.input_schema.get("type").and_then(|v| v.as_str()), Some("object"));
     // ping should have no required params
     let required = tool.input_schema.get("required");
-    assert!(required.is_none() || required.unwrap().as_array().map_or(true, |a| a.is_empty()));
+    assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()));
 }
 
 // ═══ t3000_get_version ═══
@@ -43,7 +43,7 @@ fn test_get_version_schema_no_required_params() {
         .find(|t| t.name == "t3000_get_version")
         .unwrap();
     let required = tool.input_schema.get("required");
-    assert!(required.is_none() || required.unwrap().as_array().map_or(true, |a| a.is_empty()));
+    assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()));
 }
 
 // ═══ t3000_describe_tool ═══

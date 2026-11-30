@@ -105,7 +105,7 @@ fn get_ip_mask_gateway() -> Vec<LocalSubnetNode> {
         }
 
         // IP_ADAPTER_INFO contains pointers, so the buffer must be word aligned.
-        let words = (size as usize + std::mem::size_of::<u64>() - 1) / std::mem::size_of::<u64>();
+        let words = (size as usize).div_ceil(std::mem::size_of::<u64>());
         let mut buf: Vec<u64> = vec![0; words];
 
         if GetAdaptersInfo(buf.as_mut_ptr() as *mut IP_ADAPTER_INFO, &mut size) != 0 {
@@ -426,16 +426,6 @@ async fn scan_on_adapter(
     Ok(devices)
 }
 
-/// Probe every host in the adapter's subnet with a unicast 0x64 query.
-///
-/// Some networks drop broadcast traffic, and Windows Firewall treats the reply
-/// to a `255.255.255.255` query as unsolicited inbound (it does not match the
-/// outbound UDP state), while a reply to a unicast probe does. The firmware
-/// answers a unicast query exactly like a broadcast one, so this recovers
-/// devices that the broadcast phase cannot see. The probes are sent from inside
-/// `scan_on_adapter`'s listen loop (`SWEEP_AFTER`), so the fallback adds no
-/// waiting time of its own.
-
 fn bind_scan_port(local_addr: Ipv4Addr) -> Result<UdpSocket, String> {
     for port in SCAN_PORT_RANGE {
         let bind_addr = SocketAddrV4::new(local_addr, port);
@@ -489,10 +479,7 @@ async fn scan_tcp_sub_ports(parents: &[DiscoveredDevice]) -> Vec<super::tcp_sub:
     let mut tasks = tokio::task::JoinSet::new();
     for parent in parents {
         let parent = parent.clone();
-        tasks.spawn_blocking(move || match super::tcp_sub::scan_parent_sub_ports(&parent) {
-            Ok(found) => found,
-            Err(_) => Vec::new(),
-        });
+        tasks.spawn_blocking(move || super::tcp_sub::scan_parent_sub_ports(&parent).unwrap_or_default());
     }
     let mut found_devices = Vec::new();
     while let Some(joined) = tasks.join_next().await {
@@ -684,10 +671,3 @@ pub struct FullScanResult {
     /// Non-fatal warnings.
     pub warnings: Vec<String>,
 }
-
-#[cfg(test)]
-mod tests {
-    // Unit tests for the subnet/sweep math live in `api/tests/lan_scan/main.rs`
-    // (the project keeps tests in the test folder, not inline in source files).
-}
-

@@ -587,10 +587,8 @@ pub async fn search_points(
         }
     }
 
-    let mut sql = format!(
-        "SELECT DISTINCT pt.serial_number, pt.point_type, pt.point_index, pt.point_id, pt.tag_name
-         FROM haystack_point_tags pt WHERE 1=1"
-    );
+    let mut sql = "SELECT DISTINCT pt.serial_number, pt.point_type, pt.point_index, pt.point_id, pt.tag_name
+         FROM haystack_point_tags pt WHERE 1=1".to_string();
     for c in &conditions {
         sql.push_str(&format!(" AND {}", c));
     }
@@ -615,7 +613,7 @@ pub async fn search_points(
         })
         .collect())
 }
-// ���� Auto-tagging from point data (called during FFI sync) ����
+// Auto-tagging from point data (called during FFI sync)
 //
 /// Derive basic Haystack tags from point properties.
 /// Compatible replacement for the old haystack_service::upsert_from_point_data.
@@ -718,7 +716,7 @@ pub async fn rebuild_tags_for_serials(
     // 1. Delete existing point tags for these serials
     db.execute(Statement::from_string(
         sea_orm::DatabaseBackend::Sqlite,
-        &format!(
+        format!(
             "DELETE FROM haystack_point_tags WHERE serial_number IN ({})",
             sn_list
         ),
@@ -733,7 +731,7 @@ pub async fn rebuild_tags_for_serials(
     let input_rows = db
         .query_all(Statement::from_string(
             sea_orm::DatabaseBackend::Sqlite,
-            &format!(
+            format!(
                 "SELECT SerialNumber, Input_Index, Full_Label, Label, Digital_Analog, Units \
                  FROM INPUTS WHERE SerialNumber IN ({})",
                 sn_list
@@ -759,7 +757,7 @@ pub async fn rebuild_tags_for_serials(
     let output_rows = db
         .query_all(Statement::from_string(
             sea_orm::DatabaseBackend::Sqlite,
-            &format!(
+            format!(
                 "SELECT SerialNumber, Output_Index, Full_Label, Label, Digital_Analog, Units \
                  FROM OUTPUTS WHERE SerialNumber IN ({})",
                 sn_list
@@ -785,7 +783,7 @@ pub async fn rebuild_tags_for_serials(
     let var_rows = db
         .query_all(Statement::from_string(
             sea_orm::DatabaseBackend::Sqlite,
-            &format!(
+            format!(
                 "SELECT SerialNumber, Variable_Index, Full_Label, Label, Digital_Analog, Units \
                  FROM VARIABLES WHERE SerialNumber IN ({})",
                 sn_list
@@ -846,7 +844,7 @@ pub async fn reseed_standard_tags(db: &impl ConnectionTrait, defs_json: &serde_j
         let escaped_doc = doc.replace('\'', "''");
         db.execute(Statement::from_string(
             sea_orm::DatabaseBackend::Sqlite,
-            &format!("INSERT OR IGNORE INTO haystack_tags (tag_name, doc, category, deprecated, source) VALUES ('{}', '{}', 'haystack', 0, 'v4')", escaped_name, escaped_doc),
+            format!("INSERT OR IGNORE INTO haystack_tags (tag_name, doc, category, deprecated, source) VALUES ('{}', '{}', 'haystack', 0, 'v4')", escaped_name, escaped_doc),
         ))
         .await
         .map_err(|e| format!("Failed to insert '{}': {}", def_val, e))?;
@@ -871,7 +869,7 @@ pub async fn reseed_standard_tags(db: &impl ConnectionTrait, defs_json: &serde_j
         let p = parent.replace('\'', "''");
         db.execute(Statement::from_string(
             sea_orm::DatabaseBackend::Sqlite,
-            &format!("INSERT OR IGNORE INTO haystack_tag_relations (tag_name, parent_tag) VALUES ('{}', '{}')", c, p),
+            format!("INSERT OR IGNORE INTO haystack_tag_relations (tag_name, parent_tag) VALUES ('{}', '{}')", c, p),
         ))
         .await
         .map_err(|e| format!("Failed to insert relation {}→{}: {}", child, parent, e))?;

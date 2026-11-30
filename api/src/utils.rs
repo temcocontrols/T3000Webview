@@ -96,7 +96,7 @@ pub fn copy_database_if_not_exists() -> Result<(), Box<dyn std::error::Error>> {
             )));
         }
         // Copy the source database file to the destination.
-        fs::copy(&source_db_path, &destination_db_path)?;
+        fs::copy(source_db_path, destination_db_path)?;
         emit_migration_log_sync(
             "info",
             &format!(
@@ -125,7 +125,7 @@ lazy_static! {
         .unwrap_or_else(|_| {
             let current_dir = env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
             let db_path = "sqlite://Database/webview_t3_device.db".to_string();
-            let url = format!("{}", db_path);
+            let url = db_path.to_string();
             t3_enhanced_logging(&format!("Database URL (webview_t3_device): {}", url));
             t3_enhanced_logging(&format!("Current directory: {:?}", current_dir));
             t3_enhanced_logging(&format!("Database path (webview_t3_device): {:?}", db_path));
@@ -196,7 +196,7 @@ fn copy_database_with_retry(
 
         // Check if source file is locked
         if is_file_locked(source) {
-            t3_enhanced_logging(&format!("   [WARNING] Source file is locked by another process"));
+            t3_enhanced_logging("   [WARNING] Source file is locked by another process");
 
             if attempt < max_retries {
                 // Fast backoff for small files: 200ms, 500ms, 1000ms, 2000ms, 3000ms
@@ -217,7 +217,7 @@ fn copy_database_with_retry(
 
         // Check if destination is locked (if it exists)
         if destination.exists() && is_file_locked(destination) {
-            t3_enhanced_logging(&format!("   [WARNING] Destination file is locked by another process"));
+            t3_enhanced_logging("   [WARNING] Destination file is locked by another process");
 
             if attempt < max_retries {
                 // Fast backoff for small files: 200ms, 500ms, 1000ms, 2000ms, 3000ms
@@ -353,7 +353,7 @@ pub fn copy_t3_device_database_if_not_exists() -> Result<(), Box<dyn std::error:
         fs::create_dir_all(destination_dir)?;
     }
 
-    t3_enhanced_logging(&format!("Attempting to copy webview_t3_device database:"));
+    t3_enhanced_logging("Attempting to copy webview_t3_device database:");
     t3_enhanced_logging(&format!("  Source: {:?}", source_db_path));
     t3_enhanced_logging(&format!("  Destination: {:?}", destination_db_path));
 
@@ -402,7 +402,7 @@ pub fn copy_t3_device_database_if_not_exists() -> Result<(), Box<dyn std::error:
         let tmp_path = destination_db_path.with_extension("db-tmp");
 
         // Try copy to temp file first (source may be locked)
-        match copy_database_with_retry(&source_db_path, &tmp_path, 5) {
+        match copy_database_with_retry(source_db_path, &tmp_path, 5) {
             Ok(bytes) => {
                 t3_enhanced_logging(&format!("   [OK] Copied {} bytes to temp file", bytes));
 
@@ -454,7 +454,7 @@ pub fn copy_t3_device_database_if_not_exists() -> Result<(), Box<dyn std::error:
                     t3_enhanced_logging(&format!("Found webview_t3_device database at alternative location: {:?}", alt_path));
 
                     // Retry logic for alternative path copy
-                    match copy_database_with_retry(alt_path, &destination_db_path, 5) {
+                    match copy_database_with_retry(alt_path, destination_db_path, 5) {
                         Ok(bytes) => {
                             t3_enhanced_logging(&format!("[OK] Copied {} bytes from {:?} to {:?}", bytes, alt_path, destination_db_path));
                             source_found = true;
@@ -477,11 +477,11 @@ pub fn copy_t3_device_database_if_not_exists() -> Result<(), Box<dyn std::error:
             }
         } else {
             // Main database copy with retry logic
-            t3_enhanced_logging(&format!("[DATABASE] Starting database copy with retry logic..."));
+            t3_enhanced_logging("[DATABASE] Starting database copy with retry logic...");
             t3_enhanced_logging(&format!("   Source: {:?}", source_db_path));
             t3_enhanced_logging(&format!("   Destination: {:?}", destination_db_path));
 
-            match copy_database_with_retry(&source_db_path, &destination_db_path, 5) {
+            match copy_database_with_retry(source_db_path, destination_db_path, 5) {
                 Ok(bytes) => {
                     t3_enhanced_logging(&format!("[OK] Successfully copied {} bytes ({})",
                         bytes, format_file_size(bytes)));
@@ -560,7 +560,7 @@ pub fn create_t3_device_database_from_embedded_sql() -> Result<(), Box<dyn std::
             .ok_or("Invalid webview_t3_device database url")?,
     );
 
-    t3_enhanced_logging(&format!("[DATABASE] Creating T3000 device database dynamically from embedded SQL schema"));
+    t3_enhanced_logging("[DATABASE] Creating T3000 device database dynamically from embedded SQL schema");
     t3_enhanced_logging(&format!("  Destination: {:?}", destination_db_path));
 
     // Create destination directory if it doesn't exist
@@ -581,7 +581,7 @@ pub fn create_t3_device_database_from_embedded_sql() -> Result<(), Box<dyn std::
 
     // Create new database and execute embedded schema
     t3_enhanced_logging("  Creating new database file...");
-    let conn = rusqlite::Connection::open(&destination_db_path)?;
+    let conn = rusqlite::Connection::open(destination_db_path)?;
 
     t3_enhanced_logging("  Executing embedded SQL schema...");
     let schema_version = crate::db_schema::get_embedded_schema_version();
@@ -590,7 +590,7 @@ pub fn create_t3_device_database_from_embedded_sql() -> Result<(), Box<dyn std::
     // Execute the embedded SQL (all CREATE TABLE, CREATE INDEX statements)
     conn.execute_batch(crate::db_schema::EMBEDDED_SCHEMA)?;
 
-    t3_enhanced_logging(&format!("  [OK] Database created successfully from embedded schema"));
+    t3_enhanced_logging("  [OK] Database created successfully from embedded schema");
     t3_enhanced_logging(&format!("  Database location: {:?}", destination_db_path));
 
     Ok(())
@@ -610,8 +610,7 @@ pub async fn start_database_service_dynamic() -> Result<(), Box<dyn std::error::
             let error_msg = format!("[FAIL] T3000 device database dynamic creation failed: {}", e);
             t3_enhanced_logging(&error_msg);
 
-            Err(Box::new(std::io::Error::new(
-                std::io::ErrorKind::Other,
+            Err(Box::new(std::io::Error::other(
                 format!("T3000 device database dynamic creation failed: {}", e)
             )))
         }
@@ -684,8 +683,7 @@ pub async fn start_database_service() -> Result<(), Box<dyn std::error::Error>> 
             t3_enhanced_logging(&error_msg);
 
             // Return the error to allow caller to handle gracefully
-            Err(Box::new(std::io::Error::new(
-                std::io::ErrorKind::Other,
+            Err(Box::new(std::io::Error::other(
                 format!("T3000 device database unavailable: {}", e)
             )))
         }
@@ -790,8 +788,7 @@ pub async fn cleanup_orphaned_migrations() -> Result<(), Box<dyn std::error::Err
     // Find orphaned migrations (applied but file missing)
     let orphaned: Vec<String> = applied_migrations
         .iter()
-        .filter(|version| !available_versions.contains(*version))
-        .map(|s| s.clone())
+        .filter(|version| !available_versions.contains(*version)).cloned()
         .collect();
 
     if orphaned.is_empty() {

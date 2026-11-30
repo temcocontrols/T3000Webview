@@ -39,7 +39,7 @@ use crate::t3_device::schedule_refresh_routes::create_schedule_refresh_routes;
 use crate::t3_device::holiday_refresh_routes::create_holiday_refresh_routes;
 use crate::t3_device::alarm_refresh_routes::create_alarm_refresh_routes;
 use crate::t3_device::trendlog_refresh_routes::create_trendlog_refresh_routes;
-// 🆕 New feature routes - Arrays, Conversion Tables, Users, Custom Units
+// New feature routes - Arrays, Conversion Tables, Users, Custom Units
 use crate::t3_device::arrays_refresh_routes::create_arrays_refresh_routes;
 use crate::t3_device::arrays_update_routes::create_arrays_update_routes;
 use crate::t3_device::conversion_tables_refresh_routes::create_conversion_tables_refresh_routes;
@@ -64,7 +64,7 @@ use crate::t3_device::expansion_io_routes::create_expansion_io_routes;
 #[allow(dead_code)]
 async fn ensure_t3_device_db_available(state: &T3AppState) -> Result<(), StatusCode> {
     if state.t3_device_conn.is_none() {
-        eprintln!("⚠️  T3000 device database unavailable - feature disabled");
+        eprintln!("T3000 device database unavailable - feature disabled");
         return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
     Ok(())
@@ -91,7 +91,7 @@ macro_rules! get_t3_device_conn {
                 match crate::db_connection::establish_t3_device_connection().await {
                     Ok(c) => c,
                     Err(_) => {
-                        eprintln!("⚠️  T3000 local device database unavailable");
+                        eprintln!("T3000 local device database unavailable");
                         return Err(StatusCode::SERVICE_UNAVAILABLE);
                     }
                 }
@@ -709,7 +709,7 @@ async fn get_devices_with_stats(
     // and is the canonical local device list regardless of center DB mode.
     let db = get_t3_device_conn!(state);
 
-    match T3DeviceService::get_all_devices_with_stats(&*db).await {
+    match T3DeviceService::get_all_devices_with_stats(&db).await {
         Ok(devices) => Ok(Json(json!({
             "devices": devices,
             "total": devices.len(),
@@ -749,9 +749,9 @@ async fn scan_and_refresh_devices(
     let db = get_t3_device_conn!(state);
 
     let result = if body.deep {
-        T3DeviceService::scan_and_refresh_fast(&*db, body.timeout).await
+        T3DeviceService::scan_and_refresh_fast(&db, body.timeout).await
     } else {
-        T3DeviceService::scan_and_refresh(&*db, body.timeout, body.mode).await
+        T3DeviceService::scan_and_refresh(&db, body.timeout, body.mode).await
     };
 
     match result {
@@ -826,9 +826,9 @@ async fn create_device(
     // SQLite is the canonical local cache.  Write here first so the device tree
     // is populated regardless of whether a center DB is also enabled.
     let local_db = get_t3_device_conn!(state);
-    let sqlite_result = T3DeviceService::create_device(&*local_db, payload.clone()).await;
+    let sqlite_result = T3DeviceService::create_device(&local_db, payload.clone()).await;
     if let Err(ref e) = sqlite_result {
-        eprintln!("⚠️ [create_device] SQLite write error (non-fatal if MSSQL follows): {:?}", e);
+        eprintln!("[create_device] SQLite write error (non-fatal if MSSQL follows): {:?}", e);
     }
 
     // ── MSSQL replication (if center DB is MSSQL) ──
@@ -880,7 +880,7 @@ async fn create_device(
             "message": "Device created successfully"
         }))),
         Err(err) => {
-            eprintln!("❌ [create_device] Error: {:?}", err);
+            eprintln!("[create_device] Error: {:?}", err);
             Err(StatusCode::INTERNAL_SERVER_ERROR)
         }
     }
@@ -893,7 +893,7 @@ async fn get_device_by_id(
     // Always read from local SQLite — kept in sync by the FFI cycle.
     let db = get_t3_device_conn!(state);
 
-    match T3DeviceService::get_device_by_id(&*db, device_id).await {
+    match T3DeviceService::get_device_by_id(&db, device_id).await {
         Ok(Some(device)) => Ok(Json(json!({
             "device": device,
             "message": "Device found"
@@ -914,9 +914,9 @@ async fn update_device(
 
     // ── SQLite write (always) ──
     let db = get_t3_device_conn!(state);
-    let sqlite_result = T3DeviceService::update_device(&*db, device_id, payload).await;
+    let sqlite_result = T3DeviceService::update_device(&db, device_id, payload).await;
     if let Err(ref e) = sqlite_result {
-        eprintln!("⚠️ [update_device] SQLite write error: {:?}", e);
+        eprintln!("[update_device] SQLite write error: {:?}", e);
     }
 
     // ── MSSQL write (if center DB active) ──
@@ -954,7 +954,7 @@ async fn delete_device(
 ) -> Result<Json<Value>, StatusCode> {
     // ── SQLite delete (always) ──
     let db = get_t3_device_conn!(state);
-    let sqlite_result = T3DeviceService::delete_device(&*db, device_id).await;
+    let sqlite_result = T3DeviceService::delete_device(&db, device_id).await;
 
     // ── MSSQL delete (if center DB active) ──
     if let Some(pool) = &state.mssql_pool {
@@ -1002,7 +1002,7 @@ async fn get_device_with_points(
     // Always read from local SQLite
     let db = get_t3_device_conn!(state);
 
-    match T3DeviceService::get_device_with_points(&*db, device_id).await {
+    match T3DeviceService::get_device_with_points(&db, device_id).await {
         Ok(Some(device_with_points)) => Ok(Json(json!({
             "device": device_with_points,
             "message": "Device with points retrieved successfully"
@@ -1021,7 +1021,7 @@ async fn get_all_points_by_device(
     // Always read from local SQLite
     let db = get_t3_device_conn!(state);
 
-    match T3PointsService::get_all_points_by_device(&*db, device_id).await {
+    match T3PointsService::get_all_points_by_device(&db, device_id).await {
         Ok(points_data) => Ok(Json(json!({
             "data": points_data,
             "message": "All points retrieved successfully"
@@ -1040,7 +1040,7 @@ async fn get_device_points_count(
 ) -> Result<Json<Value>, StatusCode> {
     // Always read from local SQLite
     let db_guard = get_t3_device_conn!(state);
-    let db: &sea_orm::DatabaseConnection = &*db_guard;
+    let db: &sea_orm::DatabaseConnection = &db_guard;
 
     let input_count = input_points::Entity::find()
         .filter(input_points::Column::SerialNumber.eq(serial))
@@ -1109,7 +1109,7 @@ async fn get_input_points(
     // Always read from local SQLite — batch_save writes to local SQLite
     let db = get_t3_device_conn!(state);
 
-    match T3PointsService::get_input_points_by_device(&*db, device_id).await {
+    match T3PointsService::get_input_points_by_device(&db, device_id).await {
         Ok(points) => Ok(Json(json!({
             "input_points": points,
             "count": points.len(),
@@ -1126,7 +1126,7 @@ async fn get_output_points(
     // Always read from local SQLite — batch_save writes to local SQLite
     let db = get_t3_device_conn!(state);
 
-    match T3PointsService::get_output_points_by_device(&*db, device_id).await {
+    match T3PointsService::get_output_points_by_device(&db, device_id).await {
         Ok(points) => Ok(Json(json!({
             "output_points": points,
             "count": points.len(),
@@ -1143,7 +1143,7 @@ async fn get_variable_points(
     // Always read from local SQLite — batch_save writes to local SQLite
     let db = get_t3_device_conn!(state);
 
-    match T3PointsService::get_variable_points_by_device(&*db, device_id).await {
+    match T3PointsService::get_variable_points_by_device(&db, device_id).await {
         Ok(points) => Ok(Json(json!({
             "variable_points": points,
             "count": points.len(),
@@ -1162,7 +1162,7 @@ async fn create_input_point(
 
     // ── SQLite write (always) ──
     let db = get_t3_device_conn!(state);
-    let sqlite_result = T3PointsService::create_input_point(&*db, payload).await;
+    let sqlite_result = T3PointsService::create_input_point(&db, payload).await;
 
     // ── MSSQL write (if center DB active) ──
     if let Some(pool) = &state.mssql_pool {
@@ -1188,7 +1188,7 @@ async fn create_output_point(
 
     // ── SQLite write (always) ──
     let db = get_t3_device_conn!(state);
-    let sqlite_result = T3PointsService::create_output_point(&*db, payload).await;
+    let sqlite_result = T3PointsService::create_output_point(&db, payload).await;
 
     // ── MSSQL write (if center DB active) ──
     if let Some(pool) = &state.mssql_pool {
@@ -1214,7 +1214,7 @@ async fn create_variable_point(
 
     // ── SQLite write (always) ──
     let db = get_t3_device_conn!(state);
-    let sqlite_result = T3PointsService::create_variable_point(&*db, payload).await;
+    let sqlite_result = T3PointsService::create_variable_point(&db, payload).await;
 
     // ── MSSQL write (if center DB active) ──
     if let Some(pool) = &state.mssql_pool {
@@ -1240,7 +1240,7 @@ async fn get_schedules_by_device(
     // Always read from local SQLite
     let db = get_t3_device_conn!(state);
 
-    match T3ScheduleService::get_schedules_by_device(&*db, device_id).await {
+    match T3ScheduleService::get_schedules_by_device(&db, device_id).await {
         Ok(schedules) => Ok(Json(json!({
             "schedules": schedules,
             "count": schedules.len(),
@@ -1258,7 +1258,7 @@ async fn get_schedule_stats(
     // Always read from local SQLite
     let db = get_t3_device_conn!(state);
 
-    match T3ScheduleService::get_schedule_stats_by_device(&*db, device_id).await {
+    match T3ScheduleService::get_schedule_stats_by_device(&db, device_id).await {
         Ok(stats) => Ok(Json(json!({
             "data": stats,
             "message": "Schedule statistics retrieved successfully"
@@ -1273,7 +1273,7 @@ async fn get_all_schedules(
     // Always read from local SQLite
     let db = get_t3_device_conn!(state);
 
-    match T3ScheduleService::get_all_schedules_with_device_info(&*db).await {
+    match T3ScheduleService::get_all_schedules_with_device_info(&db).await {
         Ok(schedules) => Ok(Json(json!({
             "schedules": schedules,
             "count": schedules.len(),
@@ -1292,7 +1292,7 @@ async fn create_schedule(
 
     // ── SQLite write (always) ──
     let db = get_t3_device_conn!(state);
-    let sqlite_result = T3ScheduleService::create_schedule(&*db, payload).await;
+    let sqlite_result = T3ScheduleService::create_schedule(&db, payload).await;
 
     // ── MSSQL write (if center DB active) ──
     if let Some(pool) = &state.mssql_pool {
@@ -1317,7 +1317,7 @@ async fn get_schedule_by_id(
     let db = get_t3_device_conn!(state);
 
     // Since schedules don't have a separate get by ID method, let's get all and filter
-    match T3ScheduleService::get_schedules_by_device(&*db, device_id).await {
+    match T3ScheduleService::get_schedules_by_device(&db, device_id).await {
         Ok(schedules) => {
             let schedule = schedules.into_iter()
                 .find(|s| s.schedule_id.as_ref() == Some(&schedule_id));
@@ -1344,7 +1344,7 @@ async fn update_schedule(
 
     // ── SQLite write (always, primary) ──
     let db = get_t3_device_conn!(state);
-    let sqlite_result = T3ScheduleService::update_schedule(&*db, device_id, schedule_id.clone(), payload).await;
+    let sqlite_result = T3ScheduleService::update_schedule(&db, device_id, schedule_id.clone(), payload).await;
 
     // ── MSSQL write (if center DB active, best-effort) ──
     if let Some(pool) = &state.mssql_pool {
@@ -1377,7 +1377,7 @@ async fn delete_schedule(
 ) -> Result<Json<Value>, StatusCode> {
     // ── SQLite delete (always, primary) ──
     let db = get_t3_device_conn!(state);
-    let sqlite_result = T3ScheduleService::delete_schedule(&*db, device_id, schedule_id.clone()).await;
+    let sqlite_result = T3ScheduleService::delete_schedule(&db, device_id, schedule_id.clone()).await;
 
     // ── MSSQL delete (if center DB active, best-effort) ──
     if let Some(pool) = &state.mssql_pool {
@@ -1410,7 +1410,7 @@ async fn get_programs_by_device(
     // Always read from local SQLite
     let db = get_t3_device_conn!(state);
 
-    match T3ProgramService::get_programs_by_device(&*db, device_id).await {
+    match T3ProgramService::get_programs_by_device(&db, device_id).await {
         Ok(programs) => Ok(Json(json!({
             "programs": programs,
             "count": programs.len(),
@@ -1428,7 +1428,7 @@ async fn get_program_stats(
     // Always read from local SQLite
     let db = get_t3_device_conn!(state);
 
-    match T3ProgramService::get_program_stats_by_device(&*db, device_id).await {
+    match T3ProgramService::get_program_stats_by_device(&db, device_id).await {
         Ok(stats) => Ok(Json(json!({
             "data": stats,
             "message": "Program statistics retrieved successfully"
@@ -1444,7 +1444,7 @@ async fn get_programs_with_status(
     // Always read from local SQLite
     let db = get_t3_device_conn!(state);
 
-    match T3ProgramService::get_programs_with_status(&*db, device_id).await {
+    match T3ProgramService::get_programs_with_status(&db, device_id).await {
         Ok(programs_status) => Ok(Json(json!({
             "data": programs_status,
             "message": "Programs with status retrieved successfully"
@@ -1459,7 +1459,7 @@ async fn get_all_programs(
     // Always read from local SQLite
     let db = get_t3_device_conn!(state);
 
-    match T3ProgramService::get_all_programs_with_device_info(&*db).await {
+    match T3ProgramService::get_all_programs_with_device_info(&db).await {
         Ok(programs) => Ok(Json(json!({
             "programs": programs,
             "count": programs.len(),
@@ -1478,7 +1478,7 @@ async fn create_program(
 
     // ── SQLite write (always) ──
     let db = get_t3_device_conn!(state);
-    let sqlite_result = T3ProgramService::create_program(&*db, payload).await;
+    let sqlite_result = T3ProgramService::create_program(&db, payload).await;
 
     // ── MSSQL write (if center DB active) ──
     if let Some(pool) = &state.mssql_pool {
@@ -1502,7 +1502,7 @@ async fn get_program_by_id(
     // Always read from local SQLite
     let db = get_t3_device_conn!(state);
 
-    match T3ProgramService::get_program_by_id(&*db, device_id, program_id).await {
+    match T3ProgramService::get_program_by_id(&db, device_id, program_id).await {
         Ok(Some(program)) => Ok(Json(json!({
             "program": program,
             "message": "Program found"
@@ -1522,7 +1522,7 @@ async fn update_program(
 
     // ── SQLite write (always, primary) ──
     let db = get_t3_device_conn!(state);
-    let sqlite_result = T3ProgramService::update_program(&*db, device_id, program_id.clone(), payload).await;
+    let sqlite_result = T3ProgramService::update_program(&db, device_id, program_id.clone(), payload).await;
 
     // ── MSSQL write (if center DB active, best-effort) ──
     if let Some(pool) = &state.mssql_pool {
@@ -1555,7 +1555,7 @@ async fn delete_program(
 ) -> Result<Json<Value>, StatusCode> {
     // ── SQLite delete (always, primary) ──
     let db = get_t3_device_conn!(state);
-    let sqlite_result = T3ProgramService::delete_program(&*db, device_id, program_id.clone()).await;
+    let sqlite_result = T3ProgramService::delete_program(&db, device_id, program_id.clone()).await;
 
     // ── MSSQL delete (if center DB active, best-effort) ──
     if let Some(pool) = &state.mssql_pool {
@@ -1597,7 +1597,7 @@ async fn get_trendlogs_by_device(
     // ── SQLite-first branch ──
     let db = get_t3_device_conn!(state);
 
-    match T3TrendlogService::get_trendlogs_by_device(&*db, device_id).await {
+    match T3TrendlogService::get_trendlogs_by_device(&db, device_id).await {
         Ok(mut trendlogs) => {
             eprintln!(
                 "[trendlogs] sqlite rows device_id={} rows_before_filter={}",
@@ -1701,7 +1701,7 @@ async fn get_trendlog_stats(
     // ── SQLite-first branch ──
     let db = get_t3_device_conn!(state);
 
-    match T3TrendlogService::get_trendlog_stats_by_device(&*db, device_id).await {
+    match T3TrendlogService::get_trendlog_stats_by_device(&db, device_id).await {
         Ok(stats) => Ok(Json(json!({
             "data": stats,
             "message": "Trendlog statistics retrieved successfully"
@@ -1751,7 +1751,7 @@ async fn get_trendlogs_with_config(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(state);
 
-    match T3TrendlogService::get_trendlogs_with_config(&*db, device_id).await {
+    match T3TrendlogService::get_trendlogs_with_config(&db, device_id).await {
         Ok(trendlogs_config) => Ok(Json(json!({
             "data": trendlogs_config,
             "message": "Trendlogs with configuration retrieved successfully"
@@ -1779,7 +1779,7 @@ async fn get_all_trendlogs(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(state);
 
-    match T3TrendlogService::get_all_trendlogs_with_device_info(&*db).await {
+    match T3TrendlogService::get_all_trendlogs_with_device_info(&db).await {
         Ok(trendlogs) => Ok(Json(json!({
             "trendlogs": trendlogs,
             "count": trendlogs.len(),
@@ -1798,7 +1798,7 @@ async fn create_trendlog(
 
     // ── SQLite write (always) ──
     let db = get_t3_device_conn!(state);
-    let sqlite_result = T3TrendlogService::create_trendlog(&*db, payload).await;
+    let sqlite_result = T3TrendlogService::create_trendlog(&db, payload).await;
 
     // ── MSSQL write (if center DB active) ──
     if let Some(pool) = &state.mssql_pool {
@@ -1826,7 +1826,7 @@ async fn get_trendlog_by_index(
     // ── SeaORM / SQLite branch ──
     let db = get_t3_device_conn!(state);
 
-    match T3TrendlogService::get_trendlog_by_index(&*db, device_id, trendlog_index).await {
+    match T3TrendlogService::get_trendlog_by_index(&db, device_id, trendlog_index).await {
         Ok(Some(trendlog)) => Ok(Json(json!({
             "trendlog": trendlog,
             "message": "Trendlog found"
@@ -1847,7 +1847,7 @@ async fn update_trendlog(
     // ── SeaORM / SQLite branch ──
     let db = get_t3_device_conn!(state);
 
-    match T3TrendlogService::update_trendlog(&*db, device_id, trendlog_index, payload).await {
+    match T3TrendlogService::update_trendlog(&db, device_id, trendlog_index, payload).await {
         Ok(Some(trendlog)) => Ok(Json(json!({
             "trendlog": trendlog,
             "message": "Trendlog updated successfully"
@@ -1866,7 +1866,7 @@ async fn delete_trendlog(
     // ── SeaORM / SQLite branch ──
     let db = get_t3_device_conn!(state);
 
-    match T3TrendlogService::delete_trendlog(&*db, device_id, trendlog_index).await {
+    match T3TrendlogService::delete_trendlog(&db, device_id, trendlog_index).await {
         Ok(true) => Ok(Json(json!({
             "message": "Trendlog deleted successfully"
         }))),
@@ -1963,30 +1963,30 @@ pub fn t3_device_routes() -> Router<T3AppState> {
         .route("/devices/:serial_number/capacity", get(get_device_capacity))
         .route("/tree/project-view", get(get_project_point_tree))
 
-        // 🆕 Enhanced TrendLog FFI Routes
+        // Enhanced TrendLog FFI Routes
         .merge(create_trendlog_enhanced_routes())
 
-        // 🟢 TrendLog WebMsg Routes (WORKING HandleWebViewMsg approach)
+        // TrendLog WebMsg Routes (WORKING HandleWebViewMsg approach)
         .merge(create_trendlog_webmsg_routes())
 
-        // 🆕 Point Update Routes (UPDATE_WEBVIEW_LIST Action 16)
+        // Point Update Routes (UPDATE_WEBVIEW_LIST Action 16)
         .merge(create_input_update_routes())
         .merge(create_output_update_routes())
         .merge(create_variable_update_routes())
 
-        // 🆕 Point Batch Save Routes (batch update multiple points)
+        // Point Batch Save Routes (batch update multiple points)
         .merge(create_input_batch_routes())
         .merge(create_output_batch_routes())
         .merge(create_variable_batch_routes())
-        .merge(create_programs_batch_routes())  // ✅ NEW
-        .merge(create_schedules_batch_routes())  // ✅ NEW
-        .merge(create_holidays_batch_routes())  // ✅ NEW
-        .merge(create_pid_batch_routes())  // ✅ NEW
-        .merge(create_graphics_batch_routes())  // ✅ NEW
-        .merge(create_arrays_update_routes())  // ✅ PASSED
-        .merge(create_conversion_tables_update_routes())  // ✅ ENABLED (renamed from tables)
-        .merge(create_users_update_routes())  // ✅ PASSED
-        .merge(create_custom_units_update_routes())  // ✅ ENABLED
+        .merge(create_programs_batch_routes())  // NEW
+        .merge(create_schedules_batch_routes())  // NEW
+        .merge(create_holidays_batch_routes())  // NEW
+        .merge(create_pid_batch_routes())  // NEW
+        .merge(create_graphics_batch_routes())  // NEW
+        .merge(create_arrays_update_routes())  // PASSED
+        .merge(create_conversion_tables_update_routes())  // ENABLED (renamed from tables)
+        .merge(create_users_update_routes())  // PASSED
+        .merge(create_custom_units_update_routes())  // ENABLED
         .merge(create_programs_update_routes())
         .merge(create_schedules_update_routes())
         .merge(create_holidays_update_routes())
@@ -1994,19 +1994,19 @@ pub fn t3_device_routes() -> Router<T3AppState> {
         .merge(create_graphics_update_routes())
         .merge(create_alarms_update_routes())
 
-        // 🆕 Settings Routes (device-level configuration)
-        .merge(create_settings_routes())  // ✅ ENABLED
+        // Settings Routes (device-level configuration)
+        .merge(create_settings_routes())  // ENABLED
 
-        // 🆕 Email Settings Routes (Str_Email_point — DB-backed, FFI refresh stub)
-        .merge(create_email_settings_routes())  // ✅ ENABLED
+        // Email Settings Routes (Str_Email_point — DB-backed, FFI refresh stub)
+        .merge(create_email_settings_routes())  // ENABLED
 
-        // 🆕 Expansion IO Routes (Str_Extio_point — DB-backed, FFI refresh stub)
-        .merge(create_expansion_io_routes())  // ✅ ENABLED
+        // Expansion IO Routes (Str_Extio_point — DB-backed, FFI refresh stub)
+        .merge(create_expansion_io_routes())  // ENABLED
 
-        // 🆕 Specialized Features Routes (supplementary data tables)
-        .merge(create_specialized_routes())  // ✅ ENABLED
+        // Specialized Features Routes (supplementary data tables)
+        .merge(create_specialized_routes())  // ENABLED
 
-        // 🆕 Point Refresh Routes (GET_WEBVIEW_LIST Action 17)
+        // Point Refresh Routes (GET_WEBVIEW_LIST Action 17)
         .merge(create_input_refresh_routes())
         .merge(create_output_refresh_routes())
         .merge(create_variable_refresh_routes())
@@ -2016,11 +2016,11 @@ pub fn t3_device_routes() -> Router<T3AppState> {
         .merge(create_holiday_refresh_routes())
         .merge(create_alarm_refresh_routes())
         .merge(create_trendlog_refresh_routes())
-        .merge(create_graphics_refresh_routes())  // ✅ ENABLED
-        .merge(create_arrays_refresh_routes())  // ✅ ENABLED
-        .merge(create_conversion_tables_refresh_routes())  // ✅ ENABLED (renamed from tables)
-        .merge(create_users_refresh_routes())  // ✅ ENABLED
-        .merge(create_custom_units_refresh_routes())  // ✅ ENABLED
+        .merge(create_graphics_refresh_routes())  // ENABLED
+        .merge(create_arrays_refresh_routes())  // ENABLED
+        .merge(create_conversion_tables_refresh_routes())  // ENABLED (renamed from tables)
+        .merge(create_users_refresh_routes())  // ENABLED
+        .merge(create_custom_units_refresh_routes())  // ENABLED
 }
 
 // ============================================================================
@@ -2078,7 +2078,7 @@ async fn get_table_records(
         Ok(rows) => {
             let data: Vec<Value> = rows.into_iter().map(|row| {
                 let mut obj = serde_json::Map::new();
-            for (_i, column) in row.column_names().iter().enumerate() {
+            for column in row.column_names().iter() {
                     if let Ok(value) = row.try_get::<serde_json::Value>("", column) {
                         obj.insert(column.to_string(), value);
                     }
@@ -2278,7 +2278,7 @@ async fn get_trendlog_history(
 
     // Log the history request
     let request_info = format!(
-        "🔄 [Routes] Get trendlog history - Device: {}, TrendLog: {}, Panel: {}, Time: {} to {}, Limit: {:?}, SpecificPoints: {}",
+        "[Routes] Get trendlog history - Device: {}, TrendLog: {}, Panel: {}, Time: {} to {}, Limit: {:?}, SpecificPoints: {}",
         device_id,
         payload.trendlog_id,
         payload.panel_id,
@@ -2328,10 +2328,10 @@ async fn get_trendlog_history(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(state);
 
-    match T3TrendlogDataService::get_trendlog_history(&*db, payload).await {
+    match T3TrendlogDataService::get_trendlog_history(&db, payload).await {
         Ok(history_data) => {
             let success_info = format!(
-                "✅ [Routes] Trendlog history retrieved successfully - Device: {}",
+                "[Routes] Trendlog history retrieved successfully - Device: {}",
                 device_id
             );
             crate::logging::service::emit_app_log(
@@ -2348,7 +2348,7 @@ async fn get_trendlog_history(
         },
         Err(error) => {
             let error_info = format!(
-                "❌ [Routes] Get trendlog history FAILED - Device: {}, TrendLog: {}, Error: {:?}",
+                "[Routes] Get trendlog history FAILED - Device: {}, TrendLog: {}, Error: {:?}",
                 device_id,
                 trendlog_id, // Use the path parameter instead of moved payload
                 error
@@ -2364,7 +2364,7 @@ async fn get_trendlog_history(
             )
             .await;
 
-            eprintln!("❌ [Routes] Trendlog history error details: {:?}", error);
+            eprintln!("[Routes] Trendlog history error details: {:?}", error);
             Err(StatusCode::INTERNAL_SERVER_ERROR)
         }
     }
@@ -2392,7 +2392,7 @@ async fn get_trendlog_data_stats(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(state);
 
-    match T3TrendlogDataService::get_data_statistics(&*db, device_id, panel_id).await {
+    match T3TrendlogDataService::get_data_statistics(&db, device_id, panel_id).await {
         Ok(stats) => Ok(Json(stats)),
         Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR)
     }
@@ -2420,7 +2420,7 @@ async fn get_trendlog_data_usage(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(state);
 
-    match T3TrendlogDataService::get_data_usage(&*db, device_id, panel_id).await {
+    match T3TrendlogDataService::get_data_usage(&db, device_id, panel_id).await {
         Ok(usage) => Ok(Json(usage)),
         Err(e) => {
             eprintln!("Trendlog usage error: {:?}", e);
@@ -2457,7 +2457,7 @@ async fn get_recent_trendlog_data(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(state);
 
-    match T3TrendlogDataService::get_recent_data(&*db, device_id, panel_id, point_types, limit).await {
+    match T3TrendlogDataService::get_recent_data(&db, device_id, panel_id, point_types, limit).await {
         Ok(recent_data) => {
             // Format the data with value scaling (same as history query)
             let formatted_data: Vec<serde_json::Value> = recent_data.iter().map(|data| {
@@ -2551,7 +2551,7 @@ async fn get_smart_trendlog_data(
         max_points: request.max_points,
     };
 
-    match T3TrendlogDataService::get_smart_trendlog_data(&*db, smart_request).await {
+    match T3TrendlogDataService::get_smart_trendlog_data(&db, smart_request).await {
         Ok(response) => Ok(Json(json!({
             "data": response.data,
             "total_points": response.total_points,
@@ -2571,7 +2571,7 @@ async fn save_realtime_trendlog_data(
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     if state.server_db_enabled && !state.server_db_connected {
         if crate::server_db_writer::get_server_mssql_pool().is_none() {
-            eprintln!("❌ Realtime trendlog save blocked: center DB enabled but not connected");
+            eprintln!("Realtime trendlog save blocked: center DB enabled but not connected");
             return Err((
                 StatusCode::SERVICE_UNAVAILABLE,
                 Json(json!({
@@ -2581,7 +2581,7 @@ async fn save_realtime_trendlog_data(
                 })),
             ));
         }
-        eprintln!("✅ Realtime trendlog save: using runtime-reconnected MSSQL pool");
+        eprintln!("Realtime trendlog save: using runtime-reconnected MSSQL pool");
     }
 
     // ── MSSQL branch — uses startup pool or runtime-reconnected pool ──
@@ -2589,7 +2589,7 @@ async fn save_realtime_trendlog_data(
         .or_else(|| crate::server_db_writer::get_server_mssql_pool());
     if let Some(pool) = effective_mssql_pool {
         use crate::server_db::mssql_trendlog_service;
-        eprintln!("📤 Realtime trendlog save target: CENTER DB (MSSQL)");
+        eprintln!("Realtime trendlog save target: CENTER DB (MSSQL)");
         let parent_id = mssql_trendlog_service::save_realtime_data(
             pool,
             payload.serial_number,
@@ -2622,9 +2622,9 @@ async fn save_realtime_trendlog_data(
 
     // ── SeaORM branch ──
     if state.server_db_enabled {
-        eprintln!("📤 Realtime trendlog save target: CENTER DB (SeaORM backend)");
+        eprintln!("Realtime trendlog save target: CENTER DB (SeaORM backend)");
     } else {
-        eprintln!("📤 Realtime trendlog save target: LOCAL SQLite");
+        eprintln!("Realtime trendlog save target: LOCAL SQLite");
     }
     let db_connection = match state.t3_device_conn.as_ref() {
         Some(conn) => conn.lock().await.clone(),
@@ -2642,7 +2642,7 @@ async fn save_realtime_trendlog_data(
             match crate::db_connection::establish_t3_device_connection().await {
                 Ok(conn) => conn,
                 Err(_) => {
-                    eprintln!("⚠️  T3000 local device database unavailable");
+                    eprintln!("T3000 local device database unavailable");
                     return Err((
                         StatusCode::SERVICE_UNAVAILABLE,
                         Json(json!({
@@ -2678,7 +2678,7 @@ async fn save_realtime_trendlog_batch(
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     // Log the batch save request
     let request_info = format!(
-        "🔄 [Routes] Realtime batch save request - {} data points",
+        "[Routes] Realtime batch save request - {} data points",
         payload.len()
     );
     // Use a fresh direct connection to local SQLite (same pattern as TRENDLOG_CHART)
@@ -2775,7 +2775,7 @@ async fn save_realtime_trendlog_batch(
     if state.server_db_enabled && !state.server_db_connected {
         if crate::server_db_writer::get_server_mssql_pool().is_none() {
             let blocked_info =
-                "❌ [Routes] Realtime batch save blocked - center DB enabled but not connected";
+                "[Routes] Realtime batch save blocked - center DB enabled but not connected";
             if let Some(db) = log_db.as_ref() {
                 crate::logging::service::emit_app_log(
                     db,
@@ -2803,7 +2803,7 @@ async fn save_realtime_trendlog_batch(
                 })),
             ));
         }
-        eprintln!("✅ [Routes] Batch save: using runtime-reconnected MSSQL pool");
+        eprintln!("[Routes] Batch save: using runtime-reconnected MSSQL pool");
     }
 
     // ── MSSQL branch — uses startup pool or runtime-reconnected pool ──
@@ -2818,7 +2818,7 @@ async fn save_realtime_trendlog_batch(
                 "T3_Webview_API",
                 Some("trendlog_routes"),
                 None,
-                "📤 [Routes] Realtime batch save target: CENTER DB (MSSQL)",
+                "[Routes] Realtime batch save target: CENTER DB (MSSQL)",
                 None,
             )
             .await;
@@ -2872,7 +2872,7 @@ async fn save_realtime_trendlog_batch(
                 "T3_Webview_API",
                 Some("trendlog_routes"),
                 None,
-                "📤 [Routes] Realtime batch save target: CENTER DB (SeaORM backend)",
+                "[Routes] Realtime batch save target: CENTER DB (SeaORM backend)",
                 None,
             )
             .await;
@@ -2885,7 +2885,7 @@ async fn save_realtime_trendlog_batch(
                 "T3_Webview_API",
                 Some("trendlog_routes"),
                 None,
-                "📤 [Routes] Realtime batch save target: LOCAL SQLite",
+                "[Routes] Realtime batch save target: LOCAL SQLite",
                 None,
             )
             .await;
@@ -2912,7 +2912,7 @@ async fn save_realtime_trendlog_batch(
             match crate::db_connection::establish_t3_device_connection().await {
                 Ok(conn) => conn,
                 Err(_) => {
-                    eprintln!("⚠️  T3000 local device database unavailable");
+                    eprintln!("T3000 local device database unavailable");
                     return Err((
                         StatusCode::SERVICE_UNAVAILABLE,
                         Json(json!({
@@ -2940,7 +2940,7 @@ async fn save_realtime_trendlog_batch(
     match T3TrendlogDataService::save_realtime_batch(&db_connection, payload).await {
         Ok(rows_affected) => {
             let success_info = format!(
-                "✅ [Routes] Realtime batch save successful - {} rows affected",
+                "[Routes] Realtime batch save successful - {} rows affected",
                 rows_affected
             );
             crate::logging::service::emit_app_log(
@@ -2978,7 +2978,7 @@ async fn save_realtime_trendlog_batch(
         },
         Err(error) => {
             let error_info = format!(
-                "❌ [Routes] Realtime batch save FAILED - Error: {:?}",
+                "[Routes] Realtime batch save FAILED - Error: {:?}",
                 error
             );
             crate::logging::service::emit_app_log(
@@ -2992,7 +2992,7 @@ async fn save_realtime_trendlog_batch(
             )
             .await;
 
-            eprintln!("❌ [Routes] Realtime batch save error details: {:?}", error);
+            eprintln!("[Routes] Realtime batch save error details: {:?}", error);
             if let (Some(ref db), Some(ref fh)) = (&log_db, &flow_opt) {
                 fh.step(db, "batch_save", "error", "db", "error",
                     t0.elapsed().as_millis() as i64,
@@ -3038,7 +3038,7 @@ async fn cleanup_old_trendlog_data(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(state);
 
-    match T3TrendlogDataService::cleanup_old_data(&*db, device_id, days_to_keep).await {
+    match T3TrendlogDataService::cleanup_old_data(&db, device_id, days_to_keep).await {
         Ok(rows_deleted) => Ok(Json(json!({
             "rows_deleted": rows_deleted,
             "days_kept": days_to_keep,
@@ -3193,12 +3193,12 @@ async fn get_device_capacity(
         .unwrap_or(0);
 
     // Count used programs, schedules, holidays, etc.
-    let program_count = count_records(&*db, "PROGRAMS", &serial_number).await;
-    let schedule_count = count_records(&*db, "SCHEDULES", &serial_number).await;
-    let holiday_count = count_records(&*db, "HOLIDAYS", &serial_number).await;
-    let pid_count = count_records_with_desc(&*db, "PID_TABLE", &serial_number).await;
-    let graphic_count = count_records(&*db, "GRAPHICS", &serial_number).await;
-    let trendlog_count = count_records(&*db, "TRENDLOGS", &serial_number).await;
+    let program_count = count_records(&db, "PROGRAMS", &serial_number).await;
+    let schedule_count = count_records(&db, "SCHEDULES", &serial_number).await;
+    let holiday_count = count_records(&db, "HOLIDAYS", &serial_number).await;
+    let pid_count = count_records_with_desc(&db, "PID_TABLE", &serial_number).await;
+    let graphic_count = count_records(&db, "GRAPHICS", &serial_number).await;
+    let trendlog_count = count_records(&db, "TRENDLOGS", &serial_number).await;
 
     // Calculate percentages
     let calc_percentage = |used: i32, total: i32| -> f32 {
@@ -3402,7 +3402,7 @@ async fn get_project_point_tree(
     // Get all devices - Sort by show_label_name/Screen_Name to match Equipment View
     let devices_query = Statement::from_string(
         db.get_database_backend(),
-        "SELECT SerialNumber, Product_Name, Product_Class_ID, show_label_name, Screen_Name
+        "SELECT SerialNumber, Product_Name, Product_Class_ID, show_label_name, Screen_Name, is_online
          FROM DEVICES
          ORDER BY COALESCE(show_label_name, Screen_Name, Product_Name)".to_string()
     );
@@ -3427,8 +3427,13 @@ async fn get_project_point_tree(
             .or(screen_name)
             .or(product_name)
             .unwrap_or_else(|| format!("Device {}", serial_str));
-        // Note: Online_Status column doesn't exist, default to offline for now
-        let online_status: i32 = 0; // TODO: Add online status detection
+        // is_online is added by migration m20260611_add_device_online_status and
+        // set by the FFI Action 4 scan; 0 means offline or not yet checked.
+        let online_status: i32 = device
+            .try_get::<Option<i32>>("", "is_online")
+            .ok()
+            .flatten()
+            .unwrap_or(0);
         let product_class_id: i32 = device.try_get("", "Product_Class_ID").unwrap_or(0);
 
         let status = if online_status == 1 { "online" } else { "offline" };
@@ -3441,15 +3446,15 @@ async fn get_project_point_tree(
         };
 
         // Count used points for this device
-        let input_count = count_records(&*db, "INPUTS", &serial_str).await;
-        let output_count = count_records(&*db, "OUTPUTS", &serial_str).await;
-        let var_count = count_records(&*db, "VARIABLES", &serial_str).await;
-        let program_count = count_records(&*db, "PROGRAMS", &serial_str).await;
-        let schedule_count = count_records(&*db, "SCHEDULES", &serial_str).await;
-        let holiday_count = count_records(&*db, "HOLIDAYS", &serial_str).await;
-        let pid_count = count_records_with_desc(&*db, "PID_TABLE", &serial_str).await;
-        let graphic_count = count_records(&*db, "GRAPHICS", &serial_str).await;
-        let trendlog_count = count_records(&*db, "TRENDLOGS", &serial_str).await;
+        let input_count = count_records(&db, "INPUTS", &serial_str).await;
+        let output_count = count_records(&db, "OUTPUTS", &serial_str).await;
+        let var_count = count_records(&db, "VARIABLES", &serial_str).await;
+        let program_count = count_records(&db, "PROGRAMS", &serial_str).await;
+        let schedule_count = count_records(&db, "SCHEDULES", &serial_str).await;
+        let holiday_count = count_records(&db, "HOLIDAYS", &serial_str).await;
+        let pid_count = count_records_with_desc(&db, "PID_TABLE", &serial_str).await;
+        let graphic_count = count_records(&db, "GRAPHICS", &serial_str).await;
+        let trendlog_count = count_records(&db, "TRENDLOGS", &serial_str).await;
 
         let calc_percentage = |used: i32, total: i32| -> f32 {
             if total == 0 { 0.0 } else { (used as f32 / total as f32) * 100.0 }

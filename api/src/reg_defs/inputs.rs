@@ -50,9 +50,9 @@ pub enum OrderByDirection {
     Desc,
 }
 
-impl Into<sea_orm::Order> for OrderByDirection {
-    fn into(self) -> sea_orm::Order {
-        match self {
+impl From<OrderByDirection> for sea_orm::Order {
+    fn from(val: OrderByDirection) -> Self {
+        match val {
             OrderByDirection::Asc => sea_orm::Order::Asc,
             OrderByDirection::Desc => sea_orm::Order::Desc,
         }
@@ -76,9 +76,9 @@ pub enum ModbusRegisterColumns {
     UpdatedAt,
 }
 
-impl Into<modbus_register::Column> for ModbusRegisterColumns {
-    fn into(self) -> modbus_register::Column {
-        match self {
+impl From<ModbusRegisterColumns> for modbus_register::Column {
+    fn from(val: ModbusRegisterColumns) -> Self {
+        match val {
             ModbusRegisterColumns::Id => modbus_register::Column::Id,
             ModbusRegisterColumns::RegisterAddress => modbus_register::Column::RegisterAddress,
             ModbusRegisterColumns::Operation => modbus_register::Column::Operation,

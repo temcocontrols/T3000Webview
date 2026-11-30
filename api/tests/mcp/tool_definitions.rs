@@ -139,7 +139,7 @@ fn test_required_params_match_properties() {
 
         for req_field in &required {
             assert!(
-                properties.map_or(false, |p| p.contains_key(*req_field)),
+                properties.is_some_and(|p| p.contains_key(*req_field)),
                 "Tool '{}' declares required field '{}' but it's not in properties",
                 tool.name,
                 req_field
@@ -221,7 +221,7 @@ fn assert_has_required(tool_name: &str, param: &str) {
 fn test_ping_no_required_params() {
     let tool = find_tool("t3000_ping").unwrap();
     let required = tool.input_schema.get("required");
-    assert!(required.is_none() || required.unwrap().as_array().map_or(true, |a| a.is_empty()),
+    assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()),
         "t3000_ping should have no required params");
 }
 
@@ -229,7 +229,7 @@ fn test_ping_no_required_params() {
 fn test_get_version_no_required_params() {
     let tool = find_tool("t3000_get_version").unwrap();
     let required = tool.input_schema.get("required");
-    assert!(required.is_none() || required.unwrap().as_array().map_or(false, |a| a.is_empty()));
+    assert!(required.is_none() || required.unwrap().as_array().is_some_and(|a| a.is_empty()));
 }
 
 #[test]

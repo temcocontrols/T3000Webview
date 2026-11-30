@@ -271,7 +271,7 @@ pub async fn get_logs(Query(query): Query<LogQuery>) -> impl IntoResponse {
         }
 
         // Simple parsing - format: [timestamp] [level] [source] message
-        let parts: Vec<&str> = line.splitn(4, |c| c == '[' || c == ']').collect();
+        let parts: Vec<&str> = line.splitn(4, ['[', ']']).collect();
         if parts.len() >= 4 {
             let timestamp = parts[1].trim().to_string();
             let level = parts[2].trim().to_string();

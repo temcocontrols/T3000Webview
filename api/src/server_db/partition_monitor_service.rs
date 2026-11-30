@@ -327,7 +327,7 @@ fn generate_missing_periods(
             // Generate each week's Monday between last and current
             let mut week_start = last_partition_date;
             loop {
-                week_start = week_start + Duration::days(7);
+                week_start += Duration::days(7);
 
                 // Check if this week has already started
                 let current_week_start = current_date - Duration::days(
@@ -454,7 +454,7 @@ async fn migrate_single_period(
     let partition_file_name = format!("webview_t3_device_{}.db", partition_id);
     let partition_path = runtime_path.join(&partition_file_name);
 
-    logger.info(&format!("Copying main database to create partition"));
+    logger.info("Copying main database to create partition");
     logger.info(&format!("   Source: {}", main_db_path.display()));
     logger.info(&format!("   Destination: {}", partition_path.display()));
 
@@ -885,7 +885,7 @@ async fn check_and_partition_by_size() -> Result<bool> {
 
     // Find the next sequence number for this period
     let existing_partitions = database_files::Entity::find()
-        .filter(database_files::Column::PartitionIdentifier.like(&format!("{}_%", base_period_id)))
+        .filter(database_files::Column::PartitionIdentifier.like(format!("{}_%", base_period_id)))
         .all(&db)
         .await?;
 
@@ -896,7 +896,7 @@ async fn check_and_partition_by_size() -> Result<bool> {
         let max_seq = existing_partitions.iter()
             .filter_map(|p| {
                 p.partition_identifier.as_ref()
-                    .and_then(|id| id.split('_').last())
+                    .and_then(|id| id.split('_').next_back())
                     .and_then(|seq| seq.parse::<i32>().ok())
             })
             .max()

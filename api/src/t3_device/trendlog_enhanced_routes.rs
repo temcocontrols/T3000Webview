@@ -110,7 +110,7 @@ pub async fn create_initial_trendlog(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(app_state);
 
-    match TrendLogFFIService::create_initial_trendlog_info(serial_number as u32, &trendlog_id, &*db).await {
+    match TrendLogFFIService::create_initial_trendlog_info(serial_number as u32, &trendlog_id, &db).await {
         Ok(trendlog_info) => {
             Ok(Json(TrendLogFFIResponse {
                 success: true,
@@ -168,7 +168,7 @@ pub async fn create_initial_trendlog_frontend_pattern(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(app_state);
     match TrendLogFFIService::create_initial_trendlog_info_with_panel_and_title(
-        request.device_id as u32, request.panel_id, &trendlog_id, request.chart_title.as_deref(), &*db
+        request.device_id as u32, request.panel_id, &trendlog_id, request.chart_title.as_deref(), &db
     ).await {
         Ok(trendlog_info) => {
             if let (Some(ref fdb), Some(ref flow_id)) = (&log_db, &request.flow_id) {
@@ -225,7 +225,7 @@ pub async fn sync_detailed_trendlog(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(app_state);
 
-    match TrendLogFFIService::sync_detailed_trendlog_info(serial_number as u32, &trendlog_id, &*db).await {
+    match TrendLogFFIService::sync_detailed_trendlog_info(serial_number as u32, &trendlog_id, &db).await {
         Ok(trendlog_info) => {
             Ok(Json(TrendLogFFIResponse {
                 success: true,
@@ -264,7 +264,7 @@ pub async fn sync_trendlog_with_ffi(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(app_state);
 
-    match TrendLogFFIService::sync_complete_trendlog_info(serial_number as u32, &trendlog_id, &*db).await {
+    match TrendLogFFIService::sync_complete_trendlog_info(serial_number as u32, &trendlog_id, &db).await {
         Ok(trendlog_info) => {
             Ok(Json(TrendLogFFIResponse {
                 success: true,
@@ -323,7 +323,7 @@ pub async fn sync_trendlog_frontend_pattern(
 
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(app_state);
-    match TrendLogFFIService::sync_complete_trendlog_info(request.device_id as u32, &trendlog_id, &*db).await {
+    match TrendLogFFIService::sync_complete_trendlog_info(request.device_id as u32, &trendlog_id, &db).await {
         Ok(trendlog_info) => {
             if let (Some(ref fdb), Some(ref flow_id)) = (&log_db, &request.flow_id) {
                 crate::logging::flow_api::append_flow_step(
@@ -364,7 +364,7 @@ pub async fn get_view_selections(
     State(app_state): State<T3AppState>,
     Path((serial_number, trendlog_id, view_number)): Path<(i32, String, i32)>,
 ) -> Result<Json<Vec<ViewSelection>>, AppError> {
-    if view_number < 2 || view_number > 3 {
+    if !(2..=3).contains(&view_number) {
         return Err(AppError::ValidationError("View number must be 2 or 3".to_string()));
     }
 
@@ -386,7 +386,7 @@ pub async fn get_view_selections(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(app_state);
 
-    let selections = TrendLogFFIService::get_view_selections(serial_number as u32, &trendlog_id, view_number, &*db).await?;
+    let selections = TrendLogFFIService::get_view_selections(serial_number as u32, &trendlog_id, view_number, &db).await?;
     Ok(Json(selections))
 }
 
@@ -396,7 +396,7 @@ pub async fn save_view_selections(
     Path((serial_number, trendlog_id, view_number)): Path<(i32, String, i32)>,
     Json(request): Json<SaveSelectionsRequest>,
 ) -> Result<Json<String>, AppError> {
-    if view_number < 2 || view_number > 3 {
+    if !(2..=3).contains(&view_number) {
         return Err(AppError::ValidationError("View number must be 2 or 3".to_string()));
     }
 
@@ -425,7 +425,7 @@ pub async fn save_view_selections(
         &trendlog_id,
         view_number,
         request.selections,
-        &*db
+        &db
     ).await?;
 
     Ok(Json("View selections saved successfully".to_string()))
@@ -452,7 +452,7 @@ pub async fn get_trendlog_info(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(app_state);
 
-    let info = TrendLogFFIService::get_trendlog_info(&trendlog_id, &*db).await?;
+    let info = TrendLogFFIService::get_trendlog_info(&trendlog_id, &db).await?;
     Ok(Json(info))
 }
 
@@ -464,7 +464,7 @@ pub async fn get_view_selections_frontend(
     Path((trendlog_id, view_number)): Path<(String, i32)>,
     Query(query_params): Query<std::collections::HashMap<String, String>>,
 ) -> Result<Json<Vec<ViewSelection>>, AppError> {
-    if view_number < 2 || view_number > 3 {
+    if !(2..=3).contains(&view_number) {
         return Err(AppError::ValidationError("View number must be 2 or 3".to_string()));
     }
 
@@ -495,7 +495,7 @@ pub async fn get_view_selections_frontend(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(app_state);
 
-    println!("🔧 API: Loading view selections with device context: serial_number={}, panel_id={}, trendlog_id={}, view_number={}",
+    println!("API: Loading view selections with device context: serial_number={}, panel_id={}, trendlog_id={}, view_number={}",
              serial_number, panel_id, trendlog_id, view_number);
 
     let selections = TrendLogFFIService::get_view_selections_with_panel(
@@ -503,7 +503,7 @@ pub async fn get_view_selections_frontend(
         panel_id as u32,
         &trendlog_id,
         view_number,
-        &*db
+        &db
     ).await?;
 
     Ok(Json(selections))
@@ -517,7 +517,7 @@ pub async fn save_view_selections_frontend(
     Path((trendlog_id, view_number)): Path<(String, i32)>,
     Json(request): Json<SaveSelectionsRequest>,
 ) -> Result<Json<String>, AppError> {
-    if view_number < 2 || view_number > 3 {
+    if !(2..=3).contains(&view_number) {
         return Err(AppError::ValidationError("View number must be 2 or 3".to_string()));
     }
 
@@ -544,9 +544,9 @@ pub async fn save_view_selections_frontend(
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(app_state);
 
-    println!("🔧 API: Saving view selections with device context: serial_number={}, panel_id={}, trendlog_id={}, view_number={}",
+    println!("API: Saving view selections with device context: serial_number={}, panel_id={}, trendlog_id={}, view_number={}",
              serial_number, panel_id, trendlog_id, view_number);
-    println!("🔧 API: Request body received: selections count = {}", request.selections.len());
+    println!("API: Request body received: selections count = {}", request.selections.len());
 
     use std::io::{self, Write};
     io::stdout().flush().unwrap(); // Force flush stdout
@@ -559,7 +559,7 @@ pub async fn save_view_selections_frontend(
         &trendlog_id,
         view_number,
         request.selections,
-        &*db
+        &db
     ).await?;
 
     Ok(Json("View selections saved successfully".to_string()))

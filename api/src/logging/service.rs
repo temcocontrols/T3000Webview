@@ -7,6 +7,12 @@ use super::types::{LogContext, LogEvent, LogLevel};
 
 pub struct LoggingService;
 
+impl Default for LoggingService {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl LoggingService {
     pub fn new() -> Self {
         Self

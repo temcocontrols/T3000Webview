@@ -87,7 +87,7 @@ async fn test_list_tags_returns_data() {
         assert_eq!(tags.len() as i64, total, "total should match array length");
         // First tag should have some identifying field
         let first = &tags[0];
-        assert!(!first.as_object().map_or(true, |o| o.is_empty()),
+        assert!(!first.as_object().is_none_or(|o| o.is_empty()),
             "tag should not be empty");
     }).await;
 }

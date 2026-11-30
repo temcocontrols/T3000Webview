@@ -64,8 +64,7 @@ pub async fn delete(
         .one(&*conn)
         .await
         .map_err(|error| Error::DbError(error.to_string()))?
-        .ok_or(Error::NotFound)
-        .map(Into::into)?;
+        .ok_or(Error::NotFound)?;
 
     ModbusRegisterProductDeviceMapping::delete_by_id(id)
         .exec(&*conn)

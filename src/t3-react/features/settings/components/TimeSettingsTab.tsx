@@ -32,7 +32,7 @@ import type { DeviceSettings } from '../services/settingsRefreshApi';
 
 export const TIME_ZONE_VALUES = [
   -1200, -1100, -1000, -900, -800, -700, -600, -500, -400, -350, -300, -200, -100,
-  0, 100, 200, 300, 350, 400, 450, 500, 550, 600, 650, 700, 800, 900, 950, 1000, 1100, 1200, 1300,
+  0, 100, 200, 300, 350, 400, 450, 500, 550, 575, 600, 650, 700, 800, 900, 950, 1000, 1100, 1200, 1300,
 ];
 
 export const TIME_ZONE_NAMES = [
@@ -58,6 +58,7 @@ export const TIME_ZONE_NAMES = [
   '(UTC + 04:30) , Kabul',
   '(UTC + 05:00) , Armenia Summer Time , Aqtobe Time',
   '(UTC + 05:30) , Sri Jayawardenepura',
+  '(UTC + 05:45) , Nepal',
   '(UTC + 06:00) , Bangladesh Standard Time , Bhutan Time',
   '(UTC + 06:30) , Yangon',
   '(UTC + 07:00) , Christmas Island Time , Davis Time',

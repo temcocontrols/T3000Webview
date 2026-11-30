@@ -461,15 +461,13 @@ pub async fn get_recent_data(
 
     let row_limit: i64 = limit.map(|l| l as i64).unwrap_or(100);
 
-    let mut sql = format!(
-        "SELECT TOP (@P1) \
+    let mut sql = "SELECT TOP (@P1) \
            d.Value, d.LoggingTime_Fmt, \
            p.PointId, p.PointIndex, p.PointType, \
            p.Digital_Analog, p.Range_Field, p.Units \
          FROM TRENDLOG_DATA_DETAIL d \
          INNER JOIN TRENDLOG_DATA p ON d.ParentId = p.id \
-         WHERE p.SerialNumber = @P2 AND p.PanelId = @P3"
-    );
+         WHERE p.SerialNumber = @P2 AND p.PanelId = @P3".to_string();
 
     if let Some(types) = &point_types {
         if !types.is_empty() {

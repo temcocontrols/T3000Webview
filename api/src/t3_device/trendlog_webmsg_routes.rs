@@ -65,7 +65,7 @@ async fn get_trendlog_list(
     {
         let db = app_state.conn.lock().await;
         crate::logging::service::emit_app_log(
-            &*db,
+            &db,
             "info",
             "API_REQ",
             Some("trendlog_webmsg_routes"),
@@ -98,7 +98,7 @@ async fn get_trendlog_list(
             {
                 let db = app_state.conn.lock().await;
                 crate::logging::service::emit_app_log(
-                    &*db,
+                    &db,
                     "info",
                     "API_REQ",
                     Some("trendlog_webmsg_routes"),
@@ -114,7 +114,7 @@ async fn get_trendlog_list(
             {
                 let db = app_state.conn.lock().await;
                 crate::logging::service::emit_app_log(
-                    &*db,
+                    &db,
                     "error",
                     "API_REQ",
                     Some("trendlog_webmsg_routes"),
@@ -145,7 +145,7 @@ async fn get_trendlog_entry(
     {
         let db = app_state.conn.lock().await;
         crate::logging::service::emit_app_log(
-            &*db,
+            &db,
             "info",
             "API_REQ",
             Some("trendlog_webmsg_routes"),
@@ -171,7 +171,7 @@ async fn get_trendlog_entry(
             {
                 let db = app_state.conn.lock().await;
                 crate::logging::service::emit_app_log(
-                    &*db,
+                    &db,
                     "info",
                     "API_REQ",
                     Some("trendlog_webmsg_routes"),
@@ -187,7 +187,7 @@ async fn get_trendlog_entry(
             {
                 let db = app_state.conn.lock().await;
                 crate::logging::service::emit_app_log(
-                    &*db,
+                    &db,
                     "error",
                     "API_REQ",
                     Some("trendlog_webmsg_routes"),
@@ -219,7 +219,7 @@ async fn refresh_trendlog_entry(
     {
         let db = app_state.conn.lock().await;
         crate::logging::service::emit_app_log(
-            &*db,
+            &db,
             "info",
             "API_REQ",
             Some("trendlog_webmsg_routes"),
@@ -245,7 +245,7 @@ async fn refresh_trendlog_entry(
             {
                 let db = app_state.conn.lock().await;
                 crate::logging::service::emit_app_log(
-                    &*db,
+                    &db,
                     "info",
                     "API_REQ",
                     Some("trendlog_webmsg_routes"),
@@ -261,7 +261,7 @@ async fn refresh_trendlog_entry(
             {
                 let db = app_state.conn.lock().await;
                 crate::logging::service::emit_app_log(
-                    &*db,
+                    &db,
                     "error",
                     "API_REQ",
                     Some("trendlog_webmsg_routes"),
@@ -293,7 +293,7 @@ async fn check_device_status(
     {
         let db = app_state.conn.lock().await;
         crate::logging::service::emit_app_log(
-            &*db,
+            &db,
             "info",
             "API_REQ",
             Some("trendlog_webmsg_routes"),
@@ -318,7 +318,7 @@ async fn check_device_status(
             {
                 let db = app_state.conn.lock().await;
                 crate::logging::service::emit_app_log(
-                    &*db,
+                    &db,
                     "info",
                     "API_REQ",
                     Some("trendlog_webmsg_routes"),
@@ -334,7 +334,7 @@ async fn check_device_status(
             {
                 let db = app_state.conn.lock().await;
                 crate::logging::service::emit_app_log(
-                    &*db,
+                    &db,
                     "error",
                     "API_REQ",
                     Some("trendlog_webmsg_routes"),
@@ -366,7 +366,7 @@ async fn get_trendlog_summary(
     {
         let db = app_state.conn.lock().await;
         crate::logging::service::emit_app_log(
-            &*db,
+            &db,
             "info",
             "API_REQ",
             Some("trendlog_webmsg_routes"),
@@ -384,7 +384,7 @@ async fn get_trendlog_summary(
             {
                 let db = app_state.conn.lock().await;
                 crate::logging::service::emit_app_log(
-                    &*db,
+                    &db,
                     "info",
                     "API_REQ",
                     Some("trendlog_webmsg_routes"),
@@ -405,7 +405,7 @@ async fn get_trendlog_summary(
             {
                 let db = app_state.conn.lock().await;
                 crate::logging::service::emit_app_log(
-                    &*db,
+                    &db,
                     "error",
                     "API_REQ",
                     Some("trendlog_webmsg_routes"),

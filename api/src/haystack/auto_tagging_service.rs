@@ -502,11 +502,11 @@ pub async fn run_auto_tagging(
     // Split into haystack and brick rule sets
     let haystack_rules: Vec<CompiledRule> = rules.iter()
         .filter(|r| r.category == "haystack")
-        .filter_map(|r| compile_rule(r))
+        .filter_map(compile_rule)
         .collect();
     let brick_rules: Vec<CompiledRule> = rules.iter()
         .filter(|r| r.category == "brick")
-        .filter_map(|r| compile_rule(r))
+        .filter_map(compile_rule)
         .collect();
 
     // When running with ALL enabled rules, clear stale auto-assigned tags first.

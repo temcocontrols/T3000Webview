@@ -69,7 +69,7 @@ async fn handle_frontend_log(
     let db = state.conn.lock().await;
     LoggingService::new()
         .emit_from_parts(
-            &*db,
+            &db,
             level,
             &payload.category,
             payload.source.as_deref().or(Some("frontend")),
