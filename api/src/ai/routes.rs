@@ -62,7 +62,8 @@ pub(crate) static MCP_CLIENT_MANAGER: once_cell::sync::Lazy<Arc<McpClientManager
 
 /// Built-in tools plus external ones; built-ins win on a name clash and
 /// duplicates are dropped. Pure so it can be unit-tested.
-fn merge_tool_defs(mut tools: Vec<ToolDef>, external: Vec<ToolDef>) -> Vec<ToolDef> {
+/// Public so the merge tests in `tests/ai_tool_merge.rs` can call it.
+pub fn merge_tool_defs(mut tools: Vec<ToolDef>, external: Vec<ToolDef>) -> Vec<ToolDef> {
     for ext in external {
         if ext.name.is_empty() || tools.iter().any(|t| t.name == ext.name) {
             continue;
@@ -176,9 +177,7 @@ async fn process_chat(
                 else if m.content.contains("## Role: Building Overview") { Some("BuildingOverview") }
                 else { None }
             });
-        let last_user = session.messages.iter()
-            .filter(|m| m.role == "user")
-            .last()
+        let last_user = session.messages.iter().rfind(|m| m.role == "user")
             .map(|m| m.content.as_str())
             .unwrap_or("");
         let provider_is_local = session.provider == "local";
@@ -199,9 +198,7 @@ async fn process_chat(
         }
         msgs
     } else {
-        let last_user = session.messages.iter()
-            .filter(|m| m.role == "user")
-            .last()
+        let last_user = session.messages.iter().rfind(|m| m.role == "user")
             .map(|m| m.content.as_str())
             .unwrap_or("");
         let provider_is_local = session.provider == "local";
@@ -334,9 +331,7 @@ async fn process_chat(
             // Persist session
             let title = super::session_store::auto_title(
                 current_messages
-                    .iter()
-                    .filter(|m| m.role == "user")
-                    .last()
+                    .iter().rfind(|m| m.role == "user")
                     .map(|m| m.content.as_str())
                     .unwrap_or("New Chat"),
             );
@@ -974,9 +969,7 @@ pub async fn handle_save_session(
     let title = existing.as_ref()
         .map(|s| s.title.clone())
         .unwrap_or_else(|| {
-            body.messages.iter()
-                .filter(|m| m.role == "user")
-                .last()
+            body.messages.iter().rfind(|m| m.role == "user")
                 .map(|m| m.content.chars().take(50).collect())
                 .unwrap_or_else(|| "New Chat".into())
         });
@@ -1044,28 +1037,4 @@ pub fn ai_routes() -> Router<T3AppState> {
         .route("/api/ai/delete-session", post(handle_delete_session_post))
         .route("/api/ai/get-session", post(handle_get_session_post))
         .route("/api/ai/save-session", post(handle_save_session))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn tool(name: &str) -> ToolDef {
-        ToolDef {
-            name: name.to_string(),
-            description: String::new(),
-            input_schema: serde_json::json!({}),
-        }
-    }
-
-    #[test]
-    fn external_tools_are_appended_and_builtins_win_on_clash() {
-        let merged = merge_tool_defs(
-            vec![tool("t3000_point_read"), tool("t3000_point_write")],
-            vec![tool("mock_echo"), tool("t3000_point_write"), tool("")],
-        );
-
-        let names: Vec<&str> = merged.iter().map(|t| t.name.as_str()).collect();
-        assert_eq!(names, vec!["t3000_point_read", "t3000_point_write", "mock_echo"]);
-    }
 }
