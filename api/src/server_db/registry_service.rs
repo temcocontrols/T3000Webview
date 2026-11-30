@@ -94,9 +94,9 @@ pub fn start_heartbeat_task(state: T3AppState) {
                 }
             } else if let Some(ref conn) = state.t3_device_conn {
                 let db = conn.lock().await;
-                let _ = upsert_self_entry(&*db, &state).await;
+                let _ = upsert_self_entry(&db, &state).await;
                 if is_server {
-                    let _ = mark_stale_clients_offline(&*db).await;
+                    let _ = mark_stale_clients_offline(&db).await;
                 }
             }
             // else: no center DB available — skip silently

@@ -67,7 +67,7 @@ async fn get_config(
         .ok_or_else(no_config_conn)?;
     let db = local_conn.lock().await;
 
-    let configs = db_backend_config::load_all_configs(&*db)
+    let configs = db_backend_config::load_all_configs(&db)
         .await
         .map_err(|e| {
             (
@@ -98,7 +98,7 @@ async fn save_config(
 
     let backend_type = req.backend_type.clone();
 
-    db_backend_config::save_config(&*db, req)
+    db_backend_config::save_config(&db, req)
         .await
         .map_err(|e| {
             (
@@ -108,7 +108,7 @@ async fn save_config(
         })?;
 
     // Also activate this backend so it becomes the active one on next restart
-    db_backend_config::switch_backend(&*db, &backend_type)
+    db_backend_config::switch_backend(&db, &backend_type)
         .await
         .map_err(|e| {
             (
@@ -346,7 +346,7 @@ async fn get_status(
         super::mssql_queries::count_tables(pool).await.unwrap_or(0) as i64
     } else if let Some(ref t3_conn) = state.t3_device_conn {
         let db = t3_conn.lock().await;
-        count_tables(&*db, &backend_type).await.unwrap_or(0)
+        count_tables(&db, &backend_type).await.unwrap_or(0)
     } else {
         0
     };
@@ -437,7 +437,7 @@ async fn init_schema(
     let db = local_conn.lock().await;
 
     // Load the config for the requested backend type
-    let all_configs = db_backend_config::load_all_configs(&*db)
+    let all_configs = db_backend_config::load_all_configs(&db)
         .await
         .map_err(|e| {
             (
@@ -457,7 +457,7 @@ async fn init_schema(
         })?;
 
     // We need the full config (with decrypted password) to make a connection
-    let full_config = load_full_config_for_type(&*db, &req.backend_type)
+    let full_config = load_full_config_for_type(&db, &req.backend_type)
         .await
         .map_err(|e| {
             (
@@ -625,13 +625,13 @@ async fn load_full_config_for_type(
         });
 
     // Decrypt connection_url (may be plaintext for backward compat)
-    let decrypted_url = row.connection_url.as_ref().and_then(|url| {
+    let decrypted_url = row.connection_url.as_ref().map(|url| {
         if url.is_empty() {
-            return Some(String::new());
+            return String::new();
         }
         match db_backend_config::decrypt_password(url) {
-            Ok(plain) => Some(plain),
-            Err(_) => Some(url.clone()), // backward compat
+            Ok(plain) => plain,
+            Err(_) => url.clone(), // backward compat
         }
     });
 
@@ -713,7 +713,7 @@ async fn save_ini_config(
     if let Some(ref local_conn) = state.local_config_conn {
         let db = local_conn.lock().await;
         let enabled_saved = crate::server_db::ApplicationConfigService::set_setting(
-            &*db,
+            &db,
             "server_db".to_string(),
             "enabled".to_string(),
             serde_json::Value::Bool(config.enabled),
@@ -723,7 +723,7 @@ async fn save_ini_config(
         )
         .await;
         let role_saved = crate::server_db::ApplicationConfigService::set_setting(
-            &*db,
+            &db,
             "server_db".to_string(),
             "role".to_string(),
             serde_json::Value::String(config.role.clone()),
@@ -735,7 +735,7 @@ async fn save_ini_config(
         local_db_mirror_saved = enabled_saved.is_ok() && role_saved.is_ok();
 
         crate::logging::service::emit_app_log(
-            &*db,
+            &db,
             "info",
             "CONFIG",
             Some("db_backend_routes"),

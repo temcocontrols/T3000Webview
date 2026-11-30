@@ -336,7 +336,7 @@ pub async fn server_start(
                 use crate::logging::service::emit_app_log;
                 let db = state.conn.lock().await;
                 emit_app_log(
-                    &*db,
+                    &db,
                     "info",
                     "STARTUP",
                     Some("server"),
