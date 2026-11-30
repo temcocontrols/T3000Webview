@@ -26,11 +26,11 @@ jobs:
     steps:
       # The registry records the last commit that touched each page, so the gate
       # needs the real history; a shallow clone makes every page look untouched.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
 
@@ -55,9 +55,9 @@ jobs:
     runs-on: windows-latest
     needs: lint
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
 
@@ -76,7 +76,7 @@ jobs:
                     Measure-Object -Property Length -Sum).Sum / 1MB, 1)
           "pages=$pages sizeMB=$size" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: docs-site
           path: dist/docs

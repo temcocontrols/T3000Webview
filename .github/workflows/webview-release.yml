@@ -49,7 +49,7 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       git_sha: ${{ steps.v.outputs.git_sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -104,9 +104,9 @@ jobs:
       LOCAL_API_URL: ${{ vars.LOCAL_API_URL }}
       LOCAL_API_SECRET_KEY: ${{ secrets.LOCAL_API_SECRET_KEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 20
           cache: npm
@@ -123,7 +123,7 @@ jobs:
         run: test -f dist/index.html
 
       - name: Upload www
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: webview-www
           path: dist
@@ -142,7 +142,7 @@ jobs:
       LOCAL_API_SECRET_KEY: ${{ secrets.LOCAL_API_SECRET_KEY }}
       API_SECRET_KEY: ${{ secrets.LOCAL_API_SECRET_KEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           submodules: recursive
 
@@ -153,7 +153,7 @@ jobs:
           targets: i686-pc-windows-msvc
 
       - name: Cache cargo registry
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.cargo/registry
@@ -181,13 +181,13 @@ jobs:
 
       - name: Upload t3web
         if: steps.t3web.outputs.found == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: webview-t3web
           path: api/target/i686-pc-windows-msvc/release/ResourceFile/webview/t3web
 
       - name: Upload DLL
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: webview-api
           if-no-files-found: error
@@ -202,19 +202,19 @@ jobs:
     needs: [guard, ui, api]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: webview-www
           path: .pkg/www
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: webview-api
           path: .pkg/api
 
       - name: Download t3web (optional)
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: webview-t3web
           path: .pkg/t3web
@@ -332,7 +332,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: webview-package
           if-no-files-found: error
@@ -346,7 +346,7 @@ jobs:
     needs: [guard, package]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: webview-package
           path: pkg
