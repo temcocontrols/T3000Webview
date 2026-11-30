@@ -626,7 +626,7 @@ pub async fn ensure_app_log_table(db: &sea_orm::DatabaseConnection) {
         let _ = db
             .execute(sea_orm::Statement::from_string(
                 sea_orm::DatabaseBackend::Sqlite,
-                sql.to_string(),
+                String::from(*sql),
             ))
             .await;
     }

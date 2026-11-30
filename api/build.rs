@@ -1,5 +1,17 @@
 use std::path::Path;
 
+/// Informational build note.
+///
+/// A build script can only surface text through `cargo:warning=`, which cargo
+/// always renders as `warning: <pkg>@<version>: …`. Keep the "everything went
+/// fine" messages behind `T3_BUILD_VERBOSE` so a normal build is silent; real
+/// problems are still printed unconditionally below.
+fn note(msg: impl AsRef<str>) {
+    if std::env::var_os("T3_BUILD_VERBOSE").is_some() {
+        println!("cargo:warning={}", msg.as_ref());
+    }
+}
+
 /// Relative staging path that mirrors the deployed runtime layout.
 ///
 /// The runtime resolves its data under
@@ -41,7 +53,7 @@ fn copy_resource_dir(manifest_dir: &str, profile_root: &Path, relative_src: &str
         std::fs::copy(entry.path(), &dest_path)
             .unwrap_or_else(|e| panic!("Failed to copy {:?} → {:?}: {}", entry.path(), dest_path, e));
     }
-    println!("cargo:warning=Copied {} files → {}", src.display(), dst.display());
+    note(format!("Copied {} files → {}", src.display(), dst.display()));
 }
 
 /// Copy selected individual files from a source directory into the destination.
@@ -81,7 +93,7 @@ fn copy_selected_files(
             println!("cargo:warning=File not found, skipping: {}", src_file.display());
         }
     }
-    println!("cargo:warning=Copied selected files → {}", dst_dir.display());
+    note(format!("Copied selected files → {}", dst_dir.display()));
 }
 
 /// Copy WASM runtimes and font assets from source repos into profile_root.
@@ -174,11 +186,11 @@ fn copy_vendored_t3web(manifest_dir: &str, profile_root: &Path) -> bool {
             let files = std::fs::read_dir(&src)
                 .map(|d| d.count())
                 .unwrap_or(0);
-            println!(
-                "cargo:warning=Copied t3web assets ({} top-level entries) → {}",
+            note(format!(
+                "Copied t3web assets ({} top-level entries) → {}",
                 files,
                 dst.display()
-            );
+            ));
             true
         }
         Err(e) => {
@@ -190,7 +202,7 @@ fn copy_vendored_t3web(manifest_dir: &str, profile_root: &Path) -> bool {
 
 fn main() {
     // FFI — HandleWebViewMsg is loaded from T3000.exe at runtime; nothing to compile.
-    println!("cargo:warning=HandleWebViewMsg will be loaded from T3000.exe at runtime");
+    note("HandleWebViewMsg will be loaded from T3000.exe at runtime");
 
     // Resolve key paths
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
@@ -229,6 +241,6 @@ fn main() {
         copy_wasm_and_fonts(&manifest_dir, profile_root);
     }
 
-    println!("cargo:warning=Build complete");
+    note("Build complete");
 }
 
