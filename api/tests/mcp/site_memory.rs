@@ -55,7 +55,7 @@ fn test_memory_list_no_required_params() {
         .find(|t| t.name == "t3000_memory_list")
         .unwrap();
     let required = tool.input_schema.get("required");
-    assert!(required.is_none() || required.unwrap().as_array().map_or(true, |a| a.is_empty()));
+    assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()));
 }
 
 #[test]

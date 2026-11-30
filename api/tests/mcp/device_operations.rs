@@ -105,7 +105,7 @@ fn test_building_summary_no_params() {
         .find(|t| t.name == "t3000_building_summary")
         .unwrap();
     let required = tool.input_schema.get("required");
-    assert!(required.is_none() || required.unwrap().as_array().map_or(true, |a| a.is_empty()));
+    assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()));
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.is_empty(), "building_summary should have empty properties");
 }
@@ -180,7 +180,7 @@ async fn test_settings_read_by_category() {
             &db,
         ).await.expect("should succeed");
         // Filtered by network category should still return valid shape
-        assert!(!result.as_object().map_or(true, |o| o.is_empty()),
+        assert!(!result.as_object().is_none_or(|o| o.is_empty()),
             "network settings should not be empty");
     }).await;
 }

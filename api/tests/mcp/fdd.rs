@@ -42,7 +42,7 @@ fn test_fdd_rules_list_has_optional_category() {
     assert!(props.contains_key("category"), "should have optional 'category' filter");
     let required = tool.input_schema.get("required");
     assert!(
-        required.is_none() || required.unwrap().as_array().map_or(true, |a| a.is_empty()),
+        required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()),
         "rules_list should have no required params"
     );
 }
