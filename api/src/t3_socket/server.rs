@@ -40,6 +40,23 @@ fn log_socket_message(message: &str, level: LogLevel) {
     });
 }
 
+/// Truncate text for logging without splitting a multi-byte character.
+///
+/// Slicing a `&str` by byte index panics when the index falls inside a
+/// character, and device payloads routinely carry non-ASCII text.
+///
+/// Public so the truncation tests in `tests/socket_log_truncate.rs` can call it.
+pub fn truncate_for_log(text: &str, max_bytes: usize) -> String {
+    if text.len() <= max_bytes {
+        return text.to_string();
+    }
+    let mut end = max_bytes;
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}...", &text[..end])
+}
+
 /// Start the WebSocket service on port 9104
 pub async fn start_websocket_service() -> Result<(), Box<dyn Error>> {
     log_socket_message("Initializing WebSocket Service on port 9104", LogLevel::Info);
@@ -93,7 +110,7 @@ pub async fn start_websocket_server_blocking(clients: Clients) {
 
                 let clients = clients.clone();
                 tokio::spawn(async move {
-                    if let Err(e) = handle_websocket(socket, clients, config.clone()).await {
+                    if let Err(e) = handle_websocket(socket, clients, config).await {
                         log_socket_message(&format!("WebSocket error: {:?}", e), LogLevel::Error);
                     }
                 });
@@ -116,7 +133,7 @@ async fn handle_websocket(
 
     let ws_stream = match accept_hdr_async_with_config(
         stream,
-        |_req: &Request, response: Response| {
+        move |_req: &Request, response: Response| {
             log_socket_message("Received connection request", LogLevel::Info);
             Ok(response)
         },
@@ -138,7 +155,7 @@ async fn handle_websocket(
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
 
     // Spawn task to handle outgoing messages
-    let peer_addr_clone = peer_addr.clone();
+    let peer_addr_clone = peer_addr;
     tokio::spawn(async move {
         while let Some(msg) = rx.recv().await {
             log_socket_message(&format!("Sending message to client {}: {:?}", peer_addr_clone, msg), LogLevel::Info);
@@ -331,7 +348,7 @@ async fn bind_clients(
     if let Some(client_id_str) = message.get("clientId").and_then(|id| id.as_str()) {
         log_socket_message(&format!("Binding client ID: {}", client_id_str), LogLevel::Info);
 
-        let mut clients = clients.lock().unwrap();
+        let mut clients = clients.lock().unwrap_or_else(|e| e.into_inner());
         let client_count_before = clients.len();
 
         if client_id_str == T3000_DATA_CLIENT_ID {
@@ -360,7 +377,7 @@ async fn send_message_to_data_client(
 ) -> Result<(), Box<dyn Error>> {
     log_socket_message("Looking for T3000 data client...", LogLevel::Info);
 
-    let clients = clients.lock().unwrap();
+    let clients = clients.lock().unwrap_or_else(|e| e.into_inner());
     let client_count = clients.len();
     let mut data_client_found = false;
 
@@ -369,12 +386,9 @@ async fn send_message_to_data_client(
     for (id, client) in clients.iter() {
         if *id == Uuid::parse_str(T3000_DATA_CLIENT_ID)? {
             data_client_found = true;
-            let text_message = Message::text(message.to_string());
-            let message_preview = if message.to_string().len() > 200 {
-                format!("{}...", &message.to_string()[..200])
-            } else {
-                message.to_string()
-            };
+            let payload = message.to_string();
+            let message_preview = truncate_for_log(&payload, 200);
+            let text_message = Message::text(payload);
 
             log_message(&format!("Sending to T3000 data client: {}", message_preview), true);
 
@@ -385,7 +399,7 @@ async fn send_message_to_data_client(
                 );
                 return Err(Box::new(e));
             } else {
-                log_message(&format!("Message sent to T3000 data client successfully"), true);
+                log_message("Message sent to T3000 data client successfully", true);
             }
             break;
         }
@@ -403,22 +417,16 @@ async fn send_data_to_web_client(
     message: Message,
     clients: &Clients,
 ) -> Result<(), Box<dyn Error>> {
-    log_message(&format!("Broadcasting data to web clients..."), true);
+    log_message("Broadcasting data to web clients...", true);
 
-    let clients = clients.lock().unwrap();
+    let clients = clients.lock().unwrap_or_else(|e| e.into_inner());
     let total_clients = clients.len();
     let mut web_client_count = 0;
     let mut success_count = 0;
     let mut error_count = 0;
 
     let message_preview = match &message {
-        Message::Text(text) => {
-            if text.len() > 200 {
-                format!("Text: {}...", &text[..200])
-            } else {
-                format!("Text: {}", text)
-            }
-        },
+        Message::Text(text) => format!("Text: {}", truncate_for_log(text, 200)),
         Message::Binary(data) => format!("Binary: {} bytes", data.len()),
         _ => format!("{:?}", message)
     };
@@ -460,24 +468,24 @@ async fn notify_web_clients(
             id
         },
         None => {
-            log_message(&format!("No clientId in message for notification"), true);
+            log_message("No clientId in message for notification", true);
             return Ok(());
         }
     };
 
     if client_id_str != T3000_DATA_CLIENT_ID {
-        log_message(&format!("Notification skipped - not from T3000 data client"), true);
+        log_message("Notification skipped - not from T3000 data client", true);
         return Ok(());
     }
 
-    let clients = clients.lock().unwrap();
+    let clients = clients.lock().unwrap_or_else(|e| e.into_inner());
     let notification = serde_json::json!({
       "action": ACTION_DATA_SERVER_ONLINE,
       "message": "Data server is online"
     });
     let message = Message::text(notification.to_string());
 
-    log_message(&format!("Broadcasting 'Data server online' notification..."), true);
+    log_message("Broadcasting 'Data server online' notification...", true);
     log_message(&format!("Notification content: {}", notification), true);
 
     let total_clients = clients.len();
