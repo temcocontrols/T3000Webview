@@ -77,7 +77,7 @@ fn check_t3000_availability() -> Result<(), String> {
             return Err("T3000.exe is running but the BacnetWebView_GetTrendlogEntry export is not available. Please update T3000 software or check compatibility.".to_string());
         }
 
-        let _ = emit_ffi_log_sync("T3_FFI", "[OK] T3000.exe is available and ready for FFI operations", LogLevel::Info);
+        emit_ffi_log_sync("T3_FFI", "[OK] T3000.exe is available and ready for FFI operations", LogLevel::Info);
         Ok(())
     }
 }
@@ -213,15 +213,15 @@ impl TrendLogFFIService {
         trendlog_id: &str,
         db: &DatabaseConnection
     ) -> Result<TrendLogInfo, AppError> {
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[SYNC] Creating fallback TrendLog info for {} (device {})", trendlog_id, device_id), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[SYNC] Creating fallback TrendLog info for {} (device {})", trendlog_id, device_id), LogLevel::Info);
 
         // FIRST: Try WebMessage API path (T3000 may still be running, just FFI broken)
         if let Ok(webmessage_info) = Self::try_webmessage_trendlog_info(device_id, trendlog_id).await {
-            let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", "[OK] Successfully retrieved TrendLog data via WebMessage API", LogLevel::Info);
+            emit_ffi_log_sync("T3_Webview_TRL_FFI", "[OK] Successfully retrieved TrendLog data via WebMessage API", LogLevel::Info);
             return Ok(webmessage_info);
         }
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", "[WARN] WebMessage API also unavailable, falling back to database", LogLevel::Warn);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", "[WARN] WebMessage API also unavailable, falling back to database", LogLevel::Warn);
 
         // SECOND: Try to get existing trendlog from database
         match trendlogs::Entity::find()
@@ -231,7 +231,7 @@ impl TrendLogFFIService {
             .await?
         {
             Some(existing_trendlog) => {
-                let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", "[OK] Found existing trendlog in database, using stored configuration", LogLevel::Info);
+                emit_ffi_log_sync("T3_Webview_TRL_FFI", "[OK] Found existing trendlog in database, using stored configuration", LogLevel::Info);
 
                 // Get related inputs
                 let related_inputs = trendlog_inputs::Entity::find()
@@ -267,7 +267,7 @@ impl TrendLogFFIService {
                 })
             },
             None => {
-                let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", "[INFO] No existing trendlog found, creating minimal fallback info", LogLevel::Info);
+                emit_ffi_log_sync("T3_Webview_TRL_FFI", "[INFO] No existing trendlog found, creating minimal fallback info", LogLevel::Info);
 
                 // Create minimal TrendLog info with defaults
                 Self::create_initial_trendlog_info_with_panel_and_title(
@@ -288,7 +288,7 @@ impl TrendLogFFIService {
     ) -> Result<TrendLogInfo, AppError> {
         use crate::t3_device::t3_ffi_api_service::T3000FfiApiService;
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", "[API] Attempting TrendLog data retrieval via WebMessage API", LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", "[API] Attempting TrendLog data retrieval via WebMessage API", LogLevel::Info);
 
         // Create GET_PANEL_DATA request
         let panel_id = 1; // Default panel for now
@@ -319,7 +319,7 @@ impl TrendLogFFIService {
                 if entry.get("type").and_then(|t| t.as_str()) == Some("MON") &&
                    entry.get("index").and_then(|i| i.as_u64()) == Some(monitor_index as u64) {
 
-                    let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] Found TrendLog {} in WebMessage response", trendlog_id), LogLevel::Info);
+                    emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] Found TrendLog {} in WebMessage response", trendlog_id), LogLevel::Info);
 
                     // Extract TrendLog info from WebMessage response
                     let label = entry.get("label").and_then(|l| l.as_str()).unwrap_or("Unknown");
@@ -397,7 +397,7 @@ impl TrendLogFFIService {
         chart_title: Option<&str>,
         db: &DatabaseConnection
     ) -> Result<TrendLogInfo, AppError> {
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[INIT] Creating initial TrendLog info: {} for device {}", trendlog_id, device_id), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[INIT] Creating initial TrendLog info: {} for device {}", trendlog_id, device_id), LogLevel::Info);
 
         // Normalize Trendlog_ID: Convert numeric index (0,1,2...) to MON format (MON1,MON2,MON3...)
         let normalized_trendlog_id = if trendlog_id.starts_with("MON") {
@@ -433,7 +433,7 @@ impl TrendLogFFIService {
             .map(|title| title.to_string())
             .unwrap_or_else(|| format!("Monitor {}", monitor_number));
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI",
+        emit_ffi_log_sync("T3_Webview_TRL_FFI",
             &format!("[INFO] Normalized Trendlog_ID: '{}' -> '{}'", trendlog_id, normalized_trendlog_id), LogLevel::Info);
 
         let basic_info = TrendLogInfo {
@@ -453,7 +453,7 @@ impl TrendLogFFIService {
         // Save basic info to database (will be updated later by FFI)
         Self::save_basic_trendlog_to_database(&basic_info, db).await?;
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] Created initial TrendLog info: {}", basic_info.trendlog_label), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] Created initial TrendLog info: {}", basic_info.trendlog_label), LogLevel::Info);
         Ok(basic_info)
     }
 
@@ -462,7 +462,7 @@ impl TrendLogFFIService {
         info: &TrendLogInfo,
         db: &DatabaseConnection
     ) -> Result<(), AppError> {
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[SAVE] Saving basic TrendLog to database: {}", info.trendlog_id), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[SAVE] Saving basic TrendLog to database: {}", info.trendlog_id), LogLevel::Info);
 
         let trendlog_record = trendlogs::ActiveModel {
             id: NotSet, // Auto-increment
@@ -510,12 +510,12 @@ impl TrendLogFFIService {
             update_model.panel_id = Set(info.panel_id);
             update_model.updated_at = Set(Some(Utc::now().to_rfc3339()));
             update_model.update(db).await?;
-            let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI",
+            emit_ffi_log_sync("T3_Webview_TRL_FFI",
                 &format!("[INFO] TrendLog already exists: SerialNumber={}, TrendlogId={}",
                     info.serial_number, info.trendlog_id), LogLevel::Info);
         }
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", "[OK] Basic TrendLog info saved to database", LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", "[OK] Basic TrendLog info saved to database", LogLevel::Info);
         Ok(())
     }
 
@@ -525,7 +525,7 @@ impl TrendLogFFIService {
         trendlog_id: &str,
         db: &DatabaseConnection
     ) -> Result<TrendLogInfo, AppError> {
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[SYNC] Background FFI sync for TrendLog: {} (device {})", trendlog_id, device_id), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[SYNC] Background FFI sync for TrendLog: {} (device {})", trendlog_id, device_id), LogLevel::Info);
 
         // This is the existing detailed FFI sync logic
         Self::sync_complete_trendlog_info(device_id, trendlog_id, db).await
@@ -542,7 +542,7 @@ impl TrendLogFFIService {
         // Default panel_id to 1 for backward compatibility
         let panel_id = 1u32;
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[INFO] Adding {} points to View{} for TrendLog: {} (device {}, panel {})",
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[INFO] Adding {} points to View{} for TrendLog: {} (device {}, panel {})",
             selected_points.len(), view_number, trendlog_id, device_id, panel_id), LogLevel::Info);
 
         // First, clear existing selections for this view by updating is_selected to 0
@@ -599,7 +599,7 @@ impl TrendLogFFIService {
             }
         }
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] View{} selections saved", view_number), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] View{} selections saved", view_number), LogLevel::Info);
         Ok(())
     }
 
@@ -626,7 +626,7 @@ impl TrendLogFFIService {
         use std::io::{self, Write};
         io::stdout().flush().unwrap(); // Force flush stdout
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[INFO] Adding {} points to View{} for TrendLog: {} (device {}, panel {})",
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[INFO] Adding {} points to View{} for TrendLog: {} (device {}, panel {})",
             selected_points.len(), view_number, trendlog_id, device_id, panel_id), LogLevel::Info);
 
         // First, clear existing selections for this view by updating is_selected to 0 in BOTH tables
@@ -772,7 +772,7 @@ impl TrendLogFFIService {
         }
 
         println!("[DEBUG] Function completed successfully");
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] View{} selections saved with panel_id {}", view_number, panel_id), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] View{} selections saved with panel_id {}", view_number, panel_id), LogLevel::Info);
         Ok(())
     }
 
@@ -786,7 +786,7 @@ impl TrendLogFFIService {
         // Default panel_id to 1 for backward compatibility
         let panel_id = 1u32;
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[INFO] Getting View{} selections for TrendLog: {} (device {}, panel {})",
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[INFO] Getting View{} selections for TrendLog: {} (device {}, panel {})",
             view_number, trendlog_id, device_id, panel_id), LogLevel::Info);
 
         let selections = trendlog_inputs::Entity::find()
@@ -808,7 +808,7 @@ impl TrendLogFFIService {
             })
             .collect();
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[INFO] Found {} selected points for View{}", view_selections.len(), view_number), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[INFO] Found {} selected points for View{}", view_selections.len(), view_number), LogLevel::Info);
         Ok(view_selections)
     }
 
@@ -820,7 +820,7 @@ impl TrendLogFFIService {
         view_number: i32,
         db: &DatabaseConnection
     ) -> Result<Vec<ViewSelection>, AppError> {
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[INFO] Fetching View{} selections for TrendLog: {} (device {}, panel {})",
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[INFO] Fetching View{} selections for TrendLog: {} (device {}, panel {})",
             view_number, trendlog_id, device_id, panel_id), LogLevel::Info);
 
         let view_records = trendlog_views::Entity::find()
@@ -842,7 +842,7 @@ impl TrendLogFFIService {
             })
             .collect();
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[INFO] Found {} selected points for View{} (panel_id {})", view_selections.len(), view_number, panel_id), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[INFO] Found {} selected points for View{} (panel_id {})", view_selections.len(), view_number, panel_id), LogLevel::Info);
         Ok(view_selections)
     }
 
@@ -852,13 +852,13 @@ impl TrendLogFFIService {
         trendlog_id: &str,
         db: &DatabaseConnection
     ) -> Result<TrendLogInfo, AppError> {
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", "\n[START] === Starting TrendLog FFI Sync (T3000 Monitor Functions) ===", LogLevel::Info);
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("Device ID: {}, TrendLog ID: {}", device_id, trendlog_id), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", "\n[START] === Starting TrendLog FFI Sync (T3000 Monitor Functions) ===", LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("Device ID: {}, TrendLog ID: {}", device_id, trendlog_id), LogLevel::Info);
 
         // 0. Check T3000.exe availability first - use fallback if not available
         if let Err(availability_error) = check_t3000_availability() {
-            let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[WARN] T3000 FFI not available: {}", availability_error), LogLevel::Warn);
-            let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", "[INFO] Falling back to database-based TrendLog info (limited functionality)", LogLevel::Info);
+            emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[WARN] T3000 FFI not available: {}", availability_error), LogLevel::Warn);
+            emit_ffi_log_sync("T3_Webview_TRL_FFI", "[INFO] Falling back to database-based TrendLog info (limited functionality)", LogLevel::Info);
 
             // Use fallback mechanism to create basic TrendLog info from database
             return Self::create_fallback_trendlog_info(device_id, trendlog_id, db).await;
@@ -870,19 +870,19 @@ impl TrendLogFFIService {
         //    through its return code / JSON instead.)
 
         // 2. Parse TrendLog ID to get monitor index
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[PARSE] Parsing TrendLog ID: {} -> monitor index", trendlog_id), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[PARSE] Parsing TrendLog ID: {} -> monitor index", trendlog_id), LogLevel::Info);
         let monitor_index = trendlog_id.replace("MONITOR", "").parse::<i32>()
             .map_err(|e| {
-                let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[ERROR] Invalid TrendLog ID format: {} ({})", trendlog_id, e), LogLevel::Error);
+                emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[ERROR] Invalid TrendLog ID format: {} ({})", trendlog_id, e), LogLevel::Error);
                 AppError::ValidationError("Invalid TrendLog ID format".to_string())
             })?;
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] Monitor index: {}", monitor_index), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] Monitor index: {}", monitor_index), LogLevel::Info);
 
         // 3. Fetch the monitor entry from T3000 via the exported JSON bridge.
         //    (Replaces the old GetMonitorBlockData FFI call, whose C++ signature is
         //    a 7-arg Bacnet network send — not a StrMonitorPoint filler.)
         let panel_id: i32 = 1; // Default panel ID (matches legacy FFI behavior)
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[CALL] Calling BacnetWebView_GetTrendlogEntry(panel={}, monitor={})", panel_id, monitor_index), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[CALL] Calling BacnetWebView_GetTrendlogEntry(panel={}, monitor={})", panel_id, monitor_index), LogLevel::Info);
         const ENTRY_BUFFER_SIZE: usize = 65536; // 64KB is plenty for a single monitor entry
         let mut entry_buffer: Vec<u8> = vec![0; ENTRY_BUFFER_SIZE];
         let ffi_result = unsafe {
@@ -895,24 +895,24 @@ impl TrendLogFFIService {
         };
 
         if ffi_result <= 0 {
-            let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[ERROR] BacnetWebView_GetTrendlogEntry failed for device {} monitor {} (result {})", device_id, monitor_index, ffi_result), LogLevel::Error);
+            emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[ERROR] BacnetWebView_GetTrendlogEntry failed for device {} monitor {} (result {})", device_id, monitor_index, ffi_result), LogLevel::Error);
             return Err(AppError::FfiError("Failed to retrieve TrendLog data from T3000".to_string()));
         }
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] BacnetWebView_GetTrendlogEntry returned {} bytes", ffi_result), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] BacnetWebView_GetTrendlogEntry returned {} bytes", ffi_result), LogLevel::Info);
 
         // 4. Parse the JSON response into TrendLogInfo
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", "[PROCESS] Parsing monitor entry JSON into TrendLogInfo...", LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", "[PROCESS] Parsing monitor entry JSON into TrendLogInfo...", LogLevel::Info);
         let entry_json = String::from_utf8_lossy(&entry_buffer[..ffi_result as usize]).to_string();
         let trendlog_info = Self::parse_trendlog_entry_json(device_id as i32, trendlog_id, &entry_json)?;
 
         // 5. Save to database
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", "[SAVE] Saving TrendLog info to database...", LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", "[SAVE] Saving TrendLog info to database...", LogLevel::Info);
         Self::save_trendlog_to_database(&trendlog_info, db).await?;
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", "[OK] TrendLog info saved to database successfully", LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", "[OK] TrendLog info saved to database successfully", LogLevel::Info);
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[DONE] TrendLog FFI sync completed successfully: {} ({} points)",
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[DONE] TrendLog FFI sync completed successfully: {} ({} points)",
             trendlog_info.trendlog_label, trendlog_info.num_inputs), LogLevel::Info);
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", "=== TrendLog FFI Sync End ===\n", LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", "=== TrendLog FFI Sync End ===\n", LogLevel::Info);
 
         Ok(trendlog_info)
     }
@@ -931,14 +931,14 @@ impl TrendLogFFIService {
     ) -> Result<TrendLogInfo, AppError> {
         let parsed: serde_json::Value = serde_json::from_str(entry_json)
             .map_err(|e| {
-                let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[ERROR] Failed to parse trendlog entry JSON: {}", e), LogLevel::Error);
+                emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[ERROR] Failed to parse trendlog entry JSON: {}", e), LogLevel::Error);
                 AppError::ParseError(format!("Failed to parse trendlog entry JSON: {}", e))
             })?;
 
         let success = parsed.get("success").and_then(|v| v.as_bool()).unwrap_or(false);
         if !success {
             let err = parsed.get("error").and_then(|v| v.as_str()).unwrap_or("unknown error");
-            let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[ERROR] TrendLog entry sync reported failure: {}", err), LogLevel::Error);
+            emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[ERROR] TrendLog entry sync reported failure: {}", err), LogLevel::Error);
             return Err(AppError::FfiError(format!("TrendLog entry sync failed: {}", err)));
         }
 
@@ -999,7 +999,7 @@ impl TrendLogFFIService {
             related_points,
         };
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] Created TrendLogInfo: '{}' ({} points, {} status, {} sec interval)",
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] Created TrendLogInfo: '{}' ({} points, {} status, {} sec interval)",
             trendlog_info.trendlog_label, trendlog_info.num_inputs, trendlog_info.status, trendlog_info.interval_seconds), LogLevel::Info);
 
         Ok(trendlog_info)
@@ -1010,7 +1010,7 @@ impl TrendLogFFIService {
         info: &TrendLogInfo,
         db: &DatabaseConnection
     ) -> Result<(), AppError> {
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[SAVE] Saving TrendLog to database: {} (device {})",
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[SAVE] Saving TrendLog to database: {} (device {})",
             info.trendlog_id, info.serial_number), LogLevel::Info);
 
         // Check by (SerialNumber, TrendlogId) only - panelId is NOT part of unique identity
@@ -1026,7 +1026,7 @@ impl TrendLogFFIService {
             let (first, duplicates) = existing_records.split_first().unwrap();
             if !duplicates.is_empty() {
                 let dup_ids: Vec<i32> = duplicates.iter().map(|d| d.id).collect();
-                let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI",
+                emit_ffi_log_sync("T3_Webview_TRL_FFI",
                     &format!("[CLEANUP] Removing {} duplicate trendlog records for {}: ids={:?}",
                         duplicates.len(), info.trendlog_id, dup_ids), LogLevel::Warn);
                 trendlogs::Entity::delete_many()
@@ -1048,7 +1048,7 @@ impl TrendLogFFIService {
             update_model.updated_at = Set(Some(Utc::now().to_rfc3339()));
             update_model.update(db).await?;
 
-            let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI",
+            emit_ffi_log_sync("T3_Webview_TRL_FFI",
                 &format!("[INFO] Updated existing TrendLog: SerialNumber={}, TrendlogId={}",
                     info.serial_number, info.trendlog_id), LogLevel::Info);
         } else {
@@ -1073,7 +1073,7 @@ impl TrendLogFFIService {
             trendlogs::Entity::insert(trendlog_record)
                 .exec(db)
                 .await?;
-            let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", "[OK] New TrendLog record created", LogLevel::Info);
+            emit_ffi_log_sync("T3_Webview_TRL_FFI", "[OK] New TrendLog record created", LogLevel::Info);
         }
 
         // Clear existing MAIN inputs for this TrendLog (any panelId)
@@ -1108,7 +1108,7 @@ impl TrendLogFFIService {
                 .await?;
         }
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] Saved {} related points to database", info.related_points.len()), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] Saved {} related points to database", info.related_points.len()), LogLevel::Info);
         Ok(())
     }
 
@@ -1132,14 +1132,14 @@ impl TrendLogFFIService {
             )
         };
         if ffi_result <= 0 {
-            let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[ERROR] BacnetWebView_GetTrendlogList failed (result {})", ffi_result), LogLevel::Error);
+            emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[ERROR] BacnetWebView_GetTrendlogList failed (result {})", ffi_result), LogLevel::Error);
             return Err(AppError::FfiError("Failed to retrieve TrendLog list from T3000".to_string()));
         }
 
         let json_str = String::from_utf8_lossy(&list_buffer[..ffi_result as usize]).to_string();
         let parsed: serde_json::Value = serde_json::from_str(&json_str)
             .map_err(|e| {
-                let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[ERROR] Failed to parse trendlog list JSON: {}", e), LogLevel::Error);
+                emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[ERROR] Failed to parse trendlog list JSON: {}", e), LogLevel::Error);
                 AppError::ParseError(format!("Failed to parse trendlog list JSON: {}", e))
             })?;
 
@@ -1153,7 +1153,7 @@ impl TrendLogFFIService {
             }
         }
 
-        let _ = emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] Retrieved {} available TrendLog IDs for device {}", trendlog_ids.len(), device_id), LogLevel::Info);
+        emit_ffi_log_sync("T3_Webview_TRL_FFI", &format!("[OK] Retrieved {} available TrendLog IDs for device {}", trendlog_ids.len(), device_id), LogLevel::Info);
         Ok(trendlog_ids)
     }
 

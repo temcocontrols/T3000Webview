@@ -215,7 +215,7 @@ pub async fn refresh_graphics(
             Ok(Json(RefreshResponse {
                 success: true,
                 message,
-                items: items.into_iter().map(|item| item.clone()).collect(),
+                items: items.into_iter().collect(),
                 count,
                 timestamp: chrono::Utc::now().to_rfc3339(),
             }))
@@ -336,8 +336,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
         }
         Ok(())
     }).await
-    .map_err(|e| format!("Failed to check T3000 functions: {}", e))?
-    .map_err(|e| e)?;
+    .map_err(|e| format!("Failed to check T3000 functions: {}", e))??;
 
     // Run FFI call in blocking task
     tokio::task::spawn_blocking(move || {
@@ -823,8 +822,7 @@ async fn call_get_initial_data_ffi(request_json: Value) -> Result<String, String
         }
         Ok(())
     }).await
-    .map_err(|e| format!("Failed to check T3000 functions: {}", e))?
-    .map_err(|e| e)?;
+    .map_err(|e| format!("Failed to check T3000 functions: {}", e))??;
 
     // Run FFI call in blocking task
     tokio::task::spawn_blocking(move || {

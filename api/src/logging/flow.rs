@@ -201,8 +201,8 @@ impl FlowHandle {
             esc(status),
             duration_ms,
             esc(message),
-            inline_details.as_deref().map(|s| format!("'{}'", esc(s))).unwrap_or_else(|| "NULL".into()),
-            payload_ref.as_deref().map(|s| format!("'{}'", esc(s))).unwrap_or_else(|| "NULL".into()),
+            inline_details.map(|s| format!("'{}'", esc(s))).unwrap_or_else(|| "NULL".into()),
+            payload_ref.map(|s| format!("'{}'", esc(s))).unwrap_or_else(|| "NULL".into()),
             now_ms,
             esc(&ts_fmt),
         );

@@ -140,7 +140,7 @@ async fn call_update_ffi(action: i32, input_json: Value) -> Result<String, Strin
             }
         }
         Ok(())
-    }).await.map_err(|e| format!("Failed to check T3000 functions: {}", e))?.map_err(|e| e)?;
+    }).await.map_err(|e| format!("Failed to check T3000 functions: {}", e))??;
 
     tokio::task::spawn_blocking(move || {
         use crate::t3_device::t3_ffi_sync_service::BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN;

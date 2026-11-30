@@ -569,8 +569,7 @@ async fn call_ffi_function(action: i32, input_str: String) -> Result<String, Str
         }
         Ok(())
     }).await
-    .map_err(|e| format!("Failed to check T3000 functions: {}", e))?
-    .map_err(|e| e)?;
+    .map_err(|e| format!("Failed to check T3000 functions: {}", e))??;
 
     // Run FFI call in blocking task
     tokio::task::spawn_blocking(move || {

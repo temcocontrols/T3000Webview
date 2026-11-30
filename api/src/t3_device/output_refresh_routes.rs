@@ -158,8 +158,7 @@ pub async fn refresh_outputs(
 
             // Extract items array from response
             let items = response_json.get("items")
-                .and_then(|v| v.as_array())
-                .map(|arr| arr.clone())
+                .and_then(|v| v.as_array()).cloned()
                 .unwrap_or_default();
 
             let count = items.len() as i32;
@@ -366,8 +365,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
         }
         Ok(())
     }).await
-    .map_err(|e| format!("Failed to check T3000 functions: {}", e))?
-    .map_err(|e| e)?;
+    .map_err(|e| format!("Failed to check T3000 functions: {}", e))??;
 
     // Run FFI call in blocking task
     tokio::task::spawn_blocking(move || {
