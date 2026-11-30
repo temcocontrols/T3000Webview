@@ -37,6 +37,21 @@ pub fn file_routes() -> Router<AppState> {
         .route_layer(middleware::from_fn(require_auth))
 }
 
+/// Reduce a browser-supplied file name to its final path component.
+///
+/// `Multipart` file names are client-controlled and may carry a directory part
+/// (`../../x.txt`, `C:\Windows\x.txt`). Returns `None` when nothing usable is
+/// left, so the caller can reject the upload instead of writing somewhere else.
+///
+/// Public so the name-sanitising tests in `tests/file_upload.rs` can call it.
+pub fn safe_file_name(raw: &str) -> Option<String> {
+    let name = Path::new(raw).file_name()?.to_str()?;
+    if name.is_empty() || name == "." || name == ".." {
+        return None;
+    }
+    Some(name.to_string())
+}
+
 /// Async function to handle file uploads
 async fn upload_file(
     State(state): State<AppState>,
@@ -49,12 +64,12 @@ async fn upload_file(
         .await
         .map_err(|error| Error::ServerError(error.to_string()))?
     {
-        let filename = field.file_name();
-        if filename.is_none() {
+        let Some(raw_name) = field.file_name() else {
             continue;
-        }
-
-        let filename = filename.unwrap().to_string();
+        };
+        // A browser may send a full path or "..", so keep the final component only.
+        let filename = safe_file_name(raw_name)
+            .ok_or_else(|| Error::BadRequest("Invalid file name".to_string()))?;
 
         let mime_type = mime_guess::from_path(&filename).first_or_octet_stream();
 
@@ -62,18 +77,34 @@ async fn upload_file(
             .bytes()
             .await
             .map_err(|error| Error::ServerError(error.to_string()))?;
-        let mut path_str: String = SPA_DIR.clone();
-        let mut file_path = "/uploads/".to_string();
-        if query_params.path.is_some() {
-            file_path.push_str(&query_params.path.unwrap());
-            file_path.push('/');
-        }
-        path_str.push_str(&file_path);
 
-        let fs_path = Path::new(&path_str);
-        if !fs_path.exists() {
-            fs::create_dir_all(fs_path).map_err(|error| Error::ServerError(error.to_string()))?;
+        // Everything is written under <SPA_DIR>/uploads. The optional `path`
+        // query parameter selects a subfolder, so it has to be proven to stay
+        // inside that root - ".." would otherwise escape it.
+        let uploads_root = Path::new(SPA_DIR.as_str()).join("uploads");
+        fs::create_dir_all(&uploads_root)
+            .map_err(|error| Error::ServerError(error.to_string()))?;
+        let uploads_root = uploads_root
+            .canonicalize()
+            .map_err(|error| Error::ServerError(error.to_string()))?;
+
+        let mut file_path = "/uploads/".to_string();
+        let mut fs_path = uploads_root.clone();
+        if let Some(sub_dir) = query_params.path.as_deref() {
+            let candidate = uploads_root.join(sub_dir);
+            fs::create_dir_all(&candidate)
+                .map_err(|error| Error::ServerError(error.to_string()))?;
+            let candidate = candidate
+                .canonicalize()
+                .map_err(|error| Error::ServerError(error.to_string()))?;
+            if !candidate.starts_with(&uploads_root) {
+                return Err(Error::BadRequest("Invalid upload path".to_string()));
+            }
+            file_path.push_str(sub_dir);
+            file_path.push('/');
+            fs_path = candidate;
         }
+
         let mut new_filename = filename.clone();
         let mut i = 1;
         // Check if the file already exists and add a number to the end of the filename if it does
@@ -90,7 +121,7 @@ async fn upload_file(
             );
             i += 1;
         }
-        let fs_path = Path::new(&path_str).join(&new_filename);
+        let fs_path = fs_path.join(&new_filename);
         let mut file =
             File::create(&fs_path).map_err(|error| Error::ServerError(error.to_string()))?;
         file.write_all(&data)
@@ -111,7 +142,10 @@ async fn upload_file(
             .await
             .map_err(|error| Error::DbError(error.to_string()))?;
 
-        return Ok(Json(results.try_into_model().unwrap()));
+        let model = results
+            .try_into_model()
+            .map_err(|error| Error::DbError(error.to_string()))?;
+        return Ok(Json(model));
     }
     Err(Error::BadRequest("No file field found".to_string()))
 }
