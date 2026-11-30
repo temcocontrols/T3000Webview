@@ -173,10 +173,10 @@ pub async fn refresh_trendlogs(
                         t1.elapsed().as_millis() as i64, error_msg, None).await;
                     fh.done(fdb, "error").await;
                 }
-                return Err((StatusCode::INTERNAL_SERVER_ERROR, format!("{}", error_msg)));
+                return Err((StatusCode::INTERNAL_SERVER_ERROR, error_msg.to_string()));
             }
 
-            let items = response_json.get("items").and_then(|v| v.as_array()).map(|arr| arr.clone()).unwrap_or_default();
+            let items = response_json.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
             let count = items.len() as i32;
 
             if let (Some(ref fdb), Some(ref fh)) = (&flow_db_opt, &flow_opt) {
@@ -468,11 +468,7 @@ fn get_string_value(item: &Value, key1: &str, key2: &str) -> Option<String> {
     item.get(key1).or_else(|| item.get(key2)).and_then(|v| {
         if let Some(s) = v.as_str() {
             Some(s.to_string())
-        } else if let Some(n) = v.as_i64() {
-            Some(n.to_string())
-        } else {
-            None
-        }
+        } else { v.as_i64().map(|n| n.to_string()) }
     })
 }
 
@@ -575,8 +571,8 @@ async fn save_trendlogs_to_db(db: &DatabaseConnection, serial: i32, items: &[Val
         let raw_inputs = item.get("inputs");
         info!("Trendlog {} inputs field type: is_array={}, is_object={}, numInputs={}, raw={:?}",
             trendlog_index,
-            raw_inputs.map_or(false, |v| v.is_array()),
-            raw_inputs.map_or(false, |v| v.is_object()),
+            raw_inputs.is_some_and(|v| v.is_array()),
+            raw_inputs.is_some_and(|v| v.is_object()),
             item.get("numInputs").and_then(|v| v.as_i64()).unwrap_or(0),
             raw_inputs.map(|v| v.to_string().chars().take(500).collect::<String>())
         );

@@ -70,6 +70,12 @@ fn panels_cache() -> &'static RwLock<Option<CachedPanels>> {
     CACHE.get_or_init(|| RwLock::new(None))
 }
 
+impl Default for TrendlogWebMsgService {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TrendlogWebMsgService {
     pub fn new() -> Self {
         Self {

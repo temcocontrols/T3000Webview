@@ -303,8 +303,8 @@ impl LlmProvider for AnthropicProvider {
                                 }
                             }
                         }
-                        "content_block_stop" => {
-                            if in_tool_use {
+                        "content_block_stop"
+                            if in_tool_use => {
                                 if let (Some(id), Some(name)) =
                                     (tool_id_buf.take(), tool_name_buf.take())
                                 {
@@ -317,7 +317,6 @@ impl LlmProvider for AnthropicProvider {
                                 }
                                 in_tool_use = false;
                             }
-                        }
                         "message_stop" => {
                             // Stream complete
                         }

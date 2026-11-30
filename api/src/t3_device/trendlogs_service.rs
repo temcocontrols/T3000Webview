@@ -97,7 +97,7 @@ impl T3TrendlogService {
     /// Create a new trendlog
     /// Create trendlog (redirects to FFI service)
     pub async fn create_trendlog(_db: &DatabaseConnection, _trendlog_data: CreateTrendlogRequest) -> Result<trendlogs::Model, AppError> {
-        return Err(AppError::ServiceError("Legacy create_trendlog disabled - use TrendLogFFIService::sync_complete_trendlog_info for FFI-based creation".to_string()));
+        Err(AppError::ServiceError("Legacy create_trendlog disabled - use TrendLogFFIService::sync_complete_trendlog_info for FFI-based creation".to_string()))
     }
 
     // TEMPORARY: Disabled due to field mismatches with current database schema
@@ -107,13 +107,13 @@ impl T3TrendlogService {
     pub async fn create_trendlog_disabled(_db: &DatabaseConnection, _trendlog_data: CreateTrendlogRequest) -> Result<trendlogs::Model, AppError> {
         // DISABLED: Field mismatches with current schema
         // Use TrendLogFFIService::sync_complete_trendlog_info instead
-        return Err(AppError::ServiceError("Legacy create_trendlog disabled - use TrendLogFFIService".to_string()));
+        Err(AppError::ServiceError("Legacy create_trendlog disabled - use TrendLogFFIService".to_string()))
     }
 
     /// Update a trendlog by device_id and trendlog_index
     /// Update trendlog (redirects to FFI service)
     pub async fn update_trendlog(_db: &DatabaseConnection, _device_id: i32, _trendlog_index: String, _trendlog_data: UpdateTrendlogRequest) -> Result<Option<trendlogs::Model>, AppError> {
-        return Err(AppError::ServiceError("Legacy update_trendlog disabled - use TrendLogFFIService for FFI-based updates".to_string()));
+        Err(AppError::ServiceError("Legacy update_trendlog disabled - use TrendLogFFIService for FFI-based updates".to_string()))
     }
 
     // TEMPORARY: Disabled due to field mismatches with current database schema
@@ -121,7 +121,7 @@ impl T3TrendlogService {
     pub async fn update_trendlog_disabled(_db: &DatabaseConnection, _device_id: i32, _trendlog_index: String, _trendlog_data: UpdateTrendlogRequest) -> Result<Option<trendlogs::Model>, AppError> {
         // DISABLED: Field mismatches with current schema
         // Use TrendLogFFIService for new TrendLog operations
-        return Err(AppError::ServiceError("Legacy update_trendlog disabled - use TrendLogFFIService".to_string()));
+        Err(AppError::ServiceError("Legacy update_trendlog disabled - use TrendLogFFIService".to_string()))
     }
 
     /// Delete a trendlog

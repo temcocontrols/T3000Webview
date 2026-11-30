@@ -544,8 +544,7 @@ async fn call_update_ffi(action: i32, input_json: Value) -> Result<String, Strin
         }
         Ok(())
     }).await
-    .map_err(|e| format!("Failed to check T3000 functions: {}", e))?
-    .map_err(|e| e)?;
+    .map_err(|e| format!("Failed to check T3000 functions: {}", e))??;
 
     // Run FFI call in blocking task
     tokio::task::spawn_blocking(move || {
@@ -593,7 +592,7 @@ async fn call_update_ffi(action: i32, input_json: Value) -> Result<String, Strin
                     code => {
                         let err_msg = format!("FFI call failed with code: {}", code);
                         if let Ok(mut logger) = ServiceLogger::api_inputs() {
-                            logger.error(&format!("{}", err_msg));
+                            logger.error(&err_msg.to_string());
                         }
                         Err(err_msg)
                     }
@@ -601,7 +600,7 @@ async fn call_update_ffi(action: i32, input_json: Value) -> Result<String, Strin
             } else {
                 let err_msg = "BacnetWebView_HandleWebViewMsg function not loaded".to_string();
                 if let Ok(mut logger) = ServiceLogger::api_inputs() {
-                    logger.error(&format!("{}", err_msg));
+                    logger.error(&err_msg.to_string());
                 }
                 Err(err_msg)
             }

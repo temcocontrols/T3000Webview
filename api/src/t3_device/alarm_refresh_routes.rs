@@ -152,10 +152,10 @@ pub async fn refresh_alarms(
                 }
 
                 error!("Device refresh failed: {}", error_msg);
-                return Err((StatusCode::INTERNAL_SERVER_ERROR, format!("{}", error_msg)));
+                return Err((StatusCode::INTERNAL_SERVER_ERROR, error_msg.to_string()));
             }
 
-            let items = response_json.get("items").and_then(|v| v.as_array()).map(|arr| arr.clone()).unwrap_or_default();
+            let items = response_json.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
             let count = items.len() as i32;
 
             info!("Refreshed {} alarm(s) from device", count);
@@ -282,8 +282,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
         }
         Ok(())
     }).await
-    .map_err(|e| format!("Failed to check T3000 functions: {}", e))?
-    .map_err(|e| e)?;
+    .map_err(|e| format!("Failed to check T3000 functions: {}", e))??;
 
     tokio::task::spawn_blocking(move || {
         use crate::t3_device::t3_ffi_sync_service::BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN;

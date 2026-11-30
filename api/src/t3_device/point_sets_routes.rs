@@ -64,20 +64,18 @@ fn now_epoch_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
 
-fn get_db_conn<'a>(
+async fn get_db_conn<'a>(
     state: &'a T3AppState,
-) -> impl std::future::Future<Output = Result<sea_orm::DatabaseConnection, (StatusCode, String)>> + 'a {
-    async move {
-        if let Some(conn) = &state.local_config_conn {
-            Ok(conn.lock().await.clone())
-        } else {
-            match crate::db_connection::establish_t3_device_connection().await {
-                Ok(conn) => Ok(conn),
-                Err(e) => Err((
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    format!("T3000 device database unavailable: {}", e),
-                )),
-            }
+) -> Result<sea_orm::DatabaseConnection, (StatusCode, String)> {
+    if let Some(conn) = &state.local_config_conn {
+        Ok(conn.lock().await.clone())
+    } else {
+        match crate::db_connection::establish_t3_device_connection().await {
+            Ok(conn) => Ok(conn),
+            Err(e) => Err((
+                StatusCode::SERVICE_UNAVAILABLE,
+                format!("T3000 device database unavailable: {}", e),
+            )),
         }
     }
 }

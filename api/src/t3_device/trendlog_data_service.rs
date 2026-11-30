@@ -352,7 +352,7 @@ impl T3TrendlogDataService {
         let query_start_time = std::time::Instant::now();
 
         let trendlog_data_list = JoinedTrendlogData::find_by_statement(
-            Statement::from_sql_and_values(db.get_database_backend(), &adapt_placeholders(db.get_database_backend(), &sql), params)
+            Statement::from_sql_and_values(db.get_database_backend(), adapt_placeholders(db.get_database_backend(), &sql), params)
         )
         .all(db)
         .await?;
@@ -771,7 +771,7 @@ impl T3TrendlogDataService {
             sql.push_str(&format!(" LIMIT {}", limit_val));
         }
 
-        let stmt = Statement::from_sql_and_values(db.get_database_backend(), &adapt_placeholders(db.get_database_backend(), &sql), params);
+        let stmt = Statement::from_sql_and_values(db.get_database_backend(), adapt_placeholders(db.get_database_backend(), &sql), params);
 
         match TrendlogDataPoint::find_by_statement(stmt).all(db).await {
             Ok(recent_data) => {
@@ -820,7 +820,7 @@ impl T3TrendlogDataService {
 
         let result = db.execute(Statement::from_sql_and_values(
             db.get_database_backend(),
-            &adapt_placeholders(db.get_database_backend(), sql),
+            adapt_placeholders(db.get_database_backend(), sql),
             vec![serial_number.into(), cutoff_timestamp.into()],
         )).await?;
 
@@ -874,7 +874,7 @@ impl T3TrendlogDataService {
 
         let counts = CountResult::find_by_statement(Statement::from_sql_and_values(
             db.get_database_backend(),
-            &adapt_placeholders(db.get_database_backend(), count_sql),
+            adapt_placeholders(db.get_database_backend(), count_sql),
             vec![serial_number.into(), panel_id.into()],
         ))
         .one(db)
@@ -905,7 +905,7 @@ impl T3TrendlogDataService {
 
         let tracked_per_type = TrackedPerTypeResult::find_by_statement(Statement::from_sql_and_values(
             db.get_database_backend(),
-            &adapt_placeholders(db.get_database_backend(), tracked_per_type_sql),
+            adapt_placeholders(db.get_database_backend(), tracked_per_type_sql),
             vec![serial_number.into(), panel_id.into()],
         ))
         .one(db)
@@ -929,7 +929,7 @@ impl T3TrendlogDataService {
 
         let latest_timestamp = LatestResult::find_by_statement(Statement::from_sql_and_values(
             db.get_database_backend(),
-            &adapt_placeholders(db.get_database_backend(), latest_sql),
+            adapt_placeholders(db.get_database_backend(), latest_sql),
             vec![serial_number.into(), panel_id.into()],
         ))
         .one(db)
@@ -955,7 +955,7 @@ impl T3TrendlogDataService {
 
         let latest_sync_meta = LatestSyncMetaResult::find_by_statement(Statement::from_sql_and_values(
             db.get_database_backend(),
-            &adapt_placeholders(db.get_database_backend(), latest_sync_meta_sql),
+            adapt_placeholders(db.get_database_backend(), latest_sync_meta_sql),
             vec![serial_number.into(), panel_id.into()],
         ))
         .one(db)
@@ -1032,7 +1032,7 @@ impl T3TrendlogDataService {
         let rows: Vec<TrendlogUsageRow> = TrendlogUsageRow::find_by_statement(
             Statement::from_sql_and_values(
                 db.get_database_backend(),
-                &adapt_placeholders(db.get_database_backend(), per_trendlog_sql),
+                adapt_placeholders(db.get_database_backend(), per_trendlog_sql),
                 vec![serial_number.into(), panel_id.into()],
             )
         )
@@ -1060,7 +1060,7 @@ impl T3TrendlogDataService {
             .or_else(|| std::env::var("DATABASE_URL").ok())
             .and_then(|path| {
                 let clean = path.trim_start_matches("sqlite://");
-                std::fs::metadata(clean).ok().map(|m| (m.len() / 1024) as u64)
+                std::fs::metadata(clean).ok().map(|m| m.len() / 1024)
             });
 
         Ok(serde_json::json!({
@@ -1136,7 +1136,7 @@ impl T3TrendlogDataService {
             sql.push_str(" LIMIT 10000");
         }
 
-        let stmt = Statement::from_sql_and_values(db.get_database_backend(), &adapt_placeholders(db.get_database_backend(), &sql), params);
+        let stmt = Statement::from_sql_and_values(db.get_database_backend(), adapt_placeholders(db.get_database_backend(), &sql), params);
         let raw_data = TrendlogDataPoint::find_by_statement(stmt).all(db).await?;
 
         let has_historical_data = !raw_data.is_empty();
@@ -1203,7 +1203,7 @@ impl T3TrendlogDataService {
                 format!("{}_{}", point.point_id, point.logging_time_fmt)
             };
 
-            time_groups.entry(time_key).or_insert_with(Vec::new).push(point);
+            time_groups.entry(time_key).or_default().push(point);
         }
 
         // For each group, select highest priority data source

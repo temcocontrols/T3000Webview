@@ -102,7 +102,7 @@ fn extract_parent_name(line: &str) -> Option<String> {
     let paren = line.find('(')?;
     let after_paren = &line[paren + 1..];
     // Get first argument
-    let arg = after_paren.split(|c| c == ',' || c == ')').next()?.trim();
+    let arg = after_paren.split([',', ')']).next()?.trim();
     if arg == "NULL" || arg.is_empty() { return None; }
     // Strip "ui_" prefix and "uic_" prefix
     let clean = arg.trim_start_matches("ui_").trim_start_matches("uic_");
@@ -277,7 +277,7 @@ fn parse_callback_actions(content: &str) -> HashMap<String, HashMap<String, Vec<
                     if let Some(paren) = bline.find('(') {
                         let args_str = &bline[paren+1..];
                         let parts: Vec<&str> = args_str.split(',').collect();
-                        let screen = parts.get(0).map(|s| s.trim().trim_start_matches('&').replace("ui_", "")).unwrap_or_default();
+                        let screen = parts.first().map(|s| s.trim().trim_start_matches('&').replace("ui_", "")).unwrap_or_default();
                         let anim = parts.get(1).map(|s| {
                             if s.contains("MOVE_LEFT") { "MOVE_LEFT" }
                             else if s.contains("MOVE_RIGHT") { "MOVE_RIGHT" }
@@ -303,7 +303,7 @@ fn parse_callback_actions(content: &str) -> HashMap<String, HashMap<String, Vec<
                     if let Some(paren) = bline.find('(') {
                         let args_str = &bline[paren+1..];
                         let parts: Vec<&str> = args_str.split(',').collect();
-                        let target = parts.get(0).map(|s| s.trim().trim_start_matches('&').replace("ui_", "").replace("uic_", "")).unwrap_or_default();
+                        let target = parts.first().map(|s| s.trim().trim_start_matches('&').replace("ui_", "").replace("uic_", "")).unwrap_or_default();
                         let mode = if bline.contains("_UI_MODIFY_FLAG_TOGGLE") { "toggle" }
                             else if bline.contains("_UI_MODIFY_FLAG_REMOVE") { "remove" }
                             else { "add" };
@@ -492,7 +492,7 @@ fn parse_screen_content(content: &str, screen_name: String) -> Result<ParsedScre
 
         // Detect widget creation (panels use lv_obj_create, not in CREATE_PATTERNS)
         let detected = detect_sub_type(line);
-        let is_panel = !detected.is_some() && line.contains("lv_obj_create")
+        let is_panel = detected.is_none() && line.contains("lv_obj_create")
             && !line.contains("lv_obj_create(NULL)") && !line.contains("lv_obj_create( NULL )");
         if detected.is_some() || is_panel {
             let sub_type = detected.unwrap_or("panel");
@@ -711,7 +711,7 @@ fn parse_screen_content(content: &str, screen_name: String) -> Result<ParsedScre
 
         // Switch/Slider value: lv_arc_set_value / lv_bar_set_value
         if line.contains("lv_arc_set_value") || line.contains("lv_bar_set_value") || line.contains("lv_slider_set_value") {
-            let ints = extract_ints(line, &line[..line.find('(').unwrap_or(0)].trim().to_string());
+            let ints = extract_ints(line, line[..line.find('(').unwrap_or(0)].trim());
             if let Some(&v) = ints.last() {
                 w.extra.insert("value".into(), json!(v));
             }
@@ -789,7 +789,7 @@ fn parse_screen_content(content: &str, screen_name: String) -> Result<ParsedScre
                     else if line.contains("LV_IMAGEBUTTON_STATE_CHECKED_PRESSED") { "checked_pressed" }
                     else if line.contains("LV_IMAGEBUTTON_STATE_CHECKED_DISABLED") { "checked_disabled" }
                     else { "released" };
-                w.extra.insert(format!("img_{}", state).into(), json!(src));
+                w.extra.insert(format!("img_{}", state), json!(src));
                 if !bitmaps.contains(&src) {
                     bitmaps.push(src);
                 }
@@ -946,7 +946,7 @@ fn parse_screen_content(content: &str, screen_name: String) -> Result<ParsedScre
 
     // ── Resolve callback actions: replace placeholder callbacks with real actions ──
     // callback_actions is now: callback_name → event_code → Vec<action>
-    let callback_actions = parse_callback_actions(&content);
+    let callback_actions = parse_callback_actions(content);
     if !callback_actions.is_empty() {
         for w in &mut widgets {
             if let Some(ref mut events) = w.events {

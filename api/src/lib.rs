@@ -114,7 +114,7 @@ fn install_panic_hook() {
 #[no_mangle]
 pub extern "C" fn shutdown_server() {
     // Send a shutdown signal to the server
-    let _ = tokio::runtime::Builder::new_multi_thread()
+    tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
         .unwrap()
@@ -265,7 +265,7 @@ pub async fn start_all_services() -> Result<(), Box<dyn std::error::Error>> {
     crate::server::init_tracing();
 
     // Log to file for headless service
-    let startup_msg = format!("T3000 WebView Service initializing - HTTP (9103) + WebSocket (9104) + Auto-Sync (T3000.db → webview_t3_device.db)");
+    let startup_msg = "T3000 WebView Service initializing - HTTP (9103) + WebSocket (9104) + Auto-Sync (T3000.db → webview_t3_device.db)".to_string();
 
     emit_service_log("info", "T3_Webview_Initialize", &startup_msg).await;
 

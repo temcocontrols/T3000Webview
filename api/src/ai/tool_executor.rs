@@ -54,5 +54,5 @@ pub async fn execute_tool(
 
     // Parse result string back into JSON for the LLM
     serde_json::from_str(&result_str)
-        .or_else(|_| Ok(Value::String(result_str)))
+        .or(Ok(Value::String(result_str)))
 }

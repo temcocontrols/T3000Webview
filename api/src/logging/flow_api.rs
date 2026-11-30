@@ -167,7 +167,7 @@ async fn list_flows(
     Query(q): Query<ListFlowsQuery>,
 ) -> Response {
     let guard = local_db!(state);
-    let db: &sea_orm::DatabaseConnection = &*guard;
+    let db: &sea_orm::DatabaseConnection = &guard;
 
     let limit = q.limit.unwrap_or(15).min(500);
     let page  = q.page.unwrap_or(0);
@@ -232,7 +232,7 @@ async fn list_flows(
 
 async fn list_flow_types(State(state): State<T3AppState>) -> Response {
     let guard = local_db!(state);
-    let db: &sea_orm::DatabaseConnection = &*guard;
+    let db: &sea_orm::DatabaseConnection = &guard;
 
     let sql = "SELECT flow_type, COUNT(*) as count FROM T3_FLOW GROUP BY flow_type ORDER BY count DESC";
     match db.query_all(Statement::from_string(sea_orm::DatabaseBackend::Sqlite, sql.to_string())).await {
@@ -261,7 +261,7 @@ async fn list_flow_types(State(state): State<T3AppState>) -> Response {
 
 async fn get_flow(State(state): State<T3AppState>, Path(flow_id): Path<String>) -> Response {
     let guard = local_db!(state);
-    let db: &sea_orm::DatabaseConnection = &*guard;
+    let db: &sea_orm::DatabaseConnection = &guard;
 
     let flow_sql = format!(
         "SELECT id, flow_id, flow_type, trigger_src, started_at, ended_at, status, hostname, \
@@ -303,7 +303,7 @@ async fn get_payload(
     Path((flow_id, seq)): Path<(String, i64)>,
 ) -> Response {
     let guard = local_db!(state);
-    let db: &sea_orm::DatabaseConnection = &*guard;
+    let db: &sea_orm::DatabaseConnection = &guard;
 
     let sql = format!(
         "SELECT payload_ref FROM T3_FLOW_STEP WHERE flow_id = '{}' AND seq = {}",
@@ -342,7 +342,7 @@ async fn post_client_step(
     Json(req): Json<ClientStepRequest>,
 ) -> Response {
     let guard = local_db!(state);
-    let db: &sea_orm::DatabaseConnection = &*guard;
+    let db: &sea_orm::DatabaseConnection = &guard;
 
     // Get next seq for this flow
     let seq_sql = format!(
@@ -405,7 +405,7 @@ async fn purge_flows(
     Json(req): Json<PurgeRequest>,
 ) -> Response {
     let guard = local_db!(state);
-    let db: &sea_orm::DatabaseConnection = &*guard;
+    let db: &sea_orm::DatabaseConnection = &guard;
 
     let days = req.older_than_days.unwrap_or(30);
     let cutoff_ms = chrono::Local::now().timestamp_millis() - days * 86_400_000;
@@ -491,7 +491,7 @@ async fn purge_flows(
 
 async fn clear_all_flows(State(state): State<T3AppState>) -> Response {
     let guard = local_db!(state);
-    let db: &sea_orm::DatabaseConnection = &*guard;
+    let db: &sea_orm::DatabaseConnection = &guard;
 
     // Collect all payload file paths before deletion
     let mut deleted_payloads: i64 = 0;
@@ -568,7 +568,7 @@ async fn frontend_start_flow(
     Json(req): Json<FrontendStartRequest>,
 ) -> Response {
     let guard = local_db!(state);
-    let db: &sea_orm::DatabaseConnection = &*guard;
+    let db: &sea_orm::DatabaseConnection = &guard;
 
     let flow_id = uuid::Uuid::new_v4().to_string();
     let now_ms = chrono::Local::now().timestamp_millis();
@@ -604,7 +604,7 @@ async fn frontend_done_flow(
     Json(req): Json<FrontendDoneRequest>,
 ) -> Response {
     let guard = local_db!(state);
-    let db: &sea_orm::DatabaseConnection = &*guard;
+    let db: &sea_orm::DatabaseConnection = &guard;
 
     let now_ms = chrono::Local::now().timestamp_millis();
     let status = req.status.as_deref().unwrap_or("ok");

@@ -100,15 +100,14 @@ pub async fn batch_save_inputs(
                 last_error = e.clone();
 
                 // Check if it's a database lock error
-                if e.contains("database is locked") {
-                    if attempt < max_retries {
+                if e.contains("database is locked")
+                    && attempt < max_retries {
                         // Exponential backoff: 100ms, 200ms, 400ms, 800ms, 1600ms, 3200ms, 6400ms, 12800ms, 25600ms
                         let delay_ms = 100 * (2_u64.pow(attempt - 1));
                         info!("Database locked (attempt {}/{}), retrying in {}ms", attempt, max_retries, delay_ms);
                         tokio::time::sleep(tokio::time::Duration::from_millis(delay_ms)).await;
                         continue;
                     }
-                }
 
                 // Non-retryable error or max retries reached
                 error!("Batch save failed on attempt {}/{}: {}", attempt, max_retries, e);

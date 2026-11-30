@@ -253,7 +253,7 @@ pub fn process_font(
         if lcd { 1 } else if lcd_v { 2 } else { 0 }, // subpixels_mode
         underline_position, underline_thickness,
         has_kerning(&glyphs),
-        if glyphs.first().map_or(true, |g| g.advance_width > 0.0) {
+        if glyphs.first().is_none_or(|g| g.advance_width > 0.0) {
             width_to_int(glyphs[0].advance_width, advance_width_format)
         } else { 0 },
         glyph_id.values().max().copied().unwrap_or(0) > 255,
@@ -309,7 +309,7 @@ pub fn process_font(
         descent: src_descent as i16,
         glyphs: glyphs.iter().map(|g| GlyphData {
             code: g.code,
-            advance_width: g.advance_width as f64,
+            advance_width: g.advance_width,
             bbox: BBox { x: g.x, y: g.y, width: g.width, height: g.height },
             pixels: g.pixels.clone(),
         }).collect(),
@@ -405,7 +405,7 @@ fn has_kerning(glyphs: &[InternalGlyph]) -> bool {
 }
 
 fn align4(size: usize) -> usize {
-    if size % 4 == 0 { size } else { size + 4 - size % 4 }
+    if size.is_multiple_of(4) { size } else { size + 4 - size % 4 }
 }
 
 // ---------------------------------------------------------------------------
@@ -530,7 +530,7 @@ fn build_cmap(glyphs: &[InternalGlyph], glyph_id: &BTreeMap<u32, u16>) -> Vec<u8
         let idx = (code - min_code) as usize;
         let gid = *glyph_id.get(&code).unwrap_or(&0);
         // id_delta = glyph_id - start_glyph_id (matches lv_font_conv)
-        let delta = if gid >= start_glyph_id { gid - start_glyph_id } else { 0 };
+        let delta = gid.saturating_sub(start_glyph_id);
         data[idx] = delta as u8;
     }
 
@@ -541,7 +541,7 @@ fn build_cmap(glyphs: &[InternalGlyph], glyph_id: &BTreeMap<u32, u16>) -> Vec<u8
     subhead[0..4].copy_from_slice(&subhead_offset.to_le_bytes());
     subhead[4..8].copy_from_slice(&min_code.to_le_bytes());
     subhead[8..10].copy_from_slice(&(range_len as u16).to_le_bytes());
-    subhead[10..12].copy_from_slice(&(start_glyph_id as u16).to_le_bytes());
+    subhead[10..12].copy_from_slice(&start_glyph_id.to_le_bytes());
     subhead[12..14].copy_from_slice(&(range_len as u16).to_le_bytes());
     subhead[14] = 0; // SUB_FORMAT_0
 
@@ -757,14 +757,14 @@ fn build_lvgl_source(
             for &p in row {
                 out.push_str(&format!("0x{:02x}, ", p));
             }
-            out.push_str("\n");
+            out.push('\n');
         }
         out.push_str("};\n\n");
     }
 
     // Glyph descriptors
     out.push_str("/* Glyph descriptors */\n");
-    out.push_str(&format!("static const lv_font_fmt_txt_glyph_dsc_t glyph_dsc[] = {{\n"));
+    out.push_str("static const lv_font_fmt_txt_glyph_dsc_t glyph_dsc[] = {\n");
     for g in glyphs {
         out.push_str(&format!(
             "    {{.bitmap_index = 0, .adv_w = {}, .box_w = {}, .box_h = {}, .ofs_x = {}, .ofs_y = {}}},\n",
@@ -792,7 +792,7 @@ fn build_lvgl_source(
          #endif /* {} */\n",
         glyphs.len(), bpp,
         font_name,
-        ascent as u16 + (-descent) as u16,
+        ascent + (-descent) as u16,
         ascent,
         guard
     ));

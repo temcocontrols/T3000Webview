@@ -202,8 +202,7 @@ pub async fn delete(State(state): State<AppState>, Path(id): Path<i32>) -> Resul
         .one(&*conn)
         .await
         .map_err(|error| Error::DbError(error.to_string()))?
-        .ok_or(Error::NotFound)
-        .map(Into::into)?;
+        .ok_or(Error::NotFound)?;
 
     // If the device is "NEW" or "DELETED", remove it from the database.
     if item.status == "NEW" || item.status == "DELETED" {

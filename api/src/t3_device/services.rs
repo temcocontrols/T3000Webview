@@ -861,7 +861,7 @@ impl T3DeviceService {
                 if is_serial {
                     active.pc_ip_address = Set(Some(format!("SERIAL:{}", dev.ip_address)));
                 } else {
-                    active.pc_ip_address = Set(Self::pick_pc_ip(&dev.ip_address, &local_ips));
+                    active.pc_ip_address = Set(Self::pick_pc_ip(&dev.ip_address, local_ips));
                 }
                 let _ = active.update(db).await;
             } else {
@@ -891,7 +891,7 @@ impl T3DeviceService {
                     pc_ip_address: Set(if is_serial {
                         Some(format!("SERIAL:{}", dev.ip_address))
                     } else {
-                        Self::pick_pc_ip(&dev.ip_address, &local_ips)
+                        Self::pick_pc_ip(&dev.ip_address, local_ips)
                     }),
                     ..Default::default()
                 };

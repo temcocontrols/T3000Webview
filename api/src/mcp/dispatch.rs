@@ -931,9 +931,6 @@ async fn call_action17(
     Err("T3000 is still initialising, please retry shortly".to_string())
 }
 
-/// Call Action 17 (GET_WEBVIEW_LIST), transparently retrying the C++ warm-up
-/// guard, and return the raw response.
-
 /// Compact device record shared by `t3000_device_list` and `t3000_device_get`
 /// so both return an identical snake_case shape (`serial`, `name`, `is_online`).
 fn device_summary(
@@ -2426,7 +2423,7 @@ pub async fn execute_tool(
                         }
                     }
 
-                    for (bc, _points) in &brick_classes {
+                    for bc in brick_classes.keys() {
                         let entity_id = bc.to_lowercase().replace('_', "-");
                         ttl.push_str(&format!("t3000:{} a brick:{} ;\n", entity_id, bc));
                         ttl.push_str(&format!("    rdfs:label \"{}\" .\n\n", bc.replace('_', " ")));
@@ -2456,7 +2453,7 @@ pub async fn execute_tool(
                         }
                     }
 
-                    for (bc, _points) in &brick_classes {
+                    for bc in brick_classes.keys() {
                         let entity_id = format!("t3000:{}", bc.to_lowercase().replace('_', "-"));
                         graph.push(json!({
                             "@id": entity_id,

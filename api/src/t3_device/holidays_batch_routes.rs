@@ -82,14 +82,13 @@ pub async fn batch_save_holidays(
             }
             Err(e) => {
                 last_error = e.clone();
-                if e.contains("database is locked") {
-                    if attempt < max_retries {
+                if e.contains("database is locked")
+                    && attempt < max_retries {
                         let delay_ms = 100 * (2_u64.pow(attempt - 1));
                         info!("Database locked (attempt {}/{}), retrying in {}ms", attempt, max_retries, delay_ms);
                         tokio::time::sleep(tokio::time::Duration::from_millis(delay_ms)).await;
                         continue;
                     }
-                }
                 error!("Batch save failed on attempt {}/{}: {}", attempt, max_retries, e);
                 if attempt < max_retries {
                     break;

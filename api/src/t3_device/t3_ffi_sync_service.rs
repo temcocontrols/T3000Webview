@@ -1484,8 +1484,8 @@ impl T3000MainService {
         // to local SQLite when the intent is to sync to center DB.
         // In standalone mode (server_cfg.enabled == false) we always continue and
         // write directly to local SQLite.
-        if server_cfg.enabled {
-            if matches!(
+        if server_cfg.enabled
+            && matches!(
                 &writer,
                 super::sync_writer::SyncWriter::Sqlite(db)
                     if db.get_database_backend() == sea_orm::DatabaseBackend::Sqlite
@@ -1505,7 +1505,6 @@ impl T3000MainService {
                 sync_flow.done(&local_db, "skip").await;
                 return Ok(());
             }
-        }
 
         crate::logging::service::emit_app_log(
             &local_db,
@@ -3275,10 +3274,7 @@ impl T3000MainService {
         let mut last_error: Option<AppError> = None;
 
         for attempt in 1..=GET_PANELS_MAX_ATTEMPTS {
-            let telemetry_db = match establish_t3_device_connection().await {
-                Ok(db) => Some(db),
-                Err(_) => None,
-            };
+            let telemetry_db = establish_t3_device_connection().await.ok();
             if let Some(db) = telemetry_db {
                 crate::logging::service::emit_app_log(
                     &db,
@@ -3433,10 +3429,7 @@ impl T3000MainService {
             match attempt_result {
                 Ok(panels) => {
                     if attempt > 1 {
-                        let telemetry_db = match establish_t3_device_connection().await {
-                            Ok(db) => Some(db),
-                            Err(_) => None,
-                        };
+                        let telemetry_db = establish_t3_device_connection().await.ok();
                         if let Some(db) = telemetry_db {
                             crate::logging::service::emit_app_log(
                                 &db,
@@ -3463,10 +3456,7 @@ impl T3000MainService {
                             "?? GET_PANELS_LIST attempt {}/{} failed, retrying in {}s",
                             attempt, GET_PANELS_MAX_ATTEMPTS, backoff_secs
                         ));
-                        let telemetry_db = match establish_t3_device_connection().await {
-                            Ok(db) => Some(db),
-                            Err(_) => None,
-                        };
+                        let telemetry_db = establish_t3_device_connection().await.ok();
                         if let Some(db) = telemetry_db {
                             crate::logging::service::emit_app_log(
                                 &db,
@@ -3515,7 +3505,7 @@ impl T3000MainService {
                 // OLD APPROACH - DISABLED - Now using direct HandleWebViewMsg
                 warn!("?? Old T3000_GetLoggingData approach disabled - using HandleWebViewMsg instead");
                 let err: Result<String, AppError> = Err(AppError::FfiError("Old FFI approach disabled - use HandleWebViewMsg".to_string()));
-                return err;
+                err
 
                 /*
                 unsafe {
@@ -4915,7 +4905,7 @@ impl T3000MainService {
                     // (e.g., 1 hour) do not miss rows during MSSQL replication.
                     let lookback_minutes = std::cmp::max(
                         15,
-                        (((sync_interval_secs.saturating_mul(2)) + 59) / 60) as i64,
+                        (sync_interval_secs.saturating_mul(2)).div_ceil(60) as i64,
                     );
                     let cutoff = (chrono::Local::now() - chrono::Duration::minutes(lookback_minutes))
                         .format("%Y-%m-%d %H:%M:%S")

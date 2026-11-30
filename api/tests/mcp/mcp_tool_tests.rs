@@ -257,12 +257,10 @@ async fn test_describe_tool_unknown_returns_error() {
 
 // ═══ Navigation Tools ═══
 
-fn nav_all(db: &sea_orm::DatabaseConnection) -> impl std::future::Future<Output = serde_json::Value> + '_ {
-    async move {
-        common::execute_tool_json("t3000_nav_list", &json!({}), db)
-            .await
-            .expect("nav_list should succeed")
-    }
+async fn nav_all(db: &sea_orm::DatabaseConnection) -> serde_json::Value {
+    common::execute_tool_json("t3000_nav_list", &json!({}), db)
+        .await
+        .expect("nav_list should succeed")
 }
 
 #[tokio::test]
