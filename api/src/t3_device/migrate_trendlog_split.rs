@@ -300,15 +300,3 @@ pub async fn migrate_trendlog_data(db: &DatabaseConnection) -> Result<(), Box<dy
 
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    #[allow(unused_imports)]
-    use super::*;
-
-    #[tokio::test]
-    async fn test_migration_dry_run() {
-        // This would require a test database setup
-        // Left as placeholder for future implementation
-    }
-}

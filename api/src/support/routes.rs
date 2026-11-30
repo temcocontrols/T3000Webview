@@ -31,7 +31,9 @@ use crate::support::model::{
 };
 use crate::support::self_check;
 
-type ApiError = (StatusCode, Json<Value>);
+/// Public, together with the handlers below, so `tests/support_routes.rs` can
+/// drive them without going through the router.
+pub type ApiError = (StatusCode, Json<Value>);
 
 fn fail(message: impl Into<String>) -> ApiError {
     (
@@ -347,7 +349,7 @@ fn write_screenshots(
 
 // ── handlers ──
 
-async fn self_check_handler(Json(ctx): Json<ClientContext>) -> Json<SelfCheckResult> {
+pub async fn self_check_handler(Json(ctx): Json<ClientContext>) -> Json<SelfCheckResult> {
     let (suggestions, documents_searched) = self_check::evaluate(&ctx);
     Json(SelfCheckResult {
         matched: !suggestions.is_empty(),
@@ -356,11 +358,11 @@ async fn self_check_handler(Json(ctx): Json<ClientContext>) -> Json<SelfCheckRes
     })
 }
 
-async fn draft_handler(Json(input): Json<ReportInput>) -> Json<DraftResult> {
+pub async fn draft_handler(Json(input): Json<ReportInput>) -> Json<DraftResult> {
     Json(build_draft(&input))
 }
 
-async fn bundle_handler(Json(input): Json<ReportInput>) -> Result<Json<BundleResult>, ApiError> {
+pub async fn bundle_handler(Json(input): Json<ReportInput>) -> Result<Json<BundleResult>, ApiError> {
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
     let suffix = uuid::Uuid::new_v4().simple().to_string();
     let id = format!("{}-{}", stamp, &suffix[..6]);
@@ -413,7 +415,7 @@ async fn bundle_handler(Json(input): Json<ReportInput>) -> Result<Json<BundleRes
     }))
 }
 
-async fn send_handler(Json(req): Json<SendRequest>) -> Result<Json<SendResult>, ApiError> {
+pub async fn send_handler(Json(req): Json<SendRequest>) -> Result<Json<SendResult>, ApiError> {
     let repo = github_repo();
     let bundle_id = req.bundle_id.clone();
     let body = if let Some(bundle) = req.bundle_id.as_deref() {
@@ -546,7 +548,7 @@ fn list_files(dir: &Path) -> Vec<String> {
     names
 }
 
-async fn list_handler() -> Json<Value> {
+pub async fn list_handler() -> Json<Value> {
     let root = report_root();
     let mut items: Vec<StoredReport> = Vec::new();
     if let Ok(entries) = fs::read_dir(&root) {
@@ -629,14 +631,14 @@ async fn list_handler() -> Json<Value> {
 }
 
 #[derive(Debug, Deserialize)]
-struct SearchQuery {
+pub struct SearchQuery {
     #[serde(default)]
-    q: String,
+    pub q: String,
     #[serde(default)]
-    limit: Option<usize>,
+    pub limit: Option<usize>,
 }
 
-async fn docs_search_handler(Query(params): Query<SearchQuery>) -> Json<Value> {
+pub async fn docs_search_handler(Query(params): Query<SearchQuery>) -> Json<Value> {
     let limit = params.limit.unwrap_or(5).clamp(1, 25);
     let results = docs_index::search(&params.q, limit);
     Json(json!({
@@ -647,12 +649,12 @@ async fn docs_search_handler(Query(params): Query<SearchQuery>) -> Json<Value> {
 }
 
 #[derive(Debug, Deserialize)]
-struct PageQuery {
+pub struct PageQuery {
     #[serde(default)]
-    id: String,
+    pub id: String,
 }
 
-async fn docs_page_handler(Query(params): Query<PageQuery>) -> Result<Json<Value>, ApiError> {
+pub async fn docs_page_handler(Query(params): Query<PageQuery>) -> Result<Json<Value>, ApiError> {
     if params.id.trim().is_empty() {
         return Err(bad_request("id is required"));
     }
@@ -670,9 +672,9 @@ async fn docs_page_handler(Query(params): Query<PageQuery>) -> Result<Json<Value
 }
 
 #[derive(Debug, Deserialize)]
-struct ImageQuery {
+pub struct ImageQuery {
     #[serde(default)]
-    path: String,
+    pub path: String,
 }
 
 /// A screenshot is a couple of megabytes at most; refuse anything that would stall the page.
@@ -680,7 +682,7 @@ const MAX_IMAGE_BYTES: u64 = 25 * 1024 * 1024;
 
 /// Shown in step 3 so a capture taken by the C++ host (which returns only a path) can be
 /// previewed and checked before it is sent.
-async fn image_handler(Query(params): Query<ImageQuery>) -> Result<Response, ApiError> {
+pub async fn image_handler(Query(params): Query<ImageQuery>) -> Result<Response, ApiError> {
     let raw = params.path.trim();
     if raw.is_empty() {
         return Err(bad_request("path is required"));
@@ -728,222 +730,4 @@ pub fn create_support_routes() -> Router<T3AppState> {
         .route("/api/report/image", get(image_handler))
         .route("/api/docs/search", get(docs_search_handler))
         .route("/api/docs/page", get(docs_page_handler))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::support::model::ReportInput;
-
-    fn sample_input() -> ReportInput {
-        ReportInput {
-            kind: "bug".to_string(),
-            summary: "trend log shows no history".to_string(),
-            details: "enabled it yesterday".to_string(),
-            expected: "a chart".to_string(),
-            steps: "1. open Trend Logs".to_string(),
-            context: ClientContext {
-                device_serial: Some(12345),
-                exe_version: "2026.11".to_string(),
-                windows_version: "Windows 11".to_string(),
-                building: "HQ".to_string(),
-                panel: 1,
-                ..Default::default()
-            },
-            log_text: "status: connected".to_string(),
-            include_logs: true,
-            screenshot_paths: Vec::new(),
-            screenshot_data_urls: Vec::new(),
-        }
-    }
-
-    #[tokio::test]
-    async fn self_check_endpoint_answers_with_a_rule() {
-        let ctx = ClientContext {
-            message: "the trend log is not saved".to_string(),
-            ..Default::default()
-        };
-        let Json(result) = self_check_handler(Json(ctx)).await;
-        assert!(result.matched, "expected at least one suggestion");
-        assert!(
-            result.suggestions.iter().any(|s| s.rule_id == "trendlog-not-saved"),
-            "got {:?}",
-            result.suggestions.iter().map(|s| &s.rule_id).collect::<Vec<_>>()
-        );
-    }
-
-    #[tokio::test]
-    async fn draft_produces_a_usable_github_url() {
-        let Json(draft) = draft_handler(Json(sample_input())).await;
-        assert!(draft.title.starts_with("[Bug] "), "title was {}", draft.title);
-        assert!(draft.github_url.contains("/issues/new?title="), "{}", draft.github_url);
-        assert!(draft.labels.contains(&"bug".to_string()));
-        assert!(draft.labels.contains(&"customer-report".to_string()));
-        assert!(draft.body.contains("### Environment"));
-        assert!(draft.body.contains("2026.11"));
-        // The URL must stay short enough for a browser request line.
-        assert!(draft.github_url.len() < 8000, "url was {} chars", draft.github_url.len());
-    }
-
-    #[tokio::test]
-    async fn bundle_send_and_list_round_trip() {
-        std::env::remove_var("T3000_REPORT_GITHUB_TOKEN");
-        let root = std::env::temp_dir().join(format!("t3000-report-test-{}", std::process::id()));
-        std::env::set_var("T3000_REPORT_DIR", &root);
-        let shot = std::env::temp_dir().join(format!("t3000-shot-{}.png", std::process::id()));
-        std::fs::write(&shot, [0x89u8, b'P', b'N', b'G']).unwrap();
-
-        let mut input = sample_input();
-        input.screenshot_paths = vec![shot.display().to_string()];
-        input.screenshot_data_urls = vec!["data:image/png;base64,iVBORw0KGgo=".to_string()];
-
-        let Json(bundle) = bundle_handler(Json(input)).await.expect("bundle should be written");
-        assert!(Path::new(&bundle.markdown_path).is_file());
-        assert_eq!(bundle.attachments.len(), 2, "one copied file, one pasted image");
-        assert!(bundle.files.len() >= 3, "report.json, report.md and the attachments");
-        let listed = list_handler().await;
-        assert_eq!(listed.0["total"], 1, "the bundle must show up in the list");
-
-        // The list carries what the history UI shows, straight from report.json.
-        let entry = &listed.0["reports"][0];
-        assert_eq!(entry["summary"], "trend log shows no history");
-        assert_eq!(entry["screenshots"], 2);
-        assert!(
-            entry["files"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|f| f == "report.json"),
-            "files should list report.json, got {:?}",
-            entry["files"]
-        );
-        assert!(entry["send"].is_null(), "nothing has been sent yet");
-
-        // Sending with no token must produce a browser URL and never reach GitHub.
-        let Json(send) = send_handler(Json(SendRequest {
-            kind: "bug".to_string(),
-            title: "[Bug] trend log shows no history".to_string(),
-            body: "### What happened\n\nnothing".to_string(),
-            labels: vec!["bug".to_string()],
-            bundle_id: Some(bundle.id.clone()),
-        }))
-        .await
-        .expect("send should not fail without a token");
-        assert_eq!(send.route, "browser", "no token means no API call");
-        assert!(send.issue_number.is_none());
-        assert!(send.url.unwrap().contains("/issues/new?title="));
-
-        // The outcome is written back, so the history can show how it left T3000.
-        let after = list_handler().await;
-        let entry = &after.0["reports"][0];
-        assert_eq!(entry["send"]["route"], "browser");
-        let stored: Value = serde_json::from_str(
-            &std::fs::read_to_string(Path::new(&bundle.dir).join("report.json")).unwrap(),
-        )
-        .unwrap();
-        assert!(stored.get("send").is_some(), "report.json must keep the outcome");
-
-        std::fs::remove_dir_all(&root).ok();
-        std::fs::remove_file(&shot).ok();
-        std::env::remove_var("T3000_REPORT_DIR");
-    }
-
-    #[tokio::test]
-    async fn send_without_a_token_hands_back_a_browser_url() {
-        std::env::remove_var("T3000_REPORT_GITHUB_TOKEN");
-        let Json(result) = send_handler(Json(SendRequest {
-            kind: "bug".to_string(),
-            title: "[Bug] something".to_string(),
-            body: "### What happened\n\nnothing".to_string(),
-            labels: vec!["bug".to_string()],
-            bundle_id: Some("20260101-000000-abcdef".to_string()),
-        }))
-        .await
-        .expect("send should not fail without a token");
-
-        assert_eq!(result.route, "browser");
-        assert!(result.ok);
-        let url = result.url.expect("a browser route must carry a url");
-        assert!(url.contains("/issues/new?title="), "{}", url);
-    }
-
-    #[tokio::test]
-    async fn a_screenshot_can_be_previewed_only_from_the_report_folders() {
-        let root = std::env::temp_dir().join(format!("t3000-image-test-{}", std::process::id()));
-        std::fs::create_dir_all(&root).unwrap();
-        std::env::set_var("T3000_REPORT_DIR", &root);
-
-        let inside = root.join("screen-1.png");
-        std::fs::write(&inside, [0x89u8, b'P', b'N', b'G']).unwrap();
-
-        let ok = image_handler(Query(ImageQuery {
-            path: inside.display().to_string(),
-        }))
-        .await
-        .expect("a screenshot in the report folder must be readable");
-        assert_eq!(ok.headers().get(header::CONTENT_TYPE).unwrap(), "image/png");
-
-        let not_an_image = root.join("report.md");
-        std::fs::write(&not_an_image, "text").unwrap();
-        let rejected = image_handler(Query(ImageQuery {
-            path: not_an_image.display().to_string(),
-        }))
-        .await
-        .expect_err("only images may be previewed");
-        assert_eq!(rejected.0, StatusCode::BAD_REQUEST);
-
-        let outside = std::env::temp_dir().join(format!("t3000-outside-{}.png", std::process::id()));
-        std::fs::write(&outside, [0x89u8, b'P', b'N', b'G']).unwrap();
-        let forbidden = image_handler(Query(ImageQuery {
-            path: outside.display().to_string(),
-        }))
-        .await
-        .expect_err("a file outside the report folders must not be served");
-        assert_eq!(forbidden.0, StatusCode::FORBIDDEN);
-
-        let missing = image_handler(Query(ImageQuery {
-            path: root.join("gone.png").display().to_string(),
-        }))
-        .await
-        .expect_err("a screenshot that was deleted must not be served");
-        assert_eq!(missing.0, StatusCode::NOT_FOUND);
-
-        std::fs::remove_dir_all(&root).ok();
-        std::fs::remove_file(&outside).ok();
-        std::env::remove_var("T3000_REPORT_DIR");
-    }
-
-    #[tokio::test]
-    async fn docs_page_reports_a_missing_document() {
-        let result = docs_page_handler(Query(PageQuery {
-            id: "this/page/does/not/exist".to_string(),
-        }))
-        .await;
-        assert_eq!(result.err().map(|(status, _)| status), Some(StatusCode::NOT_FOUND));
-    }
-
-    #[tokio::test]
-    async fn docs_search_ranks_real_pages_when_docs_are_present() {
-        if std::env::var("T3000_DOCS_ROOT").is_ok() {
-            assert!(
-                docs_index::count() > 0,
-                "T3000_DOCS_ROOT is set but no markdown was indexed"
-            );
-        }
-        if docs_index::count() == 0 {
-            // No documentation on this machine; nothing to rank.
-            return;
-        }
-        let Json(result) = docs_search_handler(Query(SearchQuery {
-            q: "trend log".to_string(),
-            limit: Some(3),
-        }))
-        .await;
-        let hits = result["results"].as_array().cloned().unwrap_or_default();
-        assert!(!hits.is_empty(), "a documented phrase must match at least one page");
-        assert!(
-            hits[0]["title"].as_str().map(|t| !t.is_empty()).unwrap_or(false),
-            "every hit needs a title"
-        );
-    }
 }
