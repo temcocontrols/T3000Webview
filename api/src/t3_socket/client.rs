@@ -20,7 +20,7 @@ pub async fn monitor_clients_status(clients: Clients) {
 
 /// Check status of all connected clients
 async fn check_clients_status(clients: Clients) -> Result<(), Box<dyn Error>> {
-    let mut clients = clients.lock().unwrap();
+    let mut clients = clients.lock().unwrap_or_else(|e| e.into_inner());
     let total_clients_count = clients.len();
 
     let mut dead_clients = Vec::new();

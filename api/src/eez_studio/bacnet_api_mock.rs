@@ -981,10 +981,9 @@ fn staged_bytes(files: &BTreeMap<String, Value>) -> usize {
 }
 
 fn used_bytes() -> usize {
-    let committed = COMMITTED.lock().unwrap();
+    let committed = COMMITTED.lock().unwrap_or_else(|e| e.into_inner());
     let staged = TXN
-        .lock()
-        .unwrap()
+        .lock().unwrap_or_else(|e| e.into_inner())
         .as_ref()
         .map(|t| staged_bytes(&t.staged))
         .unwrap_or(0);
@@ -1017,7 +1016,7 @@ pub struct CapacityResponse {
 
 /// `GET /api/eez-device/storage/capacity`
 pub async fn get_capacity() -> Json<CapacityResponse> {
-    let (active, revision) = *ACTIVE.lock().unwrap();
+    let (active, revision) = *ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
     let used = used_bytes();
     let free = MOCK_TOTAL_BYTES.saturating_sub(used);
     Json(CapacityResponse {
@@ -1072,10 +1071,10 @@ fn resolve_ui_mode(mode: &str, revision: i32) -> &'static str {
 
 /// `GET /api/eez-device/device/status`
 pub async fn get_deploy_status() -> Json<DeviceStatusResponse> {
-    let (active, revision) = *ACTIVE.lock().unwrap();
+    let (active, revision) = *ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
     let used = used_bytes();
-    let mode = UI_MODE.lock().unwrap().clone();
-    let current_screen = CURRENT_SCREEN.lock().unwrap().clone();
+    let mode = UI_MODE.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let current_screen = CURRENT_SCREEN.lock().unwrap_or_else(|e| e.into_inner()).clone();
     Json(DeviceStatusResponse {
         // The mock has no renderer, so `auto` resolves the way the firmware does
         // rather than reporting a state it cannot reach.
@@ -1114,8 +1113,8 @@ pub struct UiModeSetResponse {
 
 /// `GET /api/eez-device/ui-mode`
 pub async fn get_ui_mode() -> Json<UiModeStateResponse> {
-    let mode = UI_MODE.lock().unwrap().clone();
-    let (_, revision) = *ACTIVE.lock().unwrap();
+    let mode = UI_MODE.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let (_, revision) = *ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
     Json(UiModeStateResponse {
         ui_mode: resolve_ui_mode(&mode, revision),
         mode_failed: false,
@@ -1155,8 +1154,8 @@ pub async fn set_ui_mode(Json(body): Json<Value>) -> Result<Json<UiModeSetRespon
             })),
         ));
     }
-    *UI_MODE.lock().unwrap() = requested.clone();
-    let (_, revision) = *ACTIVE.lock().unwrap();
+    *UI_MODE.lock().unwrap_or_else(|e| e.into_inner()) = requested.clone();
+    let (_, revision) = *ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
     Ok(Json(UiModeSetResponse {
         ok: true,
         ui_mode: resolve_ui_mode(&requested, revision),
@@ -1177,13 +1176,13 @@ pub async fn goto_screen(Json(body): Json<Value>) -> Result<Json<Value>, MockErr
     if name.is_empty() || name.len() >= 40 {
         return Err(mock_err(StatusCode::BAD_REQUEST, "bad_screen"));
     }
-    *CURRENT_SCREEN.lock().unwrap() = name.clone();
+    *CURRENT_SCREEN.lock().unwrap_or_else(|e| e.into_inner()) = name.clone();
     Ok(Json(serde_json::json!({ "ok": true, "navigating": name })))
 }
 
 /// `GET /api/eez-device/ui-debug`
 pub async fn get_ui_debug() -> Json<Value> {
-    let on = *LAYOUT_DUMP.lock().unwrap();
+    let on = *LAYOUT_DUMP.lock().unwrap_or_else(|e| e.into_inner());
     Json(serde_json::json!({ "ok": true, "layout_dump": on }))
 }
 
@@ -1194,9 +1193,9 @@ pub async fn set_ui_debug(Json(body): Json<Value>) -> Result<Json<Value>, MockEr
         Some(Value::Bool(b)) => *b,
         Some(Value::Number(n)) => n.as_i64().unwrap_or(0) != 0,
         Some(_) => return Err(mock_err(StatusCode::BAD_REQUEST, "bad_layout")),
-        None => *LAYOUT_DUMP.lock().unwrap(),
+        None => *LAYOUT_DUMP.lock().unwrap_or_else(|e| e.into_inner()),
     };
-    *LAYOUT_DUMP.lock().unwrap() = layout;
+    *LAYOUT_DUMP.lock().unwrap_or_else(|e| e.into_inner()) = layout;
     Ok(Json(serde_json::json!({ "ok": true, "layout_dump": layout })))
 }
 
@@ -1220,12 +1219,12 @@ pub struct BeginDeployResponse {
 pub async fn begin_deploy(
     Json(body): Json<BeginDeployBody>,
 ) -> Result<Json<BeginDeployResponse>, MockErr> {
-    let mut txn = TXN.lock().unwrap();
+    let mut txn = TXN.lock().unwrap_or_else(|e| e.into_inner());
     if txn.is_some() {
         return Err(mock_err(StatusCode::CONFLICT, "deploy_in_progress"));
     }
 
-    let (active, current_revision) = *ACTIVE.lock().unwrap();
+    let (active, current_revision) = *ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
     if body.revision != 0 && body.revision <= current_revision {
         return Err(mock_err(StatusCode::CONFLICT, "stale_revision"));
     }
@@ -1293,7 +1292,7 @@ pub async fn stage_file(
         return Err(mock_err(StatusCode::BAD_REQUEST, "bad_name"));
     }
 
-    let mut guard = TXN.lock().unwrap();
+    let mut guard = TXN.lock().unwrap_or_else(|e| e.into_inner());
     let txn = match guard.as_mut() {
         Some(t) if t.id == id => t,
         _ => return Err(mock_err(StatusCode::CONFLICT, "no_open_transaction")),
@@ -1323,7 +1322,7 @@ pub struct CommitDeployResponse {
 pub async fn commit_deploy(
     Path(id): Path<String>,
 ) -> Result<Json<CommitDeployResponse>, MockErr> {
-    let mut guard = TXN.lock().unwrap();
+    let mut guard = TXN.lock().unwrap_or_else(|e| e.into_inner());
     let txn = match guard.take() {
         Some(t) if t.id == id => t,
         Some(other) => {
@@ -1379,8 +1378,8 @@ pub async fn commit_deploy(
     }
 
     let (slot, revision) = (txn.slot, txn.revision);
-    *COMMITTED.lock().unwrap() = txn.staged.clone();
-    *ACTIVE.lock().unwrap() = (slot, revision);
+    *COMMITTED.lock().unwrap_or_else(|e| e.into_inner()) = txn.staged.clone();
+    *ACTIVE.lock().unwrap_or_else(|e| e.into_inner()) = (slot, revision);
     *guard = None;
     info!(
         "commit {} -> slot {} revision {} ({} screens, {} images, start {:?})",
@@ -1400,7 +1399,7 @@ pub async fn commit_deploy(
 
 /// `POST /api/eez-device/deploy/<id>/abort`
 pub async fn abort_deploy(Path(id): Path<String>) -> Json<Value> {
-    let mut guard = TXN.lock().unwrap();
+    let mut guard = TXN.lock().unwrap_or_else(|e| e.into_inner());
     let discarded = match guard.as_ref() {
         Some(t) if t.id == id => true,
         _ => false,
@@ -1414,10 +1413,10 @@ pub async fn abort_deploy(Path(id): Path<String>) -> Json<Value> {
 
 /// `GET /api/eez-device/deploy/<id>`
 pub async fn get_deploy(Path(id): Path<String>) -> Result<Json<Value>, MockErr> {
-    let guard = TXN.lock().unwrap();
+    let guard = TXN.lock().unwrap_or_else(|e| e.into_inner());
     match guard.as_ref() {
         Some(t) if t.id == id => {
-            let (active, revision) = *ACTIVE.lock().unwrap();
+            let (active, revision) = *ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
             Ok(Json(serde_json::json!({
                 "deploy_id": t.id,
                 "slot": t.slot.to_string(),
