@@ -296,7 +296,7 @@ pub async fn resolve_server_db_status(state: &T3AppState) -> ServerDbStatus {
 
     let active_config = if let Some(ref local_conn) = state.local_config_conn {
         let db = local_conn.lock().await;
-        db_backend_config::load_active_config(&*db).await.ok()
+        db_backend_config::load_active_config(&db).await.ok()
     } else {
         None
     };

@@ -24,7 +24,7 @@ pub async fn websocket_handler(
     State(state): State<Arc<AppState>>,
 ) -> Response {
     if let Ok(db) = state.conn.try_lock() {
-        emit_app_log(&*db, "info", "WEBSOCKET", Some("websocket_handler"), None, "WebSocket connection requested", None).await;
+        emit_app_log(&db, "info", "WEBSOCKET", Some("websocket_handler"), None, "WebSocket connection requested", None).await;
     }
     ws.on_upgrade(|socket| handle_websocket(socket, state))
 }
@@ -34,11 +34,11 @@ async fn handle_websocket(socket: WebSocket, state: Arc<AppState>) {
     let (mut sender, mut receiver) = socket.split();
 
     if let Ok(db) = state.conn.try_lock() {
-        emit_app_log(&*db, "info", "WEBSOCKET", Some("websocket_handler"), None, "WebSocket connection established", None).await;
+        emit_app_log(&db, "info", "WEBSOCKET", Some("websocket_handler"), None, "WebSocket connection established", None).await;
     }
     {
         let db = state.conn.lock().await;
-        emit_app_log(&*db, "info", "WEBSOCKET", Some("websocket_handler"), None,
+        emit_app_log(&db, "info", "WEBSOCKET", Some("websocket_handler"), None,
             "WebSocket client connected", None).await;
     }
 
@@ -51,7 +51,7 @@ async fn handle_websocket(socket: WebSocket, state: Arc<AppState>) {
 
     if sender.send(Message::Text(welcome_msg.to_string())).await.is_err() {
         let db = state.conn.lock().await;
-        emit_app_log(&*db, "warn", "WEBSOCKET", Some("websocket_handler"), None, "Failed to send welcome message to WebSocket client", None).await;
+        emit_app_log(&db, "warn", "WEBSOCKET", Some("websocket_handler"), None, "Failed to send welcome message to WebSocket client", None).await;
         return;
     }
 
@@ -76,7 +76,7 @@ async fn handle_websocket(socket: WebSocket, state: Arc<AppState>) {
                 Ok(update_msg) => {
                     if sender.send(Message::Text(update_msg)).await.is_err() {
                         if let Ok(db) = state_for_send.conn.try_lock() {
-                            emit_app_log(&*db, "warn", "WEBSOCKET", Some("websocket_handler"), None, "Failed to send logging data update to WebSocket client", None).await;
+                            emit_app_log(&db, "warn", "WEBSOCKET", Some("websocket_handler"), None, "Failed to send logging data update to WebSocket client", None).await;
                         }
                         break;
                     }
@@ -94,25 +94,25 @@ async fn handle_websocket(socket: WebSocket, state: Arc<AppState>) {
             recv_task.abort();
             if let Err(e) = result {
                 let db = state.conn.lock().await;
-                emit_app_log(&*db, "warn", "WEBSOCKET", Some("websocket_handler"), None, &format!("Send task failed: {:?}", e), None).await;
+                emit_app_log(&db, "warn", "WEBSOCKET", Some("websocket_handler"), None, &format!("Send task failed: {:?}", e), None).await;
             }
         },
         result = &mut recv_task => {
             send_task.abort();
             if let Err(e) = result {
                 let db = state.conn.lock().await;
-                emit_app_log(&*db, "warn", "WEBSOCKET", Some("websocket_handler"), None, &format!("Receive task failed: {:?}", e), None).await;
+                emit_app_log(&db, "warn", "WEBSOCKET", Some("websocket_handler"), None, &format!("Receive task failed: {:?}", e), None).await;
             }
         }
     }
 
     {
         let db = state.conn.lock().await;
-        emit_app_log(&*db, "info", "WEBSOCKET", Some("websocket_handler"), None, "WebSocket connection closed", None).await;
+        emit_app_log(&db, "info", "WEBSOCKET", Some("websocket_handler"), None, "WebSocket connection closed", None).await;
     }
     {
         let db = state.conn.lock().await;
-        emit_app_log(&*db, "info", "WEBSOCKET", Some("websocket_handler"), None,
+        emit_app_log(&db, "info", "WEBSOCKET", Some("websocket_handler"), None,
             "WebSocket client disconnected", None).await;
     }
 }

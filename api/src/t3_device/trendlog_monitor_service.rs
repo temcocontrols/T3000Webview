@@ -320,7 +320,7 @@ impl TrendlogMonitorService {
 
             // Create or update trendlog entry in database
             // Pass panel_id (device's panel ID) along with serial_number and trendlog data
-            let result = self.save_trendlog_to_database(&*db, serial_number, panel_id, trendlog_data).await;
+            let result = self.save_trendlog_to_database(&db, serial_number, panel_id, trendlog_data).await;
 
             match result {
                 Ok(_) => {
@@ -330,7 +330,7 @@ impl TrendlogMonitorService {
                     // Also save the related inputs to TRENDLOG_INPUTS table
                     if let Ok(entry) = trendlog_entry {
                         let trendlog_id = format!("MON{}", trendlog_data.num + 1);
-                        let inputs_result = self.save_trendlog_inputs_to_database(&*db, serial_number, panel_id, &trendlog_id, &entry.inputs).await;
+                        let inputs_result = self.save_trendlog_inputs_to_database(&db, serial_number, panel_id, &trendlog_id, &entry.inputs).await;
                         match inputs_result {
                             Ok(count) => {
                                 self.emit_log("info", &format!("Saved {} input points for trendlog {}", count, trendlog_id)).await;

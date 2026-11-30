@@ -273,6 +273,12 @@ pub struct T3000FfiApiService {
     pub max_buffer_size: usize,
 }
 
+impl Default for T3000FfiApiService {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl T3000FfiApiService {
     pub fn new() -> Self {
         Self {
@@ -336,7 +342,7 @@ impl T3000FfiApiService {
 
         let action = match serde_json::from_str::<serde_json::Value>(message) {
             Ok(json) => {
-                api_logger.info(&format!("JSON parsed successfully"));
+                api_logger.info("JSON parsed successfully");
 
                 // Log the full JSON structure
                 api_logger.info(&format!("Full JSON: {}", serde_json::to_string_pretty(&json).unwrap_or_default()));
@@ -561,7 +567,7 @@ async fn handle_ffi_call(
     {
         let db = app_state.conn.lock().await;
         emit_app_log(
-            &*db,
+            &db,
             "info",
             "API_REQ",
             Some("ffi_api_service"),
@@ -571,7 +577,7 @@ async fn handle_ffi_call(
         ).await;
 
         emit_app_log(
-            &*db,
+            &db,
             "info",
             "FFI_CALL",
             Some("ffi_api_service"),
@@ -589,7 +595,7 @@ async fn handle_ffi_call(
             {
                 let db = app_state.conn.lock().await;
                 emit_app_log(
-                    &*db,
+                    &db,
                     "info",
                     "API_REQ",
                     Some("ffi_api_service"),
@@ -625,8 +631,8 @@ async fn handle_ffi_call(
                     })
                     .unwrap_or(0);
                 let elapsed = t0.elapsed().as_millis() as i64;
-                if let Some(db) = crate::db_connection::establish_t3_device_connection().await
-                    .map_err(|e| e.to_string()).ok() {
+                if let Ok(db) = crate::db_connection::establish_t3_device_connection().await
+                    .map_err(|e| e.to_string()) {
                     let response_pretty = serde_json::from_str::<serde_json::Value>(&response)
                         .ok()
                         .and_then(|v| serde_json::to_string_pretty(&v).ok())
@@ -738,7 +744,7 @@ async fn handle_ffi_call(
             {
                 let db = app_state.conn.lock().await;
                 emit_app_log(
-                    &*db,
+                    &db,
                     "error",
                     "FFI_CALL",
                     Some("ffi_api_service"),
