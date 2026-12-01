@@ -109,6 +109,54 @@ async fn device_proxy_forwards_get_and_preserves_body() {
     assert_eq!(resp.text().await.unwrap(), "received:5");
 }
 
+/// Has query strings — the real deploy stages every file as
+/// `PUT deploy/<id>/file?path=screens/<name>`, so the proxy must forward `?path=…`
+/// to the device or it answers `400 missing_path`.
+#[tokio::test]
+async fn device_proxy_forwards_the_query_string() {
+    async fn echo_path(
+        axum::extract::RawQuery(q): axum::extract::RawQuery,
+    ) -> (StatusCode, String) {
+        (StatusCode::OK, q.unwrap_or_default())
+    }
+
+    let mock = Router::new().route("/api/eez-device/deploy/x/file", put(echo_path));
+    let device_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let device_addr = device_listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(device_listener, mock).await.unwrap();
+    });
+
+    let proxy_router =
+        Router::new().route("/api/device-rest/:device_ip/*path", any(proxy_device_rest));
+    let proxy_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let proxy_addr = proxy_listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(proxy_listener, proxy_router).await.unwrap();
+    });
+
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+
+    let url = format!(
+        "http://{}/api/device-rest/127.0.0.1/api/eez-device/deploy/x/file?path=screens%2FHome",
+        proxy_addr
+    );
+    let resp = loopback_client()
+        .put(&url)
+        .header("x-device-port", device_addr.port().to_string())
+        .body("{}")
+        .send()
+        .await
+        .expect("PUT through proxy failed");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        resp.text().await.unwrap(),
+        "path=screens%2FHome",
+        "the device must receive the query string unchanged"
+    );
+}
+
 /// The proxy must also honor a port embedded in the ip segment
 /// (`/api/device-rest/127.0.0.1:8080/...`). This is how the frontend reaches a
 /// mock device running on a non-standard port (e.g. `device_mock_server`) with

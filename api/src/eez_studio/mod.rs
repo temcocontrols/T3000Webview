@@ -738,6 +738,7 @@ const DEVICE_REST_PORT: u16 = 80;
 #[doc(hidden)]
 pub async fn proxy_device_rest(
     Path((device_ip, path)): Path<(String, String)>,
+    axum::extract::RawQuery(query): axum::extract::RawQuery,
     method: Method,
     headers: HeaderMap,
     body: Bytes,
@@ -751,7 +752,13 @@ pub async fn proxy_device_rest(
         None => (device_ip, None),
     };
     let port = header_port.or(ip_port).unwrap_or(DEVICE_REST_PORT);
-    let url = format!("http://{}:{}/{}", host, port, path);
+    // The query string has to travel too: `PUT deploy/<id>/file?path=screens/Foo`
+    // is how every staged file is named, and dropping `?path=` made the device
+    // answer `400 missing_path`, so a real deploy failed on its first file.
+    let url = match query.as_deref() {
+        Some(q) if !q.is_empty() => format!("http://{}:{}/{}?{}", host, port, path, q),
+        _ => format!("http://{}:{}/{}", host, port, path),
+    };
 
     let client = match reqwest::Client::builder()
         // `no_proxy()` is REQUIRED here: reqwest uses the host's system proxy by
