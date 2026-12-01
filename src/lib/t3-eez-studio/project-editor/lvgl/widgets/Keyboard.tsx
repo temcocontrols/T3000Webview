@@ -26,6 +26,32 @@ import type { LVGLCode } from "project-editor/lvgl/to-lvgl-code";
 
 ////////////////////////////////////////////////////////////////////////////////
 
+/**
+ * Resolve a keyboard's `textarea` property to the identifier it names.
+ *
+ * A native EEZ project stores the identifier, but a screen imported from a
+ * device stores the widget's plain name — `SSIDText` — while the importer
+ * derived the identifier as `s_s_i_d_text` (every capital starts a new word).
+ * EEZ's own UnderscoreLowerCase naming would spell the same widget
+ * `ssid_text`, so the exact lookup misses. Both spellings name the same
+ * widget: when the exact lookup fails, retry ignoring underscores and case.
+ */
+function findTextareaIdentifier(widget: LVGLKeyboardWidget) {
+    const identifiers = ProjectEditor.getProjectStore(widget).lvglIdentifiers;
+    const flow = ProjectEditor.getFlow(widget);
+
+    const exact = identifiers.getIdentifierByName(flow, widget.textarea);
+    if (exact) {
+        return exact;
+    }
+
+    const normalize = (name: string) => name.replace(/_/g, "").toLowerCase();
+    const wanted = normalize(widget.textarea);
+    return identifiers
+        .getIdentifiersVisibleFromFlow(flow)
+        .find(identifier => normalize(identifier.identifier) === wanted);
+}
+
 export class LVGLKeyboardWidget extends LVGLWidget {
     textarea: string;
     mode: keyof typeof KEYBOARD_MODES;
@@ -152,12 +178,7 @@ export class LVGLKeyboardWidget extends LVGLWidget {
 
         check: (widget: LVGLKeyboardWidget, messages: IMessage[]) => {
             if (widget.textarea) {
-                const lvglIdentifier = ProjectEditor.getProjectStore(
-                    widget
-                ).lvglIdentifiers.getIdentifierByName(
-                    ProjectEditor.getFlow(widget),
-                    widget.textarea
-                );
+                const lvglIdentifier = findTextareaIdentifier(widget);
                 if (!lvglIdentifier) {
                     messages.push(propertyNotFoundMessage(widget, "textarea"));
                 } else if (lvglIdentifier.widgets.length > 1) {
@@ -216,12 +237,7 @@ export class LVGLKeyboardWidget extends LVGLWidget {
         if (!code.pageRuntime || !code.pageRuntime.isEditor) {
             const textarea = this.textarea;
             if (textarea) {
-                const lvglIdentifier = ProjectEditor.getProjectStore(
-                    this
-                ).lvglIdentifiers.getIdentifierByName(
-                    ProjectEditor.getFlow(this),
-                    textarea
-                );
+                const lvglIdentifier = findTextareaIdentifier(this);
                 if (
                     lvglIdentifier != undefined &&
                     lvglIdentifier.widgets.length == 1

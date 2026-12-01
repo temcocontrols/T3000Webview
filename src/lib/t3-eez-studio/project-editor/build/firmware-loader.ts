@@ -417,6 +417,32 @@ export function firmwareToProject(
             }
             registerNestedIds(widgetComponents);
 
+            // A keyboard's `textarea` is an *identifier* reference in EEZ
+            // (`lvglIdentifiers`), resolved by Keyboard.check through
+            // getIdentifierByName — snake_case and possibly uniquified with a
+            // _2/_3 suffix. The firmware stores the plain widget name
+            // ("SSIDText"), so leave-as-is makes the checks panel report
+            // `"Textarea": "SSIDText" not found.` and the binding is dropped on
+            // build. Identifiers only exist after collectWidgets /
+            // registerNestedIds, so the remap has to run here.
+            function bindKeyboardTextareas(comps: Record<string, any>[]) {
+                for (const comp of comps) {
+                    if (
+                        comp.type === "LVGLKeyboardWidget" &&
+                        typeof comp.textarea === "string"
+                    ) {
+                        const resolved = fwIdentifiers[comp.textarea];
+                        if (resolved) {
+                            comp.textarea = resolved;
+                        }
+                    }
+                    if (Array.isArray(comp.children)) {
+                        bindKeyboardTextareas(comp.children);
+                    }
+                }
+            }
+            bindKeyboardTextareas(widgetComponents);
+
             // Clean up internal _fwKey from all components — it's only needed
             // during registration, must not leak into the saved project JSON.
             function stripFwKeys(comps: Record<string, any>[]) {

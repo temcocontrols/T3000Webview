@@ -164,3 +164,64 @@ describe("default screen JSON round-trip (load from device → export for device
         });
     }
 });
+
+/**
+ * Two device widget properties have no direct firmware counterpart and used to
+ * open with a red check in EEZ Studio:
+ *
+ *   wifi_config             → `"Textarea": "SSIDText" not found.`
+ *   holiday_calender_screen → `Invalid year`
+ *
+ * Neither is import data loss. `textarea` is an identifier reference in EEZ but
+ * a plain widget name on the device, and the calendar date fields are absent on
+ * purpose — the firmware pins the date only when today_year/month are positive
+ * (ui_json_render.c, "calendar").
+ */
+describe("imported widget references", () => {
+    function flattenComponents(
+        comps: Record<string, any>[] | undefined,
+        acc: Record<string, any>[] = []
+    ) {
+        for (const comp of comps || []) {
+            acc.push(comp);
+            flattenComponents(comp.children, acc);
+        }
+        return acc;
+    }
+
+    function page(name: string) {
+        const fixture = JSON.parse(
+            fs.readFileSync(path.join(FIXTURES, `${name}.json`), "utf8")
+        );
+        const project = firmwareToProject([{ name, json: fixture }], {
+            panel_name: "Reference fixture",
+            serial_number: 1
+        }) as Record<string, any>;
+        return flattenComponents(
+            project.userPages.find((p: any) => p.name === name)?.components
+        );
+    }
+
+    it("binds a keyboard to the textarea's identifier, not its firmware name", () => {
+        const comps = page("wifi_config");
+        const keyboard = comps.find((c) => c.type === "LVGLKeyboardWidget");
+        expect(keyboard, "wifi_config has no keyboard").toBeTruthy();
+        expect(keyboard.textarea, "keyboard lost its textarea binding").toBeTruthy();
+        expect(keyboard.textarea).not.toBe("SSIDText");
+        expect(
+            comps.find((c) => c.identifier === keyboard.textarea)?.type,
+            "keyboard.textarea does not resolve to a Textarea identifier"
+        ).toBe("LVGLTextareaWidget");
+    });
+
+    it("leaves the calendar date unset instead of inventing one", () => {
+        const comps = page("holiday_calender_screen");
+        const calendar = comps.find((c) => c.type === "LVGLCalendarWidget");
+        expect(calendar, "holiday_calender_screen has no calendar").toBeTruthy();
+        // Inventing today_* would pin the device's calendar to that month,
+        // because the renderer calls set_showed_date only when they are > 0.
+        expect(calendar.todayYear).toBeUndefined();
+        expect(calendar.todayMonth).toBeUndefined();
+        expect(calendar.todayDay).toBeUndefined();
+    });
+});

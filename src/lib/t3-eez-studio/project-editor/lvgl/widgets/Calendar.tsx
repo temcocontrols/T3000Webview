@@ -123,6 +123,19 @@ export class LVGLCalendarWidget extends LVGLWidget {
                 return date instanceof Date && !isNaN(date as any);
             }
 
+            // A screen authored on the device carries no today_* fields: the
+            // firmware pins the date only when today_year/today_month are
+            // positive (ui_json_render.c, "calendar"), so LVGL shows the
+            // current month. All three unset is that valid state, not an
+            // "Invalid year".
+            if (
+                widget.todayYear == null &&
+                widget.todayMonth == null &&
+                widget.todayDay == null
+            ) {
+                return;
+            }
+
             if (!dateIsValid(new Date(`${widget.todayYear}-1-1`))) {
                 messages.push(
                     new Message(
@@ -213,25 +226,36 @@ export class LVGLCalendarWidget extends LVGLWidget {
             }
         }
 
-        code.callObjectFunction(
-            "lv_calendar_set_today_date",
-            this.todayYear,
-            this.todayMonth,
-            this.todayDay
-        );
+        // Mirrors the device renderer: without an authored date (deployed
+        // screens omit it) no date call is emitted at all. Emitting
+        // `lv_calendar_set_today_date(undefined, ...)` makes the LVGL runtime
+        // behind the page canvas fail, which leaves the whole page unpainted.
+        const { todayYear, todayMonth, todayDay } = this;
+        if (
+            typeof todayYear === "number" &&
+            typeof todayMonth === "number" &&
+            typeof todayDay === "number"
+        ) {
+            code.callObjectFunction(
+                "lv_calendar_set_today_date",
+                todayYear,
+                todayMonth,
+                todayDay
+            );
 
-        if (code.isLVGLVersion(["8.", "9.2"])) {
-            code.callObjectFunction(
-                "lv_calendar_set_showed_date",
-                this.todayYear,
-                this.todayMonth
-            );
-        } else {
-            code.callObjectFunction(
-                "lv_calendar_set_month_shown",
-                this.todayYear,
-                this.todayMonth
-            );
+            if (code.isLVGLVersion(["8.", "9.2"])) {
+                code.callObjectFunction(
+                    "lv_calendar_set_showed_date",
+                    todayYear,
+                    todayMonth
+                );
+            } else {
+                code.callObjectFunction(
+                    "lv_calendar_set_month_shown",
+                    todayYear,
+                    todayMonth
+                );
+            }
         }
 
         if (this.chineseMode && code.isLVGLVersion(["9."])) {
