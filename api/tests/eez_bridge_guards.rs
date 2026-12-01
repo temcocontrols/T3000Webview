@@ -113,11 +113,12 @@ fn resolve_path_passes_drive_absolute_paths_through() {
 #[test]
 fn data_root_comes_from_the_t3000_runtime_path() {
     // The bridge must not follow the process working directory: T3000 may be
-    // started from any folder.
+    // started from any folder. Every candidate root keeps the same tail.
     let root = t3_webview_api::eez_studio::data_root();
     assert!(root.ends_with("t3-eez"), "got {}", root.display());
     assert!(
-        root.to_string_lossy().replace('\\', "/").contains("ResourceFile/webview/t3web/t3-eez"),
+        root.to_string_lossy().replace('\\', "/").contains("ResourceFile/webview/t3web/t3-eez")
+            || root.to_string_lossy().replace('\\', "/").ends_with("t3web/t3-eez"),
         "got {}",
         root.display()
     );

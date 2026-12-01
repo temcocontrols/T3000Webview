@@ -130,17 +130,43 @@ pub fn resolve_path(base: &str, user_path: &str) -> PathBuf {
     normalized
 }
 
-/// Data root for the EEZ Studio bridge: `<T3000 install>/ResourceFile/webview/t3web/t3-eez`.
+/// Data root for the EEZ Studio bridge: `<T3000 root>/ResourceFile/webview/t3web/t3-eez`.
 ///
-/// Resolved from the T3000 runtime path (env → dev output dir → the folder that
-/// holds the executable), the same way the log and AI folders are. Using
-/// `current_dir()` here meant the whole project/store/deploy tree moved whenever
-/// T3000 was launched with a different working directory, so existing projects
-/// looked like they had vanished.
+/// The T3000 root is the folder that holds the running executable — `T3000.exe`
+/// when this code runs as `t3_webview_api.dll`, `run_server.exe` when it runs as
+/// the dev server. `TEMCO_T3000_PATH` overrides it. The process working
+/// directory is never consulted, so the answer is the same however T3000 was
+/// started (shortcut, service, Explorer double-click).
+///
+/// Resolution order:
+///   1. `TEMCO_T3000_PATH`, when it contains the assets.
+///   2. The executable's folder, then one level above it — dev binaries live in
+///      `target/<profile>/examples` or `/deps` while `build.rs` stages the assets
+///      in `target/<profile>`.
+///   3. `constants::get_t3000_runtime_path()` (dev output dir, else its own
+///      fallback), used only to create the tree when nothing exists yet.
 pub fn data_root() -> PathBuf {
-    crate::constants::get_t3000_runtime_path()
-        .join(crate::constants::T3WEB_REL_DIR)
-        .join("t3-eez")
+    let rel = FsPath::new(crate::constants::T3WEB_REL_DIR).join("t3-eez");
+
+    if let Some(root) = std::env::var_os("TEMCO_T3000_PATH") {
+        let candidate = PathBuf::from(root).join(&rel);
+        if candidate.is_dir() {
+            return candidate;
+        }
+    }
+
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            for root in [dir.to_path_buf(), dir.join("..")] {
+                let candidate = root.join(&rel);
+                if candidate.is_dir() {
+                    return candidate;
+                }
+            }
+        }
+    }
+
+    crate::constants::get_t3000_runtime_path().join(rel)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
