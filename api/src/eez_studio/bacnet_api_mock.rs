@@ -948,7 +948,13 @@ struct MockTxn {
     start_screen: String,
     /// "<area>/<name>" -> parsed JSON body
     staged: BTreeMap<String, Value>,
+    /// When the upload was opened, so an abandoned one cannot block the device.
+    opened: std::time::Instant,
 }
+
+/// A client that never commits (crashed tab, dropped network) must not lock the
+/// device out of deploying forever.
+const MOCK_TXN_MAX_AGE: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
 lazy_static::lazy_static! {
     static ref ACTIVE: Mutex<(char, i32)> = Mutex::new(('A', 0));
@@ -1220,8 +1226,12 @@ pub async fn begin_deploy(
     Json(body): Json<BeginDeployBody>,
 ) -> Result<Json<BeginDeployResponse>, MockErr> {
     let mut txn = TXN.lock().unwrap_or_else(|e| e.into_inner());
-    if txn.is_some() {
-        return Err(mock_err(StatusCode::CONFLICT, "deploy_in_progress"));
+    if let Some(open) = txn.as_ref() {
+        if open.opened.elapsed() < MOCK_TXN_MAX_AGE {
+            return Err(mock_err(StatusCode::CONFLICT, "deploy_in_progress"));
+        }
+        info!("begin_deploy: abandoning stale transaction {}", open.id);
+        *txn = None;
     }
 
     let (active, current_revision) = *ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
@@ -1246,6 +1256,7 @@ pub async fn begin_deploy(
         revision,
         start_screen: body.start_screen.clone(),
         staged: BTreeMap::new(),
+        opened: std::time::Instant::now(),
     });
 
     Ok(Json(BeginDeployResponse {

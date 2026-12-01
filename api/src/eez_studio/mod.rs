@@ -17,7 +17,7 @@ use axum::{
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::path::PathBuf;
+use std::path::{Path as FsPath, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 use tokio::fs;
@@ -102,7 +102,7 @@ struct DeleteFileQuery {
 /// Additionally, the LVGL WASM runtime prepends a virtual `/wasm/` prefix to
 /// paths — if `..` components would escape `data_root()`, we cap them so the
 /// result always stays within `data_root()`.
-fn resolve_path(base: &str, user_path: &str) -> PathBuf {
+pub fn resolve_path(base: &str, user_path: &str) -> PathBuf {
     let cleaned = user_path.trim_start_matches('/').trim_start_matches('\\');
     let joined = PathBuf::from(base).join(cleaned);
 
@@ -130,9 +130,15 @@ fn resolve_path(base: &str, user_path: &str) -> PathBuf {
     normalized
 }
 
-pub(crate) fn data_root() -> PathBuf {
-    std::env::current_dir()
-        .unwrap_or_else(|_| PathBuf::from("."))
+/// Data root for the EEZ Studio bridge: `<T3000 install>/ResourceFile/webview/t3web/t3-eez`.
+///
+/// Resolved from the T3000 runtime path (env → dev output dir → the folder that
+/// holds the executable), the same way the log and AI folders are. Using
+/// `current_dir()` here meant the whole project/store/deploy tree moved whenever
+/// T3000 was launched with a different working directory, so existing projects
+/// looked like they had vanished.
+pub fn data_root() -> PathBuf {
+    crate::constants::get_t3000_runtime_path()
         .join(crate::constants::T3WEB_REL_DIR)
         .join("t3-eez")
 }
@@ -236,6 +242,84 @@ pub fn guard_project_delete(
 // Handlers
 ////////////////////////////////////////////////////////////////////////////////
 
+/// Refuse the targets whose removal breaks the installation or the machine.
+///
+/// Projects can live in a folder the user picked anywhere on disk (the EEZ wizard
+/// deletes its own `location/name` folder), so this is not a sandbox — it only
+/// stops the handful of paths that must never be removed: drive roots, the
+/// WebView data roots and everything above them, the Windows tree, and the
+/// Program Files folders themselves (their *contents* include our install, whose
+/// project folders are legitimate targets).
+pub fn guard_destructive_target(path: &FsPath) -> Result<(), (StatusCode, String)> {
+    let refuse = |why: &str| {
+        warn!("destructive guard refused {}: {}", path.display(), why);
+        Err((StatusCode::BAD_REQUEST, why.to_string()))
+    };
+
+    // A drive root ("C:\") has no file name.
+    if path.file_name().is_none() {
+        return refuse("refusing to remove a drive root");
+    }
+
+    for root in [data_root(), hvac_root()] {
+        if root.starts_with(path) {
+            return refuse("refusing to remove a folder the WebView needs");
+        }
+    }
+
+    // The structural folders inside the data root: removing one takes every
+    // project (or the runtime assets) with it.
+    let data_root = data_root();
+    for name in ["project", "userData", "resources"] {
+        if path == data_root.join(name) {
+            return refuse("refusing to remove a WebView data folder");
+        }
+    }
+
+    if let Some(windir) = std::env::var_os("SystemRoot") {
+        if path.starts_with(FsPath::new(&windir)) {
+            return refuse("refusing to remove a Windows system folder");
+        }
+    }
+    for var in ["ProgramFiles", "ProgramFiles(x86)"] {
+        if let Some(dir) = std::env::var_os(var) {
+            if path == FsPath::new(&dir) {
+                return refuse("refusing to remove a Program Files folder");
+            }
+        }
+    }
+
+    Ok(())
+}
+
+/// Write a file through a sibling temp file and a rename.
+///
+/// `fs::write` truncates first, so a crash, power loss or full disk in the middle
+/// of a save left a half-written `.eez-project` — the user's whole project gone.
+/// The rename is atomic on both NTFS and POSIX, and the temp name keeps the
+/// original extension so an interrupted run leaves nothing that looks like a
+/// real project folder.
+pub async fn write_atomic(full_path: &FsPath, bytes: &[u8]) -> std::io::Result<()> {
+    let parent = full_path.parent().ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, "path has no parent")
+    })?;
+    fs::create_dir_all(parent).await?;
+
+    let mut tmp_name = full_path
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
+    tmp_name.push(format!(".tmp{}", std::process::id()));
+    let tmp_path = parent.join(tmp_name);
+
+    fs::write(&tmp_path, bytes).await?;
+    if let Err(e) = fs::rename(&tmp_path, full_path).await {
+        let _ = fs::remove_file(&tmp_path).await;
+        return Err(e);
+    }
+    Ok(())
+}
+
 async fn read_text_file(
     Query(q): Query<PathQuery>,
 ) -> Result<String, StatusCode> {
@@ -276,10 +360,7 @@ async fn write_file(
     body: axum::body::Bytes,
 ) -> Result<StatusCode, StatusCode> {
     let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
-    if let Some(parent) = full_path.parent() {
-        let _ = fs::create_dir_all(parent).await;
-    }
-    match fs::write(&full_path, &body).await {
+    match write_atomic(&full_path, &body).await {
         Ok(_) => {
             info!("write_file: {} ({} bytes)", full_path.display(), body.len());
             Ok(StatusCode::OK)
@@ -296,10 +377,7 @@ async fn write_text_file(
     body: String,
 ) -> Result<StatusCode, StatusCode> {
     let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
-    if let Some(parent) = full_path.parent() {
-        let _ = fs::create_dir_all(parent).await;
-    }
-    match fs::write(&full_path, &body).await {
+    match write_atomic(&full_path, body.as_bytes()).await {
         Ok(_) => {
             info!("write_text_file: {} ({} chars)", full_path.display(), body.len());
             Ok(StatusCode::OK)
@@ -340,6 +418,7 @@ async fn delete_file(
     Query(q): Query<DeleteFileQuery>,
 ) -> Result<StatusCode, (StatusCode, String)> {
     let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    guard_destructive_target(&full_path)?;
     guard_project_delete(&full_path, q.allow_project)?;
     // Try file first, then empty directory
     match fs::remove_file(&full_path).await {
@@ -416,6 +495,7 @@ async fn delete_recursive(
 ) -> Result<StatusCode, (StatusCode, String)> {
     let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
     // Never remove project data by accident: the caller has to say it means to (see `guard_project_delete`).
+    guard_destructive_target(&full_path)?;
     guard_project_delete(&full_path, q.allow_project)?;
     // force=true: don't error if path doesn't exist
     if q.force && fs::metadata(&full_path).await.is_err() {
@@ -472,16 +552,106 @@ struct ProxyFetchQuery {
     url: String,
 }
 
+/// Give up on a stalled download instead of hanging the request forever.
+const PROXY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
+/// Extension catalogs and model zips are big, but not unlimited.
+const PROXY_MAX_BYTES: usize = 32 * 1024 * 1024;
+
+lazy_static::lazy_static! {
+    static ref PROXY_CLIENT: reqwest::Client = reqwest::Client::builder()
+        .timeout(PROXY_TIMEOUT)
+        .build()
+        .unwrap_or_default();
+}
+
+/// Loopback/link-local/private targets are reachable from the user's network but
+/// are not what an extension catalog download is for.
+fn proxy_target_allowed(url: &str) -> bool {
+    if std::env::var_os("T3_PROXY_ALLOW_PRIVATE").is_some() {
+        return true;
+    }
+    let parsed = match reqwest::Url::parse(url) {
+        Ok(u) => u,
+        Err(_) => return false,
+    };
+    match parsed.host_str() {
+        // Bare IPs are classified; host names are resolved by DNS later, so they
+        // are left to the network layer.
+        Some(host) => match host
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .parse::<std::net::IpAddr>()
+        {
+            Ok(ip) => !is_blocked_ip(ip),
+            Err(_) => true,
+        },
+        None => false,
+    }
+}
+
+fn is_blocked_ip(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(v4) => {
+            v4.is_loopback()
+                || v4.is_private()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_broadcast()
+                || v4.is_documentation()
+        }
+        std::net::IpAddr::V6(v6) => {
+            let first = v6.segments()[0];
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || (first & 0xfe00) == 0xfc00
+                || (first & 0xffc0) == 0xfe80
+        }
+    }
+}
+
+/// Read a proxied response, refusing anything above `PROXY_MAX_BYTES`.
+///
+/// `bytes()` would buffer whatever the server sends, so the cap is applied while
+/// streaming — a 4 GB zip otherwise takes the whole process down.
+async fn read_body_capped(res: reqwest::Response) -> Result<Vec<u8>, StatusCode> {
+    use futures_util::StreamExt;
+
+    if let Some(len) = res.content_length() {
+        if len as usize > PROXY_MAX_BYTES {
+            warn!("proxy_fetch: refusing {} byte body (cap {})", len, PROXY_MAX_BYTES);
+            return Err(StatusCode::PAYLOAD_TOO_LARGE);
+        }
+    }
+
+    let mut stream = res.bytes_stream();
+    let mut buf: Vec<u8> = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|e| {
+            error!("proxy_fetch stream error: {:?}", e);
+            StatusCode::BAD_GATEWAY
+        })?;
+        if buf.len() + chunk.len() > PROXY_MAX_BYTES {
+            warn!("proxy_fetch: body exceeded {} bytes", PROXY_MAX_BYTES);
+            return Err(StatusCode::PAYLOAD_TOO_LARGE);
+        }
+        buf.extend_from_slice(&chunk);
+    }
+    Ok(buf)
+}
+
 async fn proxy_fetch(
     Query(q): Query<ProxyFetchQuery>,
 ) -> Result<String, StatusCode> {
-    let client = reqwest::Client::new();
-    match client.get(&q.url).send().await {
-        Ok(resp) => match resp.text().await {
-            Ok(body) => Ok(body),
-            Err(e) => {
-                error!("proxy_fetch read failed: {} — {:?}", q.url, e);
-                Err(StatusCode::BAD_GATEWAY)
+    if !proxy_target_allowed(&q.url) {
+        warn!("proxy_fetch: refused target {}", q.url);
+        return Err(StatusCode::FORBIDDEN);
+    }
+    match PROXY_CLIENT.get(&q.url).send().await {
+        Ok(resp) => match read_body_capped(resp).await {
+            Ok(body) => Ok(String::from_utf8_lossy(&body).into_owned()),
+            Err(status) => {
+                error!("proxy_fetch read failed: {} — {:?}", q.url, status);
+                Err(status)
             }
         },
         Err(e) => {
@@ -494,13 +664,16 @@ async fn proxy_fetch(
 async fn proxy_fetch_binary(
     Query(q): Query<ProxyFetchQuery>,
 ) -> Result<Vec<u8>, StatusCode> {
-    let client = reqwest::Client::new();
-    match client.get(&q.url).send().await {
-        Ok(resp) => match resp.bytes().await {
-            Ok(body) => Ok(body.to_vec()),
-            Err(e) => {
-                error!("proxy_fetch_binary read failed: {} — {:?}", q.url, e);
-                Err(StatusCode::BAD_GATEWAY)
+    if !proxy_target_allowed(&q.url) {
+        warn!("proxy_fetch_binary: refused target {}", q.url);
+        return Err(StatusCode::FORBIDDEN);
+    }
+    match PROXY_CLIENT.get(&q.url).send().await {
+        Ok(resp) => match read_body_capped(resp).await {
+            Ok(body) => Ok(body),
+            Err(status) => {
+                error!("proxy_fetch_binary read failed: {} — {:?}", q.url, status);
+                Err(status)
             }
         },
         Err(e) => {
@@ -798,26 +971,84 @@ struct ExecResponse {
     stderr: String,
 }
 
-async fn exec_command(Json(req): Json<ExecRequest>) -> Json<ExecResponse> {
-    let mut cmd = Command::new(&req.cmd);
-    cmd.args(&req.args);
-    if let Some(ref cwd) = req.cwd {
-        // Resolve relative paths through data_root() (like other bridge endpoints)
-        // Absolute paths (e.g. from Electron) pass through unchanged
-        let resolved = resolve_path(&data_root().to_string_lossy(), cwd);
-        cmd.current_dir(&resolved);
+/// How long a child process may run before it is killed.
+///
+/// `Command::output()` waits forever, so one wedged `docker build` kept a
+/// blocking thread (and the request) alive indefinitely.
+fn exec_timeout() -> std::time::Duration {
+    std::env::var("T3_EXEC_TIMEOUT_SECS")
+        .ok()
+        .and_then(|s| s.parse::<u64>().ok())
+        .map(std::time::Duration::from_secs)
+        .unwrap_or(std::time::Duration::from_secs(15 * 60))
+}
+
+fn run_with_timeout(cmd: &mut Command) -> std::io::Result<std::process::Output> {
+    use std::process::Stdio;
+    use std::time::Instant;
+
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+
+    let deadline = Instant::now() + exec_timeout();
+    loop {
+        if child.try_wait()?.is_some() {
+            return child.wait_with_output();
+        }
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                format!("timed out after {:?}", exec_timeout()),
+            ));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
     }
-    match cmd.output() {
+}
+
+async fn exec_command(Json(req): Json<ExecRequest>) -> Json<ExecResponse> {
+    // `std::process::Command` is blocking, and a docker build can run for
+    // minutes — keep it off the async worker threads.
+    let cwd = req
+        .cwd
+        .as_ref()
+        // Relative paths resolve through data_root() (like the other bridge
+        // endpoints); absolute paths (e.g. from Electron) pass through unchanged.
+        .map(|cwd| resolve_path(&data_root().to_string_lossy(), cwd));
+
+    let name = req.cmd.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        let mut cmd = Command::new(&req.cmd);
+        cmd.args(&req.args);
+        if let Some(dir) = cwd {
+            cmd.current_dir(dir);
+        }
+        run_with_timeout(&mut cmd)
+    })
+    .await;
+
+    let failed = |stderr: String| Json(ExecResponse {
+        status: -1,
+        stdout: String::new(),
+        stderr,
+    });
+
+    let joined = match result {
+        Ok(joined) => joined,
+        Err(e) => return failed(format!("Failed to run {}: {}", name, e)),
+    };
+
+    match joined {
         Ok(output) => Json(ExecResponse {
             status: output.status.code().unwrap_or(-1),
             stdout: String::from_utf8_lossy(&output.stdout).to_string(),
             stderr: String::from_utf8_lossy(&output.stderr).to_string(),
         }),
-        Err(e) => Json(ExecResponse {
-            status: -1,
-            stdout: String::new(),
-            stderr: format!("Failed to execute {}: {}", req.cmd, e),
-        }),
+        Err(e) => failed(format!("Failed to execute: {}", e)),
     }
 }
 
@@ -1205,16 +1436,24 @@ fn bind_params_returning(stmt: &mut rusqlite::Statement, params: &[Value]) -> Re
     bind_params_inner(stmt, params)
 }
 
+/// `serde_json` values → rusqlite values, used by every store action.
+fn json_params_to_sqlite(params: &[Value]) -> Vec<rusqlite::types::Value> {
+    params
+        .iter()
+        .map(|v| match v {
+            Value::Null => rusqlite::types::Value::Null,
+            Value::Number(n) => match n.as_i64() {
+                Some(i) => rusqlite::types::Value::Integer(i),
+                None => rusqlite::types::Value::Real(n.as_f64().unwrap_or(0.0)),
+            },
+            Value::String(s) => rusqlite::types::Value::Text(s.clone()),
+            _ => rusqlite::types::Value::Null,
+        })
+        .collect()
+}
+
 fn bind_params_inner(stmt: &mut rusqlite::Statement, params: &[Value]) -> Result<usize, StatusCode> {
-    let converted: Vec<rusqlite::types::Value> = params.iter().map(|v| match v {
-        Value::Null => rusqlite::types::Value::Null,
-        Value::Number(n) => {
-            if let Some(i) = n.as_i64() { rusqlite::types::Value::Integer(i) }
-            else { rusqlite::types::Value::Real(n.as_f64().unwrap_or(0.0)) }
-        }
-        Value::String(s) => rusqlite::types::Value::Text(s.clone()),
-        _ => rusqlite::types::Value::Null,
-    }).collect();
+    let converted = json_params_to_sqlite(params);
     let refs: Vec<&dyn rusqlite::types::ToSql> = converted.iter().map(|p| p as &dyn rusqlite::types::ToSql).collect();
     stmt.execute(&refs[..]).map_err(|e| {
         error!("store bind_params: {}", e);
@@ -1225,6 +1464,28 @@ fn bind_params_inner(stmt: &mut rusqlite::Statement, params: &[Value]) -> Result
 async fn store_handler(
     Json(req): Json<StoreRequest>,
 ) -> Result<Json<Value>, StatusCode> {
+    // rusqlite is synchronous and the connection lives behind a std Mutex, so the
+    // whole action runs on a blocking thread instead of stalling the runtime.
+    match tokio::task::spawn_blocking(move || store_run(req)).await {
+        Ok(result) => result,
+        Err(e) => {
+            error!("store: spawn_blocking failed: {}", e);
+            Err(StatusCode::INTERNAL_SERVER_ERROR)
+        }
+    }
+}
+
+fn store_run(req: StoreRequest) -> Result<Json<Value>, StatusCode> {
+    // A script that ATTACHes another database can read and write any SQLite file
+    // on the machine, so every action is checked before it reaches SQLite.
+    let touches_other_databases = store_exec_refused(&req.sql)
+        || req.statements.iter().any(|s| store_exec_refused(&s.sql))
+        || req.prefix.as_deref().map(store_exec_refused).unwrap_or(false);
+    if touches_other_databases {
+        warn!("store: refused ATTACH/DETACH script");
+        return Err(StatusCode::BAD_REQUEST);
+    }
+
     info!("store: action={} sql={:.80}", req.action, req.sql);
     let store = STORE_DB.as_ref().ok_or_else(|| {
         warn!("store: DB not available");
@@ -1275,24 +1536,19 @@ async fn store_handler(
                     return Ok(Json(serde_json::json!({"lastInsertRowid": 0, "changes": 0, "error": e.to_string()})));
                 }
             };
-            let params: Vec<rusqlite::types::Value> = req.params.iter().map(|v| match v {
-                Value::Null => rusqlite::types::Value::Null,
-                Value::Number(n) => {
-                    if let Some(i) = n.as_i64() { rusqlite::types::Value::Integer(i) }
-                    else { rusqlite::types::Value::Real(n.as_f64().unwrap_or(0.0)) }
-                }
-                Value::String(s) => rusqlite::types::Value::Text(s.clone()),
-                _ => rusqlite::types::Value::Null,
-            }).collect();
+            let params = json_params_to_sqlite(&req.params);
             let params_refs: Vec<&dyn rusqlite::types::ToSql> = params.iter().map(|p| p as &dyn rusqlite::types::ToSql).collect();
-            let info = stmt.insert(&params_refs[..]).or_else(|_| {
+            let _changed = stmt.insert(&params_refs[..]).or_else(|_| {
                 stmt.execute(&params_refs[..]).map(|n| n as i64)
             }).map_err(|e| {
                 error!("store run: {}", e);
                 StatusCode::INTERNAL_SERVER_ERROR
             })?;
+            // `insert`/`execute` return the number of affected rows, which is not
+            // the rowid — better-sqlite3 callers use `lastInsertRowid` to find the
+            // row they just inserted.
             Ok(Json(serde_json::json!({
-                "lastInsertRowid": info as i64,
+                "lastInsertRowid": db.last_insert_rowid(),
                 "changes": db.changes() as i64
             })))
         }
@@ -1304,15 +1560,7 @@ async fn store_handler(
                     return Ok(Json(serde_json::Value::Null));
                 }
             };
-            let params: Vec<rusqlite::types::Value> = req.params.iter().map(|v| match v {
-                Value::Null => rusqlite::types::Value::Null,
-                Value::Number(n) => {
-                    if let Some(i) = n.as_i64() { rusqlite::types::Value::Integer(i) }
-                    else { rusqlite::types::Value::Real(n.as_f64().unwrap_or(0.0)) }
-                }
-                Value::String(s) => rusqlite::types::Value::Text(s.clone()),
-                _ => rusqlite::types::Value::Null,
-            }).collect();
+            let params = json_params_to_sqlite(&req.params);
             let params_refs: Vec<&dyn rusqlite::types::ToSql> = params.iter().map(|p| p as &dyn rusqlite::types::ToSql).collect();
             let result = stmt.query_row(&params_refs[..], |row| {
                 let col_count = row.as_ref().column_count();
@@ -1337,15 +1585,7 @@ async fn store_handler(
                     return Ok(Json(serde_json::Value::Array(vec![])));
                 }
             };
-            let params: Vec<rusqlite::types::Value> = req.params.iter().map(|v| match v {
-                Value::Null => rusqlite::types::Value::Null,
-                Value::Number(n) => {
-                    if let Some(i) = n.as_i64() { rusqlite::types::Value::Integer(i) }
-                    else { rusqlite::types::Value::Real(n.as_f64().unwrap_or(0.0)) }
-                }
-                Value::String(s) => rusqlite::types::Value::Text(s.clone()),
-                _ => rusqlite::types::Value::Null,
-            }).collect();
+            let params = json_params_to_sqlite(&req.params);
             let params_refs: Vec<&dyn rusqlite::types::ToSql> = params.iter().map(|p| p as &dyn rusqlite::types::ToSql).collect();
             let rows = stmt.query_map(&params_refs[..], |row| {
                 let col_count = row.as_ref().column_count();
@@ -1373,6 +1613,15 @@ async fn store_handler(
         }
         _ => Err(StatusCode::BAD_REQUEST),
     }
+}
+
+/// True when a store script would reach outside the project database.
+///
+/// Matching is textual on purpose: `execute_batch` runs whatever it is given, so
+/// the check has to happen before the script reaches SQLite.
+fn store_exec_refused(sql: &str) -> bool {
+    let upper = sql.to_uppercase();
+    upper.contains("ATTACH") || upper.contains("DETACH")
 }
 
 fn value_to_json(v: rusqlite::types::Value) -> serde_json::Value {
@@ -1408,7 +1657,7 @@ struct EezProjectsResponse {
 
 /// The HVAC drawings root — sibling of `t3-eez` under the T3 WebView data folder
 /// (e.g. `<cwd>/ResourceFile/webview/t3web/t3-hvac`).
-fn hvac_root() -> PathBuf {
+pub fn hvac_root() -> PathBuf {
     let mut root = data_root();
     if let Some(parent) = root.parent() {
         root = parent.to_path_buf();
@@ -1417,8 +1666,14 @@ fn hvac_root() -> PathBuf {
 }
 
 /// Restrict a drawing id to a safe folder/file name.
-fn sanitize_id(id: &str) -> String {
-    id.chars()
+///
+/// Returns `None` for names that do not survive cleaning. `..` used to pass
+/// through unchanged (`.` is on the allow list), and `hvac_root().join("..")`
+/// is the folder that holds every EEZ project and the store database, so a
+/// delete on it wiped the whole webview data tree.
+pub fn sanitize_id(id: &str) -> Option<String> {
+    let cleaned: String = id
+        .chars()
         .map(|c| {
             if c.is_alphanumeric() || c == '-' || c == '_' || c == '.' || c == ' ' {
                 c
@@ -1426,7 +1681,25 @@ fn sanitize_id(id: &str) -> String {
                 '_'
             }
         })
-        .collect()
+        .collect();
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
+        return None;
+    }
+    Some(trimmed.to_string())
+}
+
+/// Folder for one drawing, or `None` when the id cannot name a folder directly
+/// under `hvac_root()`.
+pub fn hvac_drawing_dir(id: &str) -> Option<PathBuf> {
+    let safe = sanitize_id(id)?;
+    let root = hvac_root();
+    let dir = root.join(&safe);
+    // Belt and braces: `safe` is a single component, so the parent must be the root.
+    if dir.parent() != Some(root.as_path()) {
+        return None;
+    }
+    Some(dir)
 }
 
 fn unix_secs(meta: &std::fs::Metadata) -> u64 {
@@ -1571,8 +1844,9 @@ async fn list_hvac_drawings() -> Json<HvacDrawingsResponse> {
 
 /// Read a single HVAC drawing JSON.
 async fn get_hvac_drawing(Path(id): Path<String>) -> Result<axum::response::Response, StatusCode> {
-    let safe = sanitize_id(&id);
-    let file = hvac_root().join(&safe).join(format!("{}.json", safe));
+    let safe = sanitize_id(&id).ok_or(StatusCode::BAD_REQUEST)?;
+    let dir = hvac_drawing_dir(&id).ok_or(StatusCode::BAD_REQUEST)?;
+    let file = dir.join(format!("{}.json", safe));
     match fs::read_to_string(&file).await {
         Ok(content) => Ok(axum::response::Response::builder()
             .header("Content-Type", "application/json")
@@ -1584,14 +1858,14 @@ async fn get_hvac_drawing(Path(id): Path<String>) -> Result<axum::response::Resp
 
 /// Save an HVAC drawing to disk (`<id>/<id>.json`).
 async fn put_hvac_drawing(Path(id): Path<String>, body: String) -> Result<StatusCode, StatusCode> {
-    let safe = sanitize_id(&id);
-    let dir = hvac_root().join(&safe);
+    let safe = sanitize_id(&id).ok_or(StatusCode::BAD_REQUEST)?;
+    let dir = hvac_drawing_dir(&id).ok_or(StatusCode::BAD_REQUEST)?;
     if let Err(e) = fs::create_dir_all(&dir).await {
         error!("put_hvac_drawing mkdir failed: {} — {:?}", dir.display(), e);
         return Err(StatusCode::INTERNAL_SERVER_ERROR);
     }
     let file = dir.join(format!("{}.json", safe));
-    match fs::write(&file, &body).await {
+    match write_atomic(&file, body.as_bytes()).await {
         Ok(_) => {
             info!("put_hvac_drawing: {} ({} chars)", file.display(), body.len());
             Ok(StatusCode::OK)
@@ -1605,7 +1879,7 @@ async fn put_hvac_drawing(Path(id): Path<String>, body: String) -> Result<Status
 
 /// Delete an HVAC drawing folder.
 async fn delete_hvac_drawing(Path(id): Path<String>) -> Result<StatusCode, StatusCode> {
-    let dir = hvac_root().join(sanitize_id(&id));
+    let dir = hvac_drawing_dir(&id).ok_or(StatusCode::BAD_REQUEST)?;
     match fs::remove_dir_all(&dir).await {
         Ok(_) => {
             info!("delete_hvac_drawing: {}", dir.display());
