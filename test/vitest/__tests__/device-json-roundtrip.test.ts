@@ -224,4 +224,30 @@ describe("imported widget references", () => {
         expect(calendar.todayMonth).toBeUndefined();
         expect(calendar.todayDay).toBeUndefined();
     });
+
+    it("resolves align_to against its target instead of the screen corner", () => {
+        const comps = page("home_screen");
+        const byIdentifier = (identifier: string) =>
+            comps.find((c) => c.identifier === identifier);
+
+        const mode = byIdentifier("mode_btn");
+        const occ = byIdentifier("occ_timer_label");
+        expect(mode, "home_screen has no ModeBtn").toBeTruthy();
+        expect(occ, "home_screen has no OccTimerLabel").toBeTruthy();
+
+        // ModeBtn is `align: left_mid, x:5 y:90` on the 480x320 page, i.e. at
+        // (5, 235); OccTimerLabel is `align_to ModeBtn out_top_left +2,-4`, so
+        // it sits just above the button rather than at (0,0).
+        expect(occ.left).toBe(7);
+        expect(occ.top).toBeGreaterThan(190);
+        expect(occ.top).toBeLessThan(235);
+
+        // Both stack above the timer, left-aligned with it.
+        for (const identifier of ["co2_label", "tvoc_label"]) {
+            const label = byIdentifier(identifier);
+            expect(label, `home_screen has no ${identifier}`).toBeTruthy();
+            expect(label.top).toBeLessThan(occ.top);
+            expect(label.left).toBe(occ.left);
+        }
+    });
 });

@@ -15,6 +15,167 @@ function toSnakeCase(name: string): string {
         .replace(/^_/, "");
 }
 
+/** A widget's box in its parent's coordinate space. */
+interface LayoutRect {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}
+
+/** LVGL container alignment → top-left of a `w`×`h` box inside `cw`×`ch`. */
+const CONTAINER_ALIGN: Record<
+    string,
+    (cw: number, ch: number, w: number, h: number) => [number, number]
+> = {
+    top_left: () => [0, 0],
+    top_mid: (cw, _ch, w) => [(cw - w) / 2, 0],
+    top_right: (cw, _ch, w) => [cw - w, 0],
+    left_mid: (_cw, ch, _w, h) => [0, (ch - h) / 2],
+    center: (cw, ch, w, h) => [(cw - w) / 2, (ch - h) / 2],
+    right_mid: (cw, ch, w, h) => [cw - w, (ch - h) / 2],
+    bottom_left: (_cw, ch, _w, h) => [0, ch - h],
+    bottom_mid: (cw, ch, w, h) => [(cw - w) / 2, ch - h],
+    bottom_right: (cw, ch, w, h) => [cw - w, ch - h]
+};
+
+/** LVGL's `LV_ALIGN_OUT_*`, applied to an already placed target. */
+function positionOutOf(
+    target: LayoutRect,
+    w: number,
+    h: number,
+    align: string,
+    dx: number,
+    dy: number
+): [number, number] {
+    const right = target.left + target.width;
+    const bottom = target.top + target.height;
+    switch (align.toLowerCase()) {
+        case "out_top_left":
+            return [target.left + dx, target.top - h + dy];
+        case "out_top_mid":
+            return [target.left + (target.width - w) / 2 + dx, target.top - h + dy];
+        case "out_top_right":
+            return [right - w + dx, target.top - h + dy];
+        case "out_bottom_left":
+            return [target.left + dx, bottom + dy];
+        case "out_bottom_mid":
+            return [target.left + (target.width - w) / 2 + dx, bottom + dy];
+        case "out_bottom_right":
+            return [right - w + dx, bottom + dy];
+        case "out_left_top":
+            return [target.left - w + dx, target.top + dy];
+        case "out_left_mid":
+            return [target.left - w + dx, target.top + (target.height - h) / 2 + dy];
+        case "out_left_bottom":
+            return [target.left - w + dx, bottom - h + dy];
+        case "out_right_top":
+            return [right + dx, target.top + dy];
+        case "out_right_mid":
+            return [right + dx, target.top + (target.height - h) / 2 + dy];
+        case "out_right_bottom":
+            return [right + dx, bottom - h + dy];
+        default:
+            return [target.left + dx, target.top + dy];
+    }
+}
+
+/**
+ * Height to lay a widget out with.
+ *
+ * Content-sized widgets only carry the coarse estimate in `height`, which is
+ * deliberately generous (it exists to keep text from being clipped). For
+ * alignment math the font's line height is closer to what LVGL will use.
+ */
+function layoutHeight(comp: Record<string, any>) {
+    if (comp.heightUnit === "content" && comp.type === "LVGLLabelWidget") {
+        const font = comp.localStyles?.definition?.MAIN?.DEFAULT?.text_font as
+            | string
+            | undefined;
+        const size = font?.match(/(\d+)\s*$/);
+        if (size) {
+            return Math.round(parseInt(size[1], 10) * 1.2);
+        }
+    }
+    const height = Number(comp.height);
+    return Number.isFinite(height) ? height : 0;
+}
+
+/**
+ * Resolve `align_to` into a position.
+ *
+ * The device aligns a widget to a **sibling** — `lv_obj_align_to(el, target,
+ * LV_ALIGN_OUT_TOP_LEFT, 2, -4)` — while EEZ only knows alignment inside the
+ * parent. Ignoring `align_to` dropped that reference and the widget fell back
+ * to its own x/y, which put the home screen's OCC timer (x:0 y:0, a label that
+ * belongs above the Mode button) in the screen's top-left corner. Walk the tree
+ * in creation order — a target is always created before whatever aligns to it —
+ * resolve every box, and write plain numbers back.
+ */
+function resolveAlignTo(
+    comps: Record<string, any>[],
+    pageWidth: number,
+    pageHeight: number
+) {
+    const rects = new Map<string, LayoutRect>();
+
+    const placeList = (list: Record<string, any>[], parent: LayoutRect) => {
+        for (const comp of list) {
+            const width = Number(comp.width) || 0;
+            const height = layoutHeight(comp);
+            const alignTo = comp._fwAlignTo as
+                | {
+                      target?: string;
+                      align?: string;
+                      x_pos?: number;
+                      y_pos?: number;
+                  }
+                | undefined;
+            const target = alignTo?.target ? rects.get(alignTo.target) : undefined;
+
+            let left: number;
+            let top: number;
+            if (alignTo && target) {
+                [left, top] = positionOutOf(
+                    target,
+                    width,
+                    height,
+                    String(alignTo.align || ""),
+                    Number(alignTo.x_pos ?? 0),
+                    Number(alignTo.y_pos ?? 0)
+                );
+                comp.left = left;
+                comp.top = top;
+                // The position is absolute inside the parent now, so no
+                // container alignment may be applied on top of it.
+                const ds = comp.localStyles?.definition?.MAIN?.DEFAULT;
+                if (ds) {
+                    ds.align = "TOP_LEFT";
+                }
+            } else {
+                const align = String(comp._fwAlign || "").toLowerCase();
+                const place = CONTAINER_ALIGN[align];
+                const [ax, ay] = place
+                    ? place(parent.width, parent.height, width, height)
+                    : [0, 0];
+                left = ax + (Number(comp.left) || 0);
+                top = ay + (Number(comp.top) || 0);
+            }
+
+            const fwKey = comp._fwKey as string | undefined;
+            if (fwKey) {
+                rects.set(fwKey, { left, top, width, height });
+            }
+
+            if (Array.isArray(comp.children)) {
+                placeList(comp.children, { left, top, width, height });
+            }
+        }
+    };
+
+    placeList(comps, { left: 0, top: 0, width: pageWidth, height: pageHeight });
+}
+
 /** Generate a short unique ID for build file entries. */
 let _buildFileCounter = 0;
 function genBuildFileId(): string {
@@ -443,11 +604,19 @@ export function firmwareToProject(
             }
             bindKeyboardTextareas(widgetComponents);
 
-            // Clean up internal _fwKey from all components — it's only needed
-            // during registration, must not leak into the saved project JSON.
+            // `align_to` is a sibling reference the editor has no property for;
+            // resolve it into plain coordinates now that every widget and its
+            // identifier exist.
+            resolveAlignTo(widgetComponents, displayW, displayH);
+
+            // Clean up internal metadata from all components — it is only
+            // needed while the page is being built and must not leak into the
+            // saved project JSON.
             function stripFwKeys(comps: Record<string, any>[]) {
                 for (const comp of comps) {
                     delete (comp as any)._fwKey;
+                    delete (comp as any)._fwAlign;
+                    delete (comp as any)._fwAlignTo;
                     if (comp.children && Array.isArray(comp.children)) {
                         stripFwKeys(comp.children);
                     }
@@ -838,6 +1007,8 @@ function firmwareWidgetToComponent(
         width: widthVal,
         height: heightVal,
         _fwKey: id, // firmware widget name for fwObjIds registration
+        _fwAlign: effectiveAlign, // firmware align, consumed by resolveAlignTo
+        _fwAlignTo: (w as any).align_to, // sibling alignment, consumed by resolveAlignTo
         customInputs: [],
         customOutputs: [],
 
