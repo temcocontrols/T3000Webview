@@ -1990,6 +1990,20 @@ pub fn bridge_routes(router: Router<T3AppState>) -> Router<T3AppState> {
             get(bacnet_api_mock::get_ui_mode).post(bacnet_api_mock::set_ui_mode),
         )
         .route("/api/eez-device/ui-screen", post(bacnet_api_mock::goto_screen))
+        // Factory reset — the firmware exposes three aliases for the same action.
+        .route(
+            "/api/eez-device/reset-defaults",
+            post(bacnet_api_mock::reset_defaults),
+        )
+        .route(
+            "/api/eez-device/set-default-screens",
+            post(bacnet_api_mock::reset_defaults),
+        )
+        .route(
+            "/api/eez-device/load-default-screens",
+            post(bacnet_api_mock::reset_defaults),
+        )
+        .route("/api/eez-device/reboot", post(bacnet_api_mock::reboot))
         .route(
             "/api/eez-device/ui-debug",
             get(bacnet_api_mock::get_ui_debug).post(bacnet_api_mock::set_ui_debug),

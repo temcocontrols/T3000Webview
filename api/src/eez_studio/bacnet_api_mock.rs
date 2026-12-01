@@ -1211,6 +1211,9 @@ pub struct BeginDeployBody {
     revision: i32,
     #[serde(default)]
     start_screen: String,
+    /// Device-side payload schema; the firmware accepts only `1`.
+    #[serde(default)]
+    schema: Option<i32>,
 }
 
 #[derive(Debug, Serialize)]
@@ -1236,7 +1239,23 @@ pub async fn begin_deploy(
 
     let (active, current_revision) = *ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
     if body.revision != 0 && body.revision <= current_revision {
-        return Err(mock_err(StatusCode::CONFLICT, "stale_revision"));
+        // Firmware answers 422 `revision_not_newer` and reports its own revision
+        // so the client can re-read it instead of guessing.
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({
+                "error": "revision_not_newer",
+                "device_revision": current_revision,
+            })),
+        ));
+    }
+    if let Some(schema) = body.schema {
+        if schema != 1 {
+            return Err((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(serde_json::json!({ "error": "schema_unsupported", "supported": [1] })),
+            ));
+        }
     }
     let revision = if body.revision > 0 { body.revision } else { current_revision + 1 };
 
@@ -1419,7 +1438,30 @@ pub async fn abort_deploy(Path(id): Path<String>) -> Json<Value> {
         *guard = None;
         warn!("abort {} — staging slot discarded", id);
     }
-    Json(serde_json::json!({ "ok": true, "discarded": discarded }))
+    let (_, revision) = *ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
+    // `revision` is what the firmware answers; `discarded` stays because the
+    // deploy drawer already reads it.
+    Json(serde_json::json!({ "ok": true, "revision": revision, "discarded": discarded }))
+}
+
+/// `POST /api/eez-device/reset-defaults` (also `set-default-screens` and
+/// `load-default-screens`) — the device formats its storage and re-seeds the
+/// screens embedded in its own firmware, so the revision goes back to 0.
+pub async fn reset_defaults() -> Json<Value> {
+    *TXN.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *COMMITTED.lock().unwrap_or_else(|e| e.into_inner()) = BTreeMap::new();
+    *ACTIVE.lock().unwrap_or_else(|e| e.into_inner()) = ('A', 0);
+    *CURRENT_SCREEN.lock().unwrap_or_else(|e| e.into_inner()) = String::new();
+
+    let screens_restored = parse_firmware_screens().map(|s| s.len()).unwrap_or(0);
+    info!("reset_defaults: revision back to 0, {} default screens", screens_restored);
+    Json(serde_json::json!({ "status": "ok", "screens_restored": screens_restored }))
+}
+
+/// `POST /api/eez-device/reboot` — the firmware answers first, then restarts.
+pub async fn reboot() -> Json<Value> {
+    info!("reboot: restart requested (the mock keeps running)");
+    Json(serde_json::json!({ "rebooting": true }))
 }
 
 /// `GET /api/eez-device/deploy/<id>`
