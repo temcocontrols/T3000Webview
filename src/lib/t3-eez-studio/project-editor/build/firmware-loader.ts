@@ -1454,37 +1454,85 @@ function firmwareWidgetToComponent(
         );
     }
 
-    // ── Flex layout: position children sequentially ──
+    // ── Flex layout: take only what the editor cannot already express ──
+    // The device lays these containers out with lv_obj_set_flex_*: `flex_flow`
+    // picks the axis, `flex_main`/`flex_cross` place the children along it, and
+    // the style supplies the padding (`pad_all`, or one of the four sides) and
+    // the gap (`pad_row` between rows of a column flow, `pad_column` between
+    // columns of a row flow). Reading only pad_top/pad_left and packing children
+    // 2px apart pinned every centred list to the left edge, so the IR Blaster
+    // slot list (column, cross CENTER) and its action row (row, main CENTER)
+    // came out flush left with all their spare space on the right.
+    //
+    // Anything else keeps the long-standing pad_top/pad_left + 2px packing:
+    // only the containers that actually declare pad_all / pad_row / pad_column
+    // or a CENTER/END axis move, so no screen that is already right shifts.
     const flexFlow = (w as any).flex_flow as string | undefined;
     if (flexFlow && comp.children && Array.isArray(comp.children) && comp.children.length > 0) {
-        const padTop = Number(((w.style as any)?.MAIN?.DEFAULT?.pad_top) ?? 0);
-        const padLeft = Number(((w.style as any)?.MAIN?.DEFAULT?.pad_left) ?? 0);
+        const ds = (((w.style as any)?.MAIN?.DEFAULT ?? {}) as Record<string, any>);
+        const num = (v: unknown, fallback: number) =>
+            v == null || v === "" ? fallback : Number(v);
+        const padAll = num(ds.pad_all, 0);
+        const padTop = num(ds.pad_top, padAll);
+        const padLeft = num(ds.pad_left, padAll);
+        const padRight = num(ds.pad_right, padAll);
+        const padBottom = num(ds.pad_bottom, padAll);
         const isColumn = flexFlow === "column" || flexFlow === "column_wrap";
-        const isRow = flexFlow === "row" || flexFlow === "row_wrap";
 
-        // Strip align from all descendants (flex handles positioning)
-        if (isColumn) {
-            let yOff = padTop;
-            for (const child of comp.children) {
-                if (!(child as any).hiddenFlag) {
-                    child.top = yOff;
-                    child.left = padLeft;
-                    const cs = (child as any).localStyles?.definition;
-                    if (cs) for (const p of Object.values(cs) as any[]) for (const s of Object.values(p||{}) as any[]) if (s&&typeof s==="object") delete s.align;
-                    yOff += (child.height || 30) + 2;
-                }
+        // 2px stays the default step: it is what every container without a
+        // declared gap has always been laid out with.
+        const gap = num(isColumn ? ds.pad_row : ds.pad_column, 2);
+
+        const kids = comp.children.filter(c => !(c as any).hiddenFlag);
+        const mainSize = (c: Record<string, any>) => Number(isColumn ? c.height : c.width) || 0;
+        const crossSize = (c: Record<string, any>) => Number(isColumn ? c.width : c.height) || 0;
+
+        const boxMain =
+            (Number(isColumn ? comp.height : comp.width) || 0) -
+            (isColumn ? padTop + padBottom : padLeft + padRight);
+        const boxCross =
+            (Number(isColumn ? comp.width : comp.height) || 0) -
+            (isColumn ? padLeft + padRight : padTop + padBottom);
+
+        // Only CENTER/END move the main axis; SPACE_* keeps the sequential
+        // packing, which is how the schedule and time panels were laid out.
+        const place = String((w as any).flex_main || "start").toLowerCase();
+        const used = kids.reduce((sum, c) => sum + mainSize(c), 0) + gap * Math.max(kids.length - 1, 0);
+        const slack = boxMain - used;
+        let at =
+            slack > 0 && place === "center"
+                ? padLeft + (isColumn ? padTop : 0) + slack / 2
+                : slack > 0 && place === "end"
+                  ? padLeft + (isColumn ? padTop : 0) + slack
+                  : isColumn
+                    ? padTop
+                    : padLeft;
+
+        const crossPlace = String((w as any).flex_cross || "start").toLowerCase();
+        for (const child of kids) {
+            const spare = boxCross - crossSize(child);
+            const crossAt =
+                (isColumn ? padLeft : padTop) +
+                (spare > 0 && crossPlace === "center"
+                    ? spare / 2
+                    : spare > 0 && crossPlace === "end"
+                      ? spare
+                      : 0);
+            if (isColumn) {
+                child.left = Math.round(crossAt);
+                child.top = Math.round(at);
+                at += mainSize(child) + gap;
+            } else {
+                child.left = Math.round(at);
+                child.top = Math.round(crossAt);
+                at += mainSize(child) + gap;
             }
-        } else if (isRow) {
-            let xOff = padLeft;
-            for (const child of comp.children) {
-                if (!(child as any).hiddenFlag) {
-                    child.left = xOff;
-                    child.top = padTop;
-                    const cs = (child as any).localStyles?.definition;
-                    if (cs) for (const p of Object.values(cs) as any[]) for (const s of Object.values(p||{}) as any[]) if (s&&typeof s==="object") delete s.align;
-                    xOff += (child.width || 30) + 2;
-                }
-            }
+            // Flex decides where this child goes; a leftover container or
+            // sibling alignment would move it a second time.
+            delete (child as any)._fwAlign;
+            delete (child as any)._fwAlignTo;
+            const cs = (child as any).localStyles?.definition;
+            if (cs) for (const p of Object.values(cs) as any[]) for (const s of Object.values(p||{}) as any[]) if (s&&typeof s==="object") delete s.align;
         }
 
         // Preserve the flex layout in the EEZ model (container style props) so

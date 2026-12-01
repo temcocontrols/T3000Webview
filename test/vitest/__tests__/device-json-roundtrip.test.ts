@@ -165,6 +165,36 @@ describe("default screen JSON round-trip (load from device → export for device
     }
 });
 
+function flattenComponents(
+    comps: Record<string, any>[] | undefined,
+    acc: Record<string, any>[] = []
+) {
+    for (const comp of comps || []) {
+        acc.push(comp);
+        flattenComponents(comp.children, acc);
+    }
+    return acc;
+}
+
+/** Import one device screen and return its components, flattened. */
+function importScreen(name: string, screenJson: Record<string, any>) {
+    const project = firmwareToProject([{ name, json: screenJson }], {
+        panel_name: "Fixture",
+        serial_number: 1
+    }) as Record<string, any>;
+    return flattenComponents(
+        project.userPages.find((p: any) => p.name === name)?.components
+    );
+}
+
+/** Import one of the DefaultScreens fixtures. */
+function page(name: string) {
+    const fixture = JSON.parse(
+        fs.readFileSync(path.join(FIXTURES, `${name}.json`), "utf8")
+    );
+    return importScreen(name, fixture);
+}
+
 /**
  * Two device widget properties have no direct firmware counterpart and used to
  * open with a red check in EEZ Studio:
@@ -178,30 +208,6 @@ describe("default screen JSON round-trip (load from device → export for device
  * (ui_json_render.c, "calendar").
  */
 describe("imported widget references", () => {
-    function flattenComponents(
-        comps: Record<string, any>[] | undefined,
-        acc: Record<string, any>[] = []
-    ) {
-        for (const comp of comps || []) {
-            acc.push(comp);
-            flattenComponents(comp.children, acc);
-        }
-        return acc;
-    }
-
-    function page(name: string) {
-        const fixture = JSON.parse(
-            fs.readFileSync(path.join(FIXTURES, `${name}.json`), "utf8")
-        );
-        const project = firmwareToProject([{ name, json: fixture }], {
-            panel_name: "Reference fixture",
-            serial_number: 1
-        }) as Record<string, any>;
-        return flattenComponents(
-            project.userPages.find((p: any) => p.name === name)?.components
-        );
-    }
-
     it("binds a keyboard to the textarea's identifier, not its firmware name", () => {
         const comps = page("wifi_config");
         const keyboard = comps.find((c) => c.type === "LVGLKeyboardWidget");
@@ -249,5 +255,135 @@ describe("imported widget references", () => {
             expect(label.top).toBeLessThan(occ.top);
             expect(label.left).toBe(occ.left);
         }
+    });
+});
+
+/**
+ * A device container describes its layout in LVGL terms — `flex_flow`,
+ * `flex_main`, `flex_cross`, and padding/gap in the style — and the device runs
+ * it through lv_obj_set_flex_*. The importer used to ignore everything but
+ * pad_top/pad_left and pack children 2px apart, so a centred container rendered
+ * flush left with all its spare space on the right (the IR Blaster slot list,
+ * and the action row on the slot detail screen).
+ */
+describe("flex containers", () => {
+    const box = (
+        name: string,
+        width: number,
+        height: number,
+        extra: Record<string, any> = {}
+    ) => ({
+        sub_type: "button",
+        type: "Widget",
+        text_type: "literal",
+        width,
+        height,
+        x_pos: 0,
+        y_pos: 0,
+        obj_text: "",
+        ...extra
+    });
+
+    const container = (
+        width: number,
+        height: number,
+        flex: Record<string, any>,
+        pad: Record<string, any>,
+        children: Record<string, any>
+    ) => ({
+        sub_type: "panel",
+        type: "Widget",
+        text_type: "literal",
+        width,
+        height,
+        x_pos: 0,
+        y_pos: 0,
+        obj_text: "",
+        ...flex,
+        style: { MAIN: { DEFAULT: { bg_opa: 0, border_side: "none", ...pad } } },
+        children
+    });
+
+    const screen = (children: Record<string, any>) => ({
+        bg_color: "#000000",
+        bitmaps: [],
+        fonts: [["lv_font_montserrat_18", 18]],
+        widgets: {
+            TestScreen: {
+                sub_type: "screen",
+                type: "Widget",
+                text_type: "literal",
+                width: 480,
+                height: 320,
+                x_pos: 0,
+                y_pos: 0,
+                obj_text: "",
+                children
+            }
+        }
+    });
+
+    /** ir_blaster_screen's SlotList: column, cross CENTER, pad_all 4, pad_row 6. */
+    it("centres the cross axis of a column and honours pad_all/pad_row", () => {
+        const comps = importScreen(
+            "flex_column",
+            screen({
+                SlotList: container(
+                    460,
+                    250,
+                    {
+                        align: "bottom_mid",
+                        y_pos: -4,
+                        flex_flow: "column",
+                        flex_main: "start",
+                        flex_cross: "center",
+                        flex_track: "center"
+                    },
+                    { pad_all: 4, pad_row: 6, pad_column: 6 },
+                    {
+                        Slot0: box("Slot0", 344, 36, { align: "top_mid" }),
+                        Slot1: box("Slot1", 344, 36, { align: "top_mid" })
+                    }
+                )
+            })
+        );
+
+        const slots = comps.filter((c) => /^slot\d$/.test(c.identifier));
+        expect(slots).toHaveLength(2);
+        // 460 wide, pad 4 each side, 344 wide child -> 4 + (452-344)/2 = 58
+        expect(slots[0].left).toBe(58);
+        expect(slots[1].left).toBe(58);
+        // first row at pad_top, next one 36 + pad_row(6) lower
+        expect(slots[0].top).toBe(4);
+        expect(slots[1].top).toBe(46);
+    });
+
+    /** ir_slot_detail_screen's ActionRow: row, main CENTER, three 130x32 buttons. */
+    it("centres the main axis of a row and honours pad_column", () => {
+        const comps = importScreen(
+            "flex_row",
+            screen({
+                ActionRow: container(
+                    460,
+                    48,
+                    { flex_flow: "row", flex_main: "center", flex_cross: "center" },
+                    { pad_all: 4, pad_row: 6, pad_column: 6 },
+                    {
+                        AddCustom: box("AddCustom", 130, 32),
+                        RenameSlot: box("RenameSlot", 130, 32),
+                        ClearSlot: box("ClearSlot", 130, 32)
+                    }
+                )
+            })
+        );
+
+        const buttons = comps.filter((c) =>
+            ["add_custom", "rename_slot", "clear_slot"].includes(c.identifier)
+        );
+        expect(buttons).toHaveLength(3);
+        // 390 of content + 2 gaps of 6 = 402 in a 452 box -> 25 left over, 25/2
+        expect(buttons.map((b) => b.left)).toEqual([29, 165, 301]);
+        // cross axis centred in the 40px content box
+        expect(buttons.map((b) => b.top)).toEqual([8, 8, 8]);
     });
 });
