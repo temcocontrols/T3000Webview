@@ -17,6 +17,11 @@ import { DeviceRestClient } from "./device-rest-client";
 import { firmwareToProject } from "./firmware-loader";
 import { transformToDeviceJson } from "./firmware-export";
 import { buildDeployManifest } from "./deploy-manifest";
+import {
+    buildNativeState,
+    restoreUntouchedScreens,
+    NATIVE_STATE_FILE
+} from "./native-state";
 import { writeTextFile } from "./build";
 import { setDeviceBinding } from "./device-binding";
 import { generateAllParameterGrids } from "./generate-parameter-grid";
@@ -254,8 +259,14 @@ export async function importProjectFromDevice(
         } catch {
             revision = undefined;
         }
+        // What the panel served, next to what the exporter makes of it today.
+        // A deploy that finds the export unchanged puts the device JSON back
+        // verbatim, so an untouched "load → deploy" is byte-for-byte a no-op
+        // instead of a lossy rebuild (see native-state.ts).
+        const nativeState = buildNativeState(stagingScreens, exportScreens);
+        const { screens: deployableScreens } = restoreUntouchedScreens(exportScreens, nativeState);
         const manifest = buildDeployManifest({
-            screens: exportScreens,
+            screens: deployableScreens,
             images: client.extractDeviceImages(project as any),
             serialNumber: device.serialNumber,
             panelId: device.panelId,
@@ -264,6 +275,9 @@ export async function importProjectFromDevice(
         const exportDir = `${projectDir}/device-export`;
         await makeFolder(exportDir);
         await writeTextFile(`${exportDir}/deploy-manifest.json`, JSON.stringify(manifest, null, 2));
+        // Kept beside the imported screens: re-import rewrites it, the deploy
+        // reads it. Never edited by the studio.
+        await writeTextFile(`${stagingDir}/${NATIVE_STATE_FILE}`, JSON.stringify(nativeState));
         log(
             `✔ Step 5.5 — Deploy baseline seeded (${manifest.screenCount} screens, ` +
                 `${manifest.imageCount} images) — the first deploy pushes only edited screens`

@@ -27,6 +27,11 @@ import {
 } from "project-editor/build/device-compat";
 import { canonicalSignature, contentSignature, MANIFEST_HASH_VERSION } from "project-editor/build/deploy-manifest";
 import { chooseDeployStrategy, isBaselineStale } from "project-editor/build/deploy-strategy";
+import {
+    restoreUntouchedScreens,
+    NATIVE_STATE_FILE,
+    type NativeState,
+} from "project-editor/build/native-state";
 import { base64ToBytes, deviceClient } from "project-editor/build/device-rest-client";
 import type { UiMode, UiModeState } from "project-editor/build/device-rest-client";
 import { getDeviceBinding, setDeviceBinding } from "project-editor/build/device-binding";
@@ -187,6 +192,27 @@ async function readPreviousManifest(manifestPath: string): Promise<any | null> {
     try {
         const r = await fetch(
             `/api/eez-studio/read-text-file?path=${encodeURIComponent(manifestPath)}`
+        );
+        if (!r.ok) return null;
+        const text = await r.text();
+        const parsed = text ? JSON.parse(text) : null;
+        return parsed && typeof parsed === "object" ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * The snapshot "Load from device" left behind (device-import/native-state.json):
+ * the screens exactly as the panel served them. Null when the project was
+ * imported before this existed — the deploy then transforms as it always did.
+ */
+async function readNativeState(baseFolder: string): Promise<NativeState | null> {
+    try {
+        const r = await fetch(
+            `/api/eez-studio/read-text-file?path=${encodeURIComponent(
+                baseFolder + "\\device-import\\" + NATIVE_STATE_FILE
+            )}`
         );
         if (!r.ok) return null;
         const text = await r.text();
@@ -453,10 +479,26 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
     const manifestPath = deviceExportDir + "\\deploy-manifest.json";
 
     // 1. Generate device JSON + images (front side) from the on-disk project.
-    const screens = transformToDeviceJson(project);
+    //    Screens untouched since "Load from device" are then replaced by the
+    //    JSON the panel served — the export normalizes (and used to rewrite
+    //    fonts), so a no-op deploy must reproduce the device exactly, not a
+    //    lossy rebuild (see native-state.ts).
+    const nativeState = await readNativeState(baseFolder);
+    const { screens, restored } = restoreUntouchedScreens(
+        transformToDeviceJson(project),
+        nativeState
+    );
     const screenEntries = Object.entries(screens);
     const screenNames = screenEntries.map(([name]) => name);
     const images = deviceClient.extractDeviceImages(project as any);
+
+    if (restored.length > 0) {
+        emitStep(
+            "native",
+            "Reused the screens the panel already had",
+            `${restored.length} unchanged since import — deployed exactly as served`
+        );
+    }
 
     emitStep("export", "Exported project to device JSON", `${screenNames.length} screens`);
     if (images.length > 0) {
@@ -600,7 +642,7 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
         // detected and would never be deployed.
         const stagingScreenNames = await listStagingNames(`${baseFolder}\\device-import`, ".json");
         for (const name of stagingScreenNames) {
-            if (name === "deploy-manifest" || name.startsWith(".")) continue;
+            if (name === "deploy-manifest" || name === "native-state" || name.startsWith(".")) continue;
             const staging = await readImportStagingScreen(baseFolder, name);
             if (staging) {
                 prevScreenHashes[name] = canonicalSignature(staging);
