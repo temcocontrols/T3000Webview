@@ -25,7 +25,7 @@ import {
     formatCompatFindings,
     type CompatReport,
 } from "project-editor/build/device-compat";
-import { canonicalSignature, contentSignature } from "project-editor/build/deploy-manifest";
+import { canonicalSignature, contentSignature, MANIFEST_HASH_VERSION } from "project-editor/build/deploy-manifest";
 import { chooseDeployStrategy } from "project-editor/build/deploy-strategy";
 import { base64ToBytes, deviceClient } from "project-editor/build/device-rest-client";
 import type { UiMode, UiModeState } from "project-editor/build/device-rest-client";
@@ -196,9 +196,6 @@ async function readPreviousManifest(manifestPath: string): Promise<any | null> {
         return null;
     }
 }
-
-/** Hash scheme stored in deploy-manifest.json (canonical screen hashes). */
-const MANIFEST_HASH_VERSION = 2;
 
 /** Raw native screen JSON that "Load from device" cached in device-import/
  *  (device-import/<screen>.json) — null when absent. This is the actual content
@@ -537,10 +534,10 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
             : {};
     let baselineSource: string | null = manifestUsable ? "manifest" : null;
 
-    // First deploy of a project that was "Loaded from device": there is no
-    // usable deploy-manifest yet, but the device ALREADY holds exactly the
-    // screens that were read back into device-import/. Use that staging as the
-    // baseline so an UNCHANGED import deploys nothing instead of an
+    // Projects imported BEFORE "Load from device" seeded the baseline (step 6 of
+    // device-import.ts) have no deploy-manifest yet, but the device ALREADY holds
+    // exactly the screens that were read back into device-import/. Use that
+    // staging as the baseline so an UNCHANGED import deploys nothing instead of an
     // unconditional full re-push. (The raw import file itself can't be the
     // baseline: it is stored in the flat EEZ layout, which firmware-export only
     // serializes fully AFTER the editor has re-saved it into the nested layout.)
