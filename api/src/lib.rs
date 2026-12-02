@@ -75,7 +75,7 @@ fn log_crash_line(message: &str) {
     if let Ok(mut file) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(crate::server::DEBUG_LOG_NAME)
+        .open(crate::server::debug_log_path())
     {
         let _ = file.write_all(line.as_bytes());
     }

@@ -382,12 +382,16 @@ async fn mock_get_screens_serves_firmware_defaults() {
         .map(|s| s["name"].as_str().unwrap())
         .collect();
 
-    // Same set and page order as the firmware's ui_init().
-    assert_eq!(names.len(), 13, "screen count: {:?}", names);
+    // Same set and page order as the firmware's ui_init(). The set grew from 13
+    // to 15 when the IR Blaster screens landed; the mock enumerates the firmware
+    // folder, so this number tracks DefaultScreens/*.json on disk.
+    assert_eq!(names.len(), 15, "screen count: {:?}", names);
     assert_eq!(names[0], "start_up_screen");
     assert_eq!(names[1], "home_screen");
     assert!(names.contains(&"wireguard_screen"));
     assert!(names.contains(&"ddns_screen"));
+    assert!(names.contains(&"ir_blaster_screen"));
+    assert!(names.contains(&"ir_slot_detail_screen"));
 
     // Canonical payload shape the frontend's firmware-loader consumes.
     for s in screens {
