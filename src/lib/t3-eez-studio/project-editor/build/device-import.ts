@@ -180,7 +180,7 @@ export async function importProjectFromDevice(
             }
         }
         log(`  → ${loadedImageCount}/${project.bitmaps.length} images saved to ${imgDir}`);
-        log(`✔ Step 4.5 — Images ready (${loadedImageCount}/${project.bitmaps.length})`);
+        log(`✔ Step 4.5 — Images ready (${loadedImageCount} of ${project.bitmaps.length} used by the screens)`);
     }
 
     // Step 4.6 — generate default parameter grids (INPUT/OUTPUT/VARIABLE) from

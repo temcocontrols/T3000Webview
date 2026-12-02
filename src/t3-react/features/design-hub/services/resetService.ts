@@ -48,6 +48,8 @@ export interface ResetDeviceOptions {
 export interface ResetDeviceResult {
     success: boolean;
     message: string;
+    /** `name (SN n)` — the card headline names the panel it happened to. */
+    deviceLabel?: string;
     /** Screens the device reported it re-seeded. */
     screensRestored?: number;
     /** Device inventory before the reset (what the user loses). */
@@ -241,6 +243,7 @@ export async function resetDeviceUi(opts: ResetDeviceOptions): Promise<ResetDevi
         : `Factory UI restored on ${deviceLabel} — ${screensRestored ?? screenCount ?? "?"} screens`;
 
     return finish(true, message, {
+        deviceLabel,
         screensRestored,
         beforeScreenCount,
         beforeImageCount,
