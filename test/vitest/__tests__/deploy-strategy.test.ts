@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import {
     chooseDeployStrategy,
+    isBaselineStale,
     type DeployDiffCounts
 } from "../../../src/lib/t3-eez-studio/project-editor/build/deploy-strategy";
 
@@ -77,5 +78,34 @@ describe("deploy strategy", () => {
         expect(
             chooseDeployStrategy(diff({ baselineSource: "device-import", changedScreens: 1 }))
         ).toBe("incremental");
+    });
+});
+
+describe("baseline staleness", () => {
+    // A panel drops `revision` to 0 on a factory reset and bumps it on every
+    // transactional commit; a per-file PUT leaves it alone. When it no longer
+    // matches the manifest, the screens on the panel were changed elsewhere.
+    it("detects a panel factory-reset from the device's own page", () => {
+        expect(isBaselineStale(7, 0)).toBe(true);
+    });
+
+    it("detects another PC's transactional deploy", () => {
+        expect(isBaselineStale(7, 8)).toBe(true);
+    });
+
+    it("accepts the revision the last deploy recorded", () => {
+        expect(isBaselineStale(7, 7)).toBe(false);
+    });
+
+    it("cannot tell without a recorded revision (older manifest)", () => {
+        expect(isBaselineStale(undefined, 0)).toBe(false);
+    });
+
+    it("cannot tell without a device revision (firmware without device/status)", () => {
+        expect(isBaselineStale(7, undefined)).toBe(false);
+    });
+
+    it("cannot tell when neither side knows", () => {
+        expect(isBaselineStale(undefined, undefined)).toBe(false);
     });
 });

@@ -53,4 +53,9 @@ describe("deploy manifest", () => {
             { name: "logo", width: 40, height: 20, color_format: undefined }
         ]);
     });
+
+    it("records the panel revision so the next deploy can tell it was reset", () => {
+        expect(buildDeployManifest({ screens, images, revision: 7 }).revision).toBe(7);
+        expect(buildDeployManifest({ screens, images }).revision).toBeUndefined();
+    });
 });

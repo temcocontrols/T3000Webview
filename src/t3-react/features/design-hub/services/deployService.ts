@@ -26,7 +26,7 @@ import {
     type CompatReport,
 } from "project-editor/build/device-compat";
 import { canonicalSignature, contentSignature, MANIFEST_HASH_VERSION } from "project-editor/build/deploy-manifest";
-import { chooseDeployStrategy } from "project-editor/build/deploy-strategy";
+import { chooseDeployStrategy, isBaselineStale } from "project-editor/build/deploy-strategy";
 import { base64ToBytes, deviceClient } from "project-editor/build/device-rest-client";
 import type { UiMode, UiModeState } from "project-editor/build/device-rest-client";
 import { getDeviceBinding, setDeviceBinding } from "project-editor/build/device-binding";
@@ -194,6 +194,27 @@ async function readPreviousManifest(manifestPath: string): Promise<any | null> {
         return parsed && typeof parsed === "object" ? parsed : null;
     } catch {
         return null;
+    }
+}
+
+/**
+ * Live `device/status` revision, or undefined when it cannot be read (no IP on
+ * record, unreachable panel, or firmware without `device/status`). Used to
+ * detect a panel whose screens were changed outside this project — see
+ * `isBaselineStale`.
+ */
+async function probeDeviceRevision(
+    ip: string,
+    panelId: number,
+    serialNumber: number
+): Promise<number | undefined> {
+    if (!ip) return undefined;
+    try {
+        const conn = await deviceClient.connect(ip, panelId, serialNumber);
+        if (conn.error) return undefined;
+        return (await deviceClient.getStatus()).revision;
+    } catch {
+        return undefined;
     }
 }
 
@@ -534,14 +555,44 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
             : {};
     let baselineSource: string | null = manifestUsable ? "manifest" : null;
 
-    // Projects imported BEFORE "Load from device" seeded the baseline (step 6 of
+    // Is the baseline still TRUE? Change detection is local (project vs
+    // manifest), so it cannot see a panel whose screens changed through some
+    // other route: a factory reset from the device's own page, a firmware
+    // re-flash, or another PC deploying the same panel. The panel's revision is
+    // the witness — 0 after a reset, +1 per transactional commit, untouched by a
+    // per-file PUT. A mismatch means every screen would "look" unchanged while
+    // the panel shows something else, so the baseline is discarded and the set
+    // is rebuilt. Unknown (no `device/status`, unreachable) keeps the baseline.
+    let baselineStale = false;
+    if (manifestUsable && typeof previous.revision === "number") {
+        const targetIp = device.ip || getDeviceBinding(opts.filePath)?.ip || "";
+        const liveRevision = await probeDeviceRevision(
+            targetIp,
+            device.panelId ?? device.serialNumber,
+            device.serialNumber
+        );
+        if (isBaselineStale(previous.revision, liveRevision)) {
+            baselineStale = true;
+            baselineSource = null;
+            for (const name of Object.keys(prevScreenHashes)) delete prevScreenHashes[name];
+            for (const name of Object.keys(prevImageHashes)) delete prevImageHashes[name];
+            emitStep(
+                "baseline",
+                "Panel changed outside this project",
+                `revision ${previous.revision} → ${liveRevision} — baseline discarded, rebuilding the full set`
+            );
+        }
+    }
+
+    // Projects imported BEFORE "Load from device" seeded the baseline (step 5.5 of
     // device-import.ts) have no deploy-manifest yet, but the device ALREADY holds
     // exactly the screens that were read back into device-import/. Use that
     // staging as the baseline so an UNCHANGED import deploys nothing instead of an
     // unconditional full re-push. (The raw import file itself can't be the
     // baseline: it is stored in the flat EEZ layout, which firmware-export only
     // serializes fully AFTER the editor has re-saved it into the nested layout.)
-    if (!manifestUsable) {
+    // Skipped when the panel changed: that staging describes the OLD device too.
+    if (!manifestUsable && !baselineStale) {
         let foundStaging = false;
         // Build the baseline from the COMPLETE imported inventory, not only the
         // names still in the project: a screen deleted after "Load from device"
@@ -649,6 +700,8 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
     let deployed = 0;
     let imagesDeployed = 0;
     let deployedRevision: number | undefined;
+    /** Revision the panel reported at verify time — recorded for the next deploy. */
+    let observedRevision: number | undefined;
     const deployedScreens: string[] = [];
     /** True when the push went file-by-file, i.e. no commit repainted the panel. */
     let usedIncremental = false;
@@ -836,6 +889,7 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
     if (pushOk) {
         try {
             const st = await deviceClient.getStatus();
+            observedRevision = st.revision;
             // Under `auto` the device reports whatever the switch resolved to,
             // so show the switch first: a bare "compiled" after a successful
             // deploy reads like nothing happened.
@@ -896,8 +950,8 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                     panelId: device.panelId,
                     screenCount: count,
                     imageCount: images.length,
-                    /** Active screen-set revision on the device (transactional deploys). */
-                    revision: deployedRevision,
+                    /** Revision the panel reported after the last successful deploy. */
+                    revision: observedRevision ?? deployedRevision,
                     screens: screenNames,
                     images: images.map((i) => ({
                         name: i.name,

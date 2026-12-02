@@ -57,3 +57,32 @@ export function chooseDeployStrategy(diff: DeployDiffCounts): DeployStrategy {
 
     return "incremental";
 }
+
+/**
+ * Is the recorded baseline still describing the panel?
+ *
+ * Change detection is local (project vs manifest), so it cannot see a panel
+ * whose screen set changed through some other route: a factory reset from the
+ * device's own page, a firmware re-flash that re-seeds the embedded screens, or
+ * another PC deploying the same panel. The panel is the only witness — it drops
+ * `revision` to 0 on a factory reset and bumps it on every transactional
+ * commit, while a per-file PUT leaves it alone.
+ *
+ * A mismatch therefore means "the baseline no longer describes this device" and
+ * the caller must rebuild the full set; keeping it would report every screen as
+ * unchanged and leave the panel on content this project never deployed.
+ *
+ * Unknown on either side (older manifest without `revision`, firmware without
+ * `device/status`) is "cannot tell": keep trusting the baseline rather than
+ * forcing a full push on every deploy.
+ */
+export function isBaselineStale(
+    manifestRevision: number | undefined,
+    deviceRevision: number | undefined
+): boolean {
+    return (
+        typeof manifestRevision === "number" &&
+        typeof deviceRevision === "number" &&
+        manifestRevision !== deviceRevision
+    );
+}

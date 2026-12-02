@@ -244,11 +244,22 @@ export async function importProjectFromDevice(
     log("=> Step 5.5 — Seeding deploy baseline...");
     try {
         const exportScreens = transformToDeviceJson(project);
+        // The panel's revision is what later proves this baseline still
+        // describes the device (a factory reset drops it to 0). Best-effort:
+        // firmware without /device/status leaves it undefined, and the deploy
+        // then simply cannot tell.
+        let revision: number | undefined;
+        try {
+            revision = (await client.getStatus()).revision;
+        } catch {
+            revision = undefined;
+        }
         const manifest = buildDeployManifest({
             screens: exportScreens,
             images: client.extractDeviceImages(project as any),
             serialNumber: device.serialNumber,
             panelId: device.panelId,
+            revision,
         });
         const exportDir = `${projectDir}/device-export`;
         await makeFolder(exportDir);

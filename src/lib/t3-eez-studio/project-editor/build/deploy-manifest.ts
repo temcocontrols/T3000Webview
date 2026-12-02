@@ -78,6 +78,12 @@ export const MANIFEST_HASH_VERSION = 2;
 export interface DeployManifestJson {
     hashVersion: number;
     exportedAt: string;
+    /**
+     * Active screen-set revision the device reported when this baseline was
+     * taken (0 after a factory reset — see `isBaselineStale`). Absent when the
+     * firmware has no `device/status`.
+     */
+    revision?: number;
     serialNumber?: number;
     panelId?: number;
     screenCount: number;
@@ -105,6 +111,8 @@ export function buildDeployManifest(opts: {
     }[];
     serialNumber?: number;
     panelId?: number;
+    /** `device/status` revision at the time of the import (optional). */
+    revision?: number;
 }): DeployManifestJson {
     const screenNames = Object.keys(opts.screens);
     const screenHashes: Record<string, string> = {};
@@ -122,6 +130,7 @@ export function buildDeployManifest(opts: {
     return {
         hashVersion: MANIFEST_HASH_VERSION,
         exportedAt: new Date().toISOString(),
+        revision: opts.revision,
         serialNumber: opts.serialNumber,
         panelId: opts.panelId,
         screenCount: screenNames.length,
