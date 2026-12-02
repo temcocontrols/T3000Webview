@@ -1182,7 +1182,10 @@ function firmwareWidgetToComponent(
             comp.options = "--";
         }
         comp.optionsType = "literal";
-        if (w.selected != null) comp.selected = w.selected;
+        if (w.selected != null) {
+            comp.selected = w.selected;
+            comp.selectedType = "literal";
+        }
     }
 
     // ── Roller ──
@@ -1199,6 +1202,12 @@ function firmwareWidgetToComponent(
             comp.options = "--";
         }
         comp.optionsType = "literal";
+        // Keep the panel's selected item. Without this the export fell back to
+        // LVGL's default and a roller set to "4 Hours" came back as "1 Hour".
+        if ((w as any).selected != null) {
+            comp.selected = (w as any).selected;
+            comp.selectedType = "literal";
+        }
     }
 
     // ── Calendar ──
@@ -1298,21 +1307,15 @@ function firmwareWidgetToComponent(
             ds["radius"] = 0;
         }
 
-        // Map custom fonts (e.g. "Arial80") to closest built-in MONTSERRAT
-        if (cleanedStyle["MAIN"]?.["DEFAULT"]?.text_font) {
-            const font = cleanedStyle["MAIN"]["DEFAULT"].text_font;
-            if (!/^MONTSERRAT_\d+$/.test(font)) {
-                const digits = font.match(/(\d+)/);
-                if (digits) {
-                    const targetSize = parseInt(digits[1], 10);
-                    const available = [8,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38,40,42,44,46,48];
-                    const closest = available.reduce((prev, curr) =>
-                        Math.abs(curr - targetSize) < Math.abs(prev - targetSize) ? curr : prev
-                    );
-                    cleanedStyle["MAIN"]["DEFAULT"].text_font = `MONTSERRAT_${closest}`;
-                }
-            }
-        }
+        // Custom fonts are NOT remapped. A device font name is a real font on
+        // the panel — e.g. `Arial80` is `ui_font_Arial80` in the firmware
+        // (arial.ttf @ 80 px, digits + '.' only, used for the big temperature
+        // readout). Rewriting it to the nearest `MONTSERRAT_<n>` clamped 80 to
+        // 48, and `CONFIG_LV_FONT_MONTSERRAT_48` is NOT compiled in, so LVGL
+        // fell back to the default small font: "load from device, deploy back"
+        // shrunk the value. The name is registered in project.fonts below so the
+        // editor resolves it, and firmware-export's `toNativeFontId` maps the
+        // clean name back to exactly what the panel served.
 
         // Default text color to white for labels/textareas on dark theme firmware
         const isTextWidget = lvglType === "LVGLLabelWidget" || lvglType === "LVGLTextareaWidget" || lvglType === "LVGLButtonWidget";

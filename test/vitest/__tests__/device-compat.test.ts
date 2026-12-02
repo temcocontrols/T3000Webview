@@ -122,24 +122,37 @@ describe("checkDeviceCompatibility", () => {
         expect(r.findings.map((f) => f.code)).toEqual(["action-call"]);
     });
 
-    it("warns on actions with no target", () => {
+    it("blocks a screen_change with no target screen", () => {
+        // This is what a project saved with lost action parameters looks like:
+        // every navigation silently becomes a button that does nothing.
+        const r = checkDeviceCompatibility({
+            home_screen: screen({
+                B: {
+                    ...label(), sub_type: "button",
+                    events: { CLICKED: { actions: [{ action: "screen_change", screen: "" }] } },
+                },
+            }),
+        });
+        expect(r.ok).toBe(false);
+        expect(r.findings.map((f) => f.code)).toEqual(["action-target"]);
+        expect(r.findings[0].level).toBe("error");
+    });
+
+    it("warns on a flag_modify with no target", () => {
         const r = checkDeviceCompatibility({
             home_screen: screen({
                 B: {
                     ...label(), sub_type: "button",
                     events: {
                         CLICKED: {
-                            actions: [
-                                { action: "flag_modify", flag: "hidden" },
-                                { action: "screen_change" },
-                            ],
+                            actions: [{ action: "flag_modify", flag: "hidden" }],
                         },
                     },
                 },
             }),
         });
         expect(r.ok).toBe(true);
-        expect(r.findings.map((f) => f.code)).toEqual(["action-target", "action-target"]);
+        expect(r.findings.map((f) => f.code)).toEqual(["action-target"]);
     });
 
     it("warns about images that are not declared in the screen bitmaps", () => {

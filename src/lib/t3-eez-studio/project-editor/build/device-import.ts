@@ -15,6 +15,14 @@
 
 import { DeviceRestClient } from "./device-rest-client";
 import { firmwareToProject } from "./firmware-loader";
+import { transformToDeviceJson } from "./firmware-export";
+import { buildDeployManifest } from "./deploy-manifest";
+import {
+    buildNativeState,
+    restoreUntouchedScreens,
+    NATIVE_STATE_FILE
+} from "./native-state";
+import { writeTextFile } from "./build";
 import { setDeviceBinding } from "./device-binding";
 import { generateAllParameterGrids } from "./generate-parameter-grid";
 
@@ -172,7 +180,7 @@ export async function importProjectFromDevice(
             }
         }
         log(`  → ${loadedImageCount}/${project.bitmaps.length} images saved to ${imgDir}`);
-        log(`✔ Step 4.5 — Images ready (${loadedImageCount}/${project.bitmaps.length})`);
+        log(`✔ Step 4.5 — Images ready (${loadedImageCount} of ${project.bitmaps.length} used by the screens)`);
     }
 
     // Step 4.6 — generate default parameter grids (INPUT/OUTPUT/VARIABLE) from
@@ -224,6 +232,61 @@ export async function importProjectFromDevice(
     });
     if (!saveResp.ok) throw new Error("Failed to save project");
     log("✔ Step 5 — Project saved");
+
+    // Step 5.5 — seed the deploy baseline.
+    //
+    // "Load from device" leaves the panel and the project in sync, so the FIRST
+    // "Deploy to Device" must not re-upload every screen. Writing the manifest
+    // here — hashed with the exact helpers the deploy diffs against — makes that
+    // first diff empty: nothing is pushed until a screen is edited, and then only
+    // that screen goes over the wire.
+    //
+    // The baseline must hash the PROJECT's export form, not the raw device JSON
+    // cached in device-import/: the importer normalizes what it reads (LVGL
+    // defaults, resolved alignments, generated parameter grids), so the export is
+    // never identical to what the panel returned. A device-form baseline would
+    // report every screen as changed on the first deploy.
+    log("=> Step 5.5 — Seeding deploy baseline...");
+    try {
+        const exportScreens = transformToDeviceJson(project);
+        // The panel's revision is what later proves this baseline still
+        // describes the device (a factory reset drops it to 0). Best-effort:
+        // firmware without /device/status leaves it undefined, and the deploy
+        // then simply cannot tell.
+        let revision: number | undefined;
+        try {
+            revision = (await client.getStatus()).revision;
+        } catch {
+            revision = undefined;
+        }
+        // What the panel served, next to what the exporter makes of it today.
+        // A deploy that finds the export unchanged puts the device JSON back
+        // verbatim, so an untouched "load → deploy" is byte-for-byte a no-op
+        // instead of a lossy rebuild (see native-state.ts).
+        const nativeState = buildNativeState(stagingScreens, exportScreens);
+        const { screens: deployableScreens } = restoreUntouchedScreens(exportScreens, nativeState);
+        const manifest = buildDeployManifest({
+            screens: deployableScreens,
+            images: client.extractDeviceImages(project as any),
+            serialNumber: device.serialNumber,
+            panelId: device.panelId,
+            revision,
+        });
+        const exportDir = `${projectDir}/device-export`;
+        await makeFolder(exportDir);
+        await writeTextFile(`${exportDir}/deploy-manifest.json`, JSON.stringify(manifest, null, 2));
+        // Kept beside the imported screens: re-import rewrites it, the deploy
+        // reads it. Never edited by the studio.
+        await writeTextFile(`${stagingDir}/${NATIVE_STATE_FILE}`, JSON.stringify(nativeState));
+        log(
+            `✔ Step 5.5 — Deploy baseline seeded (${manifest.screenCount} screens, ` +
+                `${manifest.imageCount} images) — the first deploy pushes only edited screens`
+        );
+    } catch (err) {
+        // A missing baseline only costs one full push; never fail the import.
+        console.error("[device-import] deploy baseline seeding failed:", err);
+        log("✔ Step 5.5 — Deploy baseline not seeded (the first deploy will push everything)");
+    }
 
     // Bind project → source device (used by "Deploy to Device")
     try {

@@ -44,6 +44,23 @@ import { Loader } from "eez-studio-ui/loader";
 
 import { ProjectStore } from "project-editor/store";
 
+// Register every LVGL action type BEFORE any project is opened.
+//
+// actions.tsx loads this catalog with a fire-and-forget `import("./actions-catalog")`
+// — it cannot be a static import there, because the catalog imports
+// `registerAction` back from actions.tsx. The side effect is a race: a project
+// loaded before the catalog resolves hands `LVGLActionType.getClass` an empty
+// registry, so every action falls back to the BASE class. That class declares
+// only `action`, and the object model serialises declared properties only, so
+// the next save silently deleted `screen`, `fadeMode`, `speed`, `delay`,
+// `object`, `hidden`, ... on all 277 actions of an imported project — and the
+// following deploy wrote `screen: ""` for every navigation on the panel.
+//
+// This module opens project tabs, so registering here is deterministic and out
+// of the ProjectStore dependency chain (the store is fully evaluated above,
+// before the catalog runs).
+import "project-editor/lvgl/actions-catalog";
+
 import { ProjectContext } from "project-editor/project/context";
 import { ProjectEditorView } from "project-editor/project/ui/ProjectEditor";
 import { initProjectEditor } from "project-editor/project-editor-bootstrap";

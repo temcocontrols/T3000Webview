@@ -9,7 +9,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tracing::{error, info};
+use tracing::{ debug, error, warn };
 
 use crate::app_state::T3AppState;
 use crate::entity::t3_device::holidays;
@@ -74,10 +74,10 @@ pub async fn refresh_holidays(
 ) -> Result<Json<RefreshResponse>, (StatusCode, String)> {
     match payload.index {
         Some(idx) => {
-            info!("GET_WEBVIEW_LIST: Refreshing single holiday - Serial: {}, Index: {}", serial, idx);
+            debug!("GET_WEBVIEW_LIST: Refreshing single holiday - Serial: {}, Index: {}", serial, idx);
         }
         None => {
-            info!("GET_WEBVIEW_LIST: Refreshing all holidays - Serial: {}", serial);
+            debug!("GET_WEBVIEW_LIST: Refreshing all holidays - Serial: {}", serial);
         }
     }
 
@@ -138,7 +138,7 @@ pub async fn refresh_holidays(
                     .unwrap_or("");
 
                 if debug_msg.contains("empty response") || error_msg.contains("not implemented") {
-                    error!("Action 17 not implemented in C++: {}", debug_msg);
+                    warn!("Action 17 not implemented in C++: {}", debug_msg);
                     return Err((
                         StatusCode::NOT_IMPLEMENTED,
                         "GET_WEBVIEW_LIST (Action 17) is not yet implemented in C++. Please add case 17 to BacnetWebView_HandleWebViewMsg in T3000.exe".to_string(),
@@ -146,7 +146,7 @@ pub async fn refresh_holidays(
                 }
 
                 error!("Device refresh failed: {}", error_msg);
-                error!("Full C++ response: {}", serde_json::to_string_pretty(&response_json).unwrap_or_default());
+                debug!("C++ response (truncated): {}", crate::t3_socket::server::truncate_for_log(&serde_json::to_string(&response_json).unwrap_or_default(), 512));
                 return Err((StatusCode::INTERNAL_SERVER_ERROR, format!("{} (Full response: {})", error_msg, response)));
             }
 
@@ -157,7 +157,7 @@ pub async fn refresh_holidays(
 
             let count = items.len() as i32;
 
-            info!("Refreshed {} holiday(s) from device", count);
+            debug!("Refreshed {} holiday(s) from device", count);
             Ok(Json(RefreshResponse {
                 success: true,
                 message: format!("Refreshed {} holiday(s) from device", count),
@@ -193,7 +193,7 @@ pub async fn save_refreshed_holidays(
     Path(serial): Path<i32>,
     Json(payload): Json<SaveRefreshedDataRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, String)> {
-    info!("Saving {} refreshed holiday(s) to database - Serial: {}", payload.items.len(), serial);
+    debug!("Saving {} refreshed holiday(s) to database - Serial: {}", payload.items.len(), serial);
 
     // Get database connection from state
     let db_connection = if let Some(conn) = &state.t3_device_conn {
@@ -220,7 +220,7 @@ pub async fn save_refreshed_holidays(
         }
     };
 
-    info!("Saved {} holiday(s) to database", saved_count);
+    debug!("Saved {} holiday(s) to database", saved_count);
     Ok(Json(SaveResponse {
         success: true,
         message: format!("Saved {} holiday(s) to database", saved_count),
@@ -247,7 +247,7 @@ async fn save_holidays_to_db(
             .map(|v| v as i32);
 
         if holiday_index.is_none() {
-            error!("Skipping item without holidayId/holiday_index: {:?}", item);
+            warn!("Skipping item without holidayId/holiday_index: {:?}", item);
             continue;
         }
         let holiday_index = holiday_index.unwrap();
@@ -290,7 +290,7 @@ async fn save_holidays_to_db(
 
             saved_count += 1;
         } else {
-            error!("Holiday record not found: serial={}, holiday_id={}", serial, holiday_index);
+            debug!("Holiday record not found: serial={}, holiday_id={}", serial, holiday_index);
         }
     }
 
@@ -302,7 +302,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
     use crate::t3_device::t3_ffi_sync_service::load_t3000_function;
 
     let input_str = refresh_json.to_string();
-    info!("Sending to C++ (Action {}): {}", action, input_str);
+    debug!("Sending to C++ (Action {}): {}", action, input_str);
 
     // Ensure T3000 functions are loaded
     tokio::task::spawn_blocking(|| {
@@ -344,7 +344,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
                         // Success - read response from buffer
                         let null_pos = buffer.iter().position(|&b| b == 0).unwrap_or(buffer.len());
                         let response = String::from_utf8_lossy(&buffer[..null_pos]).to_string();
-                        info!("C++ Response (Action {}): {}", action, response);
+                        debug!("C++ Response (Action {}): {}", action, response);
 
                         // Check if response is empty or minimal (C++ not implemented)
                         if response.is_empty() || response == "{}" {

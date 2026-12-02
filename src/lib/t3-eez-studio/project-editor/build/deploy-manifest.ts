@@ -17,7 +17,11 @@
  * helpers (never a private copy).
  */
 
-import { writeTextFile } from "./build";
+/**
+ * The manifest module stays free of static imports from the EEZ editor graph so
+ * the hashing/building helpers can be unit-tested standalone; only the
+ * invalidate helper below needs to write, and it loads the writer lazily.
+ */
 
 /** Deterministic content signature (length + FNV-1a) used to diff deploys.
  *  Only used to decide whether a screen/image actually changed since the last
@@ -63,8 +67,23 @@ export interface DeployManifestImage {
     color_format?: number | string;
 }
 
+/**
+ * Hash scheme stored in `deploy-manifest.json`. The deploy only trusts a
+ * manifest carrying this version — anything else reads as "no baseline" and
+ * triggers a full push (see `INVALIDATED_MANIFEST_HASH_VERSION`). Bump it
+ * whenever a screen/image hash input changes shape.
+ */
+export const MANIFEST_HASH_VERSION = 2;
+
 export interface DeployManifestJson {
+    hashVersion: number;
     exportedAt: string;
+    /**
+     * Active screen-set revision the device reported when this baseline was
+     * taken (0 after a factory reset — see `isBaselineStale`). Absent when the
+     * firmware has no `device/status`.
+     */
+    revision?: number;
     serialNumber?: number;
     panelId?: number;
     screenCount: number;
@@ -92,11 +111,15 @@ export function buildDeployManifest(opts: {
     }[];
     serialNumber?: number;
     panelId?: number;
+    /** `device/status` revision at the time of the import (optional). */
+    revision?: number;
 }): DeployManifestJson {
     const screenNames = Object.keys(opts.screens);
     const screenHashes: Record<string, string> = {};
     for (const [name, data] of Object.entries(opts.screens)) {
-        screenHashes[name] = contentSignature(JSON.stringify(data));
+        // Canonical (order-insensitive) — the deploy hashes the same content the
+        // same way, so a seeded baseline must not depend on key order.
+        screenHashes[name] = canonicalSignature(data);
     }
     const imageHashes: Record<string, string> = {};
     for (const img of opts.images) {
@@ -105,7 +128,9 @@ export function buildDeployManifest(opts: {
         }
     }
     return {
+        hashVersion: MANIFEST_HASH_VERSION,
         exportedAt: new Date().toISOString(),
+        revision: opts.revision,
         serialNumber: opts.serialNumber,
         panelId: opts.panelId,
         screenCount: screenNames.length,
@@ -139,6 +164,7 @@ export async function invalidateDeployManifest(
     manifestPath: string,
     reason: string
 ): Promise<void> {
+    const { writeTextFile } = await import("./build");
     await writeTextFile(
         manifestPath,
         JSON.stringify(

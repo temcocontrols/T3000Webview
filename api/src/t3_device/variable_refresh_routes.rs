@@ -9,7 +9,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tracing::{error, info};
+use tracing::{ debug, error, warn };
 
 use crate::app_state::T3AppState;
 use crate::entity::t3_device::variable_points;
@@ -75,10 +75,10 @@ pub async fn refresh_variables(
 ) -> Result<Json<RefreshResponse>, (StatusCode, String)> {
     match payload.index {
         Some(idx) => {
-            info!("GET_WEBVIEW_LIST: Refreshing single variable - Serial: {}, Index: {}", serial, idx);
+            debug!("GET_WEBVIEW_LIST: Refreshing single variable - Serial: {}, Index: {}", serial, idx);
         }
         None => {
-            info!("GET_WEBVIEW_LIST: Refreshing all variables - Serial: {}", serial);
+            debug!("GET_WEBVIEW_LIST: Refreshing all variables - Serial: {}", serial);
         }
     }
 
@@ -145,7 +145,7 @@ pub async fn refresh_variables(
                     .unwrap_or("");
 
                 if debug_msg.contains("empty response") || error_msg.contains("not implemented") {
-                    error!("Action 17 not implemented in C++: {}", debug_msg);
+                    warn!("Action 17 not implemented in C++: {}", debug_msg);
                     return Err((
                         StatusCode::NOT_IMPLEMENTED,
                         "GET_WEBVIEW_LIST (Action 17) is not yet implemented in C++. Please add case 17 to BacnetWebView_HandleWebViewMsg in T3000.exe".to_string(),
@@ -163,7 +163,7 @@ pub async fn refresh_variables(
 
             let count = items.len() as i32;
 
-            info!("Refreshed {} variable(s) from device", count);
+            debug!("Refreshed {} variable(s) from device", count);
             Ok(Json(RefreshResponse {
                 success: true,
                 message: format!("Refreshed {} variable(s) from device", count),
@@ -199,7 +199,7 @@ pub async fn save_refreshed_variables(
     Path(serial): Path<i32>,
     Json(payload): Json<SaveRefreshedDataRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, String)> {
-    info!("Saving {} refreshed variable(s) to database - Serial: {}", payload.items.len(), serial);
+    debug!("Saving {} refreshed variable(s) to database - Serial: {}", payload.items.len(), serial);
 
     // Get database connection from state
     let db_connection = if let Some(conn) = &state.t3_device_conn {
@@ -246,7 +246,7 @@ pub async fn save_refreshed_variables(
         }
     };
 
-    info!("Saved {} variable(s) to database", saved_count);
+    debug!("Saved {} variable(s) to database", saved_count);
 
     // Insert DATA_SYNC_METADATA for UI refresh
     let insert_request = InsertSyncMetadataRequest {
@@ -287,7 +287,7 @@ async fn save_variables_to_db(
             .map(|v| v as i32);
 
         if variable_index.is_none() {
-            error!("Skipping item without variableIndex: {:?}", item);
+            warn!("Skipping item without variableIndex: {:?}", item);
             continue;
         }
         let variable_index = variable_index.unwrap();
@@ -342,7 +342,7 @@ async fn save_variables_to_db(
 
             saved_count += 1;
         } else {
-            error!("Variable record not found: serial={}, index={}", serial, variable_index);
+            debug!("Variable record not found: serial={}, index={}", serial, variable_index);
         }
     }
 
@@ -354,7 +354,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
     use crate::t3_device::t3_ffi_sync_service::load_t3000_function;
 
     let input_str = refresh_json.to_string();
-    info!("Sending to C++ (Action {}): {}", action, input_str);
+    debug!("Sending to C++ (Action {}): {}", action, input_str);
 
     // Ensure T3000 functions are loaded
     tokio::task::spawn_blocking(|| {
@@ -396,7 +396,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
                         // Success - read response from buffer
                         let null_pos = buffer.iter().position(|&b| b == 0).unwrap_or(buffer.len());
                         let response = String::from_utf8_lossy(&buffer[..null_pos]).to_string();
-                        info!("C++ Response (Action {}): {}", action, response);
+                        debug!("C++ Response (Action {}): {}", action, response);
 
                         // Check if response is empty or minimal (C++ not implemented)
                         if response.is_empty() || response == "{}" {

@@ -410,7 +410,11 @@ async fn scan_on_adapter(
     }
 
     if devices.is_empty() {
-        tracing::warn!(
+        // Nothing on the segment is a normal outcome (a PC with no T3 panels, a
+        // Wi-Fi AP that filters broadcast, a scan on the wrong adapter). It used
+        // to be a WARN, and on a real customer machine it made up 8% of the log.
+        // The hint stays, at debug, next to the per-scan summary below.
+        tracing::debug!(
             "[lan_scan] {} broadcast + unicast sweep found nothing — verify the PC and the \
              devices share a subnet, that inbound UDP (ports 57619-57623) is allowed through \
              Windows Firewall for this executable, and that the switch/Wi-Fi AP does not \

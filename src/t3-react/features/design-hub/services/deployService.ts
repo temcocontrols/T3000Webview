@@ -25,9 +25,15 @@ import {
     formatCompatFindings,
     type CompatReport,
 } from "project-editor/build/device-compat";
-import { canonicalSignature, contentSignature } from "project-editor/build/deploy-manifest";
+import { canonicalSignature, contentSignature, MANIFEST_HASH_VERSION } from "project-editor/build/deploy-manifest";
+import { chooseDeployStrategy, isBaselineStale } from "project-editor/build/deploy-strategy";
+import {
+    restoreUntouchedScreens,
+    NATIVE_STATE_FILE,
+    type NativeState,
+} from "project-editor/build/native-state";
 import { base64ToBytes, deviceClient } from "project-editor/build/device-rest-client";
-import type { UiMode, UiModeState } from "project-editor/build/device-rest-client";
+import type { UiModeState } from "project-editor/build/device-rest-client";
 import { getDeviceBinding, setDeviceBinding } from "project-editor/build/device-binding";
 import { writeTextFile } from "project-editor/build/build";
 import { makeFolder } from "eez-studio-shared/util-electron";
@@ -155,24 +161,6 @@ export async function readPanelUiMode(device: DeployTarget): Promise<UiModeState
     return deviceClient.getUiMode();
 }
 
-/**
- * Switch the panel between `auto`, `json` and `compiled`, then re-read the state
- * (the POST only echoes what was accepted; `mode_failed` needs the GET).
- */
-export async function setPanelUiMode(device: DeployTarget, mode: UiMode): Promise<UiModeState> {
-    if (!device.ip) {
-        throw new Error("This device reports no IP address, so the REST API is unreachable.");
-    }
-    const conn = await deviceClient.connect(
-        device.ip,
-        device.panelId ?? device.serialNumber,
-        device.serialNumber
-    );
-    if (conn.error) throw new Error(conn.error);
-    await deviceClient.setUiMode(mode);
-    return deviceClient.getUiMode();
-}
-
 async function loadProjectFromDisk(filePath: string): Promise<any> {
     const r = await fetch(
         `/api/eez-studio/read-text-file?path=${encodeURIComponent(filePath)}`
@@ -196,8 +184,47 @@ async function readPreviousManifest(manifestPath: string): Promise<any | null> {
     }
 }
 
-/** Hash scheme stored in deploy-manifest.json (canonical screen hashes). */
-const MANIFEST_HASH_VERSION = 2;
+/**
+ * The snapshot "Load from device" left behind (device-import/native-state.json):
+ * the screens exactly as the panel served them. Null when the project was
+ * imported before this existed — the deploy then transforms as it always did.
+ */
+async function readNativeState(baseFolder: string): Promise<NativeState | null> {
+    try {
+        const r = await fetch(
+            `/api/eez-studio/read-text-file?path=${encodeURIComponent(
+                baseFolder + "\\device-import\\" + NATIVE_STATE_FILE
+            )}`
+        );
+        if (!r.ok) return null;
+        const text = await r.text();
+        const parsed = text ? JSON.parse(text) : null;
+        return parsed && typeof parsed === "object" ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Live `device/status` revision, or undefined when it cannot be read (no IP on
+ * record, unreachable panel, or firmware without `device/status`). Used to
+ * detect a panel whose screens were changed outside this project — see
+ * `isBaselineStale`.
+ */
+async function probeDeviceRevision(
+    ip: string,
+    panelId: number,
+    serialNumber: number
+): Promise<number | undefined> {
+    if (!ip) return undefined;
+    try {
+        const conn = await deviceClient.connect(ip, panelId, serialNumber);
+        if (conn.error) return undefined;
+        return (await deviceClient.getStatus()).revision;
+    } catch {
+        return undefined;
+    }
+}
 
 /** Raw native screen JSON that "Load from device" cached in device-import/
  *  (device-import/<screen>.json) — null when absent. This is the actual content
@@ -434,10 +461,26 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
     const manifestPath = deviceExportDir + "\\deploy-manifest.json";
 
     // 1. Generate device JSON + images (front side) from the on-disk project.
-    const screens = transformToDeviceJson(project);
+    //    Screens untouched since "Load from device" are then replaced by the
+    //    JSON the panel served — the export normalizes (and used to rewrite
+    //    fonts), so a no-op deploy must reproduce the device exactly, not a
+    //    lossy rebuild (see native-state.ts).
+    const nativeState = await readNativeState(baseFolder);
+    const { screens, restored } = restoreUntouchedScreens(
+        transformToDeviceJson(project),
+        nativeState
+    );
     const screenEntries = Object.entries(screens);
     const screenNames = screenEntries.map(([name]) => name);
     const images = deviceClient.extractDeviceImages(project as any);
+
+    if (restored.length > 0) {
+        emitStep(
+            "native",
+            "Reused the screens the panel already had",
+            `${restored.length} unchanged since import — deployed exactly as served`
+        );
+    }
 
     emitStep("export", "Exported project to device JSON", `${screenNames.length} screens`);
     if (images.length > 0) {
@@ -536,14 +579,44 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
             : {};
     let baselineSource: string | null = manifestUsable ? "manifest" : null;
 
-    // First deploy of a project that was "Loaded from device": there is no
-    // usable deploy-manifest yet, but the device ALREADY holds exactly the
-    // screens that were read back into device-import/. Use that staging as the
-    // baseline so an UNCHANGED import deploys nothing instead of an
+    // Is the baseline still TRUE? Change detection is local (project vs
+    // manifest), so it cannot see a panel whose screens changed through some
+    // other route: a factory reset from the device's own page, a firmware
+    // re-flash, or another PC deploying the same panel. The panel's revision is
+    // the witness — 0 after a reset, +1 per transactional commit, untouched by a
+    // per-file PUT. A mismatch means every screen would "look" unchanged while
+    // the panel shows something else, so the baseline is discarded and the set
+    // is rebuilt. Unknown (no `device/status`, unreachable) keeps the baseline.
+    let baselineStale = false;
+    if (manifestUsable && typeof previous.revision === "number") {
+        const targetIp = device.ip || getDeviceBinding(opts.filePath)?.ip || "";
+        const liveRevision = await probeDeviceRevision(
+            targetIp,
+            device.panelId ?? device.serialNumber,
+            device.serialNumber
+        );
+        if (isBaselineStale(previous.revision, liveRevision)) {
+            baselineStale = true;
+            baselineSource = null;
+            for (const name of Object.keys(prevScreenHashes)) delete prevScreenHashes[name];
+            for (const name of Object.keys(prevImageHashes)) delete prevImageHashes[name];
+            emitStep(
+                "baseline",
+                "Panel changed outside this project",
+                `revision ${previous.revision} → ${liveRevision} — baseline discarded, rebuilding the full set`
+            );
+        }
+    }
+
+    // Projects imported BEFORE "Load from device" seeded the baseline (step 5.5 of
+    // device-import.ts) have no deploy-manifest yet, but the device ALREADY holds
+    // exactly the screens that were read back into device-import/. Use that
+    // staging as the baseline so an UNCHANGED import deploys nothing instead of an
     // unconditional full re-push. (The raw import file itself can't be the
     // baseline: it is stored in the flat EEZ layout, which firmware-export only
     // serializes fully AFTER the editor has re-saved it into the nested layout.)
-    if (!manifestUsable) {
+    // Skipped when the panel changed: that staging describes the OLD device too.
+    if (!manifestUsable && !baselineStale) {
         let foundStaging = false;
         // Build the baseline from the COMPLETE imported inventory, not only the
         // names still in the project: a screen deleted after "Load from device"
@@ -551,7 +624,7 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
         // detected and would never be deployed.
         const stagingScreenNames = await listStagingNames(`${baseFolder}\\device-import`, ".json");
         for (const name of stagingScreenNames) {
-            if (name === "deploy-manifest" || name.startsWith(".")) continue;
+            if (name === "deploy-manifest" || name === "native-state" || name.startsWith(".")) continue;
             const staging = await readImportStagingScreen(baseFolder, name);
             if (staging) {
                 prevScreenHashes[name] = canonicalSignature(staging);
@@ -651,7 +724,11 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
     let deployed = 0;
     let imagesDeployed = 0;
     let deployedRevision: number | undefined;
+    /** Revision the panel reported at verify time — recorded for the next deploy. */
+    let observedRevision: number | undefined;
     const deployedScreens: string[] = [];
+    /** True when the push went file-by-file, i.e. no commit repainted the panel. */
+    let usedIncremental = false;
 
     if (!hasChanges) {
         // Nothing differs from the last successful deploy.
@@ -673,15 +750,34 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                 `${ip} (SN ${device.serialNumber})`
             );
 
-            // Preferred path: one all-or-nothing transaction. The full set is
-            // staged into the inactive slot and activated by a single commit,
-            // so nothing on the device changes unless every file staged.
-            const txn = await tryTransactionalDeploy(
-                project,
-                screenNames[0] || "",
-                { screens: count, images: images.length },
-                emitStep
-            );
+            // Preferred path: push ONLY the files this deploy changed.
+            //
+            // The transactional API is all-or-nothing by design — `deploy/begin`
+            // empties the inactive slot and `commit` validates a complete set — so
+            // using it for a one-widget edit uploads every screen and image and
+            // rewrites both flash slots. The diff above already knows the exact
+            // changed set, so a modification-only deploy goes file by file
+            // instead: changed images first (a screen may reference a new one),
+            // then changed screens. `chooseDeployStrategy` owns the rule; the
+            // transaction is kept for deletions and for a deploy with no baseline.
+            const useIncremental =
+                chooseDeployStrategy({
+                    baselineSource,
+                    changedScreens: changedScreens.length,
+                    changedImages: changedImages.length,
+                    removedScreens: removedScreens.length,
+                    removedImages: removedImages.length,
+                }) === "incremental";
+
+            let txn: TransactionalOutcome | null = null;
+            if (!useIncremental) {
+                txn = await tryTransactionalDeploy(
+                    project,
+                    screenNames[0] || "",
+                    { screens: count, images: images.length },
+                    emitStep
+                );
+            }
 
             if (txn) {
                 deployed = txn.deployed;
@@ -692,7 +788,7 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                 if (txn.ok) {
                     deployedScreens.push(...screenNames);
                 }
-            } else if (needsFullDeploy) {
+            } else if (!useIncremental && needsFullDeploy) {
                 // First deploy, or everything changed → one full push
                 // (images first, then all screens).
                 const result = await deviceClient.deployAllScreens(project);
@@ -712,11 +808,10 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                     pushOk ? undefined : `device returned ${status}`
                 );
             } else {
-                // Legacy firmware (no transaction API) with a partial change: it can
-                // upload additions and updates but cannot delete. A deletion-only
-                // deploy would report success while the device keeps the removed
-                // assets — and the manifest would forget them, so the removal could
-                // never be retried. Refuse, and let the error path keep the baseline.
+                // Incremental deploy: only the changed files go over the wire.
+                // A deletion cannot be expressed this way (a PUT cannot remove),
+                // so those deploys are routed to the transaction above; the guard
+                // below keeps that true for firmware without the transaction API.
                 if (removedScreens.length > 0 || removedImages.length > 0) {
                     throw new Error(
                         `This device cannot delete assets: ${removedScreens.length} screen(s) and ` +
@@ -726,6 +821,7 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                 }
                 // Incremental: push the changed images first (screens may
                 // reference them), then only the changed screens.
+                usedIncremental = true;
                 if (changedImages.length > 0) {
                     const imgRes = await deviceClient.pushImages(changedImages);
                     imagesDeployed = imgRes.deployed;
@@ -786,12 +882,38 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
         }
     }
 
+    // 4a. Per-file PUTs only write the file — they do not repaint: the panel
+    //     keeps drawing what it built at the last commit, and `revision` stays
+    //     where it was. Re-post the CURRENT ui-mode, which sets the renderer's
+    //     reload flag and rebuilds from flash (the transaction path gets this
+    //     for free from its apply step). Doing it before the status check below
+    //     means `build_ok` describes the new screens, not the old ones.
+    if (pushOk && usedIncremental) {
+        try {
+            const current = await deviceClient.getUiMode();
+            await deviceClient.setUiMode(current.mode);
+            emitStep(
+                "reload",
+                "Reloaded the panel from flash",
+                `ui-mode ${current.mode} re-applied`
+            );
+        } catch (e: any) {
+            emitStep(
+                "reload",
+                "Panel reload skipped",
+                e?.message || "firmware without /ui-mode",
+                "skipped"
+            );
+        }
+    }
+
     // 4b. Ask the panel what it is actually running. A deploy response means
     //     "persisted", not "painted": this turns "the panel doesn't show my
     //     design" into a concrete ui_mode / last_error string.
     if (pushOk) {
         try {
             const st = await deviceClient.getStatus();
+            observedRevision = st.revision;
             // Under `auto` the device reports whatever the switch resolved to,
             // so show the switch first: a bare "compiled" after a successful
             // deploy reads like nothing happened.
@@ -852,8 +974,8 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                     panelId: device.panelId,
                     screenCount: count,
                     imageCount: images.length,
-                    /** Active screen-set revision on the device (transactional deploys). */
-                    revision: deployedRevision,
+                    /** Revision the panel reported after the last successful deploy. */
+                    revision: observedRevision ?? deployedRevision,
                     screens: screenNames,
                     images: images.map((i) => ({
                         name: i.name,

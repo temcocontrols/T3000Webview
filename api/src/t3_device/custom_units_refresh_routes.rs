@@ -9,7 +9,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tracing::{error, info};
+use tracing::{ debug, error, warn };
 
 use crate::app_state::T3AppState;
 use crate::entity::t3_device::custom_units;
@@ -75,10 +75,10 @@ pub async fn refresh_custom_units(
 ) -> Result<Json<RefreshResponse>, (StatusCode, String)> {
     match payload.index {
         Some(idx) => {
-            info!("GET_WEBVIEW_LIST: Refreshing single custom unit - Serial: {}, Index: {}", serial, idx);
+            debug!("GET_WEBVIEW_LIST: Refreshing single custom unit - Serial: {}, Index: {}", serial, idx);
         }
         None => {
-            info!("GET_WEBVIEW_LIST: Refreshing all custom units - Serial: {}", serial);
+            debug!("GET_WEBVIEW_LIST: Refreshing all custom units - Serial: {}", serial);
         }
     }
 
@@ -124,7 +124,7 @@ pub async fn refresh_custom_units(
                 let debug_msg = response_json.get("debug").and_then(|v| v.as_str()).unwrap_or("");
 
                 if debug_msg.contains("empty response") || error_msg.contains("not implemented") {
-                    error!("Action 17 not implemented in C++ for custom units: {}", debug_msg);
+                    warn!("Action 17 not implemented in C++ for custom units: {}", debug_msg);
                     return Err((StatusCode::NOT_IMPLEMENTED, "GET_WEBVIEW_LIST (Action 17) for custom units is not yet implemented in C++.".to_string()));
                 }
 
@@ -135,7 +135,7 @@ pub async fn refresh_custom_units(
             let items = response_json.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
             let count = items.len() as i32;
 
-            info!("Refreshed {} custom unit(s) from device", count);
+            debug!("Refreshed {} custom unit(s) from device", count);
             Ok(Json(RefreshResponse {
                 success: true,
                 message: format!("Refreshed {} custom unit(s) from device", count),
@@ -160,7 +160,7 @@ pub async fn save_refreshed_custom_units(
     Path(serial): Path<i32>,
     Json(payload): Json<SaveRefreshedDataRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, String)> {
-    info!("Saving {} refreshed custom unit(s) to database - Serial: {}", payload.items.len(), serial);
+    debug!("Saving {} refreshed custom unit(s) to database - Serial: {}", payload.items.len(), serial);
 
     let db_connection = if let Some(conn) = &state.t3_device_conn {
         conn.lock().await.clone()
@@ -182,7 +182,7 @@ pub async fn save_refreshed_custom_units(
         }
     };
 
-    info!("Saved {} custom unit(s) to database", saved_count);
+    debug!("Saved {} custom unit(s) to database", saved_count);
     Ok(Json(SaveResponse {
         success: true,
         message: format!("Saved {} custom unit(s) to database", saved_count),
@@ -197,7 +197,7 @@ async fn save_custom_units_to_db(db: &DatabaseConnection, serial: i32, items: &[
     for item in items {
         let unit_index = item.get("unitIndex").or_else(|| item.get("unit_index")).and_then(|v| v.as_i64()).map(|v| v as i32);
         if unit_index.is_none() {
-            error!("Skipping item without unitIndex: {:?}", item);
+            warn!("Skipping item without unitIndex: {:?}", item);
             continue;
         }
         let unit_index = unit_index.unwrap();
@@ -256,7 +256,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
     use crate::t3_device::t3_ffi_sync_service::load_t3000_function;
 
     let input_str = refresh_json.to_string();
-    info!("Sending to C++ (Action {}): {}", action, input_str);
+    debug!("Sending to C++ (Action {}): {}", action, input_str);
 
     tokio::task::spawn_blocking(|| {
         unsafe {
@@ -289,7 +289,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
                     0 => {
                         let null_pos = buffer.iter().position(|&b| b == 0).unwrap_or(buffer.len());
                         let response = String::from_utf8_lossy(&buffer[..null_pos]).to_string();
-                        info!("C++ Response (Action {}): {}", action, response);
+                        debug!("C++ Response (Action {}): {}", action, response);
 
                         if response.is_empty() || response == "{}" {
                             return Err("Action not implemented in C++ - empty response".to_string());

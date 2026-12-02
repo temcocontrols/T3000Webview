@@ -16,6 +16,7 @@ use tokio::{net::TcpListener, signal, sync::mpsc};
 use tower_http::{
     cors::{Any, CorsLayer},
     services::ServeDir,
+    trace::{DefaultOnFailure, DefaultOnResponse, TraceLayer},
 };
 
 use crate::{
@@ -30,6 +31,80 @@ use super::user::routes::user_routes;
 
 pub(crate) const DEBUG_LOG_NAME: &str = "t3-webview-api-dll.log";
 
+/// Cap for the live log. Once start-up finds it larger than this it is rolled to
+/// `.log.1` and only the newest `LOG_KEEP_FILES` rolls are kept, so a machine
+/// left running for months cannot grow a log nobody can attach to a ticket.
+const LOG_MAX_BYTES: u64 = 8 * 1024 * 1024;
+const LOG_KEEP_FILES: usize = 3;
+
+/// Keeps the non-blocking writer's worker thread alive for the process lifetime.
+static LOG_GUARD: std::sync::OnceLock<tracing_appender::non_blocking::WorkerGuard> =
+    std::sync::OnceLock::new();
+
+/// Absolute path of the API log.
+///
+/// Every writer must go through this. `debug_log`, `init_tracing` and the crash
+/// logger each opened the bare file name, so depending on how T3000 was started
+/// the same build wrote `t3-webview-api-dll.log` into two different folders.
+pub fn debug_log_path() -> std::path::PathBuf {
+    crate::constants::get_t3000_runtime_path().join(DEBUG_LOG_NAME)
+}
+
+/// Roll `path` to `<name>.1` when it reaches `max_bytes`, keeping `keep` rolls.
+///
+/// `path` is passed in so the policy can be exercised against a temp directory
+/// instead of the real T3000 tree.
+pub fn rotate_log_file(path: &std::path::Path, max_bytes: u64, keep: usize) {
+    match std::fs::metadata(path) {
+        Ok(meta) if meta.len() >= max_bytes => {}
+        _ => return,
+    }
+    let dir = match path.parent() {
+        Some(dir) => dir.to_path_buf(),
+        None => return,
+    };
+    let name = match path.file_name().and_then(|n| n.to_str()) {
+        Some(name) => name,
+        None => return,
+    };
+    for i in (1..keep).rev() {
+        let from = dir.join(format!("{name}.{i}"));
+        let to = dir.join(format!("{name}.{}", i + 1));
+        if from.exists() {
+            let _ = std::fs::rename(&from, &to);
+        }
+    }
+    let _ = std::fs::rename(path, dir.join(format!("{name}.1")));
+}
+
+/// Roll the live API log if it has outgrown `LOG_MAX_BYTES`.
+fn rotate_debug_log() {
+    rotate_log_file(&debug_log_path(), LOG_MAX_BYTES, LOG_KEEP_FILES);
+}
+
+/// Level filter: `RUST_LOG` wins, otherwise `debug_log=1` in setting.ini selects
+/// debug, else info.
+///
+/// Without this the subscriber defaulted to INFO and the 15 `debug!` calls in the
+/// codebase could never be switched on, so the log had no detail to diagnose with
+/// while INFO chatter from every panel refresh filled it.
+pub fn build_env_filter(debug: bool) -> tracing_subscriber::EnvFilter {
+    use tracing_subscriber::EnvFilter;
+
+    if let Ok(raw) = std::env::var("RUST_LOG") {
+        if let Ok(filter) = EnvFilter::try_new(raw.trim()) {
+            return filter;
+        }
+        eprintln!("[init_tracing] ignoring malformed RUST_LOG={raw:?}");
+    }
+
+    // Third-party crates are unusably chatty at debug; pin them to warn.
+    let base = if debug { "debug" } else { "info" };
+    EnvFilter::new(format!(
+        "{base},hyper=warn,hyper_util=warn,reqwest=warn,sqlx=warn,sea_orm=warn,sea_orm_migration=warn"
+    ))
+}
+
 /// Write a line to both console and the debug log file — only when debug_log=1 in setting.ini.
 /// In production (debug_log=0), this is a complete no-op — zero overhead.
 /// Uses tracing-compatible format: YYYY-MM-DDTHH:MM:SS.ffffffZ  INFO t3_webview_api: msg
@@ -43,57 +118,55 @@ pub(crate) fn debug_log(msg: &str) {
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(DEBUG_LOG_NAME)
+        .open(debug_log_path())
     {
         let _ = std::io::Write::write_all(&mut f, line.as_bytes());
         let _ = std::io::Write::write_all(&mut f, b"\n");
     }
 }
 
-/// Writes to two outputs simultaneously — console + file.
-pub(crate) struct TeeWriter<A: std::io::Write, B: std::io::Write> {
-    a: A,
-    b: B,
-}
-
-impl<A: std::io::Write, B: std::io::Write> TeeWriter<A, B> {
-    fn new(a: A, b: B) -> Self {
-        Self { a, b }
-    }
-}
-
-impl<A: std::io::Write, B: std::io::Write> std::io::Write for TeeWriter<A, B> {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        let n = self.a.write(buf)?;
-        let _ = self.b.write_all(&buf[..n]);
-        Ok(n)
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        self.a.flush()?;
-        self.b.flush()
-    }
-}
-
-/// Initialize tracing subscriber — console (always), plus file if debug_log=1 in setting.ini.
-/// Safe to call multiple times; subsequent calls are no-ops.
+/// Initialize tracing: console always, plus the rotation-capped file when
+/// debug_log=1 in setting.ini. Safe to call more than once; later calls no-op.
 pub(crate) fn init_tracing() {
-    let enable = crate::ini_config::read_debug_log_flag();
-    if enable {
-        let log_path = crate::constants::get_t3000_runtime_path().join(DEBUG_LOG_NAME);
-        if let Ok(f) = std::fs::OpenOptions::new().create(true).append(true).open(&log_path) {
-            let tee = TeeWriter::new(std::io::stdout(), f);
-            tracing_subscriber::fmt().with_ansi(false)
-                .with_writer(std::sync::Mutex::new(tee)).try_init().ok();
-        } else {
-            tracing_subscriber::fmt().with_ansi(false)
-                .with_writer(std::io::stdout).try_init().ok();
-        }
-    } else {
-        tracing_subscriber::fmt().with_ansi(false)
-            .with_writer(std::io::stdout).try_init().ok();
-    }
-}
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(|| {
+        let debug = crate::ini_config::read_debug_log_flag();
+        let filter = build_env_filter(debug);
 
+        let writer = if debug {
+            rotate_debug_log();
+            let path = debug_log_path();
+            match std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+                Ok(file) => {
+                    // Non-blocking: a full or slow disk must never stall a request
+                    // thread. The guard keeps the writer thread alive.
+                    let (non_blocking, guard) = tracing_appender::non_blocking(file);
+                    if LOG_GUARD.set(guard).is_err() {
+                        eprintln!("[init_tracing] log guard already set");
+                    }
+                    Some(non_blocking)
+                }
+                Err(err) => {
+                    eprintln!("[init_tracing] cannot open {}: {err}", path.display());
+                    None
+                }
+            }
+        } else {
+            None
+        };
+
+        let builder = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_env_filter(filter);
+        let installed = match writer {
+            Some(writer) => builder.with_writer(writer).try_init().is_ok(),
+            None => builder.try_init().is_ok(),
+        };
+        if !installed {
+            eprintln!("[init_tracing] tracing subscriber was already installed");
+        }
+    });
+}
 /// Axum middleware that propagates an incoming `X-Flow-Id` header to the response.
 /// If the request carries no such header, the response is unchanged.
 async fn propagate_flow_id(req: Request, next: Next) -> Response {
@@ -276,6 +349,28 @@ pub async fn create_t3_app(app_state: T3AppState) -> Result<Router, Box<dyn Erro
         .nest("/docs", routes_docs())
         .fallback_service(routes_static())
         .layer(middleware::from_fn(propagate_flow_id))
+        // Access log + a span carrying the flow id, method and path. The span is
+        // what lets one request's lines be grepped together; without it every
+        // "Refreshing all inputs - Serial: 123" was an orphan. Response lines
+        // stay at debug so an info-level log is not flooded with 200s.
+        .layer(
+            TraceLayer::new_for_http()
+                .make_span_with(|req: &Request| {
+                    let flow = req
+                        .headers()
+                        .get("x-flow-id")
+                        .and_then(|v| v.to_str().ok())
+                        .unwrap_or("-");
+                    tracing::info_span!(
+                        "http",
+                        flow = %flow,
+                        method = %req.method(),
+                        path = %req.uri().path()
+                    )
+                })
+                .on_response(DefaultOnResponse::new().level(tracing::Level::DEBUG))
+                .on_failure(DefaultOnFailure::new().level(tracing::Level::ERROR)),
+        )
         .layer(cors))
 }
 

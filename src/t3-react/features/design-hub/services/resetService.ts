@@ -12,12 +12,16 @@
  *   3. read the inventory again (verify)
  *   4. invalidate the local deploy baseline — the manifest now describes a
  *      device state that no longer exists, so the next Deploy must be a FULL
- *      push instead of a diff (see `invalidateDeployManifest`).
+ *      push instead of a diff (see `invalidateDeployManifest`). This is the
+ *      guard for the case where step 5 fails.
  *   5. re-import the device UI into this project (the normal "Load from device"
  *      pipeline, pointed at the project's own folder) so the studio shows the
  *      same factory UI the device now has. This OVERWRITES the project's screens
  *      — that is the point of the feature (both sides reset), and the drawer
- *      warns about it before the button is pressed.
+ *      warns about it before the button is pressed. A successful import also
+ *      re-seeds the baseline from the reset device (device-import step 5.5), so
+ *      after it the manifest describes the device again and the next Deploy is
+ *      a diff, not a needless full rewrite of the same factory screens.
  *   6. record a deploy-log entry with `kind: "reset"`.
  *
  * Steps 3–5 are best-effort: the reset itself is the operation, so a failure to
@@ -44,6 +48,8 @@ export interface ResetDeviceOptions {
 export interface ResetDeviceResult {
     success: boolean;
     message: string;
+    /** `name (SN n)` — the card headline names the panel it happened to. */
+    deviceLabel?: string;
     /** Screens the device reported it re-seeded. */
     screensRestored?: number;
     /** Device inventory before the reset (what the user loses). */
@@ -180,7 +186,7 @@ export async function resetDeviceUi(opts: ResetDeviceOptions): Promise<ResetDevi
         try {
             await invalidateDeployManifest(manifestPath, "device UI reset to factory defaults");
             manifestInvalidated = true;
-            emit("baseline", "Invalidated the deploy baseline", "next deploy is a full push");
+            emit("baseline", "Invalidated the deploy baseline", "stale until the re-import re-seeds it");
         } catch (e: any) {
             emit("baseline", "Invalidate the deploy baseline", undefined, "skipped", e?.message || String(e));
         }
@@ -237,6 +243,7 @@ export async function resetDeviceUi(opts: ResetDeviceOptions): Promise<ResetDevi
         : `Factory UI restored on ${deviceLabel} — ${screensRestored ?? screenCount ?? "?"} screens`;
 
     return finish(true, message, {
+        deviceLabel,
         screensRestored,
         beforeScreenCount,
         beforeImageCount,

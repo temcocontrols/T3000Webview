@@ -35,7 +35,6 @@ import {
     Desktop20Regular,
     ChevronDownRegular,
     ChevronRightRegular,
-    WarningRegular,
     ArrowResetRegular,
 } from "@fluentui/react-icons";
 import type { DeployLogEntry, DeployStepInfo } from "../types";
@@ -47,9 +46,8 @@ import {
     deployEezProject,
     fetchDeployDevices,
     readPanelUiMode,
-    setPanelUiMode,
 } from "../services/deployService";
-import type { UiMode, UiModeState } from "../services/deployService";
+import type { UiModeState } from "../services/deployService";
 import styles from "../pages/DesignHubPage.module.css";
 
 /** Minimal project shape the drawer needs (HubProject is compatible). */
@@ -110,19 +108,16 @@ const statusBadge = (status?: string) => {
     );
 };
 
-/** The panel's tri-state UI switch, in the order the drawer shows it. */
-const UI_MODES = ["auto", "json", "compiled"] as const;
-
-const UI_MODE_HINT: Record<(typeof UI_MODES)[number], string> = {
-    auto: "Compiled UI until a screen set is deployed, then draw the deployed screens.",
-    json: "Always draw the deployed screens.",
-    compiled: "Ignore the deployed screens and keep the built-in design.",
-};
-
-/** Plain-language version of what the panel is doing with the deployed screens. */
+/**
+ * Plain-language version of what the panel is doing with the deployed screens.
+ *
+ * Read-only on purpose: the switch itself (`auto | json | compiled`) is a device
+ * setting persisted in NVS and written through the panel's own REST API, so this
+ * drawer only reports what it found — it never offers to change it.
+ */
 function uiModeNote(state: UiModeState | null, hasDevice: boolean, online: boolean): string {
     if (!hasDevice) return "Pick a device to read its UI mode.";
-    if (!online) return "This device is offline — connect it to read or change its UI mode.";
+    if (!online) return "This device is offline — connect it to read its UI mode.";
     if (!state) return "";
     if (state.mode_failed) {
         return "auto wanted the deployed screens but could not serve them — the panel fell back to the compiled UI.";
@@ -160,19 +155,30 @@ const DeployLogRow: React.FC<{
         (log.images && log.images.length > 0) ||
         (log.steps && log.steps.length > 0);
     return (
-        <div style={{ borderRadius: 8, marginBottom: 6, background: "#fff" }}>
+        <div style={{ borderBottom: "1px solid #f4f6fa" }}>
             <div
                 onClick={onToggle}
-                style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", cursor: "pointer", userSelect: "none" }}
+                style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 2px", cursor: hasDetail ? "pointer" : "default", userSelect: "none" }}
             >
-                {log.status === "success" ? (
-                    <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#2e9b4f", flexShrink: 0 }} />
-                ) : log.status === "error" ? (
-                    <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#d13438", flexShrink: 0 }} />
-                ) : (
-                    <WarningRegular style={{ fontSize: 13, color: "#b8860b", flexShrink: 0 }} />
-                )}
-                <span style={{ fontSize: 12, color: "#1c2b3a", fontWeight: 600, flexShrink: 0 }}>{timeAgo(log.timestamp)}</span>
+                {/*
+                 * A status word would repeat on every row and a bare dot says
+                 * nothing, so the mark is the same glyph pair the step lists use.
+                 */}
+                <span
+                    style={{
+                        flexShrink: 0,
+                        width: 14,
+                        display: "flex",
+                        justifyContent: "center",
+                        fontSize: 12,
+                        color: log.status === "success" ? "#2e9b4f" : log.status === "error" ? "#d13438" : "#b8860b",
+                    }}
+                >
+                    {log.status === "success" ? "✔" : log.status === "error" ? "✖" : "▲"}
+                </span>
+                <span style={{ fontSize: 11, color: "#4a5a6c", fontWeight: 600, flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
+                    {timeAgo(log.timestamp)}
+                </span>
                 {/* A factory reset shares the log with deploys — mark it, or the
                     row reads as a deploy that returned no screens. */}
                 {log.kind === "reset" && (
@@ -190,23 +196,24 @@ const DeployLogRow: React.FC<{
                         RESET
                     </span>
                 )}
-                <span style={{ fontSize: 12, color: "#4a5a6c", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {log.deviceName ? `${log.deviceName} (SN ${log.serialNumber})` : log.serialNumber ? `SN ${log.serialNumber}` : ""}
-                    {" — "}
+                <span style={{ fontSize: 11, fontWeight: 600, color: "#1c2b3a", flexShrink: 0, maxWidth: "45%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {log.deviceName ?? (log.serialNumber ? `SN ${log.serialNumber}` : "")}
+                </span>
+                <span style={{ fontSize: 11, color: "#7a8699", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {log.message}
                 </span>
                 {hasDetail &&
                     (open ? (
-                        <ChevronDownRegular style={{ fontSize: 12, flexShrink: 0 }} />
+                        <ChevronDownRegular style={{ fontSize: 12, flexShrink: 0, color: "#7a8699" }} />
                     ) : (
-                        <ChevronRightRegular style={{ fontSize: 12, flexShrink: 0 }} />
+                        <ChevronRightRegular style={{ fontSize: 12, flexShrink: 0, color: "#7a8699" }} />
                     ))}
             </div>
             {open && hasDetail && (
-                <div style={{ borderTop: "1px solid #eef1f6", padding: "8px 12px", background: "#f8fafc", fontSize: 12, color: "#4a5a6c", lineHeight: 1.6 }}>
+                <div style={{ padding: "2px 2px 8px 22px", fontSize: 11, color: "#4a5a6c", lineHeight: 1.6 }}>
                     {log.steps && log.steps.length > 0 && (
                         <div style={{ marginBottom: 6 }}>
-                            <div style={{ fontWeight: 600, color: "#1c2b3a", marginBottom: 4 }}>Steps</div>
+                            <div style={{ fontWeight: 600, color: "#1c2b3a", marginBottom: 2 }}>Steps</div>
                             {log.steps.map((s) => (
                                 <div key={s.id} style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
                                     <span style={{ color: s.status === "error" ? "#d13438" : s.status === "skipped" ? "#b8860b" : "#2e9b4f" }}>
@@ -257,9 +264,21 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
         compatibility?: CompatReport;
     } | null>(null);
     const [logs, setLogs] = useState<DeployLogEntry[]>([]);
-    const [expandedLog, setExpandedLog] = useState<number | null>(0);
+    const [expandedLog, setExpandedLog] = useState<number | null>(null);
     const [showOffline, setShowOffline] = useState(false);
     const [steps, setSteps] = useState<DeployStepInfo[]>([]);
+    /**
+     * A bound project lists only its own panel; expanding to the whole group is a
+     * deliberate step, so a stray click in a long device list cannot retarget a
+     * deploy. Same rule as the *Reset Device UI* drawer.
+     */
+    const [showAllDevices, setShowAllDevices] = useState(false);
+    /** The log shows the two newest runs; the rest are one click away. */
+    const [showAllLogs, setShowAllLogs] = useState(false);
+    /** The whole log section starts folded — history is not what the drawer is for. */
+    const [logOpen, setLogOpen] = useState(false);
+    /** Compatibility findings collapse to a one-line summary. */
+    const [showFindings, setShowFindings] = useState(false);
     /** Tri-state UI mode of the picked device (auto | json | compiled). */
     const [uiMode, setUiMode] = useState<UiModeState | null>(null);
     const [uiModeBusy, setUiModeBusy] = useState(false);
@@ -267,7 +286,7 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
 
     const reloadLogs = () => {
         setLogs(designHubService.listDeployLogs(project.id));
-        setExpandedLog(0);
+        setExpandedLog(null);
     };
 
     useEffect(() => {
@@ -277,6 +296,10 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
             setSteps([]);
             setLoadingDevices(true);
             setDeviceSerial("");
+            setShowAllDevices(false);
+            setShowAllLogs(false);
+            setLogOpen(false);
+            setShowFindings(false);
             fetchDeployDevices()
                 .then((list) => {
                     setDevices(list);
@@ -310,6 +333,12 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
         [devices, deviceSerial]
     );
 
+    /** The panel this project is bound to (the drawer preselects it for that reason). */
+    const boundDevice = useMemo(
+        () => devices.find((d) => d.serialNumber === project.serialNumber) ?? null,
+        [devices, project.serialNumber]
+    );
+
     // Read the panel's UI mode when the picked device changes. A failure here is
     // not a deploy failure — older firmware has no /ui-mode at all.
     useEffect(() => {
@@ -336,27 +365,6 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
             cancelled = true;
         };
     }, [open, selectedDevice]);
-
-    const handleUiMode = async (mode: UiMode) => {
-        if (!selectedDevice?.ip || !selectedDevice.online || uiModeBusy) return;
-        setUiModeBusy(true);
-        setUiModeError(null);
-        try {
-            const next = await setPanelUiMode(
-                {
-                    serialNumber: selectedDevice.serialNumber,
-                    ip: selectedDevice.ip,
-                    panelId: selectedDevice.panelId,
-                },
-                mode
-            );
-            setUiMode(next);
-        } catch (e: any) {
-            setUiModeError(e?.message || String(e));
-        } finally {
-            setUiModeBusy(false);
-        }
-    };
 
     const handleDeploy = async () => {
         if (!deviceSerial) {
@@ -446,14 +454,34 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
                         </div>
                     </div>
 
-                    {/* Device picker */}
-                    <div>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: "#1c2b3a", marginBottom: 6 }}>
-                            Select device
-                            {project.serialNumber && (
-                                <span style={{ fontWeight: 400, color: "#7a8699", marginLeft: 6 }}>
-                                    (currently bound: SN {project.serialNumber})
-                                </span>
+                    {/* Device — the bound panel only, unless the user asks for more */}
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            <Desktop20Regular style={{ fontSize: 15, flexShrink: 0, color: selectedDevice ? "#0078d4" : "#7a8699" }} />
+                            <span style={{ fontSize: 12, fontWeight: 600, color: "#1c2b3a", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {selectedDevice ? (
+                                    <>
+                                        {selectedDevice.name}
+                                        <span style={{ fontWeight: 400, color: "#7a8699" }}>
+                                            {" "}· SN {selectedDevice.serialNumber}
+                                            {selectedDevice.ip ? ` · ${selectedDevice.ip}` : ""}
+                                            {` · ${selectedDevice.online ? "online" : "offline"}`}
+                                        </span>
+                                    </>
+                                ) : (
+                                    <span style={{ fontWeight: 400, color: "#7a8699" }}>No device selected</span>
+                                )}
+                            </span>
+                            {devices.length > 0 && (
+                                <Button
+                                    size="small"
+                                    appearance="subtle"
+                                    disabled={deploying}
+                                    onClick={() => setShowAllDevices((v) => !v)}
+                                    style={{ fontSize: 11 }}
+                                >
+                                    {showAllDevices ? "Done" : "Change"}
+                                </Button>
                             )}
                         </div>
                         {loadingDevices ? (
@@ -462,8 +490,8 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
                             </div>
                         ) : devices.length === 0 ? (
                             <div style={{ color: "#8b97a8", fontSize: 12, padding: 8 }}>No devices found.</div>
-                        ) : (
-                            <div className={styles.thinScrollbar} style={{ maxHeight: 220, overflowY: "auto", border: "1px solid #eef1f6", borderRadius: 8 }}>
+                        ) : showAllDevices || !boundDevice ? (
+                            <div className={styles.thinScrollbar} style={{ maxHeight: 200, overflowY: "auto", border: "1px solid #eef1f6", borderRadius: 8 }}>
                                 {onlineGroups.map(([building, list]) => (
                                     <div key={building}>
                                         <div style={{ fontSize: 10, fontWeight: 600, color: "#7a8699", textTransform: "uppercase", padding: "8px 10px 2px", letterSpacing: 0.4 }}>
@@ -526,7 +554,7 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
                                     </div>
                                 )}
                             </div>
-                        )}
+                        ) : null}
                     </div>
 
                     {/* Deploy button + result */}
@@ -569,17 +597,19 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
                         )}
                     </div>
 
-                    {/* Live deployment steps (each step that was done, in order) */}
+                    {/* Live deployment steps (flat list, same look as the reset drawer) */}
                     {(steps.length > 0 || deploying) && (
-                        <div style={{ border: "1px solid #eef1f6", borderRadius: 8, padding: "8px 10px", background: "#fff" }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                                <span style={{ fontSize: 12, fontWeight: 700, color: "#1c2b3a" }}>Deployment steps</span>
-                                {deploying && <Spinner size="tiny" />}
-                                <span style={{ fontSize: 10, color: "#7a8699", flex: 1, textAlign: "right" }}>
+                        <div style={{ display: "flex", flexDirection: "column" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 2px 4px" }}>
+                                <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.6, textTransform: "uppercase", color: "#7a8699", flex: 1 }}>
+                                    Deployment steps
+                                </span>
+                                {deploying && <Spinner size="extra-tiny" />}
+                                <span style={{ fontSize: 11, color: "#7a8699", fontVariantNumeric: "tabular-nums" }}>
                                     {steps.length} step{steps.length === 1 ? "" : "s"}
                                 </span>
                             </div>
-                            <div className={styles.thinScrollbar} style={{ maxHeight: 190, overflowY: "auto" }}>
+                            <div className={styles.thinScrollbar} style={{ maxHeight: 190, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4, padding: "2px 2px 0" }}>
                                 {steps.length === 0 ? (
                                     <div style={{ fontSize: 12, color: "#7a8699", padding: "2px 0" }}>Starting…</div>
                                 ) : (
@@ -590,8 +620,8 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
                                                 display: "flex",
                                                 alignItems: "baseline",
                                                 gap: 6,
-                                                padding: "2px 0",
                                                 fontSize: 12,
+                                                lineHeight: "18px",
                                                 color: s.status === "error" ? "#c50f1f" : "#1c2b3a",
                                             }}
                                         >
@@ -599,7 +629,8 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
                                                 style={{
                                                     flexShrink: 0,
                                                     width: 14,
-                                                    textAlign: "center",
+                                                    display: "flex",
+                                                    justifyContent: "center",
                                                     color:
                                                         s.status === "error"
                                                             ? "#d13438"
@@ -611,7 +642,22 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
                                                 {s.status === "error" ? "✖" : s.status === "skipped" ? "—" : "✔"}
                                             </span>
                                             <span style={{ flex: 1, minWidth: 0 }}>{s.label}</span>
-                                            {s.detail && <span style={{ color: "#7a8699", flexShrink: 0 }}>{s.detail}</span>}
+                                            {s.detail && (
+                                                <span
+                                                    title={s.detail}
+                                                    style={{
+                                                        color: "#7a8699",
+                                                        flexShrink: 0,
+                                                        maxWidth: "55%",
+                                                        overflow: "hidden",
+                                                        textOverflow: "ellipsis",
+                                                        whiteSpace: "nowrap",
+                                                        fontVariantNumeric: "tabular-nums",
+                                                    }}
+                                                >
+                                                    {s.detail}
+                                                </span>
+                                            )}
                                         </div>
                                     ))
                                 )}
@@ -619,51 +665,35 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
                         </div>
                     )}
 
-                    {/* Panel UI mode — decides whether the deployed screens are
-                        painted at all. `auto` stays on the compiled UI until a
-                        screen set is deployed, which is the usual reason a
-                        successful deploy looks like it did nothing. */}
-                    <div style={{ border: "1px solid #eef1f6", borderRadius: 8, padding: "8px 10px", background: "#fff" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                            <span style={{ fontSize: 12, fontWeight: 700, color: "#1c2b3a" }}>Panel UI mode</span>
-                            {uiModeBusy && <Spinner size="tiny" />}
-                            <span style={{ fontSize: 10, color: "#7a8699", flex: 1, textAlign: "right" }}>
-                                {uiMode ? `running ${uiMode.ui_mode}` : uiModeError ? "unavailable" : "—"}
+                    {/*
+                     * Panel UI mode — reported, not offered. It decides whether the
+                     * deployed screens are painted at all (`auto` stays on the compiled
+                     * UI until a screen set is deployed, which is the usual reason a
+                     * successful deploy looks like it did nothing), but the value is a
+                     * device setting persisted in the panel's NVS, so the drawer shows
+                     * what it read and leaves changing it to the panel itself.
+                     */}
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4, borderTop: "1px solid #eef1f6", paddingTop: 10 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.6, textTransform: "uppercase", color: "#7a8699", flex: 1 }}>
+                                Panel UI mode
+                            </span>
+                            {uiModeBusy && <Spinner size="extra-tiny" />}
+                            <span style={{ fontSize: 11, fontWeight: 600, color: "#4a5a6c", fontVariantNumeric: "tabular-nums" }}>
+                                {uiMode
+                                    ? uiMode.mode === uiMode.ui_mode
+                                        ? uiMode.ui_mode
+                                        : `${uiMode.mode}→${uiMode.ui_mode}`
+                                    : uiModeError
+                                      ? "unavailable"
+                                      : "—"}
                             </span>
                         </div>
-                        <div style={{ display: "flex", gap: 6 }}>
-                            {UI_MODES.map((m) => {
-                                const active = uiMode?.mode === m;
-                                const disabled = !selectedDevice?.ip || !selectedDevice.online || uiModeBusy;
-                                return (
-                                    <button
-                                        key={m}
-                                        type="button"
-                                        disabled={disabled}
-                                        onClick={() => handleUiMode(m)}
-                                        title={UI_MODE_HINT[m]}
-                                        style={{
-                                            fontSize: 11,
-                                            fontWeight: 600,
-                                            padding: "4px 12px",
-                                            borderRadius: 999,
-                                            cursor: disabled ? "default" : "pointer",
-                                            border: `1px solid ${active ? "#0078d4" : "#d7dde6"}`,
-                                            background: active ? "#e8f2fb" : "#fff",
-                                            color: active ? "#0f5fa8" : "#4a5a6c",
-                                            opacity: disabled ? 0.6 : 1,
-                                        }}
-                                    >
-                                        {m}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                        <div style={{ fontSize: 11, color: "#7a8699", marginTop: 6, lineHeight: 1.45 }}>
+                        <div style={{ fontSize: 11, color: "#7a8699", lineHeight: 1.45 }}>
                             {uiModeNote(uiMode, !!selectedDevice, !!selectedDevice?.online)}
                         </div>
                         {uiModeError && (
-                            <div style={{ fontSize: 11, color: "#c50f1f", marginTop: 4, lineHeight: 1.45 }}>
+                            <div style={{ fontSize: 11, color: "#c50f1f", lineHeight: 1.45 }}>
                                 {uiModeError}
                             </div>
                         )}
@@ -671,54 +701,116 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
 
                     {/* What the device cannot draw — errors block the deploy, warnings do not */}
                     {result?.compatibility && result.compatibility.findings.length > 0 && (
-                        <div style={{ border: "1px solid #eef1f6", borderRadius: 8, padding: "8px 10px", background: "#fff" }}>
-                            <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4, color: "#1c2b3a" }}>
-                                {result.compatibility.errors > 0
-                                    ? `${result.compatibility.errors} item(s) cannot render on this device`
-                                    : `${result.compatibility.warnings} warning(s)`}
+                        <div style={{ borderTop: "1px solid #eef1f6", paddingTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                <span style={{ color: result.compatibility.errors > 0 ? "#c50f1f" : "#9a6700", flexShrink: 0 }}>
+                                    {result.compatibility.errors > 0 ? "✖" : "▲"}
+                                </span>
+                                <span
+                                    style={{
+                                        fontSize: 11,
+                                        fontWeight: 600,
+                                        color: result.compatibility.errors > 0 ? "#c50f1f" : "#9a6700",
+                                        flex: 1,
+                                    }}
+                                >
+                                    {result.compatibility.errors > 0
+                                        ? `${result.compatibility.errors} item(s) cannot render on this device`
+                                        : `${result.compatibility.warnings} warning(s)`}
+                                </span>
+                                <Button size="small" appearance="subtle" onClick={() => setShowFindings((v) => !v)} style={{ fontSize: 11 }}>
+                                    {showFindings ? "Hide" : "Show"}
+                                </Button>
                             </div>
-                            <div className={styles.thinScrollbar} style={{ maxHeight: 150, overflowY: "auto" }}>
-                                {result.compatibility.findings.slice(0, 20).map((f, i) => (
-                                    <div key={`${f.code}-${i}`} style={{ fontSize: 12, display: "flex", gap: 6, padding: "2px 0" }}>
-                                        <span style={{ color: f.level === "error" ? "#c50f1f" : "#9a6700", flexShrink: 0, width: 12 }}>
-                                            {f.level === "error" ? "✖" : "▲"}
-                                        </span>
-                                        <span style={{ minWidth: 0 }}>
-                                            <strong>{f.screen}</strong>
-                                            {f.widget ? ` · ${f.widget}` : ""} — {f.message}
-                                        </span>
-                                    </div>
-                                ))}
-                                {result.compatibility.findings.length > 20 && (
-                                    <div style={{ fontSize: 12, color: "#7a8699" }}>
-                                        … and {result.compatibility.findings.length - 20} more
-                                    </div>
-                                )}
-                            </div>
+                            {showFindings && (
+                                <div className={styles.thinScrollbar} style={{ maxHeight: 150, overflowY: "auto" }}>
+                                    {result.compatibility.findings.slice(0, 20).map((f, i) => (
+                                        <div key={`${f.code}-${i}`} style={{ fontSize: 12, display: "flex", gap: 6, padding: "2px 0", lineHeight: "18px" }}>
+                                            <span style={{ color: f.level === "error" ? "#c50f1f" : "#9a6700", flexShrink: 0, width: 12 }}>
+                                                {f.level === "error" ? "✖" : "▲"}
+                                            </span>
+                                            <span style={{ minWidth: 0 }}>
+                                                <strong>{f.screen}</strong>
+                                                {f.widget ? ` · ${f.widget}` : ""} — {f.message}
+                                            </span>
+                                        </div>
+                                    ))}
+                                    {result.compatibility.findings.length > 20 && (
+                                        <div style={{ fontSize: 12, color: "#7a8699" }}>
+                                            … and {result.compatibility.findings.length - 20} more
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     )}
 
-                    {/* Deploy log */}
+                    {/* Deploy log — folded by default; the two newest runs, the rest one click further */}
                     <div style={{ borderTop: "1px solid #eef1f6", paddingTop: 10 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                            <span style={{ fontSize: 12, fontWeight: 700, color: "#1c2b3a" }}>Deploy Log</span>
+                        <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => setLogOpen((v) => !v)}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") setLogOpen((v) => !v);
+                            }}
+                            style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", userSelect: "none" }}
+                        >
+                            <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.6, textTransform: "uppercase", color: "#7a8699", flex: 1 }}>
+                                Deploy log
+                            </span>
                             {logs.length > 0 && (
                                 <Tooltip content="Latest deploy first" relationship="label">
-                                    <span style={{ fontSize: 10, color: "#7a8699" }}>{logs.length} entries</span>
+                                    <span style={{ fontSize: 11, color: "#7a8699" }}>{logs.length} entries</span>
                                 </Tooltip>
                             )}
+                            {logOpen ? (
+                                <ChevronDownRegular style={{ fontSize: 12, color: "#7a8699", flexShrink: 0 }} />
+                            ) : (
+                                <ChevronRightRegular style={{ fontSize: 12, color: "#7a8699", flexShrink: 0 }} />
+                            )}
                         </div>
-                        {logs.length === 0 ? (
-                            <div style={{ color: "#8b97a8", fontSize: 12, padding: 4 }}>No deploys yet.</div>
-                        ) : (
-                            logs.slice(0, 5).map((log, i) => (
-                                <DeployLogRow
-                                    key={log.id}
-                                    log={log}
-                                    open={expandedLog === i}
-                                    onToggle={() => setExpandedLog(expandedLog === i ? null : i)}
-                                />
-                            ))
+                        {logOpen && (
+                            <div style={{ marginTop: 4 }}>
+                                {logs.length === 0 ? (
+                                    <div style={{ color: "#8b97a8", fontSize: 12, padding: "4px 2px" }}>No deploys yet.</div>
+                                ) : (
+                                    <>
+                                        {(showAllLogs ? logs : logs.slice(0, 2)).map((log, i) => (
+                                            <DeployLogRow
+                                                key={log.id}
+                                                log={log}
+                                                open={expandedLog === i}
+                                                onToggle={() => setExpandedLog(expandedLog === i ? null : i)}
+                                            />
+                                        ))}
+                                        {logs.length > 2 && (
+                                            <div
+                                                role="button"
+                                                tabIndex={0}
+                                                onClick={() => setShowAllLogs((v) => !v)}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === "Enter" || e.key === " ") setShowAllLogs((v) => !v);
+                                                }}
+                                                style={{
+                                                    display: "flex",
+                                                    alignItems: "center",
+                                                    gap: 4,
+                                                    fontSize: 11,
+                                                    fontWeight: 600,
+                                                    color: "#7a8699",
+                                                    padding: "6px 2px 2px",
+                                                    cursor: "pointer",
+                                                    userSelect: "none",
+                                                }}
+                                            >
+                                                {showAllLogs ? <ChevronDownRegular style={{ fontSize: 11 }} /> : <ChevronRightRegular style={{ fontSize: 11 }} />}
+                                                {showAllLogs ? "Show less" : `Show ${logs.length - 2} older`}
+                                            </div>
+                                        )}
+                                    </>
+                                )}
+                            </div>
                         )}
                     </div>
 

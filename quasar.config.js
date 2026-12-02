@@ -268,12 +268,25 @@ module.exports = configure(function (/* ctx */) {
           "/uploads": proxyToBackend,
         };
 
-        // Visual Studio keeps locks on .vs\**\*.vsidx while the folder is open. Vite
-        // watches the whole project root, and that EBUSY is an unhandled FSWatcher
-        // 'error' that kills the dev server; the app then logs
+        // Vite watches the whole project root, and an EBUSY from fs.watch on a file
+        // another process holds open is an unhandled FSWatcher 'error' that kills the
+        // dev server; the app then logs
         // "GET /__vite_ping net::ERR_CONNECTION_REFUSED" forever.
+        //  - .vs/**            Visual Studio locks *.vsidx while the folder is open
+        //  - T3000-Source/**   a second T3000 checkout whose live SQLite DBs are held
+        //                      open by the running T3000.exe (EBUSY on *.db)
+        //  - *.db*             nothing under src/ or public/ is a database, so the
+        //                      watcher never needs one of these
         // Vite merges this with its own node_modules/.git defaults.
-        viteConf.server.watch = { ...viteConf.server.watch, ignored: ["**/.vs/**"] };
+        viteConf.server.watch = {
+          ...viteConf.server.watch,
+          ignored: [
+            "**/.vs/**",
+            "**/T3000-Source/**",
+            "**/*.db",
+            "**/*.db-*",
+          ],
+        };
       },
 
       viteVuePluginOptions: {
