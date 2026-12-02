@@ -17,6 +17,7 @@ import {
 } from "project-editor/lvgl/lvgl-constants";
 
 import { LVGLWidget } from "./internal";
+import { normalizeOptionsOnLoad } from "./normalize-options";
 import {
     LVGLPropertyType,
     makeLvglExpressionProperty
@@ -111,30 +112,9 @@ export class LVGLDropdownWidget extends LVGLWidget {
             object: LVGLDropdownWidget,
             jsObject: Partial<LVGLDropdownWidget>
         ) => {
-            // Older imports (firmware-loader) wrote `options` as an ARRAY, but
-            // the EEZ dropdown model stores it as a NEWLINE-JOINED STRING
-            // (array:string literal, e.g. "BACnet Slave\nModbus Slave").
-            // Normalize on load so each option renders on its own line instead
-            // of being concatenated into one merged dropdown item.
-            const rawOptions: any = (jsObject as any).options;
-            if (Array.isArray(rawOptions)) {
-                jsObject.options = rawOptions
-                    .map((o: any) =>
-                        typeof o === "string"
-                            ? o
-                            : o?.label || o?.text || o?.id || ""
-                    )
-                    .join("\n");
-            }
-
-            if (jsObject.optionsType == undefined) {
-                jsObject.optionsType = "literal";
-            }
-
-            if (jsObject.selected == undefined) {
-                jsObject.selected = 0;
-                jsObject.selectedType = "literal";
-            }
+            // `options` array → newline-joined string; `selected` stays absent
+            // when the panel did not set it (see normalize-options.ts).
+            normalizeOptionsOnLoad(jsObject as any);
 
             if (jsObject.direction == undefined) {
                 jsObject.direction = "bottom";
@@ -241,10 +221,11 @@ export class LVGLDropdownWidget extends LVGLWidget {
             }
         }
 
-        // selected
-        if (this.selectedType == "literal") {
+        // selected — absent means "keep LVGL's own default", so emit nothing
+        const hasSelected = this.selected != null;
+        if (hasSelected && this.selectedType == "literal") {
             code.callObjectFunction("lv_dropdown_set_selected", this.selected);
-        } else {
+        } else if (hasSelected) {
             code.addToTick("selected", () => {
                 if (code.lvglBuild) {
                     code.blockStart(

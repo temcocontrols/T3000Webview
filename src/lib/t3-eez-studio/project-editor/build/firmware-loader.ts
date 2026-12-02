@@ -1182,7 +1182,10 @@ function firmwareWidgetToComponent(
             comp.options = "--";
         }
         comp.optionsType = "literal";
-        if (w.selected != null) comp.selected = w.selected;
+        if (w.selected != null) {
+            comp.selected = w.selected;
+            comp.selectedType = "literal";
+        }
     }
 
     // ── Roller ──
@@ -1199,6 +1202,12 @@ function firmwareWidgetToComponent(
             comp.options = "--";
         }
         comp.optionsType = "literal";
+        // Keep the panel's selected item. Without this the export fell back to
+        // LVGL's default and a roller set to "4 Hours" came back as "1 Hour".
+        if ((w as any).selected != null) {
+            comp.selected = (w as any).selected;
+            comp.selectedType = "literal";
+        }
     }
 
     // ── Calendar ──

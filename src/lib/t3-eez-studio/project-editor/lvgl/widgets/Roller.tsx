@@ -10,6 +10,7 @@ import { specificGroup } from "project-editor/ui-components/PropertyGrid/groups"
 import { lvglStates, lvglStates_V9_5_0, ROLLER_MODES } from "project-editor/lvgl/lvgl-constants";
 
 import { LVGLWidget } from "./internal";
+import { normalizeOptionsOnLoad } from "./normalize-options";
 import {
     LVGLPropertyType,
     makeLvglExpressionProperty
@@ -114,28 +115,9 @@ export class LVGLRollerWidget extends LVGLWidget {
             object: LVGLRollerWidget,
             jsObject: Partial<LVGLRollerWidget>
         ) => {
-            // Same normalization as the dropdown: older imports wrote `options`
-            // as an ARRAY, but EEZ stores it as a NEWLINE-JOINED STRING
-            // (array:string literal).
-            const rawOptions: any = (jsObject as any).options;
-            if (Array.isArray(rawOptions)) {
-                jsObject.options = rawOptions
-                    .map((o: any) =>
-                        typeof o === "string"
-                            ? o
-                            : o?.label || o?.text || o?.id || ""
-                    )
-                    .join("\n");
-            }
-
-            if (jsObject.optionsType == undefined) {
-                jsObject.optionsType = "literal";
-            }
-
-            if (jsObject.selected == undefined) {
-                jsObject.selected = 0;
-                jsObject.selectedType = "literal";
-            }
+            // `options` array → newline-joined string; `selected` stays absent
+            // when the panel did not set it (see normalize-options.ts).
+            normalizeOptionsOnLoad(jsObject as any);
         },
 
         icon: (
@@ -247,8 +229,9 @@ export class LVGLRollerWidget extends LVGLWidget {
             });
         }
 
-        // selected
-        if (this.selectedType == "literal") {
+        // selected — absent means "keep LVGL's own default", so emit nothing
+        const hasSelected = this.selected != null;
+        if (hasSelected && this.selectedType == "literal") {
             if (this.selected != 0) {
                 code.callObjectFunction(
                     "lv_roller_set_selected",
@@ -256,7 +239,7 @@ export class LVGLRollerWidget extends LVGLWidget {
                     code.constant("LV_ANIM_OFF")
                 );
             }
-        } else {
+        } else if (hasSelected) {
             code.addToTick("selected", () => {
                 if (code.lvglBuild) {
                     code.blockStart(
