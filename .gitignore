@@ -12,6 +12,11 @@ node_modules
 # EEZ Studio fork (junction — not part of this repo)
 target/
 
+# Full T3000 C++ checkout dropped inside the repo for cross-referencing.
+# It holds live SQLite DBs that the running T3000 build keeps open, so it is
+# never committed and stays out of Vite's watcher (see quasar.config.js).
+/T3000-Source/
+
 # .NET build artifacts
 **/bin/
 **/obj/
