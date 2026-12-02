@@ -33,7 +33,7 @@ import {
     type NativeState,
 } from "project-editor/build/native-state";
 import { base64ToBytes, deviceClient } from "project-editor/build/device-rest-client";
-import type { UiMode, UiModeState } from "project-editor/build/device-rest-client";
+import type { UiModeState } from "project-editor/build/device-rest-client";
 import { getDeviceBinding, setDeviceBinding } from "project-editor/build/device-binding";
 import { writeTextFile } from "project-editor/build/build";
 import { makeFolder } from "eez-studio-shared/util-electron";
@@ -158,24 +158,6 @@ export async function readPanelUiMode(device: DeployTarget): Promise<UiModeState
         device.serialNumber
     );
     if (conn.error) throw new Error(conn.error);
-    return deviceClient.getUiMode();
-}
-
-/**
- * Switch the panel between `auto`, `json` and `compiled`, then re-read the state
- * (the POST only echoes what was accepted; `mode_failed` needs the GET).
- */
-export async function setPanelUiMode(device: DeployTarget, mode: UiMode): Promise<UiModeState> {
-    if (!device.ip) {
-        throw new Error("This device reports no IP address, so the REST API is unreachable.");
-    }
-    const conn = await deviceClient.connect(
-        device.ip,
-        device.panelId ?? device.serialNumber,
-        device.serialNumber
-    );
-    if (conn.error) throw new Error(conn.error);
-    await deviceClient.setUiMode(mode);
     return deviceClient.getUiMode();
 }
 
