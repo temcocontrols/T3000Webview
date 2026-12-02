@@ -127,9 +127,14 @@ function walkWidgets(
                             message: `"${key}" ${trigger} has a flag_modify with no target.`,
                         });
                     } else if (kind === "screen_change" && !a?.screen) {
+                        // Never intentional — it leaves a button that navigates
+                        // nowhere. It is also the fingerprint of a project whose
+                        // action parameters were lost on save (the model fell
+                        // back to the base action class), which once produced
+                        // `screen: ""` for every navigation on a panel.
                         out.push({
-                            level: "warning", screen, widget: key, code: "action-target",
-                            message: `"${key}" ${trigger} has a screen_change with no target screen.`,
+                            level: "error", screen, widget: key, code: "action-target",
+                            message: `"${key}" ${trigger} has a screen_change with no target screen — the button would do nothing.`,
                         });
                     }
                 }
