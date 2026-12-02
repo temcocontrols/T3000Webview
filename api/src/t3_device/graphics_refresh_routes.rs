@@ -9,7 +9,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tracing::{error, info, warn};
+use tracing::{ debug, error, warn };
 
 use crate::app_state::T3AppState;
 use crate::entity::t3_device::{devices, graphics};
@@ -71,7 +71,7 @@ pub async fn get_graphics(
     State(state): State<T3AppState>,
     Path(serial): Path<i32>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    info!("GET: Retrieving graphics - Serial: {}", serial);
+    debug!("GET: Retrieving graphics - Serial: {}", serial);
 
     // Get database connection from state
     let db_connection = if let Some(conn) = &state.t3_device_conn {
@@ -93,7 +93,7 @@ pub async fn get_graphics(
         .await
     {
         Ok(graphics_list) => {
-            info!("Retrieved {} graphics for serial: {}", graphics_list.len(), serial);
+            debug!("Retrieved {} graphics for serial: {}", graphics_list.len(), serial);
             Ok(Json(json!({
                 "success": true,
                 "count": graphics_list.len(),
@@ -119,10 +119,10 @@ pub async fn refresh_graphics(
 ) -> Result<Json<RefreshResponse>, (StatusCode, String)> {
     match payload.index {
         Some(idx) => {
-            info!("GET_WEBVIEW_LIST: Refreshing single graphic - Serial: {}, Index: {}", serial, idx);
+            debug!("GET_WEBVIEW_LIST: Refreshing single graphic - Serial: {}, Index: {}", serial, idx);
         }
         None => {
-            info!("GET_WEBVIEW_LIST: Refreshing all graphics - Serial: {}", serial);
+            debug!("GET_WEBVIEW_LIST: Refreshing all graphics - Serial: {}", serial);
         }
     }
 
@@ -183,7 +183,7 @@ pub async fn refresh_graphics(
                     .unwrap_or("");
 
                 if debug_msg.contains("empty response") || error_msg.contains("not implemented") {
-                    error!("Action 17 not implemented in C++: {}", debug_msg);
+                    warn!("Action 17 not implemented in C++: {}", debug_msg);
                     return Err((
                         StatusCode::NOT_IMPLEMENTED,
                         format!("Graphics refresh not implemented in device firmware: {}", error_msg),
@@ -210,7 +210,7 @@ pub async fn refresh_graphics(
                 format!("Successfully refreshed {} graphics from device", count)
             };
 
-            info!("{}", message);
+            debug!("{}", message);
 
             Ok(Json(RefreshResponse {
                 success: true,
@@ -238,7 +238,7 @@ pub async fn save_refreshed_graphics(
     Path(serial): Path<i32>,
     Json(payload): Json<SaveRefreshedDataRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, String)> {
-    info!("SAVE_REFRESHED: Saving {} refreshed graphics - Serial: {}", payload.items.len(), serial);
+    debug!("SAVE_REFRESHED: Saving {} refreshed graphics - Serial: {}", payload.items.len(), serial);
 
     // Get database connection from state
     let db_connection = if let Some(conn) = &state.t3_device_conn {
@@ -288,7 +288,7 @@ pub async fn save_refreshed_graphics(
                 .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to update graphic: {}", e)))?;
 
             saved_count += 1;
-            info!("Updated graphic: {:?}", graphic_id);
+            debug!("Updated graphic: {:?}", graphic_id);
         } else {
             // Insert new graphic
             let new_graphic = graphics::ActiveModel {
@@ -305,12 +305,12 @@ pub async fn save_refreshed_graphics(
                 .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to insert graphic: {}", e)))?;
 
             saved_count += 1;
-            info!("Inserted new graphic: {:?}", graphic_id);
+            debug!("Inserted new graphic: {:?}", graphic_id);
         }
     }
 
     let message = format!("Successfully saved {} graphics to database", saved_count);
-    info!("{}", message);
+    debug!("{}", message);
 
     Ok(Json(SaveResponse {
         success: true,
@@ -325,7 +325,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
     use crate::t3_device::t3_ffi_sync_service::load_t3000_function;
 
     let input_str = refresh_json.to_string();
-    info!("Sending to C++ (Action {}): {}", action, input_str);
+    debug!("Sending to C++ (Action {}): {}", action, input_str);
 
     // Ensure T3000 functions are loaded
     tokio::task::spawn_blocking(|| {
@@ -367,7 +367,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
                         // Success - read response from buffer
                         let null_pos = buffer.iter().position(|&b| b == 0).unwrap_or(buffer.len());
                         let response = String::from_utf8_lossy(&buffer[..null_pos]).to_string();
-                        info!("C++ Response (Action {}): {}", action, response);
+                        debug!("C++ Response (Action {}): {}", action, response);
                         Ok(response)
                     }
                     -2 => Err("MFC application not initialized".to_string()),
@@ -391,7 +391,7 @@ pub async fn load_and_save_graphics(
     Path(serial): Path<i32>,
     Json(_payload): Json<Value>,
 ) -> Result<Json<SaveResponse>, (StatusCode, String)> {
-    info!("GET_INITIAL_DATA: Loading and saving graphics - Serial: {}", serial);
+    debug!("GET_INITIAL_DATA: Loading and saving graphics - Serial: {}", serial);
 
     // Get database connection from state
     let db_connection = if let Some(conn) = &state.t3_device_conn {
@@ -446,7 +446,7 @@ pub async fn load_and_save_graphics(
         "msg_source": 1, // From browser
     });
 
-    info!("Calling GET_PANEL_DATA (Action 0) for graphic screens - Panel: {}, Serial: {}", panel_id, serial);
+    debug!("Calling GET_PANEL_DATA (Action 0) for graphic screens - Panel: {}, Serial: {}", panel_id, serial);
     crate::logging::service::emit_app_log(
         &db_connection,
         "info",
@@ -548,7 +548,7 @@ pub async fn load_and_save_graphics(
             }
             else {
                 error!("Graphics data field has unexpected type: {:?}", data_value);
-                error!("Full response: {}", serde_json::to_string_pretty(&response_value).unwrap_or_default());
+                debug!("Response (truncated): {}", crate::t3_socket::server::truncate_for_log(&serde_json::to_string(&response_value).unwrap_or_default(), 512));
                 crate::logging::service::emit_app_log(
                     &db_connection,
                     "error",
@@ -564,7 +564,7 @@ pub async fn load_and_save_graphics(
         }
         None => {
             error!("No 'data' field in response");
-            error!("Full response: {}", serde_json::to_string_pretty(&response_value).unwrap_or_default());
+            debug!("Response (truncated): {}", crate::t3_socket::server::truncate_for_log(&serde_json::to_string(&response_value).unwrap_or_default(), 512));
             crate::logging::service::emit_app_log(
                 &db_connection,
                 "error",
@@ -579,7 +579,7 @@ pub async fn load_and_save_graphics(
         }
     };
 
-    info!("Graphic data string (first 500 chars): {}", &data_str.chars().take(500).collect::<String>());
+    debug!("Graphic data string (first 500 chars): {}", &data_str.chars().take(500).collect::<String>());
     crate::logging::service::emit_app_log(
         &db_connection,
         "info",
@@ -618,7 +618,7 @@ pub async fn load_and_save_graphics(
 
     let items = if graphic_data.is_array() {
         // Direct array format from C++
-        info!("Graphic data is a direct array with {} items", graphic_data.as_array().unwrap().len());
+        debug!("Graphic data is a direct array with {} items", graphic_data.as_array().unwrap().len());
         crate::logging::service::emit_app_log(
             &db_connection,
             "info",
@@ -632,7 +632,7 @@ pub async fn load_and_save_graphics(
         graphic_data.as_array().unwrap()
     } else if let Some(items_array) = graphic_data.get("items").and_then(|v| v.as_array()) {
         // Object with "items" field
-        info!("Graphic data has 'items' field with {} items", items_array.len());
+        debug!("Graphic data has 'items' field with {} items", items_array.len());
         crate::logging::service::emit_app_log(
             &db_connection,
             "info",
@@ -646,7 +646,7 @@ pub async fn load_and_save_graphics(
         items_array
     } else if let Some(myitems_array) = graphic_data.get("myitems").and_then(|v| v.as_array()) {
         // Object with "myitems" field (legacy format)
-        info!("Graphic data has 'myitems' field with {} items", myitems_array.len());
+        debug!("Graphic data has 'myitems' field with {} items", myitems_array.len());
         crate::logging::service::emit_app_log(
             &db_connection,
             "info",
@@ -681,7 +681,7 @@ pub async fn load_and_save_graphics(
         return Err((StatusCode::INTERNAL_SERVER_ERROR, "Graphic data is not in expected format".to_string()));
     };
 
-    info!("Found {} items in response, filtering for type='GRP'", items.len());
+    debug!("Found {} items in response, filtering for type='GRP'", items.len());
     crate::logging::service::emit_app_log(
         &db_connection,
         "info",
@@ -703,7 +703,7 @@ pub async fn load_and_save_graphics(
         })
         .collect();
 
-    info!("Filtered to {} GRP items (graphics only)", grp_items.len());
+    debug!("Filtered to {} GRP items (graphics only)", grp_items.len());
     crate::logging::service::emit_app_log(
         &db_connection,
         "info",
@@ -757,7 +757,7 @@ pub async fn load_and_save_graphics(
 
                 match active_model.update(&db_connection).await {
                     Ok(_) => {
-                        info!("Updated graphic {} for serial {}", graphic_id_str, serial);
+                        debug!("Updated graphic {} for serial {}", graphic_id_str, serial);
                         saved_count += 1;
                     }
                     Err(e) => {
@@ -780,7 +780,7 @@ pub async fn load_and_save_graphics(
 
                 match new_graphic.insert(&db_connection).await {
                     Ok(_) => {
-                        info!("Inserted graphic {} for serial {}", graphic_id_str, serial);
+                        debug!("Inserted graphic {} for serial {}", graphic_id_str, serial);
                         saved_count += 1;
                     }
                     Err(e) => {
@@ -794,7 +794,7 @@ pub async fn load_and_save_graphics(
         }
     }
 
-    info!("Saved {} graphics to database", saved_count);
+    debug!("Saved {} graphics to database", saved_count);
 
     Ok(Json(SaveResponse {
         success: true,
@@ -811,7 +811,7 @@ async fn call_get_initial_data_ffi(request_json: Value) -> Result<String, String
     const ACTION_GET_INITIAL_DATA: i32 = 1;
 
     let input_str = request_json.to_string();
-    info!("Sending to C++ (Action {}): {}", ACTION_GET_INITIAL_DATA, input_str);
+    debug!("Sending to C++ (Action {}): {}", ACTION_GET_INITIAL_DATA, input_str);
 
     // Ensure T3000 functions are loaded
     tokio::task::spawn_blocking(|| {
@@ -851,7 +851,7 @@ async fn call_get_initial_data_ffi(request_json: Value) -> Result<String, String
                         // Success - read response from buffer
                         let null_pos = buffer.iter().position(|&b| b == 0).unwrap_or(buffer.len());
                         let response = String::from_utf8_lossy(&buffer[..null_pos]).to_string();
-                        info!("C++ Response (Action {}): {}", ACTION_GET_INITIAL_DATA, response);
+                        debug!("C++ Response (Action {}): {}", ACTION_GET_INITIAL_DATA, response);
                         Ok(response)
                     }
                     -2 => Err("MFC application not initialized".to_string()),

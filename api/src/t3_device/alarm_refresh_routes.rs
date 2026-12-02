@@ -9,7 +9,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tracing::{error, info};
+use tracing::{ debug, error, warn };
 
 use crate::app_state::T3AppState;
 use crate::entity::t3_device::alarms;
@@ -98,10 +98,10 @@ pub async fn refresh_alarms(
 ) -> Result<Json<RefreshResponse>, (StatusCode, String)> {
     match payload.index {
         Some(idx) => {
-            info!("GET_WEBVIEW_LIST: Refreshing single alarm - Serial: {}, Index: {}", serial, idx);
+            debug!("GET_WEBVIEW_LIST: Refreshing single alarm - Serial: {}, Index: {}", serial, idx);
         }
         None => {
-            info!("GET_WEBVIEW_LIST: Refreshing all alarms - Serial: {}", serial);
+            debug!("GET_WEBVIEW_LIST: Refreshing all alarms - Serial: {}", serial);
         }
     }
 
@@ -147,7 +147,7 @@ pub async fn refresh_alarms(
                 let debug_msg = response_json.get("debug").and_then(|v| v.as_str()).unwrap_or("");
 
                 if debug_msg.contains("empty response") || error_msg.contains("not implemented") {
-                    error!("Action 17 not implemented in C++: {}", debug_msg);
+                    warn!("Action 17 not implemented in C++: {}", debug_msg);
                     return Err((StatusCode::NOT_IMPLEMENTED, "GET_WEBVIEW_LIST (Action 17) not yet implemented in C++".to_string()));
                 }
 
@@ -158,7 +158,7 @@ pub async fn refresh_alarms(
             let items = response_json.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
             let count = items.len() as i32;
 
-            info!("Refreshed {} alarm(s) from device", count);
+            debug!("Refreshed {} alarm(s) from device", count);
             Ok(Json(RefreshResponse {
                 success: true,
                 message: format!("Refreshed {} alarm(s) from device", count),
@@ -183,7 +183,7 @@ pub async fn save_refreshed_alarms(
     Path(serial): Path<i32>,
     Json(payload): Json<SaveRefreshedDataRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, String)> {
-    info!("Saving {} refreshed alarm(s) to database - Serial: {}", payload.items.len(), serial);
+    debug!("Saving {} refreshed alarm(s) to database - Serial: {}", payload.items.len(), serial);
 
     let db_connection = if let Some(conn) = &state.t3_device_conn {
         conn.lock().await.clone()
@@ -205,7 +205,7 @@ pub async fn save_refreshed_alarms(
         }
     };
 
-    info!("Saved {} alarm(s) to database", saved_count);
+    debug!("Saved {} alarm(s) to database", saved_count);
     Ok(Json(SaveResponse {
         success: true,
         message: format!("Saved {} alarm(s) to database", saved_count),
@@ -224,7 +224,7 @@ async fn save_alarms_to_db(db: &DatabaseConnection, serial: i32, items: &[Value]
             .map(|v| v as i32);
 
         if alarm_index.is_none() {
-            error!("Skipping item without alarmId: {:?}", item);
+            warn!("Skipping item without alarmId: {:?}", item);
             continue;
         }
         let alarm_index = alarm_index.unwrap();
@@ -261,7 +261,7 @@ async fn save_alarms_to_db(db: &DatabaseConnection, serial: i32, items: &[Value]
             active_model.update(db).await.map_err(|e| format!("Failed to update alarm: {}", e))?;
             saved_count += 1;
         } else {
-            error!("Alarm record not found: serial={}, alarm_id={}", serial, alarm_index);
+            debug!("Alarm record not found: serial={}, alarm_id={}", serial, alarm_index);
         }
     }
 
@@ -272,7 +272,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
     use crate::t3_device::t3_ffi_sync_service::load_t3000_function;
 
     let input_str = refresh_json.to_string();
-    info!("Sending to C++ (Action {}): {}", action, input_str);
+    debug!("Sending to C++ (Action {}): {}", action, input_str);
 
     tokio::task::spawn_blocking(|| {
         unsafe {
@@ -306,7 +306,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
                     0 => {
                         let null_pos = buffer.iter().position(|&b| b == 0).unwrap_or(buffer.len());
                         let response = String::from_utf8_lossy(&buffer[..null_pos]).to_string();
-                        info!("C++ Response (Action {}): {}", action, response);
+                        debug!("C++ Response (Action {}): {}", action, response);
 
                         if response.is_empty() || response == "{}" {
                             return Err("Action not implemented in C++ - empty response".to_string());
