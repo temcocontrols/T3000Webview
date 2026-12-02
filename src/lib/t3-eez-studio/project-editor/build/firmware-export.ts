@@ -526,6 +526,11 @@ interface NativeCtx {
 function isBackgroundPanel(c: any, ctx: NativeCtx): boolean {
     if ((c.type || "") !== "LVGLPanelWidget") return false;
     if (c.identifier) return false;
+    return coversDisplay(c, ctx);
+}
+
+/** A widget positioned at 0,0 and exactly as large as the display. */
+function coversDisplay(c: any, ctx: NativeCtx): boolean {
     return (c.left ?? 0) === 0 && (c.top ?? 0) === 0 &&
         (c.width ?? 0) === ctx.displayW && (c.height ?? 0) === ctx.displayH;
 }
@@ -794,6 +799,14 @@ function extractBgColor(bg: any): string | undefined {
     return bg?.localStyles?.definition?.MAIN?.DEFAULT?.bg_color || undefined;
 }
 
+/** Name of the child widget that carries a custom (non-theme) screen background. */
+export const BG_PANEL_CHILD_NAME = "BgPanel";
+
+/** `#3f9350` and `#3F9350` are the same colour. */
+function sameColor(a: string, b: string): boolean {
+    return a.trim().toUpperCase() === b.trim().toUpperCase();
+}
+
 /**
  * Transform a loaded .eez-project into per-screen DEVICE-NATIVE nested JSON.
  *
@@ -862,6 +875,8 @@ export function transformToDeviceJson(project: any): Record<string, DeviceScreen
         const children: Record<string, any> = {};
         let bgObjId: string | undefined;
         let bgColor: string | undefined;
+        /** A widget of the user's own that already covers the screen. */
+        let hasOwnFullScreenPanel = false;
 
         for (const child of screenChildren) {
             if (isBackgroundPanel(child, ctx)) {
@@ -869,10 +884,48 @@ export function transformToDeviceJson(project: any): Record<string, DeviceScreen
                 bgColor = extractBgColor(child);
                 continue;
             }
+            if (coversDisplay(child, ctx)) {
+                hasOwnFullScreenPanel = true;
+            }
             const r = emitWidget(child, ctx, allRaw);
             if (!r) continue;
             children[r.key] = r.obj;
         }
+
+        // ── Custom screen background ──
+        //
+        // The file-level `bg_color` is applied by the firmware and then covered by
+        // its own opaque, full-screen `ui_img_background` (ui_json_render.c), so a
+        // colour chosen in the editor could never be seen. A child widget IS drawn
+        // above that image, so a non-default colour is emitted as one: a
+        // full-screen panel, first in `children` (bottom of the stacking order, the
+        // labels still come after it).
+        //
+        // Factory screens keep the theme default and are left byte-identical, and a
+        // screen that already carries its own full-screen panel (e.g. one that came
+        // back from a "Load from device") does not get a second one.
+        const themeBgColor = settings.darkTheme === false ? "#FFFFFF" : "#000000";
+        const bgChild =
+            bgColor && !sameColor(bgColor, themeBgColor) && !hasOwnFullScreenPanel
+                ? {
+                      type: "Widget",
+                      sub_type: "panel",
+                      x_pos: 0,
+                      y_pos: 0,
+                      width: ctx.displayW,
+                      height: ctx.displayH,
+                      style: {
+                          MAIN: {
+                              DEFAULT: {
+                                  bg_color: bgColor,
+                                  bg_opa: 255,
+                                  radius: 0,
+                                  border_width: 0,
+                              },
+                          },
+                      },
+                  }
+                : undefined;
 
         // ── Events: reconstruct native actions from page connectionLines ──
         for (const line of page.connectionLines || []) {
@@ -910,7 +963,11 @@ export function transformToDeviceJson(project: any): Record<string, DeviceScreen
         }
 
         // ── Assemble the native screen object ──
-        if (Object.keys(children).length) root.children = children;
+        if (bgChild) {
+            root.children = { [BG_PANEL_CHILD_NAME]: bgChild, ...children };
+        } else if (Object.keys(children).length) {
+            root.children = children;
+        }
         root.events = root.events || {};
         if (!Object.keys(root.events).length) delete root.events;
 
