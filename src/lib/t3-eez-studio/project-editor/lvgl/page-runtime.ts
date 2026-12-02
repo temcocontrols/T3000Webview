@@ -63,6 +63,7 @@ import {
     pad_top_property_info
 } from "./style-catalog";
 import type { LVGLStyleObjects } from "project-editor/lvgl/style";
+import { closestBuiltinFontNames, fontSizeFromName } from "project-editor/lvgl/font-fallback";
 import type { Theme } from "project-editor/features/style/theme";
 import {
     NamingConvention,
@@ -100,6 +101,8 @@ export abstract class LVGLPageRuntime {
         }
     >;
     fontAddressToFont: Map<number, Font>;
+    /** Preview-only: nearest built-in font pointer per requested device font size. */
+    previewFontFallbackCache: Map<number, number> = new Map();
     lvglCreateContext: LVGLCreateContext;
     tick_value_change_obj: number;
     widgetIndexes: number[];
@@ -317,15 +320,51 @@ export abstract class LVGLPageRuntime {
         }
 
         const font = findFont(this.project, fontName);
-        
-        if (!font) {
-            return 0;
+        if (font) {
+            // getFontPtr falls back to the nearest built-in when the font has
+            // nothing to rasterize here.
+            return this.getFontPtr(font);
         }
-        
-        return this.getFontPtr(font);
+
+        return this.previewBuiltinFontPtrForSize(fontSizeFromName(fontName));
     }
 
     getFontPtr(font: Font) {
+        const exact = this.getFontPtrExact(font);
+        if (exact) {
+            return exact;
+        }
+
+        // Preview fallback for a device font that cannot be rasterized here: the
+        // panel's own compiled fonts (e.g. "Arial80" = ui_font_Arial80 in the
+        // firmware) have no LVGL binary and no TTF in the project. The EXPORT is
+        // correct (it keeps the device font name); only the editor needs help, so
+        // draw at the nearest built-in size instead of LVGL's tiny default.
+        const size =
+            Number(font?.source?.size) || fontSizeFromName(font?.name || "");
+        return size > 0 ? this.previewBuiltinFontPtrForSize(size) : 0;
+    }
+
+    /** Nearest built-in font the WASM runtime actually has, cached per size. */
+    previewBuiltinFontPtrForSize(size: number): number {
+        const cached = this.previewFontFallbackCache.get(size);
+        if (cached !== undefined) {
+            return cached;
+        }
+        let fontPtr = 0;
+        for (const name of closestBuiltinFontNames(size, BUILT_IN_FONTS)) {
+            const fontNamePtr = this.wasm.stringToNewUTF8(name);
+            fontPtr = this.wasm._lvglGetBuiltinFontPtr(fontNamePtr);
+            this.wasm._free(fontNamePtr);
+            if (fontPtr) {
+                break;
+            }
+        }
+        this.previewFontFallbackCache.set(size, fontPtr);
+        return fontPtr;
+    }
+
+    getFontPtrExact(font: Font) {
         try {
             let cashedFont;
             
