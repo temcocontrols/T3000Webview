@@ -245,7 +245,6 @@ export const designHubService = {
     images?: { name: string; width: number; height: number; color_format?: number | string }[];
   } | null> {
     try {
-      const host = window.location.hostname || 'localhost';
       // device-export is the current export folder; fall back to the legacy
       // device-config name so projects exported before the rename still resolve.
       const paths = [
@@ -254,7 +253,7 @@ export const designHubService = {
       ];
       for (const path of paths) {
         const resp = await fetch(
-          `http://${host}:9103/api/eez-studio/read-text-file?path=${encodeURIComponent(path)}`
+          `/api/eez-studio/read-text-file?path=${encodeURIComponent(path)}`
         );
         if (!resp.ok) continue;
         const m = JSON.parse(await resp.text());

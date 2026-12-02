@@ -27,7 +27,9 @@ Browser ──▶ /api/device-rest/<device-ip>/api/eez-device/<path>
 ```
 
 The device sends no CORS headers, so the browser cannot call it directly; every request goes through
-the host proxy.
+the host proxy. The proxy forwards method, body, `Content-Type` **and the query string** —
+`PUT /deploy/<id>/file?path=screens/<name>` names the target file that way, and dropping `?path=`
+makes the device answer `400 missing_path`.
 
 | Piece | Location |
 |---|---|
