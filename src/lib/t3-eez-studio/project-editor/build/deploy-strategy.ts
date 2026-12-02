@@ -1,0 +1,59 @@
+/**
+ * deploy-strategy.ts — which push mechanism a deploy has to use.
+ *
+ * The device offers two ways to write a screen set and they are not
+ * interchangeable:
+ *
+ *   - per-file PUT (`screens/<name>`, `images/push`) can add and replace
+ *     individual files, but cannot remove one;
+ *   - the transactional deploy (`deploy/begin` … `commit`) is all-or-nothing:
+ *     `begin` empties the inactive slot and `commit` validates a complete set,
+ *     so it always uploads everything.
+ *
+ * A one-widget edit must go through the per-file route — otherwise a minimal
+ * change re-uploads every screen and image and rewrites both flash slots. A
+ * deletion or a deploy with no baseline must go through the transaction,
+ * because the device's set has to be rebuilt rather than patched.
+ *
+ * Kept free of imports so the rule can be unit-tested without a device.
+ */
+
+export type DeployStrategy = "none" | "incremental" | "full";
+
+export interface DeployDiffCounts {
+    /** Where the baseline came from; null when there is nothing to diff against. */
+    baselineSource: string | null;
+    changedScreens: number;
+    changedImages: number;
+    removedScreens: number;
+    removedImages: number;
+}
+
+/**
+ * - `none` — the device already matches the project.
+ * - `incremental` — push only the changed files.
+ * - `full` — rebuild the whole set with one transactional deploy.
+ */
+export function chooseDeployStrategy(diff: DeployDiffCounts): DeployStrategy {
+    const changed = diff.changedScreens + diff.changedImages;
+    const removed = diff.removedScreens + diff.removedImages;
+
+    if (changed === 0 && removed === 0) {
+        return "none";
+    }
+
+    // No baseline: brand-new project, factory-reset panel, or a manifest from an
+    // older hash scheme. The device may hold assets the project does not know
+    // about, and only a full deploy can get rid of them.
+    if (!diff.baselineSource) {
+        return "full";
+    }
+
+    // A deletion cannot be expressed as a PUT, and patching would leave the
+    // removed asset on the panel forever while the manifest forgets it.
+    if (removed > 0) {
+        return "full";
+    }
+
+    return "incremental";
+}

@@ -26,6 +26,7 @@ import {
     type CompatReport,
 } from "project-editor/build/device-compat";
 import { canonicalSignature, contentSignature } from "project-editor/build/deploy-manifest";
+import { chooseDeployStrategy } from "project-editor/build/deploy-strategy";
 import { base64ToBytes, deviceClient } from "project-editor/build/device-rest-client";
 import type { UiMode, UiModeState } from "project-editor/build/device-rest-client";
 import { getDeviceBinding, setDeviceBinding } from "project-editor/build/device-binding";
@@ -652,6 +653,8 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
     let imagesDeployed = 0;
     let deployedRevision: number | undefined;
     const deployedScreens: string[] = [];
+    /** True when the push went file-by-file, i.e. no commit repainted the panel. */
+    let usedIncremental = false;
 
     if (!hasChanges) {
         // Nothing differs from the last successful deploy.
@@ -673,15 +676,34 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                 `${ip} (SN ${device.serialNumber})`
             );
 
-            // Preferred path: one all-or-nothing transaction. The full set is
-            // staged into the inactive slot and activated by a single commit,
-            // so nothing on the device changes unless every file staged.
-            const txn = await tryTransactionalDeploy(
-                project,
-                screenNames[0] || "",
-                { screens: count, images: images.length },
-                emitStep
-            );
+            // Preferred path: push ONLY the files this deploy changed.
+            //
+            // The transactional API is all-or-nothing by design — `deploy/begin`
+            // empties the inactive slot and `commit` validates a complete set — so
+            // using it for a one-widget edit uploads every screen and image and
+            // rewrites both flash slots. The diff above already knows the exact
+            // changed set, so a modification-only deploy goes file by file
+            // instead: changed images first (a screen may reference a new one),
+            // then changed screens. `chooseDeployStrategy` owns the rule; the
+            // transaction is kept for deletions and for a deploy with no baseline.
+            const useIncremental =
+                chooseDeployStrategy({
+                    baselineSource,
+                    changedScreens: changedScreens.length,
+                    changedImages: changedImages.length,
+                    removedScreens: removedScreens.length,
+                    removedImages: removedImages.length,
+                }) === "incremental";
+
+            let txn: TransactionalOutcome | null = null;
+            if (!useIncremental) {
+                txn = await tryTransactionalDeploy(
+                    project,
+                    screenNames[0] || "",
+                    { screens: count, images: images.length },
+                    emitStep
+                );
+            }
 
             if (txn) {
                 deployed = txn.deployed;
@@ -692,7 +714,7 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                 if (txn.ok) {
                     deployedScreens.push(...screenNames);
                 }
-            } else if (needsFullDeploy) {
+            } else if (!useIncremental && needsFullDeploy) {
                 // First deploy, or everything changed → one full push
                 // (images first, then all screens).
                 const result = await deviceClient.deployAllScreens(project);
@@ -712,11 +734,10 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                     pushOk ? undefined : `device returned ${status}`
                 );
             } else {
-                // Legacy firmware (no transaction API) with a partial change: it can
-                // upload additions and updates but cannot delete. A deletion-only
-                // deploy would report success while the device keeps the removed
-                // assets — and the manifest would forget them, so the removal could
-                // never be retried. Refuse, and let the error path keep the baseline.
+                // Incremental deploy: only the changed files go over the wire.
+                // A deletion cannot be expressed this way (a PUT cannot remove),
+                // so those deploys are routed to the transaction above; the guard
+                // below keeps that true for firmware without the transaction API.
                 if (removedScreens.length > 0 || removedImages.length > 0) {
                     throw new Error(
                         `This device cannot delete assets: ${removedScreens.length} screen(s) and ` +
@@ -726,6 +747,7 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                 }
                 // Incremental: push the changed images first (screens may
                 // reference them), then only the changed screens.
+                usedIncremental = true;
                 if (changedImages.length > 0) {
                     const imgRes = await deviceClient.pushImages(changedImages);
                     imagesDeployed = imgRes.deployed;
@@ -783,6 +805,31 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
             pushOk = false;
             pushMessage = `Device push failed: ${e?.message || e}`;
             emitStep("push", "Deploy to device", undefined, "error", e?.message || String(e));
+        }
+    }
+
+    // 4a. Per-file PUTs only write the file — they do not repaint: the panel
+    //     keeps drawing what it built at the last commit, and `revision` stays
+    //     where it was. Re-post the CURRENT ui-mode, which sets the renderer's
+    //     reload flag and rebuilds from flash (the transaction path gets this
+    //     for free from its apply step). Doing it before the status check below
+    //     means `build_ok` describes the new screens, not the old ones.
+    if (pushOk && usedIncremental) {
+        try {
+            const current = await deviceClient.getUiMode();
+            await deviceClient.setUiMode(current.mode);
+            emitStep(
+                "reload",
+                "Reloaded the panel from flash",
+                `ui-mode ${current.mode} re-applied`
+            );
+        } catch (e: any) {
+            emitStep(
+                "reload",
+                "Panel reload skipped",
+                e?.message || "firmware without /ui-mode",
+                "skipped"
+            );
         }
     }
 
