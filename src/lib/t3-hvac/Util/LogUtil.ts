@@ -1,6 +1,6 @@
 
 import HvConstant from "../Data/Constant/HvConstant"
-import { logFrontendEvent } from "../../../shared/core/logging/frontendLogger"
+import { logFrontendEvent } from "../../../shared/core/logging/logger";
 
 /**
  * Utility class for conditional logging with different severity levels.

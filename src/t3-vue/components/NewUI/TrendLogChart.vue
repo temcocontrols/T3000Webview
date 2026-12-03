@@ -1091,8 +1091,7 @@
     DeleteOutlined
   } from '@ant-design/icons-vue'
   import LogUtil from '@/lib/vue/T3000/Hvac/Util/LogUtil'
-  import { logFrontendEvent } from '@/shared/core/logging/frontendLogger'
-  import { createFeatureTraceLogger } from '../../../shared/core/logging/traceLogger'
+  import { createFeatureTraceLogger, logFrontendEvent } from '@/shared/core/logging/logger'
   import { scheduleItemData } from '@/lib/vue/T3000/Hvac/Data/Constant/RefConstant'
   import { T3000_Data, devVersion } from '@/lib/vue/T3000/Hvac/Data/T3Data'
   import { ranges as rangeDefinitions, T3_Types } from '@/lib/vue/T3000/Hvac/Data/Constant/T3Range'
