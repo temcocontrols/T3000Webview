@@ -1184,7 +1184,7 @@ function updateRow(event) {
         type: "negative",
         message: "Update failed! " + err.message,
       });
-      console.log(err);
+      console.error("[ModbusRegister]", err);
     });
 }
 
@@ -1244,7 +1244,7 @@ async function getNotifications(offset = 0, limit = 10) {
     .then((res) => res.json())
     .catch((err) => {
       // Log any errors and return an empty array
-      console.log(err);
+      console.error("[ModbusRegister]", err);
       return [];
     });
 }
@@ -1281,7 +1281,7 @@ function notificationStatusChange(notification, status) {
     })
     .catch((err) => {
       // Log any errors and notify the user
-      console.log(err);
+      console.error("[ModbusRegister]", err);
       $q.notify({
         type: "negative",
         message: err.message,
@@ -1568,7 +1568,7 @@ async function pushLocalDevicesChanges() {
     .get("modbus-register/devices?local_only=true")
     .then((res) => res.json())
     .catch((err) => {
-      console.log(err);
+      console.error("[ModbusRegister]", err);
       return [];
     });
 
@@ -1626,7 +1626,7 @@ async function pushLocalDevicesChanges() {
           })
           .then((res) => res.json())
           .catch((err) => {
-            console.log(err);
+            console.error("[ModbusRegister]", err);
             return null;
           });
         if (res) {
@@ -1635,7 +1635,7 @@ async function pushLocalDevicesChanges() {
               json: { status: res.status },
             })
             .catch((err) => {
-              console.log(err);
+              console.error("[ModbusRegister]", err);
             });
         }
       }
@@ -1647,7 +1647,7 @@ async function pushLocalDevicesChanges() {
           })
           .then((res) => res.json())
           .catch((err) => {
-            console.log(err);
+            console.error("[ModbusRegister]", err);
             return null;
           });
         if (res) {
@@ -1659,7 +1659,7 @@ async function pushLocalDevicesChanges() {
               },
             })
             .catch((err) => {
-              console.log(err);
+              console.error("[ModbusRegister]", err);
             });
         }
       }
@@ -1670,14 +1670,14 @@ async function pushLocalDevicesChanges() {
             await liveApi
               .delete("modbus-register/devices/" + item.remote_id)
               .catch((err) => {
-                console.log(err);
+                console.error("[ModbusRegister]", err);
               });
           }
 
           await localApi
             .delete("modbus-register/devices/" + item.id)
             .catch((err) => {
-              console.log(err);
+              console.error("[ModbusRegister]", err);
             });
           getDeviceList();
         }
@@ -1698,7 +1698,7 @@ async function pullRemoteDevicesChanges(limit = 50, offset = 0) {
     .get("user")
     .then((res) => res.json())
     .catch((err) => {
-      console.log(err);
+      console.error("[ModbusRegister]", err);
       return null;
     });
 
@@ -1779,7 +1779,7 @@ async function pullRemoteDevicesChanges(limit = 50, offset = 0) {
             json: change,
           })
           .catch((err) => {
-            console.log(err);
+            console.error("[ModbusRegister]", err);
           });
       }
       // If the device does not exist, add it to the local database
@@ -1789,7 +1789,7 @@ async function pullRemoteDevicesChanges(limit = 50, offset = 0) {
             json: change,
           })
           .catch((err) => {
-            console.log(err);
+            console.error("[ModbusRegister]", err);
           });
       }
     }
@@ -1885,7 +1885,7 @@ async function pushLocalEntriesChanges() {
           })
           .then((res) => res.json())
           .catch((err) => {
-            console.log(err);
+            console.error("[ModbusRegister]", err);
             return null;
           });
         if (res) {
@@ -1903,7 +1903,7 @@ async function pushLocalEntriesChanges() {
           })
           .then((res) => res.json())
           .catch((err) => {
-            console.log(err);
+            console.error("[ModbusRegister]", err);
             return null;
           });
         if (res) {
@@ -1925,7 +1925,7 @@ async function pushLocalEntriesChanges() {
             })
             .then((res) => res.json())
             .catch((err) => {
-              console.log(err);
+              console.error("[ModbusRegister]", err);
               return null;
             });
           if (localCreated?.id) {
@@ -1933,7 +1933,7 @@ async function pushLocalEntriesChanges() {
             await localApi
               .delete("modbus-registers/" + item.id)
               .catch((err) => {
-                console.log(err);
+                console.error("[ModbusRegister]", err);
               });
           }
         }
@@ -1942,10 +1942,10 @@ async function pushLocalEntriesChanges() {
       else if (item.status === "DELETED") {
         if (isAdmin(user.value)) {
           await liveApi.delete("modbus-registers/" + item.id).catch((err) => {
-            console.log(err);
+            console.error("[ModbusRegister]", err);
           });
           await localApi.delete("modbus-registers/" + item.id).catch((err) => {
-            console.log(err);
+            console.error("[ModbusRegister]", err);
           });
           gridApi.value.refreshServerSide();
         }
@@ -2050,7 +2050,7 @@ async function pullRemoteEntriesChanges(limit = 50, offset = 0) {
           })
           .then((res) => res.json())
           .catch((err) => {
-            console.log(err);
+            console.error("[ModbusRegister]", err);
           });
       } else {
         // Format the date as YYYY-MM-DD HH:MM:SS to store in SQLite

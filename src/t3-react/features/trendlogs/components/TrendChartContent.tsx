@@ -2049,9 +2049,8 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
           const selectedRaw = isAnalog ? item.value : item.control;
           const parsedValue = toFiniteNumber(selectedRaw);
 
-          // ? Skip fallback zeros (missing/invalid values)
+          // Skip fallback zeros (missing/invalid values)
           if (parsedValue === null) {
-            console.debug(`?? SKIPPING fallback zero - ${s.pointId}: missing/invalid ${isAnalog ? 'value' : 'control'}`);
             return;
           }
 

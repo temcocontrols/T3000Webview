@@ -43,7 +43,7 @@ export default {
       user.value = null;
       localStorage.removeItem("user");
       localApi.post("logout").catch((err) => {
-        console.log(err);
+        console.error("[Hvac]", err);
       });
       router.replace({ path: globalNav.value.home });
     }
