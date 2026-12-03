@@ -119,7 +119,6 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
                 }
             })
             .finally(() => setLoadingDevices(false));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, project.id, project.serialNumber]);
 
     const { onlineGroups, offlineList } = useMemo(() => {
@@ -232,7 +231,6 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
         return () => {
             cancelled = true;
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, selected?.serialNumber, selected?.ip, inventoryTick]);
 
     // Elapsed-seconds ticker while a reset runs (the device reports no progress).

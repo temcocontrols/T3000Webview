@@ -740,7 +740,6 @@ const LvglDocument: React.FC<LvglDocumentProps> = ({ mode }) => {
         // identity (i.e. also on the mode) plus an explicit rail click. `pageEditorActive` is a raw
         // published snapshot (a boolean), so it is a stable dependency — and it is what hides/shows the
         // left *Widgets Structure* column when the active editor changes.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [projectStore, layoutModel, editorMode, projection, chosen, pageEditorActive]);
 
     const runtime: DocumentRuntime = useMemo(

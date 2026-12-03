@@ -71,7 +71,6 @@ export const ProjectCard: React.FC<{
   const deployLogs = useMemo(() => {
     if (!project.serialNumber) return [] as DeployLogEntry[];
     return designHubService.listDeployLogs(project.id) ?? [];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id, project.serialNumber, project.updatedAt]);
   // A factory reset is NOT a deploy — it wipes the device UI — so it must never
   // be reported as the card's "last deploy"; it gets its own tooltip line.

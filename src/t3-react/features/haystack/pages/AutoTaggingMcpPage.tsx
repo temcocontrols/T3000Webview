@@ -16,6 +16,7 @@ import {
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { API_BASE_URL } from '../../../config/constants';
+import LogUtil from '@common/t3-hvac/Util/LogUtil';
 import { deviceListName, deviceOptionLabel, hasDeviceTreeName, groupDevicesForDropdown } from '../../../shared/utils/deviceTreeList';
 import styles from './AutoTaggingMcpPage.module.css';
 
@@ -435,9 +436,11 @@ const RuleDialog: React.FC<{ onClose: () => void; onSaved: () => void }> = ({ on
     haystack_kind: '', haystack_unit: '',
   });
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const handleSave = async () => {
     setSaving(true);
+    setSaveError(null);
     try {
       const body: any = { ...form, pattern: form.pattern || '.*' };
       if (!body.units) delete body.units;
@@ -453,7 +456,8 @@ const RuleDialog: React.FC<{ onClose: () => void; onSaved: () => void }> = ({ on
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       onSaved();
     } catch (e: any) {
-      alert('Failed: ' + e.message);
+      LogUtil.Error('[AutoTagging] create rule failed:', e);
+      setSaveError(e?.message ?? String(e));
     } finally {
       setSaving(false);
     }
@@ -509,6 +513,7 @@ const RuleDialog: React.FC<{ onClose: () => void; onSaved: () => void }> = ({ on
                 <Input size="small" value={form.haystack_unit} onChange={(_, d) => setForm(prev => ({ ...prev, haystack_unit: d.value }))} placeholder="°F" />
               </Field>
             </div>
+            {saveError && <div className={styles.errorBanner}><WarningRegular /> Failed to create rule: {saveError}</div>}
           </DialogContent>
           <DialogActions style={{ marginTop: 8 }}>
             <Button appearance="secondary" onClick={onClose} size="small" style={{ fontSize: 12 }}>Cancel</Button>

@@ -128,12 +128,12 @@ function updateWeldModel(weldModel: any, itemList: any[]): void {
 
 function handleIconClick(event: MouseEvent): void {
   event.stopPropagation();
-  alert('Icon edit clicked');
+  LogUtil.Debug('ObjectType2 icon edit clicked');
 }
 
 function handleButtonClick(event: MouseEvent): void {
   event.stopPropagation();
-  alert('Antd button clicked');
+  LogUtil.Debug('ObjectType2 button clicked');
 }
 
 function emitObjectClicked(): void {

@@ -8,10 +8,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted } from "vue";
+import { computed, ref } from "vue";
 import { Button as AButton } from 'ant-design-vue';
 import { EditOutlined,LockOutlined } from '@ant-design/icons-vue';
 import IdxUtils from '@/lib/vue/T3000/Hvac/Opt/Common/IdxUtils';
+import LogUtil from '@/lib/vue/T3000/Hvac/Util/LogUtil';
 
 interface Item {
   title?: string;
@@ -124,21 +125,17 @@ function updateWeldModel(weldModel: any, itemList: any[]): void {
 
 function handleIconClick(event: MouseEvent): void {
   event.stopPropagation();
-  alert('Icon edit clicked');
+  LogUtil.Debug('AntdTest icon edit clicked');
 }
 
 function handleButtonClick(event: MouseEvent): void {
   event.stopPropagation();
-  alert('Antd button clicked');
+  LogUtil.Debug('AntdTest button clicked');
 }
 
 function emitObjectClicked(): void {
   emit("objectClicked");
 }
-
-// Note: Add onMounted to your imports - import { computed, ref, onMounted } from "vue";
-onMounted(() => {
-});
 </script>
 
 <style scoped></style>

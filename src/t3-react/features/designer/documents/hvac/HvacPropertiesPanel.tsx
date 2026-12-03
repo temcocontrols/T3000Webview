@@ -1241,7 +1241,6 @@ const EntryPickerDialog: React.FC<{
         if (wanted.length > 0) {
             source.ensure(wanted);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, activeKey, deviceSignature]);
 
     /* "All devices" spans every loaded device; a device row narrows to its own serial. */
@@ -1267,7 +1266,6 @@ const EntryPickerDialog: React.FC<{
 
     useEffect(() => {
         setSelected(open ? current : null);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open]);
 
     /*

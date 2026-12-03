@@ -310,7 +310,6 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
                 .finally(() => setLoadingDevices(false));
             reloadLogs();
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, project.id, project.serialNumber]);
 
     const { onlineGroups, offlineList } = useMemo(() => {

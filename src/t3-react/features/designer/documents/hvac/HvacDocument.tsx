@@ -465,7 +465,6 @@ export function useHvacDocumentRuntime(ctx: MountContext, ids: HvacAreaIdMap): D
                 window.clearTimeout(recordGraceTimer);
                 setRecordRequestSettled(true);
             });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [documentId]);
 
     // Publish zoom + save state through the app-wide status contract (name/coords/message are passed

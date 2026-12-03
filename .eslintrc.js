@@ -88,5 +88,23 @@ module.exports = {
       files: ["*.ts", "*.tsx"],
       parser: "@typescript-eslint/parser",
     },
+
+    // App code only (src/lib/* is vendored EEZ/HVAC and keeps its own logging).
+    // A raw console call is invisible in production — terser `drop_console` in
+    // quasar.config.js removes the whole `console` object — so logs must go
+    // through LogUtil / shared/core/logging/logger.ts, which also writes the
+    // T3_Webview_*.log files.
+    {
+      files: [
+        "src/t3-react/**/*.ts",
+        "src/t3-react/**/*.tsx",
+        "src/t3-vue/**/*.ts",
+        "src/t3-vue/**/*.tsx",
+      ],
+      rules: {
+        "no-console": ["error", { allow: ["warn", "error"] }],
+        "no-debugger": "error",
+      },
+    },
   ],
 };

@@ -60,7 +60,7 @@ export const ShellBottomDock: React.FC<ShellBottomDockProps> = ({
     const activeTab = tabs.find((tab) => tab.id === region.activeTabId) ?? tabs[0];
     const body = useMemo(
         () => (collapsed ? null : activeTab?.content() ?? null),
-        [activeTab?.id, region.activeTabId, collapsed] // eslint-disable-line react-hooks/exhaustive-deps
+        [activeTab?.id, region.activeTabId, collapsed]
     );
 
     return (

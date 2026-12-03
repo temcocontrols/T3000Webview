@@ -16,7 +16,6 @@ export function useEditorCommands(
     };
     window.addEventListener('t3-editor-command', listener);
     return () => window.removeEventListener('t3-editor-command', listener);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 }
 

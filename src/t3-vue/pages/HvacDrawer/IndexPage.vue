@@ -3408,57 +3408,6 @@ function viewportRightClick(ev) {
   }
 }
 
-// // Checks if the user is logged in
-// function isLoggedIn() {
-//   const hasToken = $q.cookies.has("token");
-//   if (!hasToken) {
-//     user.value = null;
-//     return;
-//   }
-
-//   // Get the user's data from the API
-//   liveApi
-//     .get("hvacTools")
-//     .then(async (res) => {
-//       const data = await res.json();
-//       if (data.length > 0) {
-//         data?.forEach((oItem) => {
-//           addOnlineLibImage(oItem);
-//         });
-//       }
-//     })
-//     .catch((err) => {
-//       console.log(err);
-//     });
-
-//   liveApi
-//     .get("hvacObjectLibs")
-//     .then(async (res) => {
-//       const data = await res.json();
-//       if (data.length > 0) {
-//         data.forEach((oItem) => {
-//           library.value.objLib.push({
-//             id: oItem.id,
-//             label: oItem.label,
-//             items: oItem.items,
-//             online: true,
-//           });
-//         });
-//       }
-//     })
-//     .catch((err) => {
-//       console.log(err);
-//     });
-//   liveApi
-//     .get("me")
-//     .then(async (res) => {
-//       user.value = await res.json();
-//     })
-//     .catch((err) => {
-//       // Not logged in
-//     });
-// }
-
 // Adds the online images to the library
 function addOnlineLibImage(oItem) {
   const iIndex = library.value.images.findIndex(
