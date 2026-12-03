@@ -12,8 +12,8 @@
 <script setup>
 import { onMounted, ref } from "vue";
 import { useQuasar } from "quasar";
-import { /*user,*/ isAdmin, getModbusRegisterSettings } from "@/lib/vue/common.js";
-import { user } from "@/lib/vue/T3000/Hvac/Data/T3Data";
+import { /*user,*/ isAdmin, getModbusRegisterSettings } from "@legacy/common.js";
+import { user } from "@legacy-hvac/Data/T3Data";
 
 const $q = useQuasar();
 const props = defineProps({

@@ -11,8 +11,8 @@
 import { computed, ref } from "vue";
 import { Button as AButton } from 'ant-design-vue';
 import { EditOutlined,LockOutlined } from '@ant-design/icons-vue';
-import IdxUtils from '@/lib/vue/T3000/Hvac/Opt/Common/IdxUtils';
-import LogUtil from '@/lib/vue/T3000/Hvac/Util/LogUtil';
+import IdxUtils from '@legacy-hvac/Opt/Common/IdxUtils';
+import LogUtil from '@hvac/Util/LogUtil';
 
 interface Item {
   title?: string;

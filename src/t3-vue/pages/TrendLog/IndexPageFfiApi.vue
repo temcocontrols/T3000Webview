@@ -104,9 +104,9 @@ import { ref, computed, onMounted, defineOptions, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import TrendLogChart from '../../components/NewUI/TrendLogChartFfiApi.vue'
-import { scheduleItemData } from '@/lib/vue/T3000/Hvac/Data/Constant/RefConstant'
-import LogUtil from '@/lib/vue/T3000/Hvac/Util/LogUtil'
-import { useT3000FfiApi } from '@/lib/vue/T3000/Hvac/Opt/FFI/T3000FfiApi'
+import { scheduleItemData } from '@legacy-hvac/Data/Constant/RefConstant'
+import LogUtil from '@hvac/Util/LogUtil'
+import { useT3000FfiApi } from '@legacy-hvac/Opt/FFI/T3000FfiApi'
 
 // Define component name
 defineOptions({

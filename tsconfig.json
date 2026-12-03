@@ -57,6 +57,31 @@
       "@t3-shared/*": ["src/shared/*"],
       "@t3-mobile/*": ["src/t3-mobile/*"],
 
+      /* Layer aliases: the import names the dependency, not a folder.
+         Bare entries are needed too - many files import the folder root.
+         Keep in sync with quasar.config.js and vitest.config.mjs.
+         '@common/*' and '@shared/*' above are deprecated. */
+      "@react-shared": ["src/t3-react/shared"],
+      "@react-shared/*": ["src/t3-react/shared/*"],
+      "@hvac": ["src/lib/t3-hvac"],
+      "@hvac/*": ["src/lib/t3-hvac/*"],
+      "@legacy-hvac": ["src/lib/vue/T3000/Hvac"],
+      "@legacy-hvac/*": ["src/lib/vue/T3000/Hvac/*"],
+      "@legacy": ["src/lib/vue"],
+      "@legacy/*": ["src/lib/vue/*"],
+      "@eez-bridge": ["src/t3-eez-bridge"],
+      "@eez-bridge/*": ["src/t3-eez-bridge/*"],
+      "@eez": ["src/lib/eez-studio"],
+      "@eez/*": ["src/lib/eez-studio/*"],
+      "@db": ["src/lib/t3-database"],
+      "@db/*": ["src/lib/t3-database/*"],
+      "@transport": ["src/lib/t3-transport"],
+      "@transport/*": ["src/lib/t3-transport/*"],
+      "@t3-types": ["src/lib/react/types"],
+      "@t3-types/*": ["src/lib/react/types/*"],
+      "@lib": ["src/lib"],
+      "@lib/*": ["src/lib/*"],
+
       /* EEZ Studio fork: committed copy under src/lib/eez-studio */
       "eez-studio-shared/*": ["src/lib/eez-studio/eez-studio-shared/*"],
       "eez-studio-shared": ["src/lib/eez-studio/eez-studio-shared"],

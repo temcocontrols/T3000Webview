@@ -117,7 +117,7 @@ vi.mock('@t3-react/services/deviceApi', () => ({
   },
 }));
 
-vi.mock('@/lib/t3-transport/core/T3Transport', () => ({
+vi.mock('@transport/core/T3Transport', () => ({
   T3Transport: class {
     constructor(_cfg?: unknown) {}
     async connect() {}
@@ -138,7 +138,7 @@ vi.mock('@/lib/t3-transport/core/T3Transport', () => ({
   },
 }));
 
-vi.mock('@/lib/t3-database', () => ({
+vi.mock('@db', () => ({
   T3Database: class {
     devices = {
       create: async (row: any) => {

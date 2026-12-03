@@ -87,11 +87,26 @@ module.exports = configure(function (/* ctx */) {
         viteConf.resolve.alias['@'] = require('path').resolve(__dirname, 'src');
         viteConf.resolve.alias['@t3-vue'] = require('path').resolve(__dirname, 'src/t3-vue');
         viteConf.resolve.alias['@t3-react'] = require('path').resolve(__dirname, 'src/t3-react');
+        // '@common' / '@shared' are deprecated: kept only so old imports keep
+        // resolving while the code moves to the layer aliases below.
         viteConf.resolve.alias['@common'] = require('path').resolve(__dirname, 'src/lib');
         viteConf.resolve.alias['@shared'] = require('path').resolve(__dirname, 'src/t3-react/shared');
         // Multi-platform architecture aliases
         viteConf.resolve.alias['@t3-shared'] = require('path').resolve(__dirname, 'src/shared');
         viteConf.resolve.alias['@t3-mobile'] = require('path').resolve(__dirname, 'src/t3-mobile');
+
+        // Layer aliases: the import names the dependency instead of a folder.
+        // '@legacy-hvac' must stay before the broader '@legacy' entry.
+        viteConf.resolve.alias['@react-shared'] = require('path').resolve(__dirname, 'src/t3-react/shared');
+        viteConf.resolve.alias['@hvac'] = require('path').resolve(__dirname, 'src/lib/t3-hvac');
+        viteConf.resolve.alias['@legacy-hvac'] = require('path').resolve(__dirname, 'src/lib/vue/T3000/Hvac');
+        viteConf.resolve.alias['@legacy'] = require('path').resolve(__dirname, 'src/lib/vue');
+        viteConf.resolve.alias['@eez-bridge'] = require('path').resolve(__dirname, 'src/t3-eez-bridge');
+        viteConf.resolve.alias['@eez'] = require('path').resolve(__dirname, 'src/lib/eez-studio');
+        viteConf.resolve.alias['@db'] = require('path').resolve(__dirname, 'src/lib/t3-database');
+        viteConf.resolve.alias['@transport'] = require('path').resolve(__dirname, 'src/lib/t3-transport');
+        viteConf.resolve.alias['@t3-types'] = require('path').resolve(__dirname, 'src/lib/react/types');
+        viteConf.resolve.alias['@lib'] = require('path').resolve(__dirname, 'src/lib');
 
         // Replace Electron-only util-electron.ts with browser-safe util-web.ts
         // MUST come before the broad 'eez-studio-shared' alias (prefix match wins)

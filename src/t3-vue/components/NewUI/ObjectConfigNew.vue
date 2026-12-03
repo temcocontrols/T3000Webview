@@ -231,24 +231,24 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, onUpdated, ref, computed, watch } from 'vue';
 import { Drawer as ADrawer, Radio as ARadio, RadioGroup as ARadioGroup, Button as AButton } from 'ant-design-vue';
-import T3Util from '@/lib/vue/T3000/Hvac/Util/T3Util';
-import { objectConfigShow } from '@/lib/vue/T3000/Hvac/Data/Constant/RefConstant';
+import T3Util from '@legacy-hvac/Util/T3Util';
+import { objectConfigShow } from '@legacy-hvac/Data/Constant/RefConstant';
 import { isEqual, cloneDeep } from 'lodash';
-import { tools, switchIcons } from "@common/shared/utils/common";
-import T3000 from '@/lib/vue/T3000/T3000';
-import IdxUtils from '@/lib/vue/T3000/Hvac/Opt/Common/IdxUtils';
-import RulerUtil from '@/lib/vue/T3000/Hvac/Opt/UI/RulerUtil';
-import EvtOpt from '@/lib/vue/T3000/Hvac/Event/EvtOpt';
-import T3Gv from '@/lib/vue/T3000/Hvac/Data/T3Gv';
-import DrawUtil from '@/lib/vue/T3000/Hvac/Opt/Opt/DrawUtil';
-import SvgUtil from '@/lib/vue/T3000/Hvac/Opt/Opt/SvgUtil';
-import { NewTool, appStateV2 } from '@/lib/vue/T3000/Hvac/Data/T3Data';
-import DataOpt from '@/lib/vue/T3000/Hvac/Opt/Data/DataOpt';
-import Hvac from '@/lib/vue/T3000/Hvac/Hvac';
-import SelectUtil from '@/lib/vue/T3000/Hvac/Opt/Opt/SelectUtil';
-import OptConstant from '@/lib/vue/T3000/Hvac/Data/Constant/OptConstant';
-import QuasarUtil from '@/lib/vue/T3000/Hvac/Opt/Quasar/QuasarUtil';
-import LogUtil from '@/lib/vue/T3000/Hvac/Util/LogUtil';
+import { tools, switchIcons } from "@lib/shared/utils/common";
+import T3000 from '@legacy/T3000/T3000';
+import IdxUtils from '@legacy-hvac/Opt/Common/IdxUtils';
+import RulerUtil from '@legacy-hvac/Opt/UI/RulerUtil';
+import EvtOpt from '@legacy-hvac/Event/EvtOpt';
+import T3Gv from '@legacy-hvac/Data/T3Gv';
+import DrawUtil from '@legacy-hvac/Opt/Opt/DrawUtil';
+import SvgUtil from '@legacy-hvac/Opt/Opt/SvgUtil';
+import { NewTool, appStateV2 } from '@legacy-hvac/Data/T3Data';
+import DataOpt from '@legacy-hvac/Opt/Data/DataOpt';
+import Hvac from '@legacy-hvac/Hvac';
+import SelectUtil from '@legacy-hvac/Opt/Opt/SelectUtil';
+import OptConstant from '@legacy-hvac/Data/Constant/OptConstant';
+import QuasarUtil from '@legacy-hvac/Opt/Quasar/QuasarUtil';
+import LogUtil from '@hvac/Util/LogUtil';
 
 // Define interface for setting
 interface Setting {

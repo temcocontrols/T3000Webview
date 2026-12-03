@@ -1090,15 +1090,15 @@
     ThunderboltFilled,
     DeleteOutlined
   } from '@ant-design/icons-vue'
-  import LogUtil from '@/lib/vue/T3000/Hvac/Util/LogUtil'
+  import LogUtil from '@hvac/Util/LogUtil'
   import { createFeatureTraceLogger, logFrontendEvent } from '@/shared/core/logging/logger'
-  import { scheduleItemData } from '@/lib/vue/T3000/Hvac/Data/Constant/RefConstant'
-  import { T3000_Data, devVersion } from '@/lib/vue/T3000/Hvac/Data/T3Data'
-  import { ranges as rangeDefinitions, T3_Types } from '@/lib/vue/T3000/Hvac/Data/Constant/T3Range'
-  import { t3000DataManager, DataReadiness, type DataValidationResult } from '@/lib/vue/T3000/Hvac/Data/Manager/T3000DataManager'
-  import { useTrendlogDataAPI, type RealtimeDataRequest, type TrendlogHistoryRequest } from '@/lib/vue/T3000/Hvac/Opt/FFI/TrendlogDataAPI'
-  import { databaseService, DatabaseUtils, DatabaseConfigAPI, FfiSyncConfigAPI, RediscoverConfigAPI, type DatabaseConfig } from '@/lib/vue/T3000/Hvac/Opt/FFI/DatabaseApi'
-  import { useT3000FfiApi } from '@/lib/vue/T3000/Hvac/Opt/FFI/T3000FfiApi'
+  import { scheduleItemData } from '@legacy-hvac/Data/Constant/RefConstant'
+  import { T3000_Data, devVersion } from '@legacy-hvac/Data/T3Data'
+  import { ranges as rangeDefinitions, T3_Types } from '@legacy-hvac/Data/Constant/T3Range'
+  import { t3000DataManager, DataReadiness, type DataValidationResult } from '@legacy-hvac/Data/Manager/T3000DataManager'
+  import { useTrendlogDataAPI, type RealtimeDataRequest, type TrendlogHistoryRequest } from '@legacy-hvac/Opt/FFI/TrendlogDataAPI'
+  import { databaseService, DatabaseUtils, DatabaseConfigAPI, FfiSyncConfigAPI, RediscoverConfigAPI, type DatabaseConfig } from '@legacy-hvac/Opt/FFI/DatabaseApi'
+  import { useT3000FfiApi } from '@legacy-hvac/Opt/FFI/T3000FfiApi'
 
   // BAC Units Constants - Digital/Analog Type Indicators
   const BAC_UNITS_DIGITAL = 0

@@ -80,12 +80,12 @@ import { Alert as AAlert } from 'ant-design-vue'
 import { useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import TrendLogChart from '@t3-vue/components/NewUI/TrendLogChart.vue'
-import { scheduleItemData } from '@/lib/vue/T3000/Hvac/Data/Constant/RefConstant'
-import { T3000_Data, logT3000DataFlowState } from '@/lib/vue/T3000/Hvac/Data/T3Data'
-import Hvac from '@/lib/vue/T3000/Hvac/Hvac'
-import { useTrendlogDataAPI } from '@/lib/vue/T3000/Hvac/Opt/FFI/TrendlogDataAPI'
-import { useT3000FfiApi } from '@/lib/vue/T3000/Hvac/Opt/FFI/T3000FfiApi'
-import LogUtil from '@/lib/vue/T3000/Hvac/Util/LogUtil'
+import { scheduleItemData } from '@legacy-hvac/Data/Constant/RefConstant'
+import { T3000_Data, logT3000DataFlowState } from '@legacy-hvac/Data/T3Data'
+import Hvac from '@legacy-hvac/Hvac'
+import { useTrendlogDataAPI } from '@legacy-hvac/Opt/FFI/TrendlogDataAPI'
+import { useT3000FfiApi } from '@legacy-hvac/Opt/FFI/T3000FfiApi'
+import LogUtil from '@hvac/Util/LogUtil'
 
 // Define component name
 defineOptions({

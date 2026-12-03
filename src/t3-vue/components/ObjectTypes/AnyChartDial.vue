@@ -15,7 +15,7 @@ import {
   onMounted,
   onUnmounted,
 } from "vue";
-import LogUtil from "@/lib/vue/T3000/Hvac/Util/LogUtil";
+import LogUtil from "@hvac/Util/LogUtil";
 
 // anychart is ~2.4 MB and is only needed once a drawing actually shows a dial
 // gauge, so it is fetched on first use instead of being bundled into the HVAC

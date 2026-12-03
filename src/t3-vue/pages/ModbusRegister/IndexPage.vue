@@ -624,7 +624,7 @@ import {
 import { AgGridVue } from "ag-grid-vue3";
 import { ServerSideRowModelModule, ModuleRegistry } from "ag-grid-enterprise";
 import { useQuasar, debounce } from "quasar";
-import { liveApi, localApi } from "@/lib/vue/api.js";
+import { liveApi, localApi } from "@legacy/api.js";
 import {
   globalNav,
   modbusRegColumns,
@@ -634,8 +634,8 @@ import {
   isAdmin,
   getModbusRegisterSettings,
   devices,
-} from "@/lib/vue/common.js";
-import { user } from "@/lib/vue/T3000/Hvac/Data/T3Data";
+} from "@legacy/common.js";
+import { user } from "@legacy-hvac/Data/T3Data";
 import UserTopBar from "../../components/Hvac/UserTopBar.vue";
 
 import RowActionsRenderer from "../../components/Grid/RowActionsRenderer.vue";

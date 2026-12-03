@@ -539,7 +539,7 @@ describe("shell layering", () => {
             .filter((file) => !file.includes(`${join("designer", "documents")}`))
             .filter((file) => {
                 const source = readFileSync(file, "utf8");
-                return /from\s+["']@?\/?lib\/t3-hvac|from\s+["']@\/lib\/t3-hvac|lib\/eez-studio/.test(source);
+                return /from\s+["']@hvac|from\s+["']@?\/?lib\/t3-hvac|lib\/eez-studio/.test(source);
             })
             .map((file) => file.replace(process.cwd(), ""));
 
@@ -549,7 +549,7 @@ describe("shell layering", () => {
     it("keeps the kinds module pure (no React, no engine)", () => {
         const source = readFileSync(join(designerRoot, "kinds.ts"), "utf8");
         expect(source).not.toMatch(/from\s+["']react["']/);
-        expect(source).not.toMatch(/t3-hvac|lib\/eez-studio/);
+        expect(source).not.toMatch(/t3-hvac|lib\/eez-studio|@hvac/);
     });
 });
 

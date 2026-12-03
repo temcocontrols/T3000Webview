@@ -324,8 +324,8 @@ import TopToolbar from "../Hvac/TopToolbar.vue";
 import ToolsSidebar2 from "./ToolsSidebar2.vue";
 import ObjectConfig from "../Hvac/ObjectConfig.vue";
 import ObjectConfig2 from "../../components/NewUI/ObjectConfig2.vue";
-import { tools, demoDeviceData } from "@/lib/vue/common.js";
-import { liveApi } from "@/lib/vue/api.js";
+import { tools, demoDeviceData } from "@legacy/common.js";
+import { liveApi } from "@legacy/api.js";
 import CanvasType from "@t3-vue/components/Hvac/CanvasType.vue";
 import CanvasShape from "@t3-vue/components/Hvac/CanvasShape.vue";
 import { getOverlapSize } from "overlap-area";
@@ -336,27 +336,27 @@ import HVGrid from "@t3-vue/components/Hvac/HVGrid.vue";
 import { use } from "echarts";
 import WallExterior from "@t3-vue/components/ObjectTypes/WallExterior.vue";
 import NewTopBar from "@t3-vue/components/Hvac/NewTopBar.vue";
-import T3000 from '@/lib/vue/T3000/T3000';
+import T3000 from '@legacy/T3000/T3000';
 import DeviceInfo2 from "@t3-vue/components/NewUI/DeviceInfo2.vue";
 import NewTopToolBar2 from "@t3-vue/components/NewUI/NewTopToolBar2.vue";
 
 // New import for Data
-import Data from '@/lib/vue/T3000/Hvac/Data/Data';
-import { insertT3EntryDialog } from '@/lib/vue/T3000/Hvac/Data/Data';
-import Hvac from '@/lib/vue/T3000/Hvac/Hvac';
-import IdxUtils from '@/lib/vue/T3000/Hvac/Opt/Common/IdxUtils';
+import Data from '@legacy-hvac/Data/Data';
+import { insertT3EntryDialog } from '@legacy-hvac/Data/Data';
+import Hvac from '@legacy-hvac/Hvac';
+import IdxUtils from '@legacy-hvac/Opt/Common/IdxUtils';
 
-import { ctxMenuConfig, objectConfigShow, globalMsgShow } from '@/lib/vue/T3000/Hvac/Data/Constant/RefConstant';
+import { ctxMenuConfig, objectConfigShow, globalMsgShow } from '@legacy-hvac/Data/Constant/RefConstant';
 import ObjectConfigNew from "@t3-vue/components/NewUI/ObjectConfigNew.vue";
 
 import {
   emptyProject, appState, deviceAppState, deviceModel, rulersGridVisible, user, library, emptyLib, isBuiltInEdge,
   documentAreaPosition, viewportMargins, viewport, locked, T3_Types, T3000_Data, grpNav, selectPanelOptions, linkT3EntryDialogV2,
   savedNotify, undoHistory, redoHistory, moveable, appStateV2
-} from '@/lib/vue/T3000/Hvac/Data/T3Data';
-import IdxPage from '@/lib/vue/T3000/Hvac/Opt/Common/IdxPage';
-import T3Util from '@/lib/vue/T3000/Hvac/Util/T3Util';
-import QuasarUtil from '@/lib/vue/T3000/Hvac/Opt/Quasar/QuasarUtil';
+} from '@legacy-hvac/Data/T3Data';
+import IdxPage from '@legacy-hvac/Opt/Common/IdxPage';
+import T3Util from '@legacy-hvac/Util/T3Util';
+import QuasarUtil from '@legacy-hvac/Opt/Quasar/QuasarUtil';
 
 import { Alert as AAlert } from 'ant-design-vue';
 import T3Message from "@t3-vue/components/NewUI/T3Message.vue";
@@ -365,9 +365,9 @@ import AntdTest from "@t3-vue/components/NewUI/AntdTest.vue";
 import {
   topContextToggleVisible, showSettingMenu, toggleModeValue, toggleValueValue, toggleValueDisable, toggleValueShow, toggleNumberDisable, toggleNumberShow, toggleNumberValue,
   gaugeSettingsDialog, insertCount, selectedTool, isDrawing, snappable, keepRatio, selecto, importJsonDialog, clipboardFull
-} from '@/lib/vue/T3000/Hvac/Data/Constant/RefConstant';
-import LogUtil from '@/lib/vue/T3000/Hvac/Util/LogUtil';
-import SelectoErrorHandler from '@/lib/vue/T3000/Hvac/Util/SelectoErrorHandler';
+} from '@legacy-hvac/Data/Constant/RefConstant';
+import LogUtil from '@hvac/Util/LogUtil';
+import SelectoErrorHandler from '@legacy-hvac/Util/SelectoErrorHandler';
 import T3ContextMenu from "@t3-vue/components/NewUI/T3ContextMenu.vue";
 
 // Meta information for the application
