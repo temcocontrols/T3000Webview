@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     installLvglRuntimeCacheGuard,
     stampArtifactUrl,
-} from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/runtime-cache-guard";
+} from "../../../src/lib/eez-studio/project-editor/lvgl/svg/runtime-cache-guard";
 
 const WASM =
     "/eez-studio-wasm/wasm/lvgl/9.5.0/lvgl_runtime_v9.5.0.wasm";

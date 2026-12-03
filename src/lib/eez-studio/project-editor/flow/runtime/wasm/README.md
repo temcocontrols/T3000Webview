@@ -29,7 +29,7 @@ public/t3-eez-studio/wasm/lvgl/
 
 ## How the browser loads WASM
 
-`src/lib/t3-eez-studio/project-editor/lvgl/lvgl-versions.ts` handles WASM loading:
+`src/lib/eez-studio/project-editor/lvgl/lvgl-versions.ts` handles WASM loading:
 
 1. Detects browser environment (`typeof window !== "undefined"`)
 2. Constructs URL: `/t3-eez-studio/wasm/lvgl/<filename>`

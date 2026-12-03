@@ -14,8 +14,8 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { transformToDeviceJson } from "../../../src/lib/t3-eez-studio/project-editor/build/firmware-export";
-import { firmwareToProject } from "../../../src/lib/t3-eez-studio/project-editor/build/firmware-loader";
+import { transformToDeviceJson } from "../../../src/lib/eez-studio/project-editor/build/firmware-export";
+import { firmwareToProject } from "../../../src/lib/eez-studio/project-editor/build/firmware-loader";
 
 const device = {
     panel_name: "T3-TSTAT11-ESP",

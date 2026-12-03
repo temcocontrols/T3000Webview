@@ -10,14 +10,14 @@ import {
     parseSceneDump,
     textAlignName,
     wireToScene,
-} from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/scene-dump";
+} from "../../../src/lib/eez-studio/project-editor/lvgl/svg/scene-dump";
 import type {
     SceneDumpWasm,
     WireScene,
-} from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/scene-dump";
-import { createSvgContext, isSvgContext } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/svg-context";
-import { renderScene } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/svg-renderer";
-import { hiddenSubtree } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/scene";
+} from "../../../src/lib/eez-studio/project-editor/lvgl/svg/scene-dump";
+import { createSvgContext, isSvgContext } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/svg-context";
+import { renderScene } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/svg-renderer";
+import { hiddenSubtree } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/scene";
 import {
     SVG_RENDERER_STORAGE_KEY,
     SVG_RENDERER_SUPPORTED_VERSION,
@@ -25,7 +25,7 @@ import {
     parseSvgOverride,
     setSvgRendererEnabled,
     surfaceChoice,
-} from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/feature-flag";
+} from "../../../src/lib/eez-studio/project-editor/lvgl/svg/feature-flag";
 import { IMAGE_FIXTURES } from "../fixtures/lvgl-svg/image-fixtures";
 
 // ---------------------------------------------------------------------------------------

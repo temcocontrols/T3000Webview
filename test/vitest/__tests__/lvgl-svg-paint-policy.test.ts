@@ -11,7 +11,7 @@ import {
     POLL_INTERVAL_MS,
     isSceneUnchanged,
     shouldDumpScene,
-} from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/paint-policy";
+} from "../../../src/lib/eez-studio/project-editor/lvgl/svg/paint-policy";
 
 describe("paint policy — when to dump", () => {
     it("dumps immediately when the model is explicitly dirty", () => {

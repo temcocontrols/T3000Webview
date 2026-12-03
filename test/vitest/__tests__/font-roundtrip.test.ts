@@ -14,8 +14,8 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { firmwareToProject, type FirmwareScreen } from "../../../src/lib/t3-eez-studio/project-editor/build/firmware-loader";
-import { transformToDeviceJson } from "../../../src/lib/t3-eez-studio/project-editor/build/firmware-export";
+import { firmwareToProject, type FirmwareScreen } from "../../../src/lib/eez-studio/project-editor/build/firmware-loader";
+import { transformToDeviceJson } from "../../../src/lib/eez-studio/project-editor/build/firmware-export";
 
 /** The home screen as the panel serves it: an 80 px custom font on the value. */
 const homeScreen: FirmwareScreen = {

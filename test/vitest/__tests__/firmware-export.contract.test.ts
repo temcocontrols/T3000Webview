@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { transformToDeviceJson } from "../../../src/lib/t3-eez-studio/project-editor/build/firmware-export";
+import { transformToDeviceJson } from "../../../src/lib/eez-studio/project-editor/build/firmware-export";
 
 /**
  * Contract snapshot for the device renderer.

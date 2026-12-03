@@ -8,7 +8,7 @@
  *     node test/vitest/fixtures/lvgl-svg/generate-kitchen-sink.mjs
  *
  * Source of truth for the widget list: the `registerClass()` calls in
- * `src/lib/t3-eez-studio/project-editor/lvgl/widgets/index.ts` (40 widgets).
+ * `src/lib/eez-studio/project-editor/lvgl/widgets/index.ts` (40 widgets).
  *
  * PART NOTE: `Meter` declares `TICKS` in the editor, but `TICKS` exists only in LVGL_PARTS_8.
  * It is deliberately NOT emitted here — on LVGL 9 ticks are ITEMS (minor) / INDICATOR (major),

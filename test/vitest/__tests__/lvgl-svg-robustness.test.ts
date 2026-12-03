@@ -14,10 +14,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { renderScene } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/svg-renderer";
-import { parseScene } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/scene";
-import type { Scene } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/scene";
-import type { DrawNode } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/svg-sink";
+import { renderScene } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/svg-renderer";
+import { parseScene } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/scene";
+import type { Scene } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/scene";
+import type { DrawNode } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/svg-sink";
 import { loadFixture } from "../lvgl-svg/fixture-loader";
 
 function flat(nodes: DrawNode[] | undefined, into: DrawNode[] = []): DrawNode[] {

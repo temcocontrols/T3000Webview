@@ -3,7 +3,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { imageNaturalSize } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/image-size";
+import { imageNaturalSize } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/image-size";
 import { IMAGE_FIXTURES } from "../fixtures/lvgl-svg/image-fixtures";
 
 describe("image-size — the natural size of a bitmap, read from its own header", () => {

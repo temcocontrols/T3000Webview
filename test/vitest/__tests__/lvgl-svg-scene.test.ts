@@ -9,7 +9,7 @@ import {
     parseScene,
     walkScene,
     zoomOf,
-} from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/scene";
+} from "../../../src/lib/eez-studio/project-editor/lvgl/svg/scene";
 import { FIXTURES, loadFixture } from "../lvgl-svg/fixture-loader";
 
 describe("scene contract — parsing", () => {

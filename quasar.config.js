@@ -15,7 +15,7 @@ module.exports = configure(function (/* ctx */) {
     eslint: {
       // fix: true,
       // include = [],
-      exclude: ['src/lib/t3-eez-studio/**', 'node_modules/**'],
+      exclude: ['src/lib/eez-studio/**', 'node_modules/**'],
       // rawOptions = {},
       warnings: false,
       errors: false,
@@ -95,12 +95,12 @@ module.exports = configure(function (/* ctx */) {
 
         // Replace Electron-only util-electron.ts with browser-safe util-web.ts
         // MUST come before the broad 'eez-studio-shared' alias (prefix match wins)
-        const utilWeb = require('path').resolve(__dirname, 'src/lib/t3-eez-studio/eez-studio-shared/util-web.ts');
+        const utilWeb = require('path').resolve(__dirname, 'src/lib/eez-studio/eez-studio-shared/util-web.ts');
         viteConf.resolve.alias['eez-studio-shared/util-electron'] = utilWeb;
         viteConf.resolve.alias['eez-studio-shared/util-electron.ts'] = utilWeb;
 
-        // EEZ Studio source aliases (copied into src/lib/t3-eez-studio)
-        const eezPath = (p) => require('path').resolve(__dirname, 'src/lib/t3-eez-studio', p);
+        // EEZ Studio source aliases (copied into src/lib/eez-studio)
+        const eezPath = (p) => require('path').resolve(__dirname, 'src/lib/eez-studio', p);
         viteConf.resolve.alias['eez-studio-shared'] = eezPath('eez-studio-shared');
         viteConf.resolve.alias['eez-studio-ui'] = eezPath('eez-studio-ui');
         viteConf.resolve.alias['eez-studio-types'] = eezPath('eez-studio-types');
@@ -114,7 +114,7 @@ module.exports = configure(function (/* ctx */) {
         viteConf.resolve.alias['main/settings'] = eezPath('main/settings.ts');
 
         // Redirect Electron/Node.js to browser stubs
-        const stub = (name) => require('path').resolve(__dirname, 'src/t3-eez-studio/stubs', name);
+        const stub = (name) => require('path').resolve(__dirname, 'src/t3-eez-bridge/stubs', name);
         viteConf.resolve.alias['electron'] = stub('electron-kitchen.ts');
         viteConf.resolve.alias['@electron/remote'] = stub('electron-kitchen.ts');
         viteConf.resolve.alias['chokidar'] = stub('chokidar.ts');
@@ -205,7 +205,7 @@ module.exports = configure(function (/* ctx */) {
         viteConf.css.preprocessorOptions.less = {
           javascriptEnabled: true,
           paths: [
-            require('path').resolve(__dirname, 'src/lib/t3-eez-studio/eez-studio-ui/_stylesheets'),
+            require('path').resolve(__dirname, 'src/lib/eez-studio/eez-studio-ui/_stylesheets'),
           ],
         };
 

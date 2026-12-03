@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { checkDeviceCompatibility } from "../../../src/lib/t3-eez-studio/project-editor/build/device-compat";
+import { checkDeviceCompatibility } from "../../../src/lib/eez-studio/project-editor/build/device-compat";
 
 const label = (extra: Record<string, any> = {}) => ({
     type: "Widget", sub_type: "label", x_pos: 0, y_pos: 0,

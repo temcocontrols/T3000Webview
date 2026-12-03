@@ -34,7 +34,7 @@ fidelity harness, the renderer for run/flow mode, and the fallback for every LVG
 studio-wasm-libs/lvgl-runtime/common/src/svg_scene_dump.cpp   C: lvglDumpScene / lvglCountObjects
 studio-wasm-libs/build-lvgl-95.bat                            9.5-only build script
 
-src/lib/t3-eez-studio/project-editor/lvgl/svg/
+src/lib/eez-studio/project-editor/lvgl/svg/
     scene.ts                 Scene types + parseScene / walkScene / alphaOf / zoomOf / degreesOf
     svg-renderer.ts          pure Scene -> draw tree (style-over-parts, not per-widget)
     svg-sink.ts              owns <svg>, #defs, #content, #overlay; patching, notice, selection group

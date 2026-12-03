@@ -11,7 +11,7 @@ import {
     builtinFontSize,
     closestBuiltinFontNames,
     fontSizeFromName
-} from "../../../src/lib/t3-eez-studio/project-editor/lvgl/font-fallback";
+} from "../../../src/lib/eez-studio/project-editor/lvgl/font-fallback";
 
 const BUILT_INS = [
     "MONTSERRAT_8",

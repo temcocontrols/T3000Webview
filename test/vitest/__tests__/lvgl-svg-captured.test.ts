@@ -16,12 +16,12 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parseSceneDump } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/scene-dump";
-import { renderScene } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/svg-renderer";
+import { parseSceneDump } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/scene-dump";
+import { renderScene } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/svg-renderer";
 import {
     SvgSink,
     createSvgRoot,
-} from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/svg-sink";
+} from "../../../src/lib/eez-studio/project-editor/lvgl/svg/svg-sink";
 
 function loadCaptured(): string {
     return readFileSync(

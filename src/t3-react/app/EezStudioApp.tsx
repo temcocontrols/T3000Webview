@@ -1,10 +1,10 @@
 
-import "src/t3-eez-studio/bridge/browser-polyfill";
+import "src/t3-eez-bridge/bridge/browser-polyfill";
 
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { initEezBridge, checkBackendHealth } from "src/t3-eez-studio/bridge/eez-studio-api";
-import "src/t3-eez-studio/bridge/eez-registry";
+import { initEezBridge, checkBackendHealth } from "src/t3-eez-bridge/bridge/eez-studio-api";
+import "src/t3-eez-bridge/bridge/eez-registry";
 import { ipcRenderer } from "electron";
 
 // ── EEZ top-menu → IPC channel map ────────────────────────────────

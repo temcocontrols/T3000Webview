@@ -1,6 +1,6 @@
 # The LVGL document, panel by panel
 
-Document kinds `lvgl-9-5` / `lvgl-flow-9-5`, engine `eez` (`src/lib/t3-eez-studio`, ~280k lines).
+Document kinds `lvgl-9-5` / `lvgl-flow-9-5`, engine `eez` (`src/lib/eez-studio`, ~280k lines).
 Hosted by `documents/lvgl/LvglDocument.tsx` (P2). The design principle is **D8**: the EEZ
 `LayoutModels` tree stays headless and authoritative; the shell *projects* it and renders the panels.
 

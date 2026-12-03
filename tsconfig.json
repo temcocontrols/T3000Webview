@@ -57,20 +57,20 @@
       "@t3-shared/*": ["src/shared/*"],
       "@t3-mobile/*": ["src/t3-mobile/*"],
 
-      /* EEZ Studio fork (junction at src/lib/t3-eez-studio) */
-      "eez-studio-shared/*": ["src/lib/t3-eez-studio/eez-studio-shared/*"],
-      "eez-studio-shared": ["src/lib/t3-eez-studio/eez-studio-shared"],
-      "eez-studio-ui/*": ["src/lib/t3-eez-studio/eez-studio-ui/*"],
-      "eez-studio-types": ["src/lib/t3-eez-studio/eez-studio-types"],
-      "eez-studio-types/*": ["src/lib/t3-eez-studio/eez-studio-types/*"],
-      "home/*": ["src/lib/t3-eez-studio/home/*"],
-      "instrument/*": ["src/lib/t3-eez-studio/instrument/*"],
-      "project-editor/*": ["src/lib/t3-eez-studio/project-editor/*"],
-      "main/*": ["src/lib/t3-eez-studio/main/*"],
-      "notebook/*": ["src/lib/t3-eez-studio/notebook/*"],
-      "shortcuts/*": ["src/lib/t3-eez-studio/shortcuts/*"],
-      "db-services/*": ["src/lib/t3-eez-studio/db-services/*"],
-      "pdf-services/*": ["src/lib/t3-eez-studio/pdf-services/*"]
+      /* EEZ Studio fork: committed copy under src/lib/eez-studio */
+      "eez-studio-shared/*": ["src/lib/eez-studio/eez-studio-shared/*"],
+      "eez-studio-shared": ["src/lib/eez-studio/eez-studio-shared"],
+      "eez-studio-ui/*": ["src/lib/eez-studio/eez-studio-ui/*"],
+      "eez-studio-types": ["src/lib/eez-studio/eez-studio-types"],
+      "eez-studio-types/*": ["src/lib/eez-studio/eez-studio-types/*"],
+      "home/*": ["src/lib/eez-studio/home/*"],
+      "instrument/*": ["src/lib/eez-studio/instrument/*"],
+      "project-editor/*": ["src/lib/eez-studio/project-editor/*"],
+      "main/*": ["src/lib/eez-studio/main/*"],
+      "notebook/*": ["src/lib/eez-studio/notebook/*"],
+      "shortcuts/*": ["src/lib/eez-studio/shortcuts/*"],
+      "db-services/*": ["src/lib/eez-studio/db-services/*"],
+      "pdf-services/*": ["src/lib/eez-studio/pdf-services/*"]
     },
 
     /* Experimental */

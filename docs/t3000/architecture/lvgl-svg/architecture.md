@@ -92,7 +92,7 @@ studio-wasm-libs/lvgl-runtime/common/src/svg_scene_dump.cpp
     (file-local helpers: SvgWriter, svgEmitPart, svgEmitObject, …)
 studio-wasm-libs/build-lvgl-95.bat                     9.5-only build
 
-src/lib/t3-eez-studio/project-editor/lvgl/svg/         new folder
+src/lib/eez-studio/project-editor/lvgl/svg/         new folder
     scene.ts, svg-renderer.ts, svg-sink.ts, scene-dump.ts,
     svg-context.ts, page-runtime-svg.ts, paint-policy.ts,
     hit-test.ts, overlay.ts, feature-flag.ts,

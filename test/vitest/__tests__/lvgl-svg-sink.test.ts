@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
     SvgSink,
     createSvgRoot,
-} from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/svg-sink";
-import type { RenderOutput } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/svg-sink";
-import { renderScene } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/svg-renderer";
+} from "../../../src/lib/eez-studio/project-editor/lvgl/svg/svg-sink";
+import type { RenderOutput } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/svg-sink";
+import { renderScene } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/svg-renderer";
 import { loadFixture } from "../lvgl-svg/fixture-loader";
 
 const DIMS = { w: 100, h: 100 };

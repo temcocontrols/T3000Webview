@@ -14,7 +14,7 @@ import {
     buildNativeState,
     restoreUntouchedScreens,
     screenSignature
-} from "../../../src/lib/t3-eez-studio/project-editor/build/native-state";
+} from "../../../src/lib/eez-studio/project-editor/build/native-state";
 
 const nativeHome = {
     bg_color: "#000000",

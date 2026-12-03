@@ -13,9 +13,9 @@ import {
     isAdditiveClick,
     nextSelection,
     selectionAction,
-} from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/hit-test";
-import { renderSelectionOverlay } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/overlay";
-import type { SceneObject } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/scene";
+} from "../../../src/lib/eez-studio/project-editor/lvgl/svg/hit-test";
+import { renderSelectionOverlay } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/overlay";
+import type { SceneObject } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/scene";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 

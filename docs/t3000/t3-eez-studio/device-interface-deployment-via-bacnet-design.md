@@ -5,7 +5,7 @@ endpoint, its payload, its status codes and its limits.
 
 **Applies to:** the paths marked *shipped* exist in firmware
 `components/temco_dynamic_display/src/dynamic_display_api.c` and in the client at
-`src/lib/t3-eez-studio/project-editor/build/device-rest-client.ts`. Paths marked *specified* are
+`src/lib/eez-studio/project-editor/build/device-rest-client.ts`. Paths marked *specified* are
 defined here and in [screen-deploy-lifecycle-design.md](screen-deploy-lifecycle-design.md) but are
 not implemented.
 

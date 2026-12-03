@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { renderScene } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/svg-renderer";
+import { renderScene } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/svg-renderer";
 import type {
     DrawNode,
     RenderOutput,
-} from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/svg-sink";
-import { parseScene } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/scene";
-import type { Scene } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/scene";
+} from "../../../src/lib/eez-studio/project-editor/lvgl/svg/svg-sink";
+import { parseScene } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/scene";
+import type { Scene } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/scene";
 import { loadFixture } from "../lvgl-svg/fixture-loader";
 
 function flat(nodes: DrawNode[] | undefined, into: DrawNode[] = []): DrawNode[] {

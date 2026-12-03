@@ -57,7 +57,7 @@ Everything below was read from the current trees; line numbers are for this snap
 
 | Capability | State | Evidence |
 |---|---|---|
-| Export `.eez-project` → device JSON | present | `src/lib/t3-eez-studio/project-editor/build/firmware-export.ts` |
+| Export `.eez-project` → device JSON | present | `src/lib/eez-studio/project-editor/build/firmware-export.ts` |
 | Full deploy | present — one `PUT` for all screens | `device-rest-client.ts:451-468` |
 | Image deploy | present — `POST /images/push`, images pushed **before** screens | `device-rest-client.ts:532-562`, order `:423-459` |
 | Incremental deploy (diff by content hash) | present | `deployService.ts:269-288`, `:313-357` |
@@ -324,7 +324,7 @@ Yes, the front project needs changes. The existing design already lists F1–F6
 
 | # | Change | File(s) | Why |
 |---|---|---|---|
-| **F1** | export contract test (snapshot fixture) | `src/lib/t3-eez-studio/project-editor/build/__tests__` | guard the device contract |
+| **F1** | export contract test (snapshot fixture) | `src/lib/eez-studio/project-editor/build/__tests__` | guard the device contract |
 | **F2** | pre-deploy compatibility + schema check | `deployService.ts` (new `checkDeviceCompatibility()`) | blocks deploys the device will reject |
 | **F3** | read back `/device/status` after deploy | `design-hub/components/DeployDeviceDrawer.tsx` | turns "did it paint?" into a visible step |
 | **F4** | tolerate a missing screen on import | `device-import.ts` | one 404 must not abort a project import |
@@ -694,7 +694,7 @@ exists.
 
 | File | Change |
 |---|---|
-| `src/lib/t3-eez-studio/project-editor/build/device-rest-client.ts:451-468` | add `beginDeploy/stageFile/commitDeploy/abortDeploy/getDeployStatus/getCapacity/getDeviceStatus/deleteScreen` |
+| `src/lib/eez-studio/project-editor/build/device-rest-client.ts:451-468` | add `beginDeploy/stageFile/commitDeploy/abortDeploy/getDeployStatus/getCapacity/getDeviceStatus/deleteScreen` |
 | `src/t3-react/features/design-hub/services/deployService.ts:357-456` | replace the per-file loop with the transaction orchestrator; preflight capacity; resume |
 | `src/t3-react/features/design-hub/services/deployService.ts:153` | `MANIFEST_HASH_VERSION` → 3, add `revision` and `schema` |
 | `src/t3-react/features/design-hub/store/designHubStore.ts:326-368` | record revision/slot/tier and surface them |

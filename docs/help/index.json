@@ -9631,7 +9631,7 @@
         "4.2 LVGL implementation",
         "5. Engine seams in scope",
         "5.1 HVAC (src/lib/t3-hvac)",
-        "5.2 EEZ / LVGL (src/lib/t3-eez-studio)",
+        "5.2 EEZ / LVGL (src/lib/eez-studio)",
         "6. The status contract",
         "7. Shell → engine: what the shell is allowed to do",
         "8. Lifecycle contract"
@@ -14448,7 +14448,7 @@
       "headings": [
         "0. Scope",
         "1. F1 — the compatibility checker",
-        "1.1 New file: src/lib/t3-eez-studio/project-editor/build/device-compat.ts",
+        "1.1 New file: src/lib/eez-studio/project-editor/build/device-compat.ts",
         "1.2 Unit tests: test/vitest/tests/device-compat.test.ts",
         "2. F2 — wire the check into the deploy pipeline",
         "Why \"errors block\" is the right default",
