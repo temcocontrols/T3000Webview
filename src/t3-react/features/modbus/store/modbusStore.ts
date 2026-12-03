@@ -10,7 +10,7 @@
 
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type { ModbusDevice, ModbusRegister } from '@common/react/types/modbus';
+import type { ModbusDevice, ModbusRegister } from '@t3-types/modbus';
 // TODO: API not implemented yet
 /*
 import {

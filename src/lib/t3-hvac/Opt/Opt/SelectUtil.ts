@@ -26,7 +26,7 @@ import SvgUtil from "./SvgUtil";
 import HookUtil from './HookUtil';
 import ToolActUtil from './ToolActUtil';
 import TextUtil from './TextUtil';
-import { setStatusPos, setStatusName } from '@/lib/t3-hvac/Data/Constant/RefConstant';
+import { setStatusPos, setStatusName } from '@hvac/Data/Constant/RefConstant';
 
 class SelectUtil {
 

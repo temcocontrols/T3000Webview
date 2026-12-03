@@ -10,8 +10,8 @@
 
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
-import type { TreeNode } from '@common/react/types/device';
-import { DeviceStatus } from '@common/react/types/device';
+import type { TreeNode } from '@t3-types/device';
+import { DeviceStatus } from '@t3-types/device';
 import DeviceApiService from '../../../services/deviceApi';
 
 export interface DeviceState {

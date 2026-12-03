@@ -10,7 +10,7 @@
 
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type { TrendLogData, TrendDataPoint } from '@common/react/types/bacnet';
+import type { TrendLogData, TrendDataPoint } from '@t3-types/bacnet';
 // TODO: API not implemented yet - import { bacnetTrendsApi } from '@common/api';
 
 interface TrendChartConfig {

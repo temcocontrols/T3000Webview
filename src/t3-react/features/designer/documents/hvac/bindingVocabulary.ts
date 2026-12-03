@@ -16,7 +16,7 @@
  * list and a number field for its Value row (`isMsv` / `rangeUnset` / `isSwitch`), so the two stay in step by
  * construction rather than by coincidence.
  */
-import BindingLabelUtil from "@/lib/t3-hvac/Opt/Common/BindingLabelUtil";
+import BindingLabelUtil from "@hvac/Opt/Common/BindingLabelUtil";
 import { PointRange } from "./PointRange";
 
 BindingLabelUtil.setVocabulary({

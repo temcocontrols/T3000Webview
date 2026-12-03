@@ -7,8 +7,8 @@
  * This barrel export provides easy access to the main Hvac singleton and commonly used utilities.
  *
  * Usage:
- *   import Hvac from '@/lib/t3-hvac'
- *   import { LogUtil } from '@/lib/t3-hvac'
+ *   import Hvac from '@hvac'
+ *   import { LogUtil } from '@hvac'
  */
 
 // Main HVAC singleton - primary export

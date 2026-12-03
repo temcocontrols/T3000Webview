@@ -11,10 +11,10 @@
  * `obj.ShapeType || 'Shape'` — `SelectUtil.ts:211`).
  */
 import { useState } from "react";
-import T3Gv from "@/lib/t3-hvac/Data/T3Gv";
-import SelectUtil from "@/lib/t3-hvac/Opt/Opt/SelectUtil";
-import ObjectUtil from "@/lib/t3-hvac/Opt/Data/ObjectUtil";
-import NvConstant from "@/lib/t3-hvac/Data/Constant/NvConstant";
+import T3Gv from "@hvac/Data/T3Gv";
+import SelectUtil from "@hvac/Opt/Opt/SelectUtil";
+import ObjectUtil from "@hvac/Opt/Data/ObjectUtil";
+import NvConstant from "@hvac/Data/Constant/NvConstant";
 import { useEnginePoll } from "../../hooks/useEnginePoll";
 
 export interface HvacSelectionItem {

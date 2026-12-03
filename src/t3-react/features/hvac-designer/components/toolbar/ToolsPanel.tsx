@@ -40,10 +40,10 @@ import React, { useState, useMemo } from 'react';
 import { Tooltip, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { CursorRegular, ChevronDownRegular, AddRegular } from '@fluentui/react-icons';
 import { useHvacDesignerStore } from '../../store/designerStore';
-import { NewTool, toolsCategories, selectedTool } from '@/lib/t3-hvac';
-import EvtOpt from '@/lib/t3-hvac/Event/EvtOpt';
-import T3Gv from '@/lib/t3-hvac/Data/T3Gv';
-import { AreaIds } from '@/lib/t3-hvac/Data/Constant/AreaIds';
+import { NewTool, toolsCategories, selectedTool } from '@hvac';
+import EvtOpt from '@hvac/Event/EvtOpt';
+import T3Gv from '@hvac/Data/T3Gv';
+import { AreaIds } from '@hvac/Data/Constant/AreaIds';
 
 const toolOpt = EvtOpt.toolOpt;
 

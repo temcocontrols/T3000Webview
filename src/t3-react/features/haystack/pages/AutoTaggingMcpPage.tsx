@@ -16,7 +16,7 @@ import {
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { API_BASE_URL } from '../../../config/constants';
-import LogUtil from '@common/t3-hvac/Util/LogUtil';
+import LogUtil from '@hvac/Util/LogUtil';
 import { deviceListName, deviceOptionLabel, hasDeviceTreeName, groupDevicesForDropdown } from '../../../shared/utils/deviceTreeList';
 import styles from './AutoTaggingMcpPage.module.css';
 

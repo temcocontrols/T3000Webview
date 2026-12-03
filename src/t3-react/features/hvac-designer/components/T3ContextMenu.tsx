@@ -32,10 +32,10 @@ import {
   MenuItem,
   MenuDivider,
 } from '@fluentui/react-components';
-import CtxMenuUtil from '@/lib/t3-hvac/Doc/CtxMenuUtil';
-import { ctxMenuConfig } from '@/lib/t3-hvac/Data/Constant/RefConstant';
-import type { ICtxMenuConfig } from '@/lib/t3-hvac/Data/Constant/RefConstant';
-import T3Gv from '@/lib/t3-hvac/Data/T3Gv';
+import CtxMenuUtil from '@hvac/Doc/CtxMenuUtil';
+import { ctxMenuConfig } from '@hvac/Data/Constant/RefConstant';
+import type { ICtxMenuConfig } from '@hvac/Data/Constant/RefConstant';
+import T3Gv from '@hvac/Data/T3Gv';
 
 // ── Types ─────────────────────────────────────────────────────────────────
 // Re-created from CtxMenuUtil.ts (these types are local to that file).

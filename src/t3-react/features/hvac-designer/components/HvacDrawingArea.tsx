@@ -10,9 +10,9 @@
 import React, { useRef, useEffect } from 'react';
 import styles from './HvacDrawingArea.module.css';
 import { useHvacDesignerStore } from '../store/designerStore';
-import Hvac from '@/lib/t3-hvac';
-import { isDrawing, selectedTool, continuesObjectTypes, startTransform, appState } from '@/lib/t3-hvac';
-import { TEXT_ENTRY_PROXY_ID } from '@/lib/t3-hvac/Data/Constant/AreaIds';
+import Hvac from '@hvac';
+import { isDrawing, selectedTool, continuesObjectTypes, startTransform, appState } from '@hvac';
+import { TEXT_ENTRY_PROXY_ID } from '@hvac/Data/Constant/AreaIds';
 
 /** Container ids. Defaults are the historical ids the engine used before it became configurable. */
 export interface HvacDrawingAreaIds {

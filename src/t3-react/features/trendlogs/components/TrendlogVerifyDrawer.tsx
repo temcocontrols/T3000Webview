@@ -30,7 +30,7 @@ import {
   ChevronDownRegular,
 } from '@fluentui/react-icons';
 import { API_BASE_URL } from '../../../config/constants';
-import LogUtil from '@common/t3-hvac/Util/LogUtil';
+import LogUtil from '@hvac/Util/LogUtil';
 import styles from './TrendlogVerifyDrawer.module.css';
 
 // ─────────────────────────────────────────────

@@ -40,18 +40,18 @@ import { deviceListName, groupDevicesForDropdown } from "@/t3-react/shared/utils
 import type { DeviceInfo } from "@/t3-react/shared/types/device";
 import { AddRegular, ArrowClockwiseRegular, BuildingRegular, ChevronDownRegular, ChevronUpRegular, CursorRegular, DeleteRegular, DismissRegular, LinkDismissRegular, LinkRegular, SearchRegular, TextAlignCenterRegular, TextAlignLeftRegular, TextAlignRightRegular } from "@fluentui/react-icons";
 /* The icon catalogues the legacy panel picked from (`ObjectConfigNew.vue`), shared with the Vue tree. */
-import { icons as iconCatalog, switchIcons as switchIconCatalog } from "@common/shared/utils/common";
+import { icons as iconCatalog, switchIcons as switchIconCatalog } from "@lib/shared/utils/common";
 import pickerStyles from "./HvacLinkEntryPicker.module.css";
-import Hvac, { NewTool } from "@/lib/t3-hvac";
-import EvtOpt from "@/lib/t3-hvac/Event/EvtOpt";
-import IdxUtils from "@/lib/t3-hvac/Opt/Common/IdxUtils";
+import Hvac, { NewTool } from "@hvac";
+import EvtOpt from "@hvac/Event/EvtOpt";
+import IdxUtils from "@hvac/Opt/Common/IdxUtils";
 // Mind the doubled `Opt/`: the engine's SVG helpers live in `Opt/Opt/` (which is why `QuasarUtil`
-// imports `../Opt/SvgUtil`). `@/lib/t3-hvac/Opt/SvgUtil` does not exist — importing it kills the
+// imports `../Opt/SvgUtil`). `@hvac/Opt/SvgUtil` does not exist — importing it kills the
 // designer's lazily loaded document chunk with "error loading dynamically imported module".
-import SvgUtil from "@/lib/t3-hvac/Opt/Opt/SvgUtil";
-import DataOpt from "@/lib/t3-hvac/Opt/Data/DataOpt";
-import QuasarUtil from "@/lib/t3-hvac/Opt/Quasar/QuasarUtil";
-import { linkT3EntryDialogV2, T3Data } from "@/lib/t3-hvac/Data/T3Data";
+import SvgUtil from "@hvac/Opt/Opt/SvgUtil";
+import DataOpt from "@hvac/Opt/Data/DataOpt";
+import QuasarUtil from "@hvac/Opt/Quasar/QuasarUtil";
+import { linkT3EntryDialogV2, T3Data } from "@hvac/Data/T3Data";
 import { useEnginePoll } from "../../hooks/useEnginePoll";
 import { useHvacSelection } from "./useHvacSelection";
 import type { HvacSelectionItem } from "./useHvacSelection";

@@ -14,7 +14,7 @@
  */
 import { matchDesignerPath } from "./kinds";
 import { getKindLayout, layoutStore } from "./hooks/useDesignerLayoutStore";
-import type { MenuItem } from "@/lib/react/types/menu";
+import type { MenuItem } from "@t3-types/menu";
 
 /** The regions a document can have; the bottom dock is collapsed by default in most documents. */
 const REGIONS = ["left", "right", "bottom"] as const;

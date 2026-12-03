@@ -1,6 +1,6 @@
 // Comprehensive browser stub for Electron — all APIs as no-ops
 
-import LogUtil from "@/lib/vue/T3000/Hvac/Util/LogUtil";
+import LogUtil from "@hvac/Util/LogUtil";
 
 const noop = () => { };
 const noopAsync = () => Promise.resolve();

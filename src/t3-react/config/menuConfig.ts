@@ -3,15 +3,15 @@
  * Based on C++ T3000.rc menu structure
  */
 
-import type { MenuItem } from '@common/react/types/menu';
-import { MenuAction } from '@common/react/types/menu';
+import type { MenuItem } from '@t3-types/menu';
+import { MenuAction } from '@t3-types/menu';
 import { runReportCommand } from '@t3-react/features/report/services/reportCommands';
 import { openReportHistory } from '@t3-react/features/report/services/reportRoutes';
 import { withDesignerPanelItems } from '@/t3-react/features/designer/panelMenu';
 // Pure module (types + path parsing + container ids only) — safe here: it pulls in no React component
 // and no engine code.
 import { matchDesignerPath } from '@t3-react/features/designer/kinds';
-import { AreaIds } from '@/lib/t3-hvac/Data/Constant/AreaIds';
+import { AreaIds } from '@hvac/Data/Constant/AreaIds';
 /**
  * `Help ▸ Switch View` — the hash of the page that explains how to move between the classic and the new
  * interface. Imported, never hard-coded, so the two sides cannot drift (`src/shared/uiFlavor.ts` owns the
@@ -1142,9 +1142,9 @@ let t3Promise: Promise<{ toolOpt: any; T3Gv: any; DataOpt: any }> | null = null;
 function getT3(): Promise<{ toolOpt: any; T3Gv: any; DataOpt: any }> {
   if (!t3Promise) {
     t3Promise = Promise.all([
-      import('@/lib/t3-hvac/Event/EvtOpt'),
-      import('@/lib/t3-hvac/Data/T3Gv'),
-      import('@/lib/t3-hvac/Opt/Data/DataOpt'),
+      import('@hvac/Event/EvtOpt'),
+      import('@hvac/Data/T3Gv'),
+      import('@hvac/Opt/Data/DataOpt'),
     ]).then(([EvtOptMod, T3GvMod, DataOptMod]: any[]) => ({
       toolOpt: EvtOptMod.default.toolOpt,
       T3Gv: T3GvMod.default,

@@ -4,7 +4,7 @@
  *
  * @example
  * ```typescript
- * import { T3Transport, WebViewMessageType } from '@/lib/t3-transport';
+ * import { T3Transport, WebViewMessageType } from '@transport';
  *
  * // Auto-detect and connect
  * const transport = new T3Transport({ debug: true });

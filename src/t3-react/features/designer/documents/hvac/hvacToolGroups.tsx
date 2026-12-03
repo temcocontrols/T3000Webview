@@ -46,8 +46,8 @@ import {
     ResizeImageRegular,
     SelectAllOnRegular
 } from "@fluentui/react-icons";
-import EvtOpt from "@/lib/t3-hvac/Event/EvtOpt";
-import NvConstant from "@/lib/t3-hvac/Data/Constant/NvConstant";
+import EvtOpt from "@hvac/Event/EvtOpt";
+import NvConstant from "@hvac/Data/Constant/NvConstant";
 import type { ToolGroupSpec } from "../../DocumentAdapter";
 import { viewportCommands } from "../../commands/viewportCommands";
 import { commandItems, hvacHistoryCommands, hvacResetZoomCommand, hvacZoomField } from "./hvacCommands";

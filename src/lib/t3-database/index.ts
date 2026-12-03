@@ -4,7 +4,7 @@
  *
  * @example
  * ```typescript
- * import { T3Database } from '@/lib/t3-database';
+ * import { T3Database } from '@db';
  *
  * const db = new T3Database('/api');
  *

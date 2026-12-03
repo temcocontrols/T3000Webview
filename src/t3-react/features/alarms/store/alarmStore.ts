@@ -10,7 +10,7 @@
 
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type { AlarmRecord, AlarmStatus } from '@common/react/types/alarm';
+import type { AlarmRecord, AlarmStatus } from '@t3-types/alarm';
 // TODO: API not implemented yet - import { bacnetAlarmsApi } from '@common/api';
 
 // Alarm severity (simplified from priority)

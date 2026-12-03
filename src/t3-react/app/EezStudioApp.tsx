@@ -1,10 +1,10 @@
 
-import "src/t3-eez-bridge/bridge/browser-polyfill";
+import "@eez-bridge/bridge/browser-polyfill";
 
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { initEezBridge, checkBackendHealth } from "src/t3-eez-bridge/bridge/eez-studio-api";
-import "src/t3-eez-bridge/bridge/eez-registry";
+import { initEezBridge, checkBackendHealth } from "@eez-bridge/bridge/eez-studio-api";
+import "@eez-bridge/bridge/eez-registry";
 import { ipcRenderer } from "electron";
 
 // ── EEZ top-menu → IPC channel map ────────────────────────────────
@@ -68,7 +68,7 @@ import { ErrorCircleRegular, ArrowClockwiseRegular } from "@fluentui/react-icons
 import "eez-studio-ui/_stylesheets/main.less";
 import "eez-studio-ui/_stylesheets/main-dark-runtime.less";
 import "flexlayout-react/style/light.css";
-import { LogUtil } from "@/lib/t3-hvac";
+import { LogUtil } from "@hvac";
 import { folderNameOf, projectFoldersOf, retryPlan, targetExists, targetNameOf } from "./designerCreateGuard";
 
 const useBackendStyles = makeStyles({

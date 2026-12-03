@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { sbName, sbX, sbY, sbR, sbB, sbWidth, sbHeight } from '@/lib/t3-hvac/Data/Constant/RefConstant';
+import { sbName, sbX, sbY, sbR, sbB, sbWidth, sbHeight } from '@hvac/Data/Constant/RefConstant';
 
 const pad = (n: number) => String(n).padStart(5);
 

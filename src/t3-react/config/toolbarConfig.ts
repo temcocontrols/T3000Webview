@@ -3,7 +3,7 @@
  * 16 icon buttons for quick access to main windows
  */
 
-import type { ToolbarButton } from '@common/react/types/menu';
+import type { ToolbarButton } from '@t3-types/menu';
 import {
   WINDOW_DASHBOARD,
   WINDOW_INPUT,
@@ -21,7 +21,7 @@ import {
   WINDOW_REMOTE_POINT,
   WINDOW_DISCOVER,
   WINDOW_BUILDINGS,
-} from '@common/react/types/window';
+} from '@t3-types/window';
 import {
   InfoRegular,
   ArrowCircleDownRegular,

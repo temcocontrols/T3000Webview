@@ -20,7 +20,7 @@ import type {
   TrendLogData,
   AlarmData,
   GraphicData
-} from '@common/react/types/bacnet';
+} from '@t3-types/bacnet';
 // TODO: API not implemented yet
 /*
 import {

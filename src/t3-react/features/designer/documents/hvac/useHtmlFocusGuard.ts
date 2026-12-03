@@ -17,8 +17,8 @@
  */
 import { useEffect } from "react";
 
-import { TEXT_ENTRY_PROXY_ID } from "@/lib/t3-hvac/Data/Constant/AreaIds";
-import T3Constant from "@/lib/t3-hvac/Data/Constant/T3Constant";
+import { TEXT_ENTRY_PROXY_ID } from "@hvac/Data/Constant/AreaIds";
+import T3Constant from "@hvac/Data/Constant/T3Constant";
 
 /** Controls that own the keyboard while focused. */
 const EDITABLE_SELECTOR = "input, textarea, select, [contenteditable='true']";

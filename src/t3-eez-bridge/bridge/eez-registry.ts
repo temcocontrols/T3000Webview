@@ -27,7 +27,7 @@ import * as _lvImgConvV9 from "project-editor/lvgl/lv_img_conv_v9/index.js";
 // xliff — used by features/texts/navigation.tsx for XLIFF translation files
 import * as xliff from "xliff";
 
-import LogUtil from "@common/t3-hvac/Util/LogUtil";
+import LogUtil from "@hvac/Util/LogUtil";
 
 const reg: Record<string, any> = (globalThis as any).__eezModules || {};
 (globalThis as any).__eezModules = reg;

@@ -10,8 +10,24 @@
 
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
-import type { User, LoginCredentials, UserRole, Permission } from '@common/react/types/auth';
-// TODO: API not implemented yet - import { authApi } from '@common/api/auth';
+// TODO(auth): these types belong in '@t3-types/auth' once the auth transport
+// exists. They mirror the User model in src/shared/auth/authService.ts so the
+// two cannot drift while auth is still a scaffold.
+export type UserRole = string; // server-defined, e.g. 'admin'
+export type Permission = string;
+export interface LoginCredentials {
+  username: string;
+  password: string;
+}
+export interface User {
+  id: string;
+  username: string;
+  email: string;
+  role: UserRole;
+  name?: string;
+  permissions?: Permission[];
+}
+// TODO(auth): authApi is not implemented yet - see '@lib/api/auth'.
 
 export interface AuthState {
   // State

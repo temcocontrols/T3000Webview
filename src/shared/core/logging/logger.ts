@@ -21,7 +21,7 @@
  * Callers that only need levels should keep using `LogUtil`
  * (`t3-hvac/Util/LogUtil.ts`), which gates the console mirror and forwards here.
  */
-import HvConstant from "@common/t3-hvac/Data/Constant/HvConstant";
+import HvConstant from "@hvac/Data/Constant/HvConstant";
 
 export type FrontendLogLevel = "debug" | "info" | "warn" | "error";
 

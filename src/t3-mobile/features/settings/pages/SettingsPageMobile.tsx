@@ -41,8 +41,8 @@ import {
 import { useMobilePage } from '../../../layout/MobilePageContext';
 import { useDeviceTreeStore } from '@t3-react/features/devices/store/deviceTreeStore';
 import { SettingsRefreshApi, type DeviceSettings } from '@t3-react/features/settings/services/settingsRefreshApi';
-import { T3Transport } from '@common/t3-transport/core/T3Transport';
-import { WebViewMessageType } from '@common/t3-transport/types/message-enums';
+import { T3Transport } from '@transport/core/T3Transport';
+import { WebViewMessageType } from '@transport/types/message-enums';
 import { SettingsUpdateApi } from '@t3-react/features/settings/services/settingsUpdateApi';
 import { type TimeSettings, TIME_ZONE_NAMES, TIME_ZONE_VALUES, NTP_PRESETS, MONTHS, daysInMonth, formatLastUpdate, formatRuntime } from '@t3-react/features/settings/components/TimeSettingsTab';
 import { type DyndnsSettings, DDNS_SERVERS } from '@t3-react/features/settings/components/DyndnsSettingsTab';
