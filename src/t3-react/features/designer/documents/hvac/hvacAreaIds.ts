@@ -8,7 +8,7 @@
  *
  * This module is deliberately pure (type-only import) so it can be unit-tested without loading the engine.
  */
-import type { HvacAreaKey } from "@/lib/t3-hvac/Data/Constant/AreaIds";
+import type { HvacAreaKey } from "@hvac/Data/Constant/AreaIds";
 
 export type HvacAreaIdMap = Record<HvacAreaKey, string>;
 

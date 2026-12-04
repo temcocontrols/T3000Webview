@@ -236,9 +236,9 @@
 <script>
 import { defineComponent, computed, onMounted, onBeforeUnmount } from "vue";
 import { cloneDeep, isEqual } from "lodash";
-import { /*getEntryRange,*/ icons, switchIcons, tools } from "@/lib/vue/common.js";
-import IdxUtils from '@/lib/vue/T3000/Hvac/Opt/Common/IdxUtils';
-import T3000 from '@/lib/vue/T3000/T3000';
+import { /*getEntryRange,*/ icons, switchIcons, tools } from "@legacy/common.js";
+import IdxUtils from '@legacy-hvac/Opt/Common/IdxUtils';
+import T3000 from '@legacy/T3000/T3000';
 
 export default defineComponent({
   name: "ToolConfig",

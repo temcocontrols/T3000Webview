@@ -12,8 +12,8 @@
 
 <script>
 import { defineComponent, computed } from "vue";
-// import { getEntryRange } from "@common/shared/utils/common";
-import IdxUtils from '@/lib/vue/T3000/Hvac/Opt/Common/IdxUtils';
+// import { getEntryRange } from "@lib/shared/utils/common";
+import IdxUtils from '@legacy-hvac/Opt/Common/IdxUtils';
 
 export default defineComponent({
   name: "ValueEl",

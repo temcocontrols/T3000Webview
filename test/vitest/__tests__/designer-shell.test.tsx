@@ -539,7 +539,7 @@ describe("shell layering", () => {
             .filter((file) => !file.includes(`${join("designer", "documents")}`))
             .filter((file) => {
                 const source = readFileSync(file, "utf8");
-                return /from\s+["']@?\/?lib\/t3-hvac|from\s+["']@\/lib\/t3-hvac|t3-eez-studio/.test(source);
+                return /from\s+["']@hvac|from\s+["']@?\/?lib\/t3-hvac|lib\/eez-studio/.test(source);
             })
             .map((file) => file.replace(process.cwd(), ""));
 
@@ -549,7 +549,7 @@ describe("shell layering", () => {
     it("keeps the kinds module pure (no React, no engine)", () => {
         const source = readFileSync(join(designerRoot, "kinds.ts"), "utf8");
         expect(source).not.toMatch(/from\s+["']react["']/);
-        expect(source).not.toMatch(/t3-hvac|t3-eez-studio/);
+        expect(source).not.toMatch(/t3-hvac|lib\/eez-studio|@hvac/);
     });
 });
 
@@ -608,6 +608,25 @@ describe("Shell top bar — the group columns", () => {
     it("is one band exactly two item-rows tall", () => {
         // The columns spend the band's height: two rows of items per group, 60 px in total.
         expect(TOP_ROW_HEIGHT).toBe(TOOL_LINE_HEIGHT * 2);
+    });
+
+    it("lets a group-less document shorten the band, but never one with groups", () => {
+        /*
+         * LVGL's tools are a single row of 26 px buttons and its `bandHeight` is 40 (user request:
+         * "make the whole top bar height smaller"). A group column needs the full 60, so the shell
+         * ignores the request for any document that declares groups — the two-row invariant above
+         * cannot be broken from a document.
+         */
+        const singleRow = renderToStaticMarkup(
+            <ShellTopBar top={{ bandHeight: 40, tools: <span /> }} />
+        );
+        expect(singleRow).toContain(`height:${40}px`);
+
+        const withGroups = renderToStaticMarkup(
+            <ShellTopBar top={{ ...shapes, bandHeight: 40 }} />
+        );
+        expect(withGroups).toContain(`height:${TOP_ROW_HEIGHT}px`);
+        expect(withGroups).not.toContain(`height:${40}px`);
     });
 
     it("lays out every group off-screen so the fill can be recomputed at any width", () => {
@@ -864,6 +883,28 @@ describe("Region rail — the old page's border", () => {
 
         // The bar is a fixed, thin strip in both states — that is the width the region has to account for.
         expect(RAIL_BAR_WIDTH).toBeLessThan(40);
+    });
+
+    it("keeps the bar on the window edge, with the open panel inside it", () => {
+        /*
+         * `row` on the right side put the bar between the properties column and its own panel, so an open
+         * Styles/Fonts tab sat between the bar and the window edge and the bar drifted into the middle of the
+         * window. The bar has to be the outermost thing on both sides.
+         */
+        const open = renderToStaticMarkup(
+            <RegionRail rail={rail({ activeTabId: "styles" })}>
+                <div data-panel="styles" />
+            </RegionRail>
+        );
+        expect(open).toContain("flex-direction:row-reverse");
+        // Only the visual side changes: the bar still precedes its panel in the DOM.
+        expect(open.indexOf('data-shell-rail-bar="true"')).toBeLessThan(
+            open.indexOf("data-shell-rail-content")
+        );
+
+        expect(
+            renderToStaticMarkup(<RegionRail rail={rail({ side: "left" })} />)
+        ).not.toContain("row-reverse");
     });
 
     it("draws nothing at all when the side's border has no tabs", () => {

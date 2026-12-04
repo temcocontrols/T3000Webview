@@ -99,8 +99,8 @@ import {
 } from '@fluentui/react-icons';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { getMenusForPath } from '@t3-react/config/menuConfig';
-import { MenuAction } from '@common/react/types/menu';
-import type { MenuItem as MenuItemConfig } from '@common/react/types/menu';
+import { MenuAction } from '@t3-types/menu';
+import type { MenuItem as MenuItemConfig } from '@t3-types/menu';
 import { toolbarConfig } from '@t3-react/config/toolbarConfig';
 import { focusDesktopApp } from '@t3-react/shared/services/desktopBridge';
 import { useAuthStore, useStatusBarStore } from '@t3-react/store';
@@ -109,7 +109,7 @@ import { useChatStore } from '@t3-react/store/chatStore';
 import { t3000Routes } from '@t3-react/app/router/routes';
 import { designerPath } from '@t3-react/features/designer/kinds';
 import { ThemeSelector, useTheme } from '@t3-react/theme';
-import { devVersion } from '@common/vue/T3000/Hvac/Data/T3Data';
+import { devVersion } from '@hvac/Data/T3Data';
 import { useFileMenu } from '@t3-react/shared/hooks/useFileMenu';
 import { useToolsMenu } from '@t3-react/shared/hooks/useToolsMenu';
 import { useViewMenu } from '@t3-react/shared/hooks/useViewMenu';
@@ -120,7 +120,7 @@ import { useHelpMenu } from '@t3-react/shared/hooks/useHelpMenu';
 import { useDeviceData } from '@t3-react/shared/hooks/useDeviceData';
 import { useCsvOperations } from '@t3-react/shared/context/CsvOperationsContext';
 import type { DeviceInfo } from '@t3-react/shared/types/device';
-import { LogUtil } from '@/lib/t3-hvac';
+import { LogUtil } from '@hvac';
 
 // Routes whose page handles the global "Refresh Data" toolbar action via
 // usePageRefresh. Other pages get a "no refreshable data" status message.

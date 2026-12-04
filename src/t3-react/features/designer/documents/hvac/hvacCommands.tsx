@@ -31,8 +31,8 @@ import {
     ZoomInRegular,
     ZoomOutRegular
 } from "@fluentui/react-icons";
-import T3Gv from "@/lib/t3-hvac/Data/T3Gv";
-import EvtOpt from "@/lib/t3-hvac/Event/EvtOpt";
+import T3Gv from "@hvac/Data/T3Gv";
+import EvtOpt from "@hvac/Event/EvtOpt";
 import type { Command, ToolItemSpec } from "../../DocumentAdapter";
 import { hvacViewport } from "./hvacViewport";
 

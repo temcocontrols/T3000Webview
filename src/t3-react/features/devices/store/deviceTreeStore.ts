@@ -30,7 +30,7 @@ import { API_BASE_URL } from '../../../config/constants';
 import { T3Transport } from '../../../../lib/t3-transport/core/T3Transport';
 import { T3Database } from '../../../../lib/t3-database';
 import PanelDataRefreshService from '../../../shared/services/panelDataRefreshService';
-import LogUtil from '@common/t3-hvac/Util/LogUtil';
+import LogUtil from '@hvac/Util/LogUtil';
 
 /**
  * Clean device name: remove null bytes and garbage characters from C++ buffers

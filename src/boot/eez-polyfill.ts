@@ -7,7 +7,7 @@
  * defined before any route/lazy chunk (e.g. the notification/toast chunk)
  * executes its top-level code.
  */
-import "src/t3-eez-studio/bridge/browser-polyfill";
+import "@eez-bridge/bridge/browser-polyfill";
 
 // Quasar boot files are expected to expose a default function.
 export default () => {

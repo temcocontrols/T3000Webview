@@ -9,8 +9,8 @@
  * `rulers`/`grid` are *getters*: the interface wants a snapshot, and the engine's values change without
  * React noticing, so a stored object would report the state from mount time forever.
  */
-import T3Gv from "@/lib/t3-hvac/Data/T3Gv";
-import DataOpt from "@/lib/t3-hvac/Opt/Data/DataOpt";
+import T3Gv from "@hvac/Data/T3Gv";
+import DataOpt from "@hvac/Opt/Data/DataOpt";
 import type { ViewportAdapter } from "../../DocumentAdapter";
 
 export const hvacViewport: ViewportAdapter = {

@@ -333,7 +333,7 @@ like the existing code does (`TopToolbar.tsx:192` 300 ms, `T3ContextMenu.tsx:329
 timer per document, and P1b optionally adds a notification hook around the two mutation funnels
 (`SelectUtil.SelectObjects` `:115`, `SelectUtil.SetTargetSelect` `:251`) to replace polling for selection.
 
-### 5.2 EEZ / LVGL (`src/lib/t3-eez-studio`)
+### 5.2 EEZ / LVGL (`src/lib/eez-studio`)
 
 | Seam | Signature / place | Used for |
 |---|---|---|

@@ -63,7 +63,7 @@ export const DESIGNER_DOCUMENTS: Partial<Record<DocumentKind, DocumentEntry>> = 
  * Start fetching a kind's host module *before* anything renders it.
  *
  * Called by `DesignerLayout` as soon as the route matches, so the host chunk (for HVAC: the host module
- * **and** the whole `@/lib/t3-hvac` engine behind it) travels while the route element's own chunk is
+ * **and** the whole `@hvac` engine behind it) travels while the route element's own chunk is
  * still in flight. Without it the two imports are strictly sequential — the host import cannot even
  * begin until `DesignerPage` has been evaluated — and that second window was, on its own, the longest
  * thing the user saw (`Loading document…`, measured at ~1.4 s warm and ~35 s under throttling).

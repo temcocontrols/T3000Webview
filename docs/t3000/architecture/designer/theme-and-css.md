@@ -92,7 +92,7 @@ so that target is `null` there. The shell draws its own top bar.
 
 ### 3.1 Why a bridge is needed at all
 
-`vars.less` (`src/lib/t3-eez-studio/eez-studio-ui/_stylesheets/vars.less`, 113 lines, 88 variables) is
+`vars.less` (`src/lib/eez-studio/eez-studio-ui/_stylesheets/vars.less`, 113 lines, 88 variables) is
 **LESS**, i.e. compiled at build time into literal values — a runtime theme cannot reach it. It is imported
 globally by `main.less:1` ← `EezStudioApp.tsx:60`.
 

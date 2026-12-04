@@ -76,6 +76,99 @@ function baseFolderOf(filePath: string | undefined): string | undefined {
     return folder && folder !== filePath ? folder : undefined;
 }
 
+export interface ReloadUiOptions {
+    /** Device whose UI becomes this project's UI (the project's bound panel). */
+    device: DeployTarget;
+    /** EEZ project file path, e.g. `project/<folder>/<folder>.eez-project`. */
+    filePath?: string;
+    /** Progress feed — the `device-import` pipeline's `=>` / `✔` lines, for the drawer's step list. */
+    onLog?: (line: string) => void;
+}
+
+export interface ReloadUiResult {
+    success: boolean;
+    message: string;
+    /** `name (SN n)` — the message names the panel it came from. */
+    deviceLabel?: string;
+    screenCount?: number;
+    imageCount?: number;
+}
+
+/**
+ * One `device-import` progress line → the step it reports (`✔ Step 4.5 — Images ready (…)`).
+ *
+ * Lives here, next to the pipeline that emits those lines, so the drawer maps a stable step number
+ * onto its own label instead of re-parsing wording in the view.
+ */
+export function parseImportLogStep(line: string): { id: string; detail?: string } | undefined {
+    const match = /^✔\s+Step\s+([\d.]+)\s+—\s*(.*)$/.exec(line);
+    return match ? { id: match[1], detail: match[2] || undefined } : undefined;
+}
+
+/**
+ * **Reload from device** — read the device's UI and make it this project's UI, without touching the
+ * device.
+ *
+ * The three origins of what the editor shows are three different places, and this call is the only
+ * one no local action can reach:
+ *
+ *     canvas (unsaved) ──Save / Discard all── project file ──here── device
+ *
+ * `resetDeviceUi` below reaches the same origin by wiping the panel first (its firmware UI); this one
+ * only reads the panel, so a panel that is already right keeps running. The import writes into the
+ * project's OWN folder (`device-import.ts` also re-seeds the deploy manifest, so the next Deploy stays
+ * a diff instead of a full rewrite).
+ */
+export async function reloadUiFromDevice(opts: ReloadUiOptions): Promise<ReloadUiResult> {
+    const { device } = opts;
+    const deviceLabel = `${device.deviceName || "device"}${device.serialNumber ? ` (SN ${device.serialNumber})` : ""}`;
+    const baseFolder = baseFolderOf(opts.filePath);
+
+    if (!device.ip) {
+        return {
+            success: false,
+            deviceLabel,
+            message: "This device has no IP address on record, so its UI cannot be read.",
+        };
+    }
+    if (!baseFolder) {
+        return {
+            success: false,
+            deviceLabel,
+            message: "Save the project first — the device's UI is written into the project's own folder.",
+        };
+    }
+
+    try {
+        const result = await importProjectFromDevice({
+            client: deviceClient,
+            device: {
+                name: device.deviceName || `Device ${device.ip}`,
+                ip: device.ip,
+                serialNumber: device.serialNumber,
+                panelId: device.panelId ?? device.serialNumber,
+            },
+            // The project's OWN folder, so the import rewrites this project instead of
+            // creating a "…_SN…" sibling next to it.
+            projectDir: baseFolder.replace(/\\/g, "/"),
+            onLog: opts.onLog,
+        });
+        return {
+            success: true,
+            deviceLabel,
+            screenCount: result.screenCount,
+            imageCount: result.loadedImageCount,
+            message: `Reloaded ${result.screenCount} screens and ${result.loadedImageCount} images from ${deviceLabel}.`,
+        };
+    } catch (e: any) {
+        return {
+            success: false,
+            deviceLabel,
+            message: `Could not read ${deviceLabel}: ${e?.message || String(e)}`,
+        };
+    }
+}
+
 /**
  * Reset a device's UI to the firmware's factory defaults, then bring the studio
  * side in line (verify → invalidate baseline → re-import) and record the run.

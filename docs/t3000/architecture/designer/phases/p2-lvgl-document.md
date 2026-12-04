@@ -182,7 +182,7 @@ No `EezHost` component was needed. `EezStudioApp` already owns everything around
 (backend handshake, `?open=`/`?new=`/`?examples=` hand-off, `eez-studio-action` → IPC bridge) and renders
 `#EezStudio_Content` itself, so the whole workbench is hosted by rendering `<EezStudioApp />` **as the
 canvas slot's node** — one new file (`documents/lvgl/LvglDocument.tsx`) plus two registry entries, and
-**zero** changes to `EezStudioApp`, `home/main.tsx` or anything under `src/lib/t3-eez-studio/**`.
+**zero** changes to `EezStudioApp`, `home/main.tsx` or anything under `src/lib/eez-studio/**`.
 
 On `#/t3000/designer/lvgl-9-5` (dev server, 1600×950):
 

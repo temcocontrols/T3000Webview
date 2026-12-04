@@ -10,9 +10,9 @@
 import { computed, ref, onMounted } from "vue";
 import { Button as AButton } from 'ant-design-vue';
 import { EditOutlined } from '@ant-design/icons-vue';
-import IdxUtils from '@/lib/vue/T3000/Hvac/Opt/Common/IdxUtils';
-import T3Util from '@/lib/vue/T3000/Hvac/Util/T3Util';
-import LogUtil from '@/lib/vue/T3000/Hvac/Util/LogUtil';
+import IdxUtils from '@legacy-hvac/Opt/Common/IdxUtils';
+import T3Util from '@legacy-hvac/Util/T3Util';
+import LogUtil from '@hvac/Util/LogUtil';
 
 interface Item {
   title?: string;
@@ -128,12 +128,12 @@ function updateWeldModel(weldModel: any, itemList: any[]): void {
 
 function handleIconClick(event: MouseEvent): void {
   event.stopPropagation();
-  alert('Icon edit clicked');
+  LogUtil.Debug('ObjectType2 icon edit clicked');
 }
 
 function handleButtonClick(event: MouseEvent): void {
   event.stopPropagation();
-  alert('Antd button clicked');
+  LogUtil.Debug('ObjectType2 button clicked');
 }
 
 function emitObjectClicked(): void {

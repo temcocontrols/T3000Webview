@@ -11,8 +11,8 @@
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parseScene } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/scene";
-import type { Scene } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/scene";
+import { parseScene } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/scene";
+import type { Scene } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/scene";
 
 export const FIXTURES = [
     "boxes",

@@ -4,7 +4,7 @@ import {
     generateAllParameterGrids,
     gridCellText,
     PANEL_BY_TYPE,
-} from "../../../src/lib/t3-eez-studio/project-editor/build/generate-parameter-grid";
+} from "../../../src/lib/eez-studio/project-editor/build/generate-parameter-grid";
 
 const BASE = "http://localhost:3003/api/eez-studio";
 const enc = encodeURIComponent;

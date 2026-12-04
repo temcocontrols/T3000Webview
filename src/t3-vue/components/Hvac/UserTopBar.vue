@@ -15,9 +15,9 @@
 import { ref, onMounted } from "vue";
 import { useQuasar } from "quasar";
 import { useRouter } from "vue-router";
-import { /*user,*/ globalNav, isAdmin } from "@/lib/vue/common.js";
-import { user } from "@/lib/vue/T3000/Hvac/Data/T3Data.ts";
-import { liveApi, localApi } from "@/lib/vue/api.js";
+import { /*user,*/ globalNav, isAdmin } from "@legacy/common.js";
+import { user } from "@legacy-hvac/Data/T3Data.ts";
+import { liveApi, localApi } from "@legacy/api.js";
 
 export default {
   props: {
@@ -43,7 +43,7 @@ export default {
       user.value = null;
       localStorage.removeItem("user");
       localApi.post("logout").catch((err) => {
-        console.log(err);
+        console.error("[Hvac]", err);
       });
       router.replace({ path: globalNav.value.home });
     }

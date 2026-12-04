@@ -506,9 +506,9 @@
 import { defineComponent, ref, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from "vue-router";
 import { useQuasar } from "quasar"
-import { tools/*, user*/ } from "@/lib/vue/common.js";
-import { user } from "@/lib/vue/T3000/Hvac/Data/T3Data.ts";
-import { devVersion } from '@/lib/vue/T3000/Hvac/Data/T3Data.ts'
+import { tools/*, user*/ } from "@legacy/common.js";
+import { user } from "@legacy-hvac/Data/T3Data.ts";
+import { devVersion } from '@legacy-hvac/Data/T3Data.ts'
 
 export default defineComponent({
   name: 'NewTopToolBar',

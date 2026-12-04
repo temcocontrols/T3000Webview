@@ -30,6 +30,7 @@ import {
   ChevronDownRegular,
 } from '@fluentui/react-icons';
 import { API_BASE_URL } from '../../../config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
 import styles from './TrendlogVerifyDrawer.module.css';
 
 // ─────────────────────────────────────────────
@@ -295,7 +296,7 @@ export const TrendlogVerifyDrawer: React.FC<Props> = ({
         // Only apply if meaningful (> 1 minute difference)
         if (Math.abs(diff) > 60_000) {
           setServerOffsetMs(diff);
-          console.info(`[TrendlogVerify] Server timezone offset vs client: ${Math.round(diff / 60000)} min`);
+          LogUtil.Info(`[TrendlogVerify] Server timezone offset vs client: ${Math.round(diff / 60000)} min`);
         }
         void serverUtc; // suppress unused warning
       })

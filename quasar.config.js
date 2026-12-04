@@ -15,7 +15,7 @@ module.exports = configure(function (/* ctx */) {
     eslint: {
       // fix: true,
       // include = [],
-      exclude: ['src/lib/t3-eez-studio/**', 'node_modules/**'],
+      exclude: ['src/lib/eez-studio/**', 'node_modules/**'],
       // rawOptions = {},
       warnings: false,
       errors: false,
@@ -87,20 +87,33 @@ module.exports = configure(function (/* ctx */) {
         viteConf.resolve.alias['@'] = require('path').resolve(__dirname, 'src');
         viteConf.resolve.alias['@t3-vue'] = require('path').resolve(__dirname, 'src/t3-vue');
         viteConf.resolve.alias['@t3-react'] = require('path').resolve(__dirname, 'src/t3-react');
-        viteConf.resolve.alias['@common'] = require('path').resolve(__dirname, 'src/lib');
-        viteConf.resolve.alias['@shared'] = require('path').resolve(__dirname, 'src/t3-react/shared');
+        // '@common' was retired once every import moved to the layer aliases
+        // below ('@lib' is its replacement for lib-root files).
         // Multi-platform architecture aliases
         viteConf.resolve.alias['@t3-shared'] = require('path').resolve(__dirname, 'src/shared');
         viteConf.resolve.alias['@t3-mobile'] = require('path').resolve(__dirname, 'src/t3-mobile');
 
+        // Layer aliases: the import names the dependency instead of a folder.
+        // '@legacy-hvac' must stay before the broader '@legacy' entry.
+        viteConf.resolve.alias['@react-shared'] = require('path').resolve(__dirname, 'src/t3-react/shared');
+        viteConf.resolve.alias['@hvac'] = require('path').resolve(__dirname, 'src/lib/t3-hvac');
+        viteConf.resolve.alias['@legacy-hvac'] = require('path').resolve(__dirname, 'src/lib/vue/T3000/Hvac');
+        viteConf.resolve.alias['@legacy'] = require('path').resolve(__dirname, 'src/lib/vue');
+        viteConf.resolve.alias['@eez-bridge'] = require('path').resolve(__dirname, 'src/t3-eez-bridge');
+        viteConf.resolve.alias['@eez'] = require('path').resolve(__dirname, 'src/lib/eez-studio');
+        viteConf.resolve.alias['@db'] = require('path').resolve(__dirname, 'src/lib/t3-database');
+        viteConf.resolve.alias['@transport'] = require('path').resolve(__dirname, 'src/lib/t3-transport');
+        viteConf.resolve.alias['@t3-types'] = require('path').resolve(__dirname, 'src/lib/react/types');
+        viteConf.resolve.alias['@lib'] = require('path').resolve(__dirname, 'src/lib');
+
         // Replace Electron-only util-electron.ts with browser-safe util-web.ts
         // MUST come before the broad 'eez-studio-shared' alias (prefix match wins)
-        const utilWeb = require('path').resolve(__dirname, 'src/lib/t3-eez-studio/eez-studio-shared/util-web.ts');
+        const utilWeb = require('path').resolve(__dirname, 'src/lib/eez-studio/eez-studio-shared/util-web.ts');
         viteConf.resolve.alias['eez-studio-shared/util-electron'] = utilWeb;
         viteConf.resolve.alias['eez-studio-shared/util-electron.ts'] = utilWeb;
 
-        // EEZ Studio source aliases (copied into src/lib/t3-eez-studio)
-        const eezPath = (p) => require('path').resolve(__dirname, 'src/lib/t3-eez-studio', p);
+        // EEZ Studio source aliases (copied into src/lib/eez-studio)
+        const eezPath = (p) => require('path').resolve(__dirname, 'src/lib/eez-studio', p);
         viteConf.resolve.alias['eez-studio-shared'] = eezPath('eez-studio-shared');
         viteConf.resolve.alias['eez-studio-ui'] = eezPath('eez-studio-ui');
         viteConf.resolve.alias['eez-studio-types'] = eezPath('eez-studio-types');
@@ -114,7 +127,7 @@ module.exports = configure(function (/* ctx */) {
         viteConf.resolve.alias['main/settings'] = eezPath('main/settings.ts');
 
         // Redirect Electron/Node.js to browser stubs
-        const stub = (name) => require('path').resolve(__dirname, 'src/t3-eez-studio/stubs', name);
+        const stub = (name) => require('path').resolve(__dirname, 'src/t3-eez-bridge/stubs', name);
         viteConf.resolve.alias['electron'] = stub('electron-kitchen.ts');
         viteConf.resolve.alias['@electron/remote'] = stub('electron-kitchen.ts');
         viteConf.resolve.alias['chokidar'] = stub('chokidar.ts');
@@ -205,7 +218,7 @@ module.exports = configure(function (/* ctx */) {
         viteConf.css.preprocessorOptions.less = {
           javascriptEnabled: true,
           paths: [
-            require('path').resolve(__dirname, 'src/lib/t3-eez-studio/eez-studio-ui/_stylesheets'),
+            require('path').resolve(__dirname, 'src/lib/eez-studio/eez-studio-ui/_stylesheets'),
           ],
         };
 
@@ -277,6 +290,9 @@ module.exports = configure(function (/* ctx */) {
         //                      open by the running T3000.exe (EBUSY on *.db)
         //  - *.db*             nothing under src/ or public/ is a database, so the
         //                      watcher never needs one of these
+        //  - tsc-*.txt,        a `tsc --noEmit > tsc-x.txt` redirect: PowerShell holds
+        //    *.tsbuildinfo      the handle while the compiler writes it, so the watcher
+        //                      hits EBUSY the moment the file appears
         // Vite merges this with its own node_modules/.git defaults.
         viteConf.server.watch = {
           ...viteConf.server.watch,
@@ -285,6 +301,8 @@ module.exports = configure(function (/* ctx */) {
             "**/T3000-Source/**",
             "**/*.db",
             "**/*.db-*",
+            "**/tsc-*.txt",
+            "**/*.tsbuildinfo",
           ],
         };
       },

@@ -139,7 +139,6 @@ const SectionView: React.FC<{
 
     const body = useMemo(
         () => activeTab?.content() ?? null,
-        // eslint-disable-next-line react-hooks/exhaustive-deps
         [id, activeTab?.id, activeTabId]
     );
 
@@ -196,7 +195,6 @@ const SingleBody: React.FC<{ region: RegionSpec }> = ({ region }) => {
 
     const body = useMemo(
         () => activeTab?.content() ?? null,
-        // eslint-disable-next-line react-hooks/exhaustive-deps
         [activeTab?.id, region.activeTabId]
     );
 

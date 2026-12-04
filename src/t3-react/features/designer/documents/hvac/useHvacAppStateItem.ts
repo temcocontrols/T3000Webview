@@ -15,9 +15,9 @@
  * different widget's T3000 entry.
  */
 import { useState } from "react";
-import SelectUtil from "@/lib/t3-hvac/Opt/Opt/SelectUtil";
-import ObjectUtil from "@/lib/t3-hvac/Opt/Data/ObjectUtil";
-import { appStateV2 } from "@/lib/t3-hvac/Data/T3Data";
+import SelectUtil from "@hvac/Opt/Opt/SelectUtil";
+import ObjectUtil from "@hvac/Opt/Data/ObjectUtil";
+import { appStateV2 } from "@hvac/Data/T3Data";
 import { useEnginePoll } from "../../hooks/useEnginePoll";
 
 export interface HvacAppStateItem {

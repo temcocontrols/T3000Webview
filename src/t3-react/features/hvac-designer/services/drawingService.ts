@@ -12,9 +12,9 @@
 import { Drawing, DrawingMetadata, ExportOptions, ImportOptions } from '../types/drawing.types';
 import { Shape } from '../types/shape.types';
 import { Layer } from '../types/drawing.types';
-import Hvac from '@/lib/t3-hvac';
-import DataOpt from '@/lib/t3-hvac/Opt/Data/DataOpt';
-import { AreaIds } from '@/lib/t3-hvac/Data/Constant/AreaIds';
+import Hvac from '@hvac';
+import DataOpt from '@hvac/Opt/Data/DataOpt';
+import { AreaIds } from '@hvac/Data/Constant/AreaIds';
 
 const LOCAL_STORAGE_KEY = 't3-hvac-drawings';
 

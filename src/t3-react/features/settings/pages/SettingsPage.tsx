@@ -56,8 +56,8 @@ import {
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { SettingsRefreshApi, type DeviceSettings } from '../services/settingsRefreshApi';
-import { T3Transport } from '@common/t3-transport/core/T3Transport';
-import { WebViewMessageType } from '@common/t3-transport/types/message-enums';
+import { T3Transport } from '@transport/core/T3Transport';
+import { WebViewMessageType } from '@transport/types/message-enums';
 import { SettingsUpdateApi } from '../services/settingsUpdateApi';
 import { AdvancedSettingsDialog } from '../components/AdvancedSettingsDialog';
 import { WifiSettingsDialog } from '../components/WifiSettingsDialog';
@@ -70,7 +70,7 @@ import { UserLoginTab, type UserLoginSettings } from '../components/UserLoginTab
 import { ExpansionIOTab, type ExpansionIOSettings } from '../components/ExpansionIOTab';
 import { API_BASE_URL } from '@t3-react/config/constants';
 import cssStyles from './SettingsPage.module.css';
-import LogUtil from '@common/t3-hvac/Util/LogUtil';
+import LogUtil from '@hvac/Util/LogUtil';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
 
 // Full T3000 C++ Baudrate_Array - com_baudrate0/1/2 stores an index 0-11 into this array

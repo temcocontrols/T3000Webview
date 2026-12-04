@@ -14,7 +14,7 @@ import {
     lvglRuntimeArtifactUrls,
     refreshLvglRuntimeArtifacts,
     resetRuntimeRefreshLatch,
-} from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/runtime-artifacts";
+} from "../../../src/lib/eez-studio/project-editor/lvgl/svg/runtime-artifacts";
 
 const VERSION = "9.5.0";
 

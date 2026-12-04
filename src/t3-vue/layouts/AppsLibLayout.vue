@@ -9,7 +9,7 @@
 
 <script setup>
 import { onMounted } from "vue";
-import { globalNav } from "@/lib/vue/common.js";
+import { globalNav } from "@legacy/common.js";
 import UserTopBar from "../components/Hvac/UserTopBar.vue";
 import { useMeta } from "quasar";
 

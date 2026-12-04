@@ -12,7 +12,7 @@ import {
     buildDeployManifest,
     canonicalSignature,
     contentSignature
-} from "../../../src/lib/t3-eez-studio/project-editor/build/deploy-manifest";
+} from "../../../src/lib/eez-studio/project-editor/build/deploy-manifest";
 
 const screens = {
     main_menu: { bg_color: "#000000", widgets: { Screen: { type: "Widget" } } },

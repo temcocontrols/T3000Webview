@@ -5,8 +5,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import Hvac from '@/lib/t3-hvac';
-import T3Gv from '@/lib/t3-hvac/Data/T3Gv';
+import Hvac from '@hvac';
+import T3Gv from '@hvac/Data/T3Gv';
 import {
   Spinner,
   Text,
@@ -20,10 +20,10 @@ import { T3ContextMenu } from '../components/T3ContextMenu';
 import { EditorStatusBar } from '../../design-hub/components/EditorStatusBar';
 import { useDrawing } from '../hooks/useDrawing';
 import { useStatusMessage } from '../hooks/useStatusMessage';
-import SelectUtil from '@/lib/t3-hvac/Opt/Opt/SelectUtil';
-import ObjectUtil from '@/lib/t3-hvac/Opt/Data/ObjectUtil';
-import { setStatusPos, setStatusName } from '@/lib/t3-hvac/Data/Constant/RefConstant';
-import { AreaIds } from '@/lib/t3-hvac/Data/Constant/AreaIds';
+import SelectUtil from '@hvac/Opt/Opt/SelectUtil';
+import ObjectUtil from '@hvac/Opt/Data/ObjectUtil';
+import { setStatusPos, setStatusName } from '@hvac/Data/Constant/RefConstant';
+import { AreaIds } from '@hvac/Data/Constant/AreaIds';
 
 const useStyles = makeStyles({
   mainApp: {

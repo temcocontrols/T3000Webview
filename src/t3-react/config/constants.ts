@@ -53,7 +53,7 @@ export {
   WINDOW_SETTING,
   WINDOW_ARRAY,
   WINDOW_REMOTE_POINT,
-} from '@common/react/types/window';
+} from '@t3-types/window';
 
 // Window IDs object for convenience
 export const WINDOW_IDS = {

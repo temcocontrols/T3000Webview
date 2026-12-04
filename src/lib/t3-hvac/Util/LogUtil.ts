@@ -1,6 +1,6 @@
 
 import HvConstant from "../Data/Constant/HvConstant"
-import { logFrontendEvent } from "../../../shared/core/logging/frontendLogger"
+import { logFrontendEvent } from "../../../shared/core/logging/logger";
 
 /**
  * Utility class for conditional logging with different severity levels.
@@ -127,6 +127,7 @@ class LogUtil {
     this._enableDebug = null;
     this._enableInfo = null;
     this._enableError = null;
+    this._fileLoggingOverride = null;
     this.configLoaded = false;
     try {
       localStorage.removeItem('t3.config');

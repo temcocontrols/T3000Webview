@@ -26,10 +26,10 @@
  * around here: post-operation surgery on `T3Gv.state.states` was tried and reverted, because the
  * engine pushes further states from deferred work right after `CompleteOperation`.
  */
-import ObjectUtil from "@/lib/t3-hvac/Opt/Data/ObjectUtil";
-import DrawUtil from "@/lib/t3-hvac/Opt/Opt/DrawUtil";
-import OptCMUtil from "@/lib/t3-hvac/Opt/Opt/OptCMUtil";
-import DSConstant from "@/lib/t3-hvac/Opt/DS/DSConstant";
+import ObjectUtil from "@hvac/Opt/Data/ObjectUtil";
+import DrawUtil from "@hvac/Opt/Opt/DrawUtil";
+import OptCMUtil from "@hvac/Opt/Opt/OptCMUtil";
+import DSConstant from "@hvac/Opt/DS/DSConstant";
 
 export interface HvacMutationResult {
     ok: boolean;

@@ -199,14 +199,14 @@
 <script lang="ts">
 
 import { defineComponent, ref, onMounted, watch, reactive, toRefs, computed } from 'vue'
-import MockData from '@/lib/vue/T3000/Hvac/Data/MockData'
-import Hvac from '@/lib/vue/T3000/Hvac/Hvac'
+import MockData from '@legacy-hvac/Data/MockData'
+import Hvac from '@legacy-hvac/Hvac'
 import { useQuasar, useMeta } from "quasar"
-import { T3Data } from '@/lib/vue/T3000/Hvac/Data/T3Data'
-import { globalMsg } from '@/lib/vue/T3000/Hvac/Data/T3Data'
-import MessageType from '@/lib/vue/T3000/Hvac/Opt/Socket/MessageType'
-import GlobalMsgModel from '@/lib/vue/T3000/Hvac/Model/GlobalMsgModel'
-import LogUtil from '@/lib/vue/T3000/Hvac/Util/LogUtil'
+import { T3Data } from '@legacy-hvac/Data/T3Data'
+import { globalMsg } from '@legacy-hvac/Data/T3Data'
+import MessageType from '@legacy-hvac/Opt/Socket/MessageType'
+import GlobalMsgModel from '@legacy-hvac/Model/GlobalMsgModel'
+import LogUtil from '@hvac/Util/LogUtil'
 
 export default defineComponent({
   name: 'DeviceInfo',

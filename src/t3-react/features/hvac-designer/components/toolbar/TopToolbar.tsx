@@ -54,9 +54,9 @@ import {
   NavigationRegular,
   ArrowLeftRegular,
 } from '@fluentui/react-icons';
-import T3Gv from '@/lib/t3-hvac/Data/T3Gv';
-import EvtOpt from '@/lib/t3-hvac/Event/EvtOpt';
-import DataOpt from '@/lib/t3-hvac/Opt/Data/DataOpt';
+import T3Gv from '@hvac/Data/T3Gv';
+import EvtOpt from '@hvac/Event/EvtOpt';
+import DataOpt from '@hvac/Opt/Data/DataOpt';
 
 const toolOpt = EvtOpt.toolOpt;
 // Synthetic event for ToolOpt methods that expect a DOM event

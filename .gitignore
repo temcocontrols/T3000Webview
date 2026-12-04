@@ -9,7 +9,7 @@ node_modules
 # Rust build artifacts
 /target
 
-# EEZ Studio fork (junction — not part of this repo)
+# EEZ Studio fork: committed under src/lib/eez-studio; only its build outputs are ignored
 target/
 
 # Full T3000 C++ checkout dropped inside the repo for cross-referencing.
@@ -27,7 +27,7 @@ target/
 # CMake build artifacts and native module builds
 /build
 build/
-!src/lib/t3-eez-studio/**/build/
+!src/lib/eez-studio/**/build/
 *.vcxproj
 *.vcxproj.filters
 *.sln

@@ -453,13 +453,13 @@ const T3000_Data = {
 }
 
 // FFI API SPECIFIC: Replace WebSocket imports with FFI API imports
-import { useT3000FfiApi } from '@/lib/vue/T3000/Hvac/Opt/FFI/T3000FfiApi'
-import { useTrendlogDataAPI } from '@/lib/vue/T3000/Hvac/Opt/FFI/TrendlogDataAPI'
+import { useT3000FfiApi } from '@legacy-hvac/Opt/FFI/T3000FfiApi'
+import { useTrendlogDataAPI } from '@legacy-hvac/Opt/FFI/TrendlogDataAPI'
 import { useRoute } from 'vue-router'
 // Remove WebViewClient and Hvac dependencies for FFI API version
-// import WebViewClient from '@/lib/vue/T3000/Hvac/Opt/Webview2/WebViewClient'
-// import Hvac from '@/lib/vue/T3000/Hvac/Hvac'
-// import { t3000DataManager, DataReadiness, type DataValidationResult } from '@/lib/vue/T3000/Hvac/Data/Manager/T3000DataManager'
+// import WebViewClient from '@legacy-hvac/Opt/Webview2/WebViewClient'
+// import Hvac from '@legacy-hvac/Hvac'
+// import { t3000DataManager, DataReadiness, type DataValidationResult } from '@legacy-hvac/Data/Manager/T3000DataManager'
 
 // Unit Type Mappings for T3000 (Updated to match T3000.rc definitions exactly)
 const DIGITAL_UNITS = {

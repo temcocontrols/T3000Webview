@@ -56,7 +56,7 @@ import ShapeUtil from '../Shape/ShapeUtil';
 import DataOpt from '../Data/DataOpt';
 import KeyboardConstant from '../Keyboard/KeyboardConstant';
 import { TEXT_ENTRY_PROXY_ID } from '../../Data/Constant/AreaIds';
-import { setStatusPos, setStatusName } from '@/lib/t3-hvac/Data/Constant/RefConstant';
+import { setStatusPos, setStatusName } from '@hvac/Data/Constant/RefConstant';
 
 /**
  * Utility class for managing SVG optimization and editor functionality in the T3000 application.

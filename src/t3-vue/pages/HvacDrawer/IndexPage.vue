@@ -750,8 +750,8 @@ import FileUpload from "../../components/Hvac/FileUpload.vue";
 import TopToolbar from "../../components/Hvac/TopToolbar.vue";
 import ToolsSidebar from "../../components/Hvac/ToolsSidebar.vue";
 import ObjectConfig from "../../components/Hvac/ObjectConfig.vue";
-import { tools, /*T3_Types,*/ /*getObjectActiveValue,*/ /*T3000_Data, user,*/ /*globalNav,*/ demoDeviceData } from "@/lib/vue/common.js";
-import { liveApi } from "@/lib/vue/api.js";
+import { tools, /*T3_Types,*/ /*getObjectActiveValue,*/ /*T3000_Data, user,*/ /*globalNav,*/ demoDeviceData } from "@legacy/common.js";
+import { liveApi } from "@legacy/api.js";
 import CanvasType from "@t3-vue/components/Hvac/CanvasType.vue";
 import CanvasShape from "@t3-vue/components/Hvac/CanvasShape.vue";
 import { getOverlapSize } from "overlap-area";
@@ -765,40 +765,40 @@ import HVGrid from "@t3-vue/components/Hvac/HVGrid.vue";
 import { use } from "echarts";
 import WallExterior from "@t3-vue/components/ObjectTypes/WallExterior.vue";
 import NewTopBar from "@t3-vue/components/Hvac/NewTopBar.vue";
-import T3000 from '@/lib/vue/T3000/T3000';
+import T3000 from '@legacy/T3000/T3000';
 import DeviceInfo from "@t3-vue/components/Hvac/DeviceInfo.vue";
 import NewTopToolBar from "@t3-vue/components/Hvac/NewTopToolBar.vue";
 
 // New import for Data
-import Data from '@/lib/vue/T3000/Hvac/Data/Data';
-import { insertT3EntryDialog } from '@/lib/vue/T3000/Hvac/Data/Data';
-import Hvac from '@/lib/vue/T3000/Hvac/Hvac'
-import IdxUtils from '@/lib/vue/T3000/Hvac/Opt/Common/IdxUtils'
+import Data from '@legacy-hvac/Data/Data';
+import { insertT3EntryDialog } from '@legacy-hvac/Data/Data';
+import Hvac from '@legacy-hvac/Hvac'
+import IdxUtils from '@legacy-hvac/Opt/Common/IdxUtils'
 
 import {
   emptyProject, appState, deviceAppState, deviceModel, rulersGridVisible, user, library, emptyLib, isBuiltInEdge,
   documentAreaPosition, viewportMargins, viewport, locked, T3_Types, T3000_Data, grpNav, selectPanelOptions, linkT3EntryDialog,
   savedNotify, undoHistory, redoHistory, moveable
-} from '@/lib/vue/T3000/Hvac/Data/T3Data'
+} from '@legacy-hvac/Data/T3Data'
 
 import {
   scheduleModalVisible, selectedSchedule, scheduleItemData, scheduleModalNVisible, topNavVisible,
   leftNavVisible, rightNavVisible, annualScheduleVisible, annualScheduleData, trendLogData, trendLogVisible
-} from '@/lib/vue/T3000/Hvac/Data/Constant/RefConstant';
+} from '@legacy-hvac/Data/Constant/RefConstant';
 
-import IdxPage from '@/lib/vue/T3000/Hvac/Opt/Common/IdxPage';
+import IdxPage from '@legacy-hvac/Opt/Common/IdxPage';
 
-import LogUtil from '@/lib/vue/T3000/Hvac/Util/LogUtil';
+import LogUtil from '@hvac/Util/LogUtil';
 
 import ScheduleModal from "@t3-vue/components/NewUI/ScheduleModal.vue";
 import ScheduleCalendar from "@t3-vue/components/NewUI/ScheduleCalendar.vue";
 import ScheduleAnnual from "@t3-vue/components/NewUI/ScheduleAnnual.vue";
 import TrendLogModal from "@t3-vue/components/NewUI/TrendLogModal.vue";
-import T3UIUtil from '@/lib/vue/T3000/Hvac/Opt/UI/T3UIUtil';
-import SelectoErrorHandler from '@/lib/vue/T3000/Hvac/Util/SelectoErrorHandler.js';
+import T3UIUtil from '@legacy-hvac/Opt/UI/T3UIUtil';
+import SelectoErrorHandler from '@legacy-hvac/Util/SelectoErrorHandler.js';
 
 // const isBuiltInEdge = ref(false);
-import DataOpt from '@/lib/vue/T3000/Hvac/Opt/Data/DataOpt';
+import DataOpt from '@legacy-hvac/Opt/Data/DataOpt';
 
 // Meta information for the application
 // Set the meta information
@@ -3407,57 +3407,6 @@ function viewportRightClick(ev) {
     T3000.Hvac.PageMain.SetWallDimensionsVisible("all", isDrawing.value, appState, false);
   }
 }
-
-// // Checks if the user is logged in
-// function isLoggedIn() {
-//   const hasToken = $q.cookies.has("token");
-//   if (!hasToken) {
-//     user.value = null;
-//     return;
-//   }
-
-//   // Get the user's data from the API
-//   liveApi
-//     .get("hvacTools")
-//     .then(async (res) => {
-//       const data = await res.json();
-//       if (data.length > 0) {
-//         data?.forEach((oItem) => {
-//           addOnlineLibImage(oItem);
-//         });
-//       }
-//     })
-//     .catch((err) => {
-//       console.log(err);
-//     });
-
-//   liveApi
-//     .get("hvacObjectLibs")
-//     .then(async (res) => {
-//       const data = await res.json();
-//       if (data.length > 0) {
-//         data.forEach((oItem) => {
-//           library.value.objLib.push({
-//             id: oItem.id,
-//             label: oItem.label,
-//             items: oItem.items,
-//             online: true,
-//           });
-//         });
-//       }
-//     })
-//     .catch((err) => {
-//       console.log(err);
-//     });
-//   liveApi
-//     .get("me")
-//     .then(async (res) => {
-//       user.value = await res.json();
-//     })
-//     .catch((err) => {
-//       // Not logged in
-//     });
-// }
 
 // Adds the online images to the library
 function addOnlineLibImage(oItem) {

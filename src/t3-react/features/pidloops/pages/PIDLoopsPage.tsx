@@ -35,7 +35,7 @@ import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefr
 import styles from './PIDLoopsPage.module.css';
 import { useRegisterCsvHandlers } from '@t3-react/shared/context/CsvOperationsContext';
 import { exportToCsv, parseCsvFile, mapCsvToObjects } from '@t3-react/shared/utils/csvUtils';
-import LogUtil from '@common/t3-hvac/Util/LogUtil';
+import LogUtil from '@hvac/Util/LogUtil';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
 
 // PID Controller interface matching PID_TABLE entity

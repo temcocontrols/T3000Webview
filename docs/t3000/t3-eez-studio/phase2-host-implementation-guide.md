@@ -35,7 +35,7 @@ the renderer firmware behaves exactly as today.
 
 ## 1. F1 — the compatibility checker
 
-### 1.1 New file: `src/lib/t3-eez-studio/project-editor/build/device-compat.ts`
+### 1.1 New file: `src/lib/eez-studio/project-editor/build/device-compat.ts`
 
 Pure function over the exported device JSON. No I/O, no React — so it is trivially unit-testable
 and reusable from the Design Hub, the editor toolbar, and a future CLI.
@@ -219,7 +219,7 @@ The repo's vitest suite lives in `test/vitest/__tests__/` and runs with `vitest`
 
 ```ts
 import { describe, it, expect } from "vitest";
-import { checkDeviceCompatibility } from "../../../src/lib/t3-eez-studio/project-editor/build/device-compat";
+import { checkDeviceCompatibility } from "../../../src/lib/eez-studio/project-editor/build/device-compat";
 
 const label = (extra: Record<string, any> = {}) => ({
     type: "Widget", sub_type: "label", x_pos: 0, y_pos: 0,
@@ -426,7 +426,7 @@ design" into a concrete `ui_mode` / `last_error` string.
 
 ## 4. F4 — REST client additions
 
-`src/lib/t3-eez-studio/project-editor/build/device-rest-client.ts`
+`src/lib/eez-studio/project-editor/build/device-rest-client.ts`
 
 ### 4.1 `getStatus()`
 
@@ -469,7 +469,7 @@ async loadScreenOrNull(name: string): Promise<FirmwareScreen | null> {
 
 ### 4.3 Import: tolerate missing screens
 
-`src/lib/t3-eez-studio/project-editor/build/device-import.ts`, replace the body of the Step 3
+`src/lib/eez-studio/project-editor/build/device-import.ts`, replace the body of the Step 3
 loop:
 
 ```ts
@@ -521,7 +521,7 @@ The single guard rail that protects the device from front-end drift. It fails th
 
 ```ts
 import { describe, it, expect } from "vitest";
-import { transformToDeviceJson } from "../../../src/lib/t3-eez-studio/project-editor/build/firmware-export";
+import { transformToDeviceJson } from "../../../src/lib/eez-studio/project-editor/build/firmware-export";
 
 /** Minimal .eez-project exercising the contract points the renderer relies on. */
 const project = {

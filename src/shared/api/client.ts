@@ -5,6 +5,7 @@
 
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosError } from 'axios';
 import { AuthService } from '../auth/authService';
+import LogUtil from '@hvac/Util/LogUtil';
 
 /**
  * API Client configuration
@@ -39,7 +40,7 @@ class ApiClient {
       ApiClient.setupRequestInterceptor();
       ApiClient.setupResponseInterceptor();
 
-      console.log('✅ Shared API client initialized');
+      LogUtil.Debug('[api] Shared API client initialized');
     }
 
     return ApiClient.instance;

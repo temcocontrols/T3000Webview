@@ -28,7 +28,7 @@ import ToolActUtil from "./ToolActUtil";
 import TextUtil from './TextUtil';
 import DynamicUtil from './DynamicUtil';
 import T3Clipboard from '../Clipboard/T3Clipboard';
-import { setStatusPos, setStatusName } from '@/lib/t3-hvac/Data/Constant/RefConstant';
+import { setStatusPos, setStatusName } from '@hvac/Data/Constant/RefConstant';
 import QuasarUtil from '../Quasar/QuasarUtil';
 import EvtOpt from '../../Event/EvtOpt';
 import '../../Util/T3Hammer';

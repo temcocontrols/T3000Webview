@@ -15,7 +15,18 @@ import {
   onMounted,
   onUnmounted,
 } from "vue";
-import anychart from "anychart";
+import LogUtil from "@hvac/Util/LogUtil";
+
+// anychart is ~2.4 MB and is only needed once a drawing actually shows a dial
+// gauge, so it is fetched on first use instead of being bundled into the HVAC
+// app chunk. Module scope keeps one copy of the promise for every instance.
+let anychartPromise = null;
+function loadAnyChart() {
+  if (!anychartPromise) {
+    anychartPromise = import("anychart").then((m) => m.default ?? m);
+  }
+  return anychartPromise;
+}
 
 export default defineComponent({
   name: "DialChart",
@@ -55,10 +66,21 @@ export default defineComponent({
       }
     });
 
-    function init() {
+    async function init() {
       if (!gauge.value && props.options) {
         // create data
         var data = [props.options.value];
+
+        let anychart;
+        try {
+          anychart = await loadAnyChart();
+        } catch (err) {
+          LogUtil.Error("[DialChart] anychart failed to load", err);
+          return;
+        }
+
+        // the gauge may have appeared (or the options changed) while loading
+        if (gauge.value || !props.options) return;
 
         // set the gauge type
         gauge.value = anychart.gauges.linear();

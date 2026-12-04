@@ -10,6 +10,7 @@ import { API_BASE_URL } from '@t3-react/config/constants';
 import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefreshService';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';
 import { InputPoint } from '../types/input.types';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export const useInputsPage = () => {
   const { selectedDevice } = useDeviceTreeStore();
@@ -48,7 +49,7 @@ export const useInputsPage = () => {
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to load inputs';
       setError(errorMessage);
-      console.error('Error fetching inputs:', err);
+      LogUtil.Error('Error fetching inputs:', err);
     } finally {
       setLoading(false);
     }
@@ -69,12 +70,12 @@ export const useInputsPage = () => {
       hasAutoRefreshedRef.current = true;
 
       if (inputs.length > 0) {
-        console.log('[useInputsPage] Database has data, skipping auto-refresh');
+        LogUtil.Debug('[useInputsPage] Database has data, skipping auto-refresh');
         setAutoRefreshed(true);
         return;
       }
 
-      console.log('[useInputsPage] Database empty, auto-refreshing from device...');
+      LogUtil.Debug('[useInputsPage] Database empty, auto-refreshing from device...');
       setLoading(true);
 
       try {
@@ -89,7 +90,7 @@ export const useInputsPage = () => {
         });
         setMessage(`✓ Synced ${result.itemCount} inputs from ${selectedDevice.nameShowOnTree}`, 'success');
       } catch (error) {
-        console.error('[useInputsPage] Auto-refresh failed:', error);
+        LogUtil.Error('[useInputsPage] Auto-refresh failed:', error);
         setMessage(`Failed to sync inputs: ${error instanceof Error ? error.message : 'Unknown error'}`, 'error');
       } finally {
         await fetchInputs();
@@ -121,7 +122,7 @@ export const useInputsPage = () => {
     setMessage('Refreshing inputs from device...', 'info');
 
     try {
-      console.log('[useInputsPage] Refreshing all inputs from device via FFI...');
+      LogUtil.Debug('[useInputsPage] Refreshing all inputs from device via FFI...');
       const result = await PanelDataRefreshService.refreshFromDevice({
         serialNumber: selectedDevice.serialNumber,
         type: 'input',
@@ -131,10 +132,10 @@ export const useInputsPage = () => {
           }
         }
       });
-      console.log('[useInputsPage] Refresh result:', result);
+      LogUtil.Debug('[useInputsPage] Refresh result:', result);
       setMessage(result.message, 'success');
     } catch (error) {
-      console.error('[useInputsPage] Failed to refresh from device:', error);
+      LogUtil.Error('[useInputsPage] Failed to refresh from device:', error);
       const errorMsg = error instanceof Error ? error.message : 'Failed to refresh from device';
       setError(errorMsg);
       setMessage(errorMsg, 'error');
@@ -150,19 +151,19 @@ export const useInputsPage = () => {
 
     const index = parseInt(inputIndex, 10);
     if (isNaN(index)) {
-      console.error('[useInputsPage] Invalid input index:', inputIndex);
+      LogUtil.Error('[useInputsPage] Invalid input index:', inputIndex);
       return;
     }
 
     setRefreshingItems(prev => new Set(prev).add(inputIndex));
     try {
-      console.log(`[useInputsPage] Refreshing input ${index} from device via FFI...`);
+      LogUtil.Debug(`[useInputsPage] Refreshing input ${index} from device via FFI...`);
       const result = await PanelDataRefreshService.refreshSingleInput(selectedDevice.serialNumber, index);
-      console.log('[useInputsPage] Refresh result:', result);
+      LogUtil.Debug('[useInputsPage] Refresh result:', result);
 
       await fetchInputs();
     } catch (error) {
-      console.error(`[useInputsPage] Failed to refresh input ${index}:`, error);
+      LogUtil.Error(`[useInputsPage] Failed to refresh input ${index}:`, error);
     } finally {
       setRefreshingItems(prev => {
         const newSet = new Set(prev);
@@ -182,7 +183,7 @@ export const useInputsPage = () => {
     if (!selectedDevice) return;
 
     try {
-      console.log(`[useInputsPage] Updating ${field} for Input ${inputIndex}`);
+      LogUtil.Debug(`[useInputsPage] Updating ${field} for Input ${inputIndex}`);
 
       const payload = {
         fullLabel: field === 'fullLabel' ? newValue : (currentInput.fullLabel || ''),
@@ -214,7 +215,7 @@ export const useInputsPage = () => {
       }
 
       const result = await response.json();
-      console.log('[useInputsPage] Update success:', result);
+      LogUtil.Debug('[useInputsPage] Update success:', result);
 
       // Update local state optimistically
       setInputs(prevInputs =>
@@ -232,7 +233,7 @@ export const useInputsPage = () => {
 
       return result;
     } catch (error) {
-      console.error('[useInputsPage] Failed to update:', error);
+      LogUtil.Error('[useInputsPage] Failed to update:', error);
       throw error;
     }
   };

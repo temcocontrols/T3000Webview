@@ -11,8 +11,8 @@
  */
 
 import { PanelDataRefreshService, RefreshResult } from '@t3-react/shared/services/panelDataRefreshService';
-import { T3Database } from '@common/t3-database';
-import type { Alarm } from '@common/t3-database/types/alarms.types';
+import { T3Database } from '@db';
+import type { Alarm } from '@db/types/alarms.types';
 import { API_BASE_URL } from '@t3-react/config/constants';
 
 /**

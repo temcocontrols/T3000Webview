@@ -599,6 +599,12 @@ const LvglDocument: React.FC<LvglDocumentProps> = ({ mode }) => {
          */
         const top: ShellLayout["top"] = {
             /*
+             * One row of 26 px buttons, so the shell's two-row 60 px band would spend most of its height
+             * on nothing: 46 px gives the toolbar ~8 px of air above and below without returning to 60
+             * (user request: *"make the whole top bar height smaller"*, then *"increase a little bit"*).
+             */
+            bandHeight: 46,
+            /*
              * P2.6 — the EEZ editor toolbar (Save · Check · Build · zoom · run/debug · deploy) is a
              * row of *items* in the shell's tools row, and `ProjectEditorView` skips it in host
              * mode. `ProjectToolbarView` keeps the CSS ancestor the toolbar's stylesheet expects
@@ -740,7 +746,6 @@ const LvglDocument: React.FC<LvglDocumentProps> = ({ mode }) => {
         // identity (i.e. also on the mode) plus an explicit rail click. `pageEditorActive` is a raw
         // published snapshot (a boolean), so it is a stable dependency — and it is what hides/shows the
         // left *Widgets Structure* column when the active editor changes.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [projectStore, layoutModel, editorMode, projection, chosen, pageEditorActive]);
 
     const runtime: DocumentRuntime = useMemo(

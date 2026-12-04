@@ -10,9 +10,9 @@ open the result in the editor.
 
 - **Where:** EEZ home page → **Load from Device**, or the Design Hub → **LVGL tile** →
   **Load from Device** tab.
-- **Entry points:** `src/lib/t3-eez-studio/home/open-projects-v2.tsx` (EEZ home) and
+- **Entry points:** `src/lib/eez-studio/home/open-projects-v2.tsx` (EEZ home) and
   `src/t3-react/features/design-hub/components/LvglCreateDialog.tsx` (Design Hub).
-- **Shared pipeline:** `src/lib/t3-eez-studio/project-editor/build/device-import.ts` →
+- **Shared pipeline:** `src/lib/eez-studio/project-editor/build/device-import.ts` →
   `importProjectFromDevice()`. Both entry points call it and then handle their own UI
   (Recent Projects, editor tab, navigation).
 

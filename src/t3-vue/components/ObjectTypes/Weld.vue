@@ -31,7 +31,7 @@
 </template>
 
 <script>
-import { computed, defineComponent, onMounted, onUpdated } from "vue";
+import { computed, defineComponent } from "vue";
 import { cloneDeep } from "lodash";
 import WeldType from "../Hvac/WeldType.vue";
 
@@ -62,8 +62,6 @@ export default defineComponent({
     };
 
     const recalculateWHAndTranslate = () => {
-      // console.log("Weld.vue -> recalculateWHAndTranslate | items", items);
-
       if (items.length === 0) return items;
 
       var changed = recalculateScale();
@@ -88,7 +86,6 @@ export default defineComponent({
         }
 
         if (weldData.value.settings.fillColor !== defaultColor) {
-          // console.log("weld color changed", item);
           if (item.type === "Duct") {
             item.settings.bgColor = weldData.value.settings.fillColor;
           } else {
@@ -102,30 +99,11 @@ export default defineComponent({
 
     const itemList = computed(() => {
       var newWeldChild = recalculateWHAndTranslate();
-      // console.log(
-      //   "Weld.vue -> setup -> recalculateWHAndTranslate | send to parent",
-      //   weldData.value.width,
-      //   weldData.value.height,
-      //   newWeldChild
-      // );
       emit("updateWeldModel", weldData.value, newWeldChild);
       defaultWidth = weldData.value.width;
       defaultHeight = weldData.value.height;
       return newWeldChild;
     });
-
-    onMounted(() => {
-      // console.log("weld mounted", itemList);
-    });
-
-    // onUpdated(() => {
-    //   console.log(
-    //     "Weld.vue -> onUpdated | emit to parent",
-    //     weldData.value,
-    //     itemList.value
-    //   );
-    //   emit("updateWeldModel", weldData.value, itemList.value);
-    // });
 
     return {
       itemList,

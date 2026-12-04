@@ -16,12 +16,12 @@
  */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Text } from "@fluentui/react-components";
-import Hvac from "@/lib/t3-hvac";
-import T3Gv from "@/lib/t3-hvac/Data/T3Gv";
-import SelectUtil from "@/lib/t3-hvac/Opt/Opt/SelectUtil";
-import ObjectUtil from "@/lib/t3-hvac/Opt/Data/ObjectUtil";
-import ToolActUtil from "@/lib/t3-hvac/Opt/Opt/ToolActUtil";
-import { setStatusName, setStatusPos } from "@/lib/t3-hvac/Data/Constant/RefConstant";
+import Hvac from "@hvac";
+import T3Gv from "@hvac/Data/T3Gv";
+import SelectUtil from "@hvac/Opt/Opt/SelectUtil";
+import ObjectUtil from "@hvac/Opt/Data/ObjectUtil";
+import ToolActUtil from "@hvac/Opt/Opt/ToolActUtil";
+import { setStatusName, setStatusPos } from "@hvac/Data/Constant/RefConstant";
 
 import { ToolsPanel } from "@t3-react/features/hvac-designer/components/toolbar/ToolsPanel";
 import { HvacDrawingArea } from "@t3-react/features/hvac-designer/components/HvacDrawingArea";
@@ -58,8 +58,8 @@ import "./bindingVocabulary";
 import { viewportCommands } from "../../commands/viewportCommands";import { useRegisterCommands } from "../../commands/CommandBus";
 import { drawingAreaIdsOf, makeAreaIds } from "./hvacAreaIds";
 import type { HvacAreaIdMap } from "./hvacAreaIds";
-import { AreaIds } from "@/lib/t3-hvac/Data/Constant/AreaIds";
-import DataOpt from "@/lib/t3-hvac/Opt/Data/DataOpt";
+import { AreaIds } from "@hvac/Data/Constant/AreaIds";
+import DataOpt from "@hvac/Opt/Data/DataOpt";
 import { captureCurrentDocument, hasLocalDrawing, prepareEngineDocument, recordDocument } from "@t3-react/features/hvac-designer/services/drawingService";
 import type { EngineDocumentSource } from "@t3-react/features/hvac-designer/services/drawingService";
 import type { DrawingLoadResult } from "@t3-react/features/hvac-designer/hooks/useDrawing";
@@ -465,7 +465,6 @@ export function useHvacDocumentRuntime(ctx: MountContext, ids: HvacAreaIdMap): D
                 window.clearTimeout(recordGraceTimer);
                 setRecordRequestSettled(true);
             });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [documentId]);
 
     // Publish zoom + save state through the app-wide status contract (name/coords/message are passed

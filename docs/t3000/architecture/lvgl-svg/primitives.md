@@ -3,7 +3,7 @@
 Companion to [architecture.md](./architecture.md).
 **Measured, not estimated** — extracted from `project-editor/lvgl/**` on 2026-09-11.
 
-- Widgets scanned: `src/lib/t3-eez-studio/project-editor/lvgl/widgets/*.tsx` — **41 files = 40 widgets + `Base.tsx`**
+- Widgets scanned: `src/lib/eez-studio/project-editor/lvgl/widgets/*.tsx` — **41 files = 40 widgets + `Base.tsx`**
   (`Base.tsx:560` = the `LVGLWidget` base class). Registry count: `registerClass()` ×**40** in `widgets/index.ts`
 - Style surface: `project-editor/lvgl/lvgl-constants.ts` → **115 distinct `LV_STYLE_*` constants**
 - Property declarations: `project-editor/lvgl/style-catalog.tsx` → **114** declared properties; the single constant

@@ -203,7 +203,6 @@ export const ProjectDetailPage: React.FC = () => {
 
   useEffect(() => {
     reloadDeployLogs();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   // Direct URL refresh / deep-link: DesignHubPage's load() never ran, so the store
@@ -212,7 +211,6 @@ export const ProjectDetailPage: React.FC = () => {
     if (projects.length === 0) {
       loadHub();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Load snapshots whenever the project id changes

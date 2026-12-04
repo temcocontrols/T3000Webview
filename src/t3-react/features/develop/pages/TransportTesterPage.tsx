@@ -150,7 +150,7 @@ const JsonTreeViewer: React.FC<{ json: string }> = ({ json }) => {
 
 // API Configuration
 import { API_BASE_URL as BASE_URL } from '../../../config/constants';
-import LogUtil from '@/lib/vue/T3000/Hvac/Util/LogUtil';
+import LogUtil from '@hvac/Util/LogUtil';
 const API_BASE_URL = `${BASE_URL}/api`;
 
 type TransportType = 'websocket' | 'ffi' | 'webview2';

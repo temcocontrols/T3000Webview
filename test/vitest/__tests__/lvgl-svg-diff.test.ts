@@ -27,12 +27,12 @@ import {
     tierNote,
     toleranceForTier,
     verdictFor,
-} from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/svg-diff";
+} from "../../../src/lib/eez-studio/project-editor/lvgl/svg/svg-diff";
 import type {
     RgbaImage,
     ScorecardRow,
-} from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/svg-diff";
-import { describeSkippedObjects, firstFontUrl } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/svg/svg-diff-harness";
+} from "../../../src/lib/eez-studio/project-editor/lvgl/svg/svg-diff";
+import { describeSkippedObjects, firstFontUrl } from "../../../src/lib/eez-studio/project-editor/lvgl/svg/svg-diff-harness";
 
 describe("svg-diff — tiers come from what the object is, not from the size of the diff", () => {
     it("excludes the widgets LVGL draws procedurally", () => {

@@ -34,10 +34,26 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
-      "@shared": fileURLToPath(new URL("./src/t3-react/shared", import.meta.url)),
       // Added for the Designer tests, which import app modules that use the project aliases.
       "@t3-react": fileURLToPath(new URL("./src/t3-react", import.meta.url)),
-      "@common": fileURLToPath(new URL("./src/lib", import.meta.url)),
+      "@t3-vue": fileURLToPath(new URL("./src/t3-vue", import.meta.url)),
+      "@t3-shared": fileURLToPath(new URL("./src/shared", import.meta.url)),
+      "@t3-mobile": fileURLToPath(new URL("./src/t3-mobile", import.meta.url)),
+      // Layer aliases - keep in sync with quasar.config.js and tsconfig.json.
+      // '@legacy-hvac' must stay before the broader '@legacy' entry.
+      "@react-shared": fileURLToPath(new URL("./src/t3-react/shared", import.meta.url)),
+      "@hvac": fileURLToPath(new URL("./src/lib/t3-hvac", import.meta.url)),
+      "@legacy-hvac": fileURLToPath(new URL("./src/lib/vue/T3000/Hvac", import.meta.url)),
+      "@legacy": fileURLToPath(new URL("./src/lib/vue", import.meta.url)),
+      "@eez-bridge": fileURLToPath(new URL("./src/t3-eez-bridge", import.meta.url)),
+      "@eez": fileURLToPath(new URL("./src/lib/eez-studio", import.meta.url)),
+      // EEZ's own import prefixes (see tsconfig `paths` / quasar.config.js), used by the
+      // build-layer modules the Design Hub services pull in.
+      "project-editor": fileURLToPath(new URL("./src/lib/eez-studio/project-editor", import.meta.url)),
+      "@db": fileURLToPath(new URL("./src/lib/t3-database", import.meta.url)),
+      "@transport": fileURLToPath(new URL("./src/lib/t3-transport", import.meta.url)),
+      "@t3-types": fileURLToPath(new URL("./src/lib/react/types", import.meta.url)),
+      "@lib": fileURLToPath(new URL("./src/lib", import.meta.url)),
     },
   },
   plugins: [

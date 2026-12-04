@@ -7,7 +7,7 @@
 
 import { useCallback } from 'react';
 import { useModbusStore, modbusSelectors } from '@t3-react/store';
-import type { ModbusDevice, ModbusRegister } from '@common/react/types/modbus';
+import type { ModbusDevice, ModbusRegister } from '@t3-types/modbus';
 
 export function useModbusApi() {
   // State selectors

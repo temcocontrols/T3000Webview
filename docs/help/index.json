@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-26",
+  "generated": "2026-12-03",
   "pages": [
     {
       "id": "legacy/development/analysis/LEFT_PANEL_ANALYSIS",
@@ -9498,8 +9498,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "3d1cb217",
-        "date": "2026-09-30"
+        "sha": "b8731989",
+        "date": "2026-12-03"
       },
       "reviewed": null,
       "stale": false,
@@ -9614,8 +9614,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "3d1cb217",
-        "date": "2026-09-30"
+        "sha": "b8731989",
+        "date": "2026-12-03"
       },
       "reviewed": null,
       "stale": false,
@@ -9631,7 +9631,7 @@
         "4.2 LVGL implementation",
         "5. Engine seams in scope",
         "5.1 HVAC (src/lib/t3-hvac)",
-        "5.2 EEZ / LVGL (src/lib/t3-eez-studio)",
+        "5.2 EEZ / LVGL (src/lib/eez-studio)",
         "6. The status contract",
         "7. Shell → engine: what the shell is allowed to do",
         "8. Lifecycle contract"
@@ -9851,8 +9851,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "e5e2834e",
-        "date": "2026-10-08"
+        "sha": "b8731989",
+        "date": "2026-12-03"
       },
       "reviewed": null,
       "stale": false,
@@ -9922,8 +9922,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "e5e2834e",
-        "date": "2026-10-08"
+        "sha": "b8731989",
+        "date": "2026-12-03"
       },
       "reviewed": null,
       "stale": false,
@@ -10083,8 +10083,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "3d1cb217",
-        "date": "2026-09-30"
+        "sha": "b8731989",
+        "date": "2026-12-03"
       },
       "reviewed": null,
       "stale": false,
@@ -10206,8 +10206,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "1c546cb6",
-        "date": "2026-09-16"
+        "sha": "b8731989",
+        "date": "2026-12-03"
       },
       "reviewed": null,
       "stale": false,
@@ -10233,8 +10233,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "ebd843c2",
-        "date": "2026-10-08"
+        "sha": "b8731989",
+        "date": "2026-12-03"
       },
       "reviewed": null,
       "stale": false,
@@ -10338,8 +10338,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "721b24b0",
-        "date": "2026-09-16"
+        "sha": "b8731989",
+        "date": "2026-12-03"
       },
       "reviewed": null,
       "stale": false,
@@ -10372,8 +10372,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "1c546cb6",
-        "date": "2026-09-16"
+        "sha": "b8731989",
+        "date": "2026-12-03"
       },
       "reviewed": null,
       "stale": false,
@@ -13909,8 +13909,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "e915ec15",
-        "date": "2026-11-26"
+        "sha": "b8731989",
+        "date": "2026-12-03"
       },
       "reviewed": null,
       "stale": false,
@@ -13980,8 +13980,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "2a46a6fd",
-        "date": "2026-11-22"
+        "sha": "b8731989",
+        "date": "2026-12-03"
       },
       "reviewed": null,
       "stale": false,
@@ -14067,8 +14067,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "2a46a6fd",
-        "date": "2026-11-22"
+        "sha": "b8731989",
+        "date": "2026-12-03"
       },
       "reviewed": null,
       "stale": false,
@@ -14440,15 +14440,15 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "e915ec15",
-        "date": "2026-11-26"
+        "sha": "b8731989",
+        "date": "2026-12-03"
       },
       "reviewed": null,
       "stale": false,
       "headings": [
         "0. Scope",
         "1. F1 — the compatibility checker",
-        "1.1 New file: src/lib/t3-eez-studio/project-editor/build/device-compat.ts",
+        "1.1 New file: src/lib/eez-studio/project-editor/build/device-compat.ts",
         "1.2 Unit tests: test/vitest/tests/device-compat.test.ts",
         "2. F2 — wire the check into the deploy pipeline",
         "Why \"errors block\" is the right default",
@@ -14481,8 +14481,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "e915ec15",
-        "date": "2026-11-26"
+        "sha": "b8731989",
+        "date": "2026-12-03"
       },
       "reviewed": null,
       "stale": false,

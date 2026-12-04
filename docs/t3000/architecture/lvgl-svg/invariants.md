@@ -93,7 +93,7 @@ the choice global and invisible in the source.
 | Vite is pinned to `2.9.18` via `overrides`; `vitest` is nested on Vite 5 | the test runner and the app use different Vite majors |
 | Alias order: `eez-studio-shared/util-electron` before `eez-studio-shared` (`quasar.config.js:97-106`) | first match wins |
 | `src/boot/eez-polyfill.ts` stays the first Quasar boot file | polyfills must load before app code |
-| No `npm install` inside `src/lib/t3-eez-studio/**` | vendored subtree |
+| No `npm install` inside `src/lib/eez-studio/**` | vendored subtree |
 | The LVGL runtime is built in `studio-wasm-libs` and deployed to `eez-studio-wasm/wasm/lvgl/<version>/` | no runtime artifact is tracked in this repository |
 | `-s EXPORTED_FUNCTIONS=@exported-functions.txt` is not edited | `EM_PORT_API` expands to `EMSCRIPTEN_KEEPALIVE`, so new functions are exported on their own |
 | A new `.cpp` needs no CMake edit | the v9.5 `CMakeLists.txt` globs `common/src/*.cpp` and the build re-runs configure |

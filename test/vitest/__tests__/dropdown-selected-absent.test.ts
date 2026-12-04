@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { normalizeOptionsOnLoad } from "../../../src/lib/t3-eez-studio/project-editor/lvgl/widgets/normalize-options";
+import { normalizeOptionsOnLoad } from "../../../src/lib/eez-studio/project-editor/lvgl/widgets/normalize-options";
 
 describe("widget option-list load normalization", () => {
     it("does not invent `selected` when the panel did not set it", () => {

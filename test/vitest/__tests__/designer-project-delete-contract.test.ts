@@ -34,7 +34,7 @@ describe("project delete contract", () => {
     it("the deliberate deletes opt in to deleting project data", () => {
         const files = [
             "src/t3-react/features/design-hub/services/projectCatalog.ts",
-            "src/lib/t3-eez-studio/home/open-projects-v2.tsx"
+            "src/lib/eez-studio/home/open-projects-v2.tsx"
         ];
 
         for (const file of files) {
@@ -70,9 +70,9 @@ describe("project delete contract", () => {
     it("nothing else automatic opts in", () => {
         const files = [
             // The generic bridge helper: any engine caller goes through it.
-            "src/t3-eez-studio/bridge/eez-studio-api.ts",
+            "src/t3-eez-bridge/bridge/eez-studio-api.ts",
             // `fs.rmSync`, i.e. recursive deletes issued by engine internals.
-            "src/t3-eez-studio/stubs/fs/index.ts"
+            "src/t3-eez-bridge/stubs/fs/index.ts"
         ];
 
         for (const file of files) {

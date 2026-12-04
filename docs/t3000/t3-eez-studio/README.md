@@ -56,7 +56,7 @@ checked against it. Specified means the page defines behaviour that is not imple
 
 | Capability | State | Where |
 |---|---|---|
-| editor, `.eez-project` save/load | shipped | `src/lib/t3-eez-studio/project-editor/` |
+| editor, `.eez-project` save/load | shipped | `src/lib/eez-studio/project-editor/` |
 | export to device JSON | shipped | `project-editor/build/firmware-export.ts` |
 | REST client, incremental deploy, manifest diff | shipped | `device-rest-client.ts`, `deployService.ts` |
 | device storage and REST endpoints | shipped | firmware `components/temco_dynamic_display` |

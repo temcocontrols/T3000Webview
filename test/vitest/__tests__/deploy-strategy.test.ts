@@ -12,7 +12,7 @@ import {
     chooseDeployStrategy,
     isBaselineStale,
     type DeployDiffCounts
-} from "../../../src/lib/t3-eez-studio/project-editor/build/deploy-strategy";
+} from "../../../src/lib/eez-studio/project-editor/build/deploy-strategy";
 
 const base: DeployDiffCounts = {
     baselineSource: "manifest",

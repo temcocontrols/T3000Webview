@@ -34,23 +34,21 @@ const useStyles = makeStyles({
         minHeight: 0,
         overflow: "hidden"
     },
-    railRight: {
-        flexDirection: "row"
-    },
-    railLeft: {
-        flexDirection: "row-reverse"
-    },
     bar: {
         display: "flex",
         flexDirection: "column",
         alignItems: "stretch",
         flexShrink: 0,
         width: `${RAIL_BAR_WIDTH}px`,
-        gap: "2px",
-        padding: "6px 0",
-        overflow: "hidden auto",
-        scrollbarWidth: "none",
-        "::-webkit-scrollbar": { display: "none" },
+        gap: "1px",
+        padding: "4px 0",
+        /**
+         * No scrolling. The bar used to be `hidden auto` with an invisible scrollbar, so one stray wheel
+         * scroll over the rail silently hid **Styles · Fonts · Bitmaps** — the tabs people need — and left
+         * Breakpoints · Variables in view, with nothing on screen to say the rest were above. The tabs are
+         * now spaced to fit, and if the region is really short the tail (the debug pair) clips first.
+         */
+        overflow: "hidden",
         backgroundColor: tokens.colorNeutralBackground2
     },
     /** The rule faces the body, never the window edge. */
@@ -66,7 +64,7 @@ const useStyles = makeStyles({
         justifyContent: "flex-start",
         gap: "4px",
         flexShrink: 0,
-        padding: "8px 0",
+        padding: "5px 0",
         border: "none",
         background: "transparent",
         color: tokens.colorNeutralForeground2,
@@ -146,6 +144,19 @@ export function railLabelStyle(side: "left" | "right"): React.CSSProperties {
         : { writingMode: "vertical-rl" };
 }
 
+/**
+ * Which end of the rail the **bar** sits at — the window edge, always.
+ *
+ * The panel an open tab renders belongs *between* the region's columns and the bar: with `row` on the right
+ * side the bar ended up in the middle of the window and its panel sat between the bar and the window edge,
+ * so "the rail is on the right edge" was only true while nothing was open (*"move the red box area always to
+ * the right, its panel to the right"*). Inline style for the same reason as the rotation: a static-markup
+ * test can see it, a Griffel class it cannot.
+ */
+export function railOrderStyle(side: "left" | "right"): React.CSSProperties {
+    return { flexDirection: side === "left" ? "row" : "row-reverse" };
+}
+
 export const RegionRail: React.FC<RegionRailProps> = ({ rail, children }) => {
     const styles = useStyles();
     const left = rail.side === "left";
@@ -159,7 +170,8 @@ export const RegionRail: React.FC<RegionRailProps> = ({ rail, children }) => {
 
     return (
         <div
-            className={mergeClasses(styles.rail, left ? styles.railLeft : styles.railRight)}
+            className={styles.rail}
+            style={railOrderStyle(rail.side)}
             data-shell-rail={rail.side}
         >
             <div

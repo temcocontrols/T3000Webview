@@ -1,5 +1,5 @@
 
-import LogUtil from '@/lib/vue/T3000/Hvac/Util/LogUtil';
+import LogUtil from '@hvac/Util/LogUtil';
 import { defineAsyncComponent, h } from 'vue';
 
 // Shared top-center loading indicator for lazy routes (used for both the

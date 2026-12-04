@@ -35,8 +35,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { firmwareToProject } from "../../../src/lib/t3-eez-studio/project-editor/build/firmware-loader";
-import { transformToDeviceJson } from "../../../src/lib/t3-eez-studio/project-editor/build/firmware-export";
+import { firmwareToProject } from "../../../src/lib/eez-studio/project-editor/build/firmware-loader";
+import { transformToDeviceJson } from "../../../src/lib/eez-studio/project-editor/build/firmware-export";
 
 /** vitest runs from the project root; `import.meta.url` is not a file URL here. */
 const FIXTURES = path.resolve(process.cwd(), "test/vitest/fixtures/defaultScreens");

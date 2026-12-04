@@ -11,7 +11,7 @@
  */
 
 import { PanelDataRefreshService, RefreshResult } from '@t3-react/shared/services/panelDataRefreshService';
-import { T3Database } from '@common/t3-database';
+import { T3Database } from '@db';
 import type { Variable } from '../types/variable.types';
 
 /**

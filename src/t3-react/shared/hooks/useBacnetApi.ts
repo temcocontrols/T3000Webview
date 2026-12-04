@@ -13,7 +13,7 @@ import type {
   VariablePoint,
   ProgramData,
   ControllerData
-} from '@common/react/types/bacnet';
+} from '@t3-types/bacnet';
 
 export function useBacnetApi() {
   // State selectors

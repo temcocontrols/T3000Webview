@@ -41,7 +41,7 @@ import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefr
 import styles from './SchedulesPage.module.css';
 import { useRegisterCsvHandlers } from '@t3-react/shared/context/CsvOperationsContext';
 import { exportToCsv, parseCsvFile, mapCsvToObjects } from '@t3-react/shared/utils/csvUtils';
-import LogUtil from '@common/t3-hvac/Util/LogUtil';
+import LogUtil from '@hvac/Util/LogUtil';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
 
 // Types based on Rust entity (schedules.rs) and C++ BacnetWeeklyRoutine structure

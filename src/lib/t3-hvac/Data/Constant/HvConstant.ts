@@ -48,14 +48,23 @@ class HvConstant {
    * - true: Force enable
    * - false: Force disable
    *
-   * File logging control:
+   * File logging control (see LogUtil.enableFileLogging for the resolution order):
    * - undefined (default): File logging enabled
    * - false: Disable file logging during local development
    * - true: Explicitly enable file logging
    *
-   * To override at runtime, set localStorage 't3.config':
+   * NOTE: FileLogging is a single switch for every level - it gates Debug, Info,
+   * Warn and Error alike. With the value below (false) nothing from LogUtil is
+   * written to the log files regardless of the console flags above, so a field
+   * report can legitimately contain zero entries. When collecting logs from a
+   * customer machine, this switch is the first thing to check.
+   *
+   * To override at runtime, set localStorage 't3.config'. A boolean in
+   * config.log.{debug,info,error} overrides the console flags above, and a
+   * boolean in config.log.fileLogging overrides FileLogging (localStorage wins
+   * over HvConstant):
    * localStorage.setItem('t3.config', JSON.stringify({
-   *   log: { debug: true, info: true, error: true }
+   *   log: { debug: true, info: true, error: true, fileLogging: true }
    * }));
    */
   static LogConfig = {

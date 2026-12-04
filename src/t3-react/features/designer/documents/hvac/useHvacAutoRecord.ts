@@ -24,11 +24,11 @@
  *   - a shape that already has a record is never registered twice (`GetItemFromAPSV2` is the engine's own
  *     lookup); the index is only re-pointed when it points somewhere else.
  */
-import SelectUtil from "@/lib/t3-hvac/Opt/Opt/SelectUtil";
-import ObjectUtil from "@/lib/t3-hvac/Opt/Data/ObjectUtil";
-import QuasarUtil from "@/lib/t3-hvac/Opt/Quasar/QuasarUtil";
-import { appStateV2 } from "@/lib/t3-hvac/Data/T3Data";
-import { NewTool } from "@/lib/t3-hvac";
+import SelectUtil from "@hvac/Opt/Opt/SelectUtil";
+import ObjectUtil from "@hvac/Opt/Data/ObjectUtil";
+import QuasarUtil from "@hvac/Opt/Quasar/QuasarUtil";
+import { appStateV2 } from "@hvac/Data/T3Data";
+import { NewTool } from "@hvac";
 import { useEnginePoll } from "../../hooks/useEnginePoll";
 
 /** `uniType` as the engine's catalogue names the tool (`Fan`, `Gauge`, `Value`, …). */

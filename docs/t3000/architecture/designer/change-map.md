@@ -54,7 +54,7 @@ two `vitest.config.mjs` aliases. It changes nothing in `lib/t3-hvac`, adds no re
 | File / area | Why |
 |---|---|
 | `src/lib/t3-hvac/**` | D7 — P1 must not touch the engine. Container ids stay `#svg-area` etc. |
-| `src/lib/t3-eez-studio/**` | untouched until P2 |
+| `src/lib/eez-studio/**` | untouched until P2 |
 | `src/t3-react/app/router/routes.ts` | second route table; only needed when `windowId` navigation is wanted (P4) |
 | `src/t3-react/features/hvac-designer/store/designerStore.ts` | the Zustand store; left alone (the engine never reads it) |
 | `src/t3-react/layout/Header.tsx`, `MinimalLayout.tsx` | chrome unchanged (new route is also under `MinimalLayout`) |
@@ -137,7 +137,7 @@ needs no separate host component and no change to `home/main.tsx`.
 | File | Purpose |
 |---|---|
 | `src/t3-react/features/designer/documents/lvgl/projectEezLayout.ts` | **the core of P2**: projects the headless `LayoutModels` tree (borders + root rows/tabsets) into `ShellLayout` (`RegionSpec`s) — for whichever root model is current (editor · runtime · full simulator). Pure, 16 tests in `designer-lvgl-projection.test.ts` |
-| `src/lib/t3-eez-studio/project-editor/project/ui/panelRegistry.tsx` | **NEW** (moved from `ProjectEditor.tsx:109-295`, not rewritten): `getPanelComponent(component, ctx, editorPanel?, tabId?)` — one source of truth for the old page and the shell. Lives in the EEZ tree (not `documents/lvgl/`) so the engine never has to import the app |
+| `src/lib/eez-studio/project-editor/project/ui/panelRegistry.tsx` | **NEW** (moved from `ProjectEditor.tsx:109-295`, not rewritten): `getPanelComponent(component, ctx, editorPanel?, tabId?)` — one source of truth for the old page and the shell. Lives in the EEZ tree (not `documents/lvgl/`) so the engine never has to import the app |
 | `src/t3-react/features/designer/documents/lvgl/eezViewport.ts` | `ViewportAdapter` over the active page tab's `transform` / `uiStateStore.flowZoom` (`interfaces.md` §4.2, mirroring `Toolbar.tsx:603-620`) |
 | `src/t3-react/features/designer/documents/lvgl/eezCommands.ts` | `undo/redo/save/checks/output` mapped to `projectStore.save()` (`store/index.ts:791`), `undoManager`, `projectStore.check()`/`build()` (`:806`/`:815`) |
 | `src/t3-react/features/designer/documents/lvgl/lvgl-theme-bridge.css` | scoped `--eez-*` custom properties sourced from Fluent tokens (see `theme-and-css.md`), together with the `t3-designer` / `data-doc-kind` host hooks in `DesignerShell` |
@@ -147,10 +147,10 @@ needs no separate host component and no change to `home/main.tsx`.
 
 | File | Change |
 |---|---|
-| `src/lib/t3-eez-studio/project-editor/store/editor.ts` | `EditorsStore.refresh()` (`:296`) derived `activeEditor` from `TabSetNode.isActive()`, which fails with the root model unrendered; it now derives it from the tab set's active tab |
-| `src/lib/t3-eez-studio/project-editor/project/ui/ProjectEditor.tsx` | `factory` delegates to `panelRegistry.getPanelComponent` (12 lines, was 186). `FlexLayoutContainer` (`:543-558`) stays for the legacy page; the shell does not use it |
-| `src/lib/t3-eez-studio/eez-studio-ui/_stylesheets/app.less` | **scope the globals**: `*` (`:52`), `body` (`:64`), `body, .btn, …` (`:74`), `input…` (`:79,83,89,94,98`), `#EezStudio_Content` absolute positioning (`:129`), `#EezStudio_Content > div:first-child` (`:140`), `*:focus` (`:545`), `.flexlayout__*` overrides (`:1421-1490`) |
-| `src/lib/t3-eez-studio/eez-studio-ui/_stylesheets/vars.less` | the 23 colour variables read `var(--eez-*, <literal>)`; nothing changes without the bridge (see `theme-and-css.md` §3) |
+| `src/lib/eez-studio/project-editor/store/editor.ts` | `EditorsStore.refresh()` (`:296`) derived `activeEditor` from `TabSetNode.isActive()`, which fails with the root model unrendered; it now derives it from the tab set's active tab |
+| `src/lib/eez-studio/project-editor/project/ui/ProjectEditor.tsx` | `factory` delegates to `panelRegistry.getPanelComponent` (12 lines, was 186). `FlexLayoutContainer` (`:543-558`) stays for the legacy page; the shell does not use it |
+| `src/lib/eez-studio/eez-studio-ui/_stylesheets/app.less` | **scope the globals**: `*` (`:52`), `body` (`:64`), `body, .btn, …` (`:74`), `input…` (`:79,83,89,94,98`), `#EezStudio_Content` absolute positioning (`:129`), `#EezStudio_Content > div:first-child` (`:140`), `*:focus` (`:545`), `.flexlayout__*` overrides (`:1421-1490`) |
+| `src/lib/eez-studio/eez-studio-ui/_stylesheets/vars.less` | the 23 colour variables read `var(--eez-*, <literal>)`; nothing changes without the bridge (see `theme-and-css.md` §3) |
 | `src/t3-react/app/App.tsx` | registers the `lvgl-*` kinds (the route itself is added in P1) |
 | `src/t3-react/config/menuConfig.ts` | the shell selects menus **by document kind**: `getMenusForKind(kind)`, with `getMenusForPath` as a thin wrapper |
 
@@ -213,7 +213,7 @@ config sites and the React markup. `Doc/T3Opt.ts:159-162` is commented-out code 
 | `src/t3-react/features/design-hub/components/EezExampleCreateDialog.tsx` | `:100` |
 | `src/t3-react/features/design-hub/components/NewDrawingDialog.tsx` | `:141` — resolves through `openPath`, so it follows the registry (no code change if the registry is updated) |
 | `src/t3-react/layout/Header.tsx` | `:583` `navigate('/t3000/eez')` → new route (or route by kind) |
-| `src/lib/t3-eez-studio/home/settings.tsx` | `:371` — `window.location.href = "/#/t3000/eez"` is a **cold full page load**; must be updated (the redirect would work, but it would cost a double load) |
+| `src/lib/eez-studio/home/settings.tsx` | `:371` — `window.location.href = "/#/t3000/eez"` is a **cold full page load**; must be updated (the redirect would work, but it would cost a double load) |
 | `src/t3-react/config/menuConfig.ts` | remove the EEZ **Switch Theme** item (`:1364`) or map it onto the T3000 theme (D5); keep the rest |
 | `docs/t3000/design-hub/README.md` | `:15-17, 20, 106` — route table |
 | `docs/t3000/t3-eez-studio/manual/01-overview.md` `:70`, `06-reference-and-faq.md` `:46-48` | user manual route table |
@@ -269,7 +269,7 @@ per remount (`(event) => { if (scrapbookModel.focused) … }`). The shell dispos
 | File | Change |
 |---|---|
 | `src/css/app.css` | `body:not(:has(#EezStudio_Content))` re-asserts the app's own body font/size/background/colour, so EEZ's bootstrap + `app.less` (injected once for the SPA) stop leaking onto other documents |
-| `src/lib/t3-eez-studio/home/tabs-store.tsx` | new `disposeTabListeners()` — sets `active = false` (inside `runInAction`) on every tab, which is the switch that releases their `document`/ipc listeners |
+| `src/lib/eez-studio/home/tabs-store.tsx` | new `disposeTabListeners()` — sets `active = false` (inside `runInAction`) on every tab, which is the switch that releases their `document`/ipc listeners |
 | `src/t3-react/app/EezStudioApp.tsx` | teardown now defers one tick, unmounts EEZ's own React root (`_eezRoot`, captured while mounted) and calls `disposeTabListeners()`; the create hand-off also consults the new guard before its first attempt, and surfaces a refusal through EEZ's notification surface instead of a silent no-op |
 | **NEW** `src/t3-react/app/designerCreateGuard.ts` | the "is this folder ours to delete?" rule (`folderNameOf`, `targetExists`, `retryPlan`) — pure, unit-tested |
 | **NEW** `test/vitest/__tests__/designer-create-guard.test.ts` | 5 cases: path/case normalisation, missing/empty lists, no retry+no cleanup for a pre-existing folder, unchanged retry behaviour otherwise |

@@ -22,9 +22,9 @@ import { onMounted, ref } from "vue";
 import { useQuasar } from "quasar";
 import { useRouter, useRoute } from "vue-router";
 import FileUpload from "../../components/Hvac/FileUploadS3.vue";
-import { /*user,*/ globalNav, isAdmin } from "@/lib/vue/common.js";
-import { user } from "@/lib/vue/T3000/Hvac/Data/T3Data";
-import { liveApi } from "@/lib/vue/api.js";
+import { /*user,*/ globalNav, isAdmin } from "@legacy/common.js";
+import { user } from "@legacy-hvac/Data/T3Data";
+import { liveApi } from "@legacy/api.js";
 import ky from "ky";
 
 const $q = useQuasar();
