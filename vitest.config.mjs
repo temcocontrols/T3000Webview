@@ -47,6 +47,9 @@ export default defineConfig({
       "@legacy": fileURLToPath(new URL("./src/lib/vue", import.meta.url)),
       "@eez-bridge": fileURLToPath(new URL("./src/t3-eez-bridge", import.meta.url)),
       "@eez": fileURLToPath(new URL("./src/lib/eez-studio", import.meta.url)),
+      // EEZ's own import prefixes (see tsconfig `paths` / quasar.config.js), used by the
+      // build-layer modules the Design Hub services pull in.
+      "project-editor": fileURLToPath(new URL("./src/lib/eez-studio/project-editor", import.meta.url)),
       "@db": fileURLToPath(new URL("./src/lib/t3-database", import.meta.url)),
       "@transport": fileURLToPath(new URL("./src/lib/t3-transport", import.meta.url)),
       "@t3-types": fileURLToPath(new URL("./src/lib/react/types", import.meta.url)),

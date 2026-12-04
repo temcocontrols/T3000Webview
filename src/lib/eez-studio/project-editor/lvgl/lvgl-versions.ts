@@ -16,6 +16,64 @@ import LogUtil from "@hvac/Util/LogUtil";
 
 let _cachedLVGLImage: any = null;
 
+/**
+ * Load the pngjs UMD bundle (`window.png`) into the page.
+ *
+ * It has to be a plain `<script>` — the file is Browserify UMD, so it cannot be imported as a module
+ * (`?url` gives us its URL instead). Two practical failure modes are handled here, because the build
+ * otherwise dies with only `Failed to load pngjs/browser.js: [object Event]`, which says nothing:
+ *
+ *  1. **A cached failure.** WebView2 (what T3000 hosts this in) will happily keep serving a cached
+ *     404 for an asset URL after the file has been published, so a retry gets a cache-busted URL.
+ *  2. **A blocked `<script>`.** If the element still errors, try fetching the text and evaluating it
+ *     directly; the UMD assigns `window.png` either way.
+ *
+ * The URL is part of every message so the next failure names the file to look for.
+ */
+function loadPngjsUmd(moduleUrl: string): Promise<any> {
+    const resolved = new URL(moduleUrl, document.baseURI).href;
+
+    const viaScriptTag = (src: string) =>
+        new Promise<any>((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = src;
+            script.onload = () => {
+                const mod = (window as any).png;
+                if (mod && typeof mod.PNG === "function") {
+                    resolve(mod);
+                } else {
+                    reject(new Error(`loaded, but it did not define window.png.PNG (${src})`));
+                }
+            };
+            script.onerror = () => reject(new Error(`the script element failed to load ${src}`));
+            document.head.appendChild(script);
+        });
+
+    const viaFetchAndEval = async (src: string) => {
+        const response = await fetch(src, { cache: "reload" });
+        if (!response.ok) {
+            throw new Error(`fetch ${src} → HTTP ${response.status}`);
+        }
+        const source = await response.text();
+        // Classic UMD, not a module: `module`/`exports` must be undefined so it takes the
+        // "attach to the global object" branch.
+        new Function(source)();
+        const mod = (window as any).png;
+        if (mod && typeof mod.PNG === "function") {
+            return mod;
+        }
+        throw new Error(`evaluated, but it did not define window.png.PNG (${src})`);
+    };
+
+    const bust = (src: string) => src + (src.includes("?") ? "&" : "?") + "v=" + Date.now();
+
+    return viaScriptTag(resolved)
+        .catch((first: Error) => viaScriptTag(bust(resolved)).catch(() => viaFetchAndEval(bust(resolved))))
+        .catch((last: Error) => {
+            throw new Error(`Failed to load pngjs/browser.js: ${last.message}`);
+        });
+}
+
 async function getLVGLImageClass(): Promise<any> {
     if (_cachedLVGLImage) return _cachedLVGLImage;
 
@@ -48,17 +106,7 @@ async function getLVGLImageClass(): Promise<any> {
     var _pngjs: any = (window as any).png;  // may already be cached
     if (!_pngjs || typeof _pngjs.PNG !== "function") {
         const pngjsUrl = (await import("pngjs/browser.js?url") as any).default;
-        _pngjs = await new Promise((resolve, reject) => {
-            var s = document.createElement("script");
-            s.src = pngjsUrl;
-            s.onload = () => {
-                var mod = (window as any).png;
-                if (mod && typeof mod.PNG === "function") resolve(mod);
-                else reject(new Error("pngjs UMD did not set window.png.PNG"));
-            };
-            s.onerror = (e: any) => reject(new Error("Failed to load pngjs/browser.js: " + e));
-            document.head.appendChild(s);
-        });
+        _pngjs = await loadPngjsUmd(pngjsUrl);
     }
     LogUtil.Debug("[DIAG-LVGL-PNGJS] loaded via script, PNG:", typeof _pngjs?.PNG);
 
