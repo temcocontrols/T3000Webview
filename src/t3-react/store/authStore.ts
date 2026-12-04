@@ -28,6 +28,25 @@ export interface User {
   permissions?: Permission[];
 }
 // TODO(auth): authApi is not implemented yet - see '@lib/api/auth'.
+// Until the backend exists every call rejects with a clear message instead of
+// throwing a ReferenceError; `logout` succeeds and clears the local session,
+// which is the whole logout in a deployment without auth.
+const AUTH_NOT_IMPLEMENTED = 'Authentication is not available yet.';
+function notImplemented(): never {
+  throw new Error(AUTH_NOT_IMPLEMENTED);
+}
+/** Shape the store reads today; mirrors the calls below, not an invented API. */
+interface AuthApiResponse<T> {
+  data: T;
+}
+const authApi = {
+  login: async (_credentials: LoginCredentials): Promise<AuthApiResponse<{ user: User; token: string }>> => notImplemented(),
+  logout: async (): Promise<void> => undefined,
+  refreshToken: async (): Promise<AuthApiResponse<{ token: string }>> => notImplemented(),
+  validateSession: async (): Promise<AuthApiResponse<{ valid: boolean }>> => notImplemented(),
+  updateProfile: async (_updates: Partial<User>): Promise<AuthApiResponse<User>> => notImplemented(),
+  changePassword: async (_params: { currentPassword: string; newPassword: string }): Promise<void> => notImplemented(),
+};
 
 export interface AuthState {
   // State
