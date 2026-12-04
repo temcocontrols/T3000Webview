@@ -935,15 +935,55 @@ export class AbsoluteFileInputProperty extends React.Component<
     },
     {}
 > {
-    onSelect = async () => {
-        const result = await dialog.showOpenDialog(getCurrentWindow(), {
-            properties: ["openFile"],
-            filters: [{ name: "All Files", extensions: ["*"] }]
-        });
+    /**
+     * The web build ships no Electron: `@electron/remote` is aliased to
+     * `t3-eez-bridge/stubs/electron-kitchen.ts`, whose `showOpenDialog` resolves
+     * `{ filePaths: [], canceled: false }` without opening anything — which is why the "…" button in
+     * the New Bitmap dialog did nothing at all. That exact signature (not cancelled, zero paths) is
+     * the fallback signal.
+     *
+     * It hands back a `data:` URL instead of a path: a file on the user's PC has no path the
+     * project's `fs` could read, and `createBitmap()` takes that form as an embedded image.
+     */
+    pickFileInBrowser() {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/png,image/jpeg,.png,.jpg,.jpeg";
+        input.onchange = () => {
+            const file = input.files && input.files[0];
+            if (!file) {
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => this.props.onChange(String(reader.result));
+            reader.onerror = () => console.error("Could not read that file.");
+            reader.readAsDataURL(file);
+        };
+        input.click();
+    }
 
-        if (result.filePaths && result.filePaths[0]) {
-            this.props.onChange(result.filePaths[0]);
+    onSelect = async () => {
+        let result: any;
+        try {
+            result = await dialog.showOpenDialog(getCurrentWindow(), {
+                properties: ["openFile"],
+                filters: [{ name: "All Files", extensions: ["*"] }]
+            });
+        } catch (e) {
+            result = undefined;
         }
+
+        if (result && result.canceled) {
+            return;
+        }
+
+        const filePaths: string[] | undefined = result && result.filePaths;
+        if (!filePaths || filePaths.length === 0) {
+            this.pickFileInBrowser();
+            return;
+        }
+
+        this.props.onChange(filePaths[0]);
     };
 
     render() {

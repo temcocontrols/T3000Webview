@@ -329,7 +329,15 @@ export class Bitmap extends EezObject {
                                     },
                                     { name: "All Files", extensions: ["*"] }
                                 ]
-                            }
+                            },
+                            formText: BITMAP_SIZE_HINT
+                        },
+                        {
+                            name: "shrink",
+                            displayName: `Shrink images larger than ${MAX_BITMAP_SIZE_PX} px`,
+                            type: "boolean",
+                            defaultValue: true,
+                            formText: `Recommended. Anything bigger is redrawn at ${MAX_BITMAP_SIZE_PX} px (longest side, aspect ratio kept) before it is added.`
                         },
                         ...(projectStore.projectTypeTraits.isLVGL
                             ? [
@@ -364,12 +372,32 @@ export class Bitmap extends EezObject {
 
             const bpp: number = result.values.bpp;
 
-            if (result.values.imageFilePaths.length == 1) {
+            /*
+             * The panel is the constraint, not the editor: it keeps every bitmap in its own flash and
+             * RAM (the build turns each one into a C array), so an oversized upload is the one mistake
+             * that cannot be fixed later by moving the widget around. The dialog says so; this applies
+             * the fix the user asked for (on by default).
+             */
+            const shrink = result.values.shrink !== false;
+            const imagePaths: string[] = [];
+            for (const filePath of result.values.imageFilePaths as string[]) {
+                imagePaths.push(
+                    shrink ? await shrinkImageToFit(filePath) : filePath
+                );
+            }
+
+            if (!shrink) {
+                for (const filePath of imagePaths) {
+                    await warnIfBitmapIsTooBig(filePath);
+                }
+            }
+
+            if (imagePaths.length == 1) {
                 const name: string = result.values.name;
 
                 return createBitmap(
                     projectStore,
-                    result.values.imageFilePaths[0],
+                    imagePaths[0],
                     undefined,
                     name,
                     bpp
@@ -377,13 +405,20 @@ export class Bitmap extends EezObject {
             } else {
                 projectStore.undoManager.setCombineCommands(true);
 
-                for (let i = 0; i < result.values.imageFilePaths.length; i++) {
-                    const filePath = result.values.imageFilePaths[i];
+                for (let i = 0; i < imagePaths.length; i++) {
+                    const filePath = imagePaths[i];
 
+                    /*
+                     * A browser-picked image arrives as a `data:` URL (no Electron file dialog in the
+                     * web build), so there is no file name to derive the bitmap name from — fall back
+                     * to a unique "image"/"image2"/… instead of a base64 fragment.
+                     */
                     let name = getUniquePropertyValue(
                         projectStore.project.bitmaps,
                         "name",
-                        path.parse(filePath).name
+                        filePath.startsWith("data:")
+                            ? "image"
+                            : path.parse(filePath).name
                     ) as string;
 
                     const bitmap = await createBitmap(
@@ -654,6 +689,102 @@ export class Bitmap extends EezObject {
 
 registerClass("Bitmap", Bitmap);
 
+/**
+ * Longest side, in pixels, that an uploaded image is allowed to keep.
+ *
+ * 64 px is not arbitrary: the 16 icons already on the reference panel (T3-TSTAT11-ESP) are **19–60 px**,
+ * and all of them together occupy ≈ 80 KB of the bitmap C arrays the firmware compiles. A single
+ * 512×512 ARGB8888 bitmap would be 512 × 512 × 4 = **1 MB** — 13× the entire icon set — on a device
+ * whose screen is 480×320.
+ */
+export const MAX_BITMAP_SIZE_PX = 64;
+
+export const BITMAP_SIZE_HINT = `Keep it small — the panel stores every bitmap in its own flash and RAM. The icons already on a T3-TSTAT11-ESP are 19–60 px (all 16 together ≈ 80 KB); a 512×512 image alone would take ≈ 1 MB. Icons: 24–48 px. Full-screen pictures: no larger than the screen.`;
+
+function loadImageElement(dataUrl: string): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () =>
+            reject(new Error("The image could not be decoded."));
+        image.src = dataUrl;
+    });
+}
+
+/** `<pixels> → "<w>×<h>"` for the notifications below. */
+const sizeLabel = (image: HTMLImageElement) =>
+    `${image.naturalWidth}×${image.naturalHeight}`;
+
+/**
+ * Redraw a `data:` image so its longest side is at most `MAX_BITMAP_SIZE_PX`.
+ *
+ * Only `data:` URLs can be measured here (a file path would have to be read through the project's
+ * `fs`), which is exactly what the browser picker hands over; anything already small enough comes back
+ * unchanged.
+ */
+export async function shrinkImageToFit(filePath: string): Promise<string> {
+    if (!filePath.startsWith("data:")) {
+        return filePath;
+    }
+
+    let image: HTMLImageElement;
+    try {
+        image = await loadImageElement(filePath);
+    } catch {
+        return filePath;
+    }
+
+    const longest = Math.max(image.naturalWidth, image.naturalHeight);
+    if (longest <= MAX_BITMAP_SIZE_PX) {
+        return filePath;
+    }
+
+    const scale = MAX_BITMAP_SIZE_PX / longest;
+    const width = Math.max(1, Math.round(image.naturalWidth * scale));
+    const height = Math.max(1, Math.round(image.naturalHeight * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+        return filePath;
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, 0, 0, width, height);
+
+    notification.info(
+        `Shrunk ${sizeLabel(image)} → ${width}×${height} px (panel space).`,
+        { autoClose: 5000 }
+    );
+
+    return canvas.toDataURL("image/png");
+}
+
+/** Say what an over-sized bitmap will cost, without changing it (the user unticked "shrink"). */
+export async function warnIfBitmapIsTooBig(filePath: string): Promise<void> {
+    if (!filePath.startsWith("data:")) {
+        return;
+    }
+    let image: HTMLImageElement;
+    try {
+        image = await loadImageElement(filePath);
+    } catch {
+        return;
+    }
+    if (Math.max(image.naturalWidth, image.naturalHeight) <= MAX_BITMAP_SIZE_PX) {
+        return;
+    }
+    const footprintKb = Math.round(
+        (image.naturalWidth * image.naturalHeight * 4) / 1024
+    );
+    notification.warn(
+        `${sizeLabel(image)} px kept as is — that is ≈ ${footprintKb} KB of the panel's flash once built. ` +
+            `The whole icon set of a T3-TSTAT11 is ≈ 80 KB.`
+    );
+}
+
 export async function createBitmap(
     projectStore: ProjectStore,
     filePath: string,
@@ -676,7 +807,14 @@ export async function createBitmap(
     try {
         let image;
 
-        if (projectStore.project.settings.general.embedBitmaps) {
+        /*
+         * The web build has no Electron, so a file picked in the browser arrives as an already
+         * embedded `data:` URL (see `AbsoluteFileInputProperty.pickFileInBrowser`) instead of a path
+         * `fs` could read. Take it as it is — it is exactly what `embedBitmaps` would have produced.
+         */
+        if (filePath.startsWith("data:")) {
+            image = filePath;
+        } else if (projectStore.project.settings.general.embedBitmaps) {
             const result = fs.readFileSync(filePath, "base64");
             if (fileType == undefined) {
                 const ext = path.extname(filePath).toLowerCase();
@@ -744,7 +882,10 @@ export async function createBitmapFromFile(
                 String.fromCharCode.apply(null, new Uint8Array(arrayBuffer))
             );
 
-            image = `data:${fileType};base64,` + base64;
+            /* Dropping a file skips the dialog, so the size rule is applied here too. */
+            image = await shrinkImageToFit(
+                `data:${fileType};base64,` + base64
+            );
         } else {
             image = projectStore.getFilePathRelativeToProjectPath(filePath);
         }

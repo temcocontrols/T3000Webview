@@ -145,17 +145,66 @@ export class MultipleAbsoluteFileInput extends FieldComponent {
         this.props.onChange(undefined);
     };
 
-    onSelect = async () => {
-        const result = await dialog.showOpenDialog(getCurrentWindow(), {
-            properties: ["openFile", "multiSelections"],
-            filters: this.props.fieldProperties.options.filters,
-            defaultPath: this.context.uiStateStore.openDialogDefaultPath || this.context.filePath
-        });
+    /**
+     * The web build ships no Electron: `@electron/remote` is aliased to
+     * `t3-eez-bridge/stubs/electron-kitchen.ts`, whose `showOpenDialog` resolves
+     * `{ filePaths: [], canceled: false }` without opening anything — which is why the "…" button in
+     * the New Bitmap dialog did nothing. That exact signature (not cancelled, zero paths) is the
+     * fallback signal, and the browser's own picker takes over.
+     *
+     * It hands back `data:` URLs rather than paths: a file on the user's PC has no path the project's
+     * `fs` could read, and `createBitmap()` takes that form as an embedded image.
+     */
+    pickFilesInBrowser() {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.multiple = true;
+        input.accept = "image/png,image/jpeg,.png,.jpg,.jpeg";
+        input.onchange = async () => {
+            const files = Array.from(input.files || []);
+            if (!files.length) {
+                return;
+            }
+            const read = (file: File) =>
+                new Promise<string>((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(String(reader.result));
+                    reader.onerror = () => reject(reader.error);
+                    reader.readAsDataURL(file);
+                });
+            try {
+                this.props.onChange(await Promise.all(files.map(read)));
+            } catch (e) {
+                console.error("Could not read the selected file(s).", e);
+            }
+        };
+        input.click();
+    }
 
-        if (result.filePaths && result.filePaths.length > 0) {
-            this.context.uiStateStore.openDialogDefaultPath = result.filePaths[0];
-            this.props.onChange(result.filePaths);
+    onSelect = async () => {
+        let result: any;
+        try {
+            result = await dialog.showOpenDialog(getCurrentWindow(), {
+                properties: ["openFile", "multiSelections"],
+                filters: this.props.fieldProperties.options.filters,
+                defaultPath: this.context.uiStateStore.openDialogDefaultPath || this.context.filePath
+            });
+        } catch (e) {
+            result = undefined;
         }
+
+        if (result && result.canceled) {
+            return;
+        }
+
+        const filePaths: string[] | undefined = result && result.filePaths;
+        if (!filePaths || filePaths.length === 0) {
+            this.pickFilesInBrowser();
+            return;
+        }
+
+        this.context.uiStateStore.openDialogDefaultPath = filePaths[0];
+        this.props.onChange(filePaths);
     };
 
     get value() {
@@ -168,7 +217,10 @@ export class MultipleAbsoluteFileInput extends FieldComponent {
             return `${value.length} images selected`;
         }
 
-        return value;
+        const single = value[0];
+        return typeof single === "string" && single.startsWith("data:")
+            ? "<selected image>"
+            : single;
     }
 
     render() {

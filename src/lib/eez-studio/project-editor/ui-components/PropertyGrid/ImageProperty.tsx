@@ -30,6 +30,39 @@ export const ImageProperty = observer(
         interval: any;
         hasClipboardImage: boolean;
 
+        /**
+         * The web build has no OS file dialog — `@electron/remote` is aliased to
+         * `t3-eez-bridge/stubs/electron-kitchen.ts`, whose `showOpenDialog` resolves with an empty
+         * `filePaths`, so the "…" button used to do nothing at all. Pick the file with the browser's
+         * own `<input type="file">` and store it the way this project already stores every bitmap:
+         * embedded as `data:image/png;base64,…`.
+         *
+         * PNG only: the LVGL build decodes bitmaps with pngjs, which reads PNG and nothing else.
+         */
+        pickImageInBrowser(changeValue: (newValue: any) => void) {
+            const input = document.createElement("input");
+            input.type = "file";
+            input.accept = "image/png,.png";
+            input.onchange = () => {
+                const file = input.files && input.files[0];
+                if (!file) {
+                    return;
+                }
+                if (file.type !== "image/png" && !/\.png$/i.test(file.name)) {
+                    notification.error(
+                        "Pick a PNG file — the LVGL build converts PNG images only."
+                    );
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = () => changeValue(String(reader.result));
+                reader.onerror = () =>
+                    notification.error("Could not read that file.");
+                reader.readAsDataURL(file);
+            };
+            input.click();
+        }
+
         componentDidMount(): void {
             this.interval = setInterval(() => {
                 runInAction(() => {
@@ -123,6 +156,14 @@ export const ImageProperty = observer(
                                         }
                                     );
                                     const filePaths = result.filePaths;
+                                    if (
+                                        !result.canceled &&
+                                        (!filePaths || filePaths.length === 0)
+                                    ) {
+                                        /* No OS dialog in this build — see pickImageInBrowser. */
+                                        this.pickImageInBrowser(changeValue);
+                                        return;
+                                    }
                                     if (filePaths && filePaths[0]) {
                                         this.context.uiStateStore.openDialogDefaultPath = result.filePaths[0];
 
