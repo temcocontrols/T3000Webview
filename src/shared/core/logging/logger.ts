@@ -321,6 +321,9 @@ export function createFeatureTraceLogger(options: CreateFeatureTraceLoggerOption
         };
 
         if (config.consoleMirror) {
+            // This *is* the logging layer: mirroring a trace event to the console
+            // is the feature, so the no-console gate does not apply here.
+            // eslint-disable-next-line no-console
             console[toConsoleMethod(level)]("[trace]", payload);
         }
 

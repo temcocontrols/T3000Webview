@@ -127,6 +127,7 @@ class LogUtil {
     this._enableDebug = null;
     this._enableInfo = null;
     this._enableError = null;
+    this._fileLoggingOverride = null;
     this.configLoaded = false;
     try {
       localStorage.removeItem('t3.config');

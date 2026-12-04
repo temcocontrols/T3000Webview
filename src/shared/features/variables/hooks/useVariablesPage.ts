@@ -10,6 +10,7 @@ import { API_BASE_URL } from '@t3-react/config/constants';
 import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefreshService';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';
 import { VariablePoint } from '../types/variable.types';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export const useVariablesPage = () => {
   const { selectedDevice } = useDeviceTreeStore();
@@ -45,7 +46,7 @@ export const useVariablesPage = () => {
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to load variables';
       setError(errorMessage);
-      console.error('[useVariablesPage] Error fetching variables:', err);
+      LogUtil.Error('[useVariablesPage] Error fetching variables:', err);
     } finally {
       setLoading(false);
     }
@@ -83,7 +84,7 @@ export const useVariablesPage = () => {
         });
         setMessage(`✓ Synced ${result.itemCount} variables from ${selectedDevice.nameShowOnTree}`, 'success');
       } catch (error) {
-        console.error('[useVariablesPage] Auto-refresh failed:', error);
+        LogUtil.Error('[useVariablesPage] Auto-refresh failed:', error);
       } finally {
         await fetchVariables();
         setAutoRefreshed(true);
@@ -141,7 +142,7 @@ export const useVariablesPage = () => {
       await PanelDataRefreshService.refreshSingleVariable(selectedDevice.serialNumber, index);
       await fetchVariables();
     } catch (error) {
-      console.error(`[useVariablesPage] Failed to refresh variable ${index}:`, error);
+      LogUtil.Error(`[useVariablesPage] Failed to refresh variable ${index}:`, error);
     } finally {
       setRefreshingItems(prev => {
         const newSet = new Set(prev);
@@ -161,7 +162,7 @@ export const useVariablesPage = () => {
     if (!selectedDevice) return;
 
     try {
-      console.log(`[useVariablesPage] Updating ${field} for Variable ${variableIndex}`);
+      LogUtil.Debug(`[useVariablesPage] Updating ${field} for Variable ${variableIndex}`);
 
       const payload = {
         fullLabel: field === 'fullLabel' ? newValue : (currentVariable.fullLabel || ''),
@@ -189,7 +190,7 @@ export const useVariablesPage = () => {
       }
 
       const result = await response.json();
-      console.log('[useVariablesPage] Update success:', result);
+      LogUtil.Debug('[useVariablesPage] Update success:', result);
 
       setVariables(prevVariables =>
         prevVariables.map(variable =>
@@ -206,7 +207,7 @@ export const useVariablesPage = () => {
 
       return result;
     } catch (error) {
-      console.error('[useVariablesPage] Failed to update:', error);
+      LogUtil.Error('[useVariablesPage] Failed to update:', error);
       throw error;
     }
   };

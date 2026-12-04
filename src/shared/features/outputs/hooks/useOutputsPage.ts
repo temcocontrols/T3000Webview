@@ -10,6 +10,7 @@ import { API_BASE_URL } from '@t3-react/config/constants';
 import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefreshService';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';
 import { OutputPoint } from '../types/output.types';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export const useOutputsPage = () => {
   const { selectedDevice } = useDeviceTreeStore();
@@ -45,7 +46,7 @@ export const useOutputsPage = () => {
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to load outputs';
       setError(errorMessage);
-      console.error('[useOutputsPage] Error fetching outputs:', err);
+      LogUtil.Error('[useOutputsPage] Error fetching outputs:', err);
     } finally {
       setLoading(false);
     }
@@ -83,7 +84,7 @@ export const useOutputsPage = () => {
         });
         setMessage(`✓ Synced ${result.itemCount} outputs from ${selectedDevice.nameShowOnTree}`, 'success');
       } catch (error) {
-        console.error('[useOutputsPage] Auto-refresh failed:', error);
+        LogUtil.Error('[useOutputsPage] Auto-refresh failed:', error);
       } finally {
         await fetchOutputs();
         setAutoRefreshed(true);
@@ -141,7 +142,7 @@ export const useOutputsPage = () => {
       await PanelDataRefreshService.refreshSingleOutput(selectedDevice.serialNumber, index);
       await fetchOutputs();
     } catch (error) {
-      console.error(`[useOutputsPage] Failed to refresh output ${index}:`, error);
+      LogUtil.Error(`[useOutputsPage] Failed to refresh output ${index}:`, error);
     } finally {
       setRefreshingItems(prev => {
         const newSet = new Set(prev);
@@ -161,7 +162,7 @@ export const useOutputsPage = () => {
     if (!selectedDevice) return;
 
     try {
-      console.log(`[useOutputsPage] Updating ${field} for Output ${outputIndex}`);
+      LogUtil.Debug(`[useOutputsPage] Updating ${field} for Output ${outputIndex}`);
 
       const payload = {
         fullLabel: field === 'fullLabel' ? newValue : (currentOutput.fullLabel || ''),
@@ -191,7 +192,7 @@ export const useOutputsPage = () => {
       }
 
       const result = await response.json();
-      console.log('[useOutputsPage] Update success:', result);
+      LogUtil.Debug('[useOutputsPage] Update success:', result);
 
       setOutputs(prevOutputs =>
         prevOutputs.map(output =>
@@ -208,7 +209,7 @@ export const useOutputsPage = () => {
 
       return result;
     } catch (error) {
-      console.error('[useOutputsPage] Failed to update:', error);
+      LogUtil.Error('[useOutputsPage] Failed to update:', error);
       throw error;
     }
   };
