@@ -11,7 +11,7 @@ import fs from "fs";
 import path from "path";
 
 import * as notification from "eez-studio-ui/notification";
-import LogUtil from "@common/t3-hvac/Util/LogUtil";
+import LogUtil from "@hvac/Util/LogUtil";
 
 import type { ProjectStore } from "project-editor/store";
 import { ImportDirective, Project } from "project-editor/project/project";

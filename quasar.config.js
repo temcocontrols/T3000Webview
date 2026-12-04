@@ -87,10 +87,8 @@ module.exports = configure(function (/* ctx */) {
         viteConf.resolve.alias['@'] = require('path').resolve(__dirname, 'src');
         viteConf.resolve.alias['@t3-vue'] = require('path').resolve(__dirname, 'src/t3-vue');
         viteConf.resolve.alias['@t3-react'] = require('path').resolve(__dirname, 'src/t3-react');
-        // '@common' / '@shared' are deprecated: kept only so old imports keep
-        // resolving while the code moves to the layer aliases below.
-        viteConf.resolve.alias['@common'] = require('path').resolve(__dirname, 'src/lib');
-        viteConf.resolve.alias['@shared'] = require('path').resolve(__dirname, 'src/t3-react/shared');
+        // '@common' was retired once every import moved to the layer aliases
+        // below ('@lib' is its replacement for lib-root files).
         // Multi-platform architecture aliases
         viteConf.resolve.alias['@t3-shared'] = require('path').resolve(__dirname, 'src/shared');
         viteConf.resolve.alias['@t3-mobile'] = require('path').resolve(__dirname, 'src/t3-mobile');

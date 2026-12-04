@@ -109,7 +109,7 @@ import { useChatStore } from '@t3-react/store/chatStore';
 import { t3000Routes } from '@t3-react/app/router/routes';
 import { designerPath } from '@t3-react/features/designer/kinds';
 import { ThemeSelector, useTheme } from '@t3-react/theme';
-import { devVersion } from '@common/vue/T3000/Hvac/Data/T3Data';
+import { devVersion } from '@hvac/Data/T3Data';
 import { useFileMenu } from '@t3-react/shared/hooks/useFileMenu';
 import { useToolsMenu } from '@t3-react/shared/hooks/useToolsMenu';
 import { useViewMenu } from '@t3-react/shared/hooks/useViewMenu';

@@ -19,7 +19,7 @@
  * Only LVGL 9.5 is supported by the SVG surface; other versions always stay on canvas.
  */
 
-import LogUtil from "@common/t3-hvac/Util/LogUtil";
+import LogUtil from "@hvac/Util/LogUtil";
 
 export const SVG_RENDERER_STORAGE_KEY = "t3.lvgl.svgRenderer";
 

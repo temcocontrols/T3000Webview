@@ -15,7 +15,7 @@ import {
 } from "project-editor/core/objectAdapter";
 import { ProjectContext } from "project-editor/project/context";
 
-import LogUtil from "@common/t3-hvac/Util/LogUtil";
+import LogUtil from "@hvac/Util/LogUtil";
 
 ////////////////////////////////////////////////////////////////////////////////
 

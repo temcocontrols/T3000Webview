@@ -225,7 +225,11 @@ afterEach(() => {
 
 // ── tests ────────────────────────────────────────────────────────────────────
 
-describe('device tree load flow', { timeout: 20000 }, () => {
+// 60s, not 20s: every case re-imports the whole store graph with vi.resetModules()
+// and the scan cases run real timers scaled to seconds. Alone this file takes ~13s;
+// with the full suite in parallel it has been measured at 33s, which turned the
+// 20s budget into a coin-flip failure unrelated to the code under test.
+describe('device tree load flow', { timeout: 60000 }, () => {
   it('paints the tree from the DB cache before any network pass runs', async () => {
     backend.db = [deviceRow({ serialNumber: 1001, nameShowOnTree: 'AHU-1', productName: 'AHU-1' })];
     const { store } = await loadModules();

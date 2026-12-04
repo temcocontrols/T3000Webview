@@ -33,7 +33,7 @@ import {
   bacnetTrendsApi,
   bacnetAlarmsApi,
   bacnetGraphicsApi
-} from '@common/api';
+} from '@lib/api';
 */
 
 export interface BacnetState {

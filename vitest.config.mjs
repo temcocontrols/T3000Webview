@@ -34,15 +34,11 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
-      // Deprecated: superseded by '@react-shared'.
-      "@shared": fileURLToPath(new URL("./src/t3-react/shared", import.meta.url)),
       // Added for the Designer tests, which import app modules that use the project aliases.
       "@t3-react": fileURLToPath(new URL("./src/t3-react", import.meta.url)),
       "@t3-vue": fileURLToPath(new URL("./src/t3-vue", import.meta.url)),
       "@t3-shared": fileURLToPath(new URL("./src/shared", import.meta.url)),
       "@t3-mobile": fileURLToPath(new URL("./src/t3-mobile", import.meta.url)),
-      // Deprecated: superseded by the layer aliases below.
-      "@common": fileURLToPath(new URL("./src/lib", import.meta.url)),
       // Layer aliases - keep in sync with quasar.config.js and tsconfig.json.
       // '@legacy-hvac' must stay before the broader '@legacy' entry.
       "@react-shared": fileURLToPath(new URL("./src/t3-react/shared", import.meta.url)),

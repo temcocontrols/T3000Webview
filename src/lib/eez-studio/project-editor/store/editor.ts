@@ -22,7 +22,7 @@ import {
 import type { ProjectStore } from "project-editor/store";
 import type { LVGLStyle } from "project-editor/lvgl/style";
 import { isProjectEditorHosted } from "project-editor/hostMode";
-import LogUtil from "@common/t3-hvac/Util/LogUtil";
+import LogUtil from "@hvac/Util/LogUtil";
 
 ////////////////////////////////////////////////////////////////////////////////
 

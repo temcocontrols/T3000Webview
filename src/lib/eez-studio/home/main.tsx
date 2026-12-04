@@ -27,7 +27,7 @@ import { extensionsCatalog } from "./extensions-manager/catalog";
 import { buildProject } from "home/build-project";
 import { layoutModels } from "eez-studio-ui/side-dock";
 
-import LogUtil from "@common/t3-hvac/Util/LogUtil";
+import LogUtil from "@hvac/Util/LogUtil";
 
 configure({ enforceActions: "observed", useProxies: "always" });
 

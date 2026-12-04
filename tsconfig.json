@@ -35,7 +35,6 @@
       /* Legacy paths */
       "@t3-vue/*": ["src/t3-vue/*"],
       "@t3-react/*": ["src/t3-react/*"],
-      "@common/*": ["src/lib/*"],
       "src/*": ["src/*"],
       "app/*": ["*"],
       "components/*": ["src/components/*"],
@@ -48,7 +47,6 @@
       /* New feature-based structure */
       "@app/*": ["src/t3-react/app/*"],
       "@features/*": ["src/t3-react/features/*"],
-      "@shared/*": ["src/t3-react/shared/*"],
       "@layout/*": ["src/t3-react/layout/*"],
       "@store/*": ["src/t3-react/store/*"],
       "@theme/*": ["src/t3-react/theme/*"],
@@ -60,7 +58,7 @@
       /* Layer aliases: the import names the dependency, not a folder.
          Bare entries are needed too - many files import the folder root.
          Keep in sync with quasar.config.js and vitest.config.mjs.
-         '@common/*' and '@shared/*' above are deprecated. */
+         '@common/*' and '@shared/*' are retired; use the layer aliases below. */
       "@react-shared": ["src/t3-react/shared"],
       "@react-shared/*": ["src/t3-react/shared/*"],
       "@hvac": ["src/lib/t3-hvac"],

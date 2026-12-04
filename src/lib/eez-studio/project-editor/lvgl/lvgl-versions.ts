@@ -4,7 +4,7 @@ import type { IEezObject } from "project-editor/core/object";
 import { ProjectEditor } from "project-editor/project-editor-interface";
 import type { Bitmap, BitmapData } from "project-editor/features/bitmap/bitmap";
 import type { IWasmFlowRuntime } from "eez-studio-types";
-import LogUtil from "@common/t3-hvac/Util/LogUtil";
+import LogUtil from "@hvac/Util/LogUtil";
 
 // ── LVGL Image Converter (lv_img_conv_v9) ──────────────────────────────
 // Electron:  const { LVGLImage } = require("./lv_img_conv_v9/index.js")

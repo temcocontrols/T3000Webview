@@ -16,7 +16,7 @@ import type { ModbusDevice, ModbusRegister } from '@t3-types/modbus';
 import {
   modbusDevicesApi,
   modbusRegistersApi,
-} from '@common/api';
+} from '@lib/api';
 */
 
 export interface ModbusState {

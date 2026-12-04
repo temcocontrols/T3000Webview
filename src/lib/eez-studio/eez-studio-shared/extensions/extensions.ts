@@ -18,7 +18,7 @@ import { firstWord } from "eez-studio-shared/string";
 
 import { registerSource, sendMessage, watch } from "eez-studio-shared/notify";
 
-import LogUtil from "@common/t3-hvac/Util/LogUtil";
+import LogUtil from "@hvac/Util/LogUtil";
 
 import {
     IExtension,

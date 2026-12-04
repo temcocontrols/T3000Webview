@@ -15,7 +15,7 @@ import { IExtension } from "eez-studio-shared/extensions/extension";
 
 import JSZip from "jszip";
 
-import LogUtil from "@common/t3-hvac/Util/LogUtil";
+import LogUtil from "@hvac/Util/LogUtil";
 
 /*
 export let DEFAULT_EXTENSIONS_CATALOG_VERSION_DOWNLOAD_URL =

@@ -17,7 +17,7 @@ import * as path from "path";
 
 import { dockerBuildState } from "project-editor/lvgl/docker-build/docker-build-state";
 
-import LogUtil from "@common/t3-hvac/Util/LogUtil";
+import LogUtil from "@hvac/Util/LogUtil";
 
 import { onSimpleMessage } from "eez-studio-shared/util-renderer";
 
