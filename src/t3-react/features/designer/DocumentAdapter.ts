@@ -243,6 +243,15 @@ export interface TopOverflowItem {
 
 export interface TopSpec {
     /**
+     * The band's height for this document, in px. Omitted = the shell's own two-row band (60 px).
+     *
+     * Only for a document whose tools are a **single row** (`tools`/`modeBar`, no `groups`): the 60 px
+     * exists to stack two item rows inside a group column, and a row that has no groups spends 20 of
+     * those pixels on nothing. LVGL uses it to give the EEZ toolbar (26 px buttons, one row) a band that
+     * fits it instead of a mostly empty one.
+     */
+    bandHeight?: number;
+    /**
      * The document's tools as **foldable groups** — the preferred form.
      *
      * Every item is drawn `icon + label`; groups are separated by a 1px divider; groups that do not fit

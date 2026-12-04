@@ -148,8 +148,22 @@ export const Toolbar = observer(
                     borderBottom: isProjectEditorHosted()
                         ? "none"
                         : `1px solid ${tokens.colorNeutralStroke1}`,
-                    backgroundColor: tokens.colorNeutralBackground1,
-                    minHeight: "40px",
+                    /*
+                     * Hosted in the Designer shell the band already paints the background, and its token
+                     * (`colorNeutralBackground2`) is the darker of the two — painting
+                     * `colorNeutralBackground1` here drew a **lighter strip** across Save…Settings inside
+                     * the darker band. Transparent lets the band show through; standalone the toolbar is
+                     * the top surface, so it keeps its own fill.
+                     */
+                    backgroundColor: isProjectEditorHosted()
+                        ? "transparent"
+                        : tokens.colorNeutralBackground1,
+                    /*
+                     * Hosted, the row is a 34 px band: the buttons inside are `size="small"` at a 26 px
+                     * floor, so the 40 px the standalone toolbar needs was mostly empty band, while 30 px
+                     * left the row looking cramped.
+                     */
+                    minHeight: isProjectEditorHosted() ? "34px" : "40px",
                     gap: tokens.spacingHorizontalXS,
                 }}>
                     {showEditorButtons ? <EditorButtons /> : <div />}

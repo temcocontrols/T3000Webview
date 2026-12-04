@@ -394,6 +394,13 @@ export const ShellTopBar: React.FC<ShellTopBarProps> = ({ top, history }) => {
 
     const foldedGroups = (groups ?? []).slice(visibleGroups);
 
+    /**
+     * The band's height: the document may declare a shorter one when its tools are a single row
+     * (`TopSpec.bandHeight`). A document with groups keeps the two-row default, because the groups
+     * spend the height themselves — so the 60 px invariant cannot be broken from a document.
+     */
+    const bandHeight = groups.length > 0 ? TOP_ROW_HEIGHT : (top?.bandHeight ?? TOP_ROW_HEIGHT);
+
     /* -------------------------------------------------------------- overflow */
 
     const documentItems = top?.overflow ?? [];
@@ -454,7 +461,7 @@ export const ShellTopBar: React.FC<ShellTopBarProps> = ({ top, history }) => {
 
     return (
         <div className={styles.root} data-shell-row="top">
-            <div className={styles.bar} data-shell-live={liveState}>
+            <div className={styles.bar} data-shell-live={liveState} style={{ height: bandHeight }}>
                 {groups.length > 0 ? (
                     /*
                      * Every group, off-screen. This is what makes the row independent of what the band is
@@ -462,7 +469,12 @@ export const ShellTopBar: React.FC<ShellTopBarProps> = ({ top, history }) => {
                      * rendered) has no answer once they have all been folded, which is how the band used
                      * to end up permanently empty after a narrow→wide resize.
                      */
-                    <div className={styles.measure} aria-hidden="true" data-shell-measure="true">
+                    <div
+                        className={styles.measure}
+                        aria-hidden="true"
+                        data-shell-measure="true"
+                        style={{ height: bandHeight }}
+                    >
                         {groups.map((group, index) => (
                             <React.Fragment key={group.id}>
                                 {index > 0 || dividerBeforeFirst ? <ToolGroupDivider /> : null}

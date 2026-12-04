@@ -290,6 +290,9 @@ module.exports = configure(function (/* ctx */) {
         //                      open by the running T3000.exe (EBUSY on *.db)
         //  - *.db*             nothing under src/ or public/ is a database, so the
         //                      watcher never needs one of these
+        //  - tsc-*.txt,        a `tsc --noEmit > tsc-x.txt` redirect: PowerShell holds
+        //    *.tsbuildinfo      the handle while the compiler writes it, so the watcher
+        //                      hits EBUSY the moment the file appears
         // Vite merges this with its own node_modules/.git defaults.
         viteConf.server.watch = {
           ...viteConf.server.watch,
@@ -298,6 +301,8 @@ module.exports = configure(function (/* ctx */) {
             "**/T3000-Source/**",
             "**/*.db",
             "**/*.db-*",
+            "**/tsc-*.txt",
+            "**/*.tsbuildinfo",
           ],
         };
       },

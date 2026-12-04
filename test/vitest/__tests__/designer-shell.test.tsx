@@ -610,6 +610,25 @@ describe("Shell top bar — the group columns", () => {
         expect(TOP_ROW_HEIGHT).toBe(TOOL_LINE_HEIGHT * 2);
     });
 
+    it("lets a group-less document shorten the band, but never one with groups", () => {
+        /*
+         * LVGL's tools are a single row of 26 px buttons and its `bandHeight` is 40 (user request:
+         * "make the whole top bar height smaller"). A group column needs the full 60, so the shell
+         * ignores the request for any document that declares groups — the two-row invariant above
+         * cannot be broken from a document.
+         */
+        const singleRow = renderToStaticMarkup(
+            <ShellTopBar top={{ bandHeight: 40, tools: <span /> }} />
+        );
+        expect(singleRow).toContain(`height:${40}px`);
+
+        const withGroups = renderToStaticMarkup(
+            <ShellTopBar top={{ ...shapes, bandHeight: 40 }} />
+        );
+        expect(withGroups).toContain(`height:${TOP_ROW_HEIGHT}px`);
+        expect(withGroups).not.toContain(`height:${40}px`);
+    });
+
     it("lays out every group off-screen so the fill can be recomputed at any width", () => {
         const markup = renderToStaticMarkup(<ShellTopBar top={shapes} />);
 
