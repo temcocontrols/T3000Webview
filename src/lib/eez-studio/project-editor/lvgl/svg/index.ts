@@ -87,7 +87,7 @@ export {
     LVGLSvgPageEditorRuntime,
 } from "./page-runtime-svg";
 
-export type { SvgPipeline, SvgPaintFailure } from "./page-runtime-svg";
+export type { SvgPipeline, SvgPaintFailure } from "./svg-paint";
 
 export {
     hitTestElement,

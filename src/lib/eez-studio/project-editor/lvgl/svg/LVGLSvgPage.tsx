@@ -26,7 +26,9 @@ import { ProjectEditor } from "project-editor/project-editor-interface";
 import type { LVGLPageRuntime } from "project-editor/lvgl/page-runtime";
 
 import { SceneDump } from "./scene-dump";
-import type { SceneDumpWasm, SceneWidgetInfo, SceneWidgetLookup } from "./scene-dump";
+import type { SceneDumpWasm } from "./scene-dump";
+import { buildWidgetLookup } from "./widget-lookup";
+import type { WidgetIndex } from "./widget-lookup";
 import type { Scene, SceneObject } from "./scene";
 import type { SceneRect } from "./scene";
 import { hiddenSubtree } from "./scene";
@@ -38,13 +40,14 @@ import {
     LVGLSvgNonActivePageViewerRuntime,
     LVGLSvgPageEditorRuntime,
 } from "./page-runtime-svg";
-import type { SvgPaintFailure, SvgPipeline } from "./page-runtime-svg";
+import type { SvgPaintFailure, SvgPipeline } from "./svg-paint";
 import { SVG_RENDERER_SUPPORTED_VERSION, isSvgDiffEnabled, isSvgStatsEnabled } from "./feature-flag";
 import {
     inspectLvglRuntimeArtifacts,
     refreshLvglRuntimeArtifacts,
 } from "./runtime-artifacts";
 import { installLvglRuntimeCacheGuard } from "./runtime-cache-guard";
+import LogUtil from "@hvac/Util/LogUtil";
 
 /*
  * Installed at module scope, and `page.tsx` imports this module statically, so it is in place before
@@ -83,17 +86,6 @@ interface EditorViewState {
 }
 
 /**
- * `LVGLLabelWidget` → `label`.
- *
- * Only used for `data-type` (debugging and hit-testing); nothing in the renderer branches on it.
- * Obtained by deriving from the class name rather than reaching into per-widget class info, which
- * keeps this component free of widget-specific knowledge.
- */
-function subTypeOf(className: string): string {
-    return className.replace(/^LVGL/, "").replace(/Widget$/, "").toLowerCase();
-}
-
-/**
  * A scene's identity and geometry, for "is this the same frame?" comparisons.
  *
  * Identity plus geometry, deliberately not styling or timing: a paint that only restyles an object is
@@ -129,161 +121,12 @@ function clippedBox(box: SceneRect, clip: SceneRect | undefined): SceneRect {
     };
 }
 
-/**
- * Build the LVGL pointer → widget-model index for the scene enrichment.
- *
- * The runtime already holds `widget._lvglObj` for every widget it created, so identity, type, name
- * and the label string need no cooperation from the C side. Widgets LVGL creates internally (for
- * example a tabview's burrowed tab bar) simply have no entry and are still rendered.
- *
- * The index is built **lazily on first lookup**, not when the component is constructed: widget
- * `_lvglObj` pointers are only assigned while the runtime mounts and creates the LVGL objects, so
- * an index built at construction time is empty. If the first build yields nothing, one retry
- * happens — enough to cover "looked up before mount finished" without rebuilding on every miss
- * (LVGL-internal objects legitimately have no widget).
+/*
+ * The pointer to widget-model index lives in `widget-lookup.ts`. It owns the "read the model at
+ * the right moment" rules (asset misses are retried, pointer rebuilds are throttled), which is
+ * where the designer's disappearing-bitmap bug came from. `getId` is injected because that
+ * module must stay clear of the project-editor core so it can be unit-tested.
  */
-interface WidgetIndex {
-    lookup: SceneWidgetLookup;
-    /** LVGL pointer → flow object id, filled in by the same pass. */
-    flowObjectIds: Map<number, string>;
-    /**
-     * Throw the cached index away and re-read every widget's `_lvglObj`.
-     *
-     * The editor re-creates the LVGL page whenever the model changes (a drag, a property edit), and
-     * LVGL hands out *new* pointers for the re-created objects — so the index cannot be patched, its
-     * keys are gone. Everything that maps a pointer to a widget depends on this: without the rebuild
-     * the selection frame stops being drawn and a click stops selecting, silently, after the first
-     * edit. Measured: one trusted drag moved the screen pointer from 4552104 to 4557240 and left all
-     * four objects unmapped.
-     */
-    refresh: () => void;
-}
-
-function buildWidgetLookup(page: Page, project: unknown): WidgetIndex {
-    let index: Map<number, SceneWidgetInfo> | undefined;
-    /**
-     * LVGL pointer → flow object id. The editor's selection works in terms of `getId(object)`, not
-     * the widget's user-visible `objID`, so the SVG surface needs this to select what was clicked.
-     */
-    const flowObjectIds = new Map<number, string>();
-    /** widget `image` is an ASSET NAME (e.g. "wifisym"); this maps it to the bitmap data URI. */
-    const imageData = new Map<string, string>();
-
-    const resolveImageData = (name: string): string | undefined => {
-        if (!name) {
-            return undefined;
-        }
-        if (imageData.size === 0) {
-            // Same asset map the runtime uses in `preloadImages()`
-            // (`project._assets.maps.name.getAllObjectsOfType("bitmaps")`).
-            const maps = (project as any)?._assets?.maps?.name;
-            const bitmaps: unknown[] =
-                typeof maps?.getAllObjectsOfType === "function"
-                    ? maps.getAllObjectsOfType("bitmaps")
-                    : [];
-            for (const entry of bitmaps) {
-                const record = entry as { name?: string; object?: { image?: unknown } };
-                const data = record?.object?.image;
-                if (record?.name && typeof data === "string" && data.length > 0) {
-                    imageData.set(record.name, data);
-                }
-            }
-        }
-        return imageData.get(name);
-    };
-
-    const build = (): Map<number, SceneWidgetInfo> => {
-        const map = new Map<number, SceneWidgetInfo>();
-        const widgets =
-            (page as unknown as { _lvglWidgets?: unknown[] })._lvglWidgets ?? [];
-
-        for (const widget of widgets) {
-            const record = widget as {
-                _lvglObj?: number;
-                objID?: string;
-                name?: string;
-                type?: string;
-                hidden?: boolean;
-                text?: unknown;
-                placeholder?: unknown;
-                image?: unknown;
-                imageReleased?: unknown;
-            };
-            const ptr = record._lvglObj;
-            if (!ptr) {
-                continue;
-            }
-            const flowObjectId = getId(widget as never);
-            if (flowObjectId) {
-                flowObjectIds.set(ptr, flowObjectId);
-            }
-            const info: SceneWidgetInfo = {};
-            if (record.objID) {
-                info.objId = record.objID;
-            }
-            if (typeof record.type === "string") {
-                info.type = subTypeOf(record.type);
-            }
-            if (record.name) {
-                info.name = record.name;
-            }
-            if (record.hidden) {
-                info.hidden = true;
-            }
-            // Labels (and the label children buttons are built from) expose `.text`. Font/colour
-            // come from the LVGL dump; anything more specific is left to the fidelity work in P5.
-            if (typeof record.text === "string" && record.text.length > 0) {
-                info.text = { str: record.text };
-            }
-            /*
-             * A textarea's placeholder string. LVGL draws it, in place of the text, whenever the
-             * textarea's text is empty — and only the widget model knows the string, so without
-             * this every empty textarea rendered as nothing (see `wireToScene`).
-             */
-            if (typeof record.placeholder === "string" && record.placeholder.length > 0) {
-                info.placeholder = record.placeholder;
-            }
-            /*
-             * Image sources. `LVGLImageWidget` carries `image`; `LVGLImgbuttonWidget` carries one
-             * per state and "released" is the design-time default. Both are ASSET NAMES, so they
-             * must be resolved to the bitmap's data URI before they can be an <image href>.
-             * Without this, images silently never appeared — no <image> element was ever emitted.
-             */
-            const typeName = typeof record.type === "string" ? record.type : "";
-            if (typeName.indexOf("Image") !== -1 || typeName.indexOf("Imgbutton") !== -1) {
-                const raw =
-                    (typeof record.image === "string" && record.image) ||
-                    (typeof record.imageReleased === "string" && record.imageReleased) ||
-                    "";
-                const data = raw ? resolveImageData(raw) : undefined;
-                if (data) {
-                    info.img = { srcId: data };
-                }
-            }
-            map.set(ptr, info);
-        }
-        return map;
-    };
-
-    const lookup: SceneWidgetLookup = ptr => {
-        if (!index) {
-            index = build();
-        }
-        let found = index.get(ptr);
-        if (!found && index.size === 0) {
-            index = build();
-            found = index.get(ptr);
-        }
-        return found;
-    };
-
-    const refresh = (): void => {
-        flowObjectIds.clear();
-        index = build();
-    };
-
-    return { lookup, flowObjectIds, refresh };
-}
 
 export const LVGLSvgPage = observer(
     class LVGLSvgPage extends React.Component<{
@@ -361,7 +204,15 @@ export const LVGLSvgPage = observer(
                   )
                 : new LVGLSvgPageEditorRuntime(page, ctx, flowContext);
 
-            const index = buildWidgetLookup(page, this.context.project);
+            const index = buildWidgetLookup(
+                page,
+                this.context.project,
+                object => getId(object as never) as string | undefined,
+                name =>
+                    LogUtil.Warn(
+                        `[lvgl-svg] bitmap "${name}" has no data URI in this project - the widget draws without it`
+                    )
+            );
             this.widgetIndex = index;
             // A fresh runtime means fresh LVGL objects, so the index has nothing cached yet.
             this.indexRootPtr = undefined;
@@ -425,6 +276,14 @@ export const LVGLSvgPage = observer(
             }
             this.indexRebuilds++;
             this.widgetIndex?.refresh();
+            /*
+             * The rebuilt index changes what this same dump renders (a widget's image source and its
+             * design-time text come from the model, not from LVGL), so the frame that was just
+             * painted with the stale index must be patched again — otherwise the poll compares the
+             * dump with itself, sees no change, and leaves bitmaps missing on screen until the next
+             * edit reshuffles which ones.
+             */
+            this.runtime?.repaintScene();
             // Measured after the rebuild, so the next paint compares like with like.
             this.indexCoverage = scene.objects.reduce(
                 (count, object) => count + (this.flowObjectIds.has(object.ptr) ? 1 : 0),
