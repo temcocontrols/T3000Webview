@@ -98,12 +98,44 @@ module.exports = {
       files: [
         "src/t3-react/**/*.ts",
         "src/t3-react/**/*.tsx",
+        "src/t3-mobile/**/*.ts",
+        "src/t3-mobile/**/*.tsx",
+        "src/shared/**/*.ts",
+        "src/shared/**/*.tsx",
         "src/t3-vue/**/*.ts",
         "src/t3-vue/**/*.tsx",
       ],
       rules: {
         "no-console": ["error", { allow: ["warn", "error"] }],
         "no-debugger": "error",
+      },
+    },
+
+    // The layer boundary, enforced. The two HVAC engines are separate forks:
+    // React/mobile code must reach the new engine through @hvac (and its shared
+    // modules through @t3-shared / @t3-types), never through the legacy Vue tree.
+    // Without this rule a single wrong import silently re-couples the two
+    // engines and ships the other engine's code into the React chunks.
+    {
+      files: [
+        "src/t3-react/**/*.ts",
+        "src/t3-react/**/*.tsx",
+        "src/t3-mobile/**/*.ts",
+        "src/t3-mobile/**/*.tsx",
+      ],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: ["@legacy", "@legacy/*", "@legacy-hvac", "@legacy-hvac/*", "@/lib/vue/*", "@common/*", "@shared/*"],
+                message:
+                  "React/mobile code must not import the legacy Vue engine. Use @hvac, @t3-shared or @t3-types instead.",
+              },
+            ],
+          },
+        ],
       },
     },
   ],
