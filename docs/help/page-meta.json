@@ -1358,8 +1358,8 @@
     "t": "Unified Designer — design set"
   },
   "t3000/architecture/designer/change-map": {
-    "updated": "2026-09-30",
-    "sha": "3d1cb217",
+    "updated": "2026-12-03",
+    "sha": "b8731989",
     "owner": "docs",
     "stale": false,
     "t": "Designer — full change map"
@@ -1379,8 +1379,8 @@
     "t": "EEZ editor — button-by-button: origin vs the unified shell"
   },
   "t3000/architecture/designer/interfaces": {
-    "updated": "2026-09-30",
-    "sha": "3d1cb217",
+    "updated": "2026-12-03",
+    "sha": "b8731989",
     "owner": "docs",
     "stale": false,
     "t": "Designer — interfaces and contracts"
@@ -1428,8 +1428,8 @@
     "t": "The LCD/simulator document, area by area (P5)"
   },
   "t3000/architecture/designer/pages/lvgl-document": {
-    "updated": "2026-10-08",
-    "sha": "e5e2834e",
+    "updated": "2026-12-03",
+    "sha": "b8731989",
     "owner": "docs",
     "stale": false,
     "t": "The LVGL document, panel by panel"
@@ -1442,8 +1442,8 @@
     "t": "P1 — DesignerShell + the HVAC document on it"
   },
   "t3000/architecture/designer/phases/p2-lvgl-document": {
-    "updated": "2026-10-08",
-    "sha": "e5e2834e",
+    "updated": "2026-12-03",
+    "sha": "b8731989",
     "owner": "docs",
     "stale": false,
     "t": "P2 — the LVGL document on the shell"
@@ -1477,8 +1477,8 @@
     "t": "Designer — risks, open questions, rollback"
   },
   "t3000/architecture/designer/theme-and-css": {
-    "updated": "2026-09-30",
-    "sha": "3d1cb217",
+    "updated": "2026-12-03",
+    "sha": "b8731989",
     "owner": "docs",
     "stale": false,
     "t": "Designer — theme and CSS"
@@ -1498,15 +1498,15 @@
     "t": "Flow Logging Architecture — Design Document"
   },
   "t3000/architecture/lvgl-svg/README": {
-    "updated": "2026-09-16",
-    "sha": "1c546cb6",
+    "updated": "2026-12-03",
+    "sha": "b8731989",
     "owner": "docs",
     "stale": false,
     "t": "LVGL SVG Renderer"
   },
   "t3000/architecture/lvgl-svg/architecture": {
-    "updated": "2026-10-08",
-    "sha": "ebd843c2",
+    "updated": "2026-12-03",
+    "sha": "b8731989",
     "owner": "docs",
     "stale": false,
     "t": "LVGL SVG Renderer — Architecture"
@@ -1526,15 +1526,15 @@
     "t": "LVGL SVG Renderer — Fidelity Harness"
   },
   "t3000/architecture/lvgl-svg/invariants": {
-    "updated": "2026-09-16",
-    "sha": "721b24b0",
+    "updated": "2026-12-03",
+    "sha": "b8731989",
     "owner": "docs",
     "stale": false,
     "t": "LVGL SVG Renderer — Scope & Invariants"
   },
   "t3000/architecture/lvgl-svg/primitives": {
-    "updated": "2026-09-16",
-    "sha": "1c546cb6",
+    "updated": "2026-12-03",
+    "sha": "b8731989",
     "owner": "docs",
     "stale": false,
     "t": "LVGL 9.5 — SVG Renderer: measured primitive inventory"
@@ -2100,8 +2100,8 @@
     "t": "T3000 Center DB Configuration"
   },
   "t3000/t3-eez-studio/README": {
-    "updated": "2026-11-26",
-    "sha": "e915ec15",
+    "updated": "2026-12-03",
+    "sha": "b8731989",
     "owner": "docs",
     "stale": false,
     "t": "Design Studio (Tstat11)"
@@ -2114,8 +2114,8 @@
     "t": "T3 Firmware — LVGL Display Architecture"
   },
   "t3000/t3-eez-studio/device-interface-deployment-via-bacnet-design": {
-    "updated": "2026-11-22",
-    "sha": "2a46a6fd",
+    "updated": "2026-12-03",
+    "sha": "b8731989",
     "owner": "docs",
     "stale": false,
     "t": "Deploy to Device — as built (REST)"
@@ -2128,8 +2128,8 @@
     "t": "Firmware Developer Onboarding — T3-programmable-controller-on-ESP32"
   },
   "t3000/t3-eez-studio/import-from-device-design": {
-    "updated": "2026-11-22",
-    "sha": "2a46a6fd",
+    "updated": "2026-12-03",
+    "sha": "b8731989",
     "owner": "docs",
     "stale": false,
     "t": "Import from Device — as built"
@@ -2198,15 +2198,15 @@
     "t": "Phase 2 — Firmware Implementation Guide (T3-programmable-controller-on-ESP32)"
   },
   "t3000/t3-eez-studio/phase2-host-implementation-guide": {
-    "updated": "2026-11-26",
-    "sha": "e915ec15",
+    "updated": "2026-12-03",
+    "sha": "b8731989",
     "owner": "docs",
     "stale": false,
     "t": "Phase 2 — Host Implementation Guide (T3000 WebView / Design Studio)"
   },
   "t3000/t3-eez-studio/screen-deploy-lifecycle-design": {
-    "updated": "2026-11-26",
-    "sha": "e915ec15",
+    "updated": "2026-12-03",
+    "sha": "b8731989",
     "owner": "docs",
     "stale": false,
     "t": "Screen deploy lifecycle — transactions, versions, recovery (design)"
