@@ -8,9 +8,20 @@ import {
     runInAction
 } from "mobx";
 import { observer } from "mobx-react";
-import { ArrowResetRegular, ZoomFitRegular } from "@fluentui/react-icons";
+import {
+    ArrowCounterclockwiseRegular,
+    ArrowResetRegular,
+    ZoomFitRegular
+} from "@fluentui/react-icons";
 import { ButtonAction, IconAction, ButtonGroup, SegmentedAction, ToolbarDensityContext } from "./fluent-toolbar";
-import { makeStyles, tokens } from "@fluentui/react-components";
+import {
+    Button,
+    Popover,
+    PopoverSurface,
+    PopoverTrigger,
+    makeStyles,
+    tokens
+} from "@fluentui/react-components";
 import { BuildConfiguration } from "project-editor/project/project";
 import { ProjectContext } from "project-editor/project/context";
 import { isProjectEditorHosted } from "project-editor/hostMode";
@@ -182,6 +193,92 @@ export const Toolbar = observer(
         }
     }
 );
+
+////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * **Discard all** — the "all of it" version of Ctrl+Z: drop **every** edit since the last save in one
+ * click. The device is not involved at all (the Reset UI drawer's *Reload from device* is the
+ * device-sourced counterpart).
+ *
+ * The edits live only in memory — `context.save()` is the only write and there is no auto-save — so
+ * the saved state can only come back by reopening the project. That is what the reload does, and it
+ * costs almost nothing: the editor's tabs / layout / navigation are persisted per project (EEZ's
+ * `<project>-ui-state`), and we write that file first so the reload reopens where you were.
+ * Undo-ing back to `savedRevision` in place was considered and rejected: it depends on the whole undo
+ * stack still being intact and every command being undoable, and a half-undone project is worse than
+ * a reopened one.
+ */
+const DiscardAllButton = observer(() => {
+    const context = React.useContext(ProjectContext);
+    const [open, setOpen] = React.useState(false);
+
+    /*
+     * Save and this button grey out on the same condition (`lastRevision == savedRevision`), so the
+     * tooltip is the only thing that can say *why* — and it has to sit on the wrapper, because a
+     * disabled `<button>` gets no native tooltip.
+     */
+    const enabled = !context.runtime && context.isModified;
+    const title = enabled
+        ? "Discard all changes — drop every unsaved edit and reopen the project from its file"
+        : "No unsaved changes";
+
+    const discardAll = async () => {
+        setOpen(false);
+        try {
+            await context.uiStateStore?.save();
+        } catch {
+            /* the layout is a convenience, never a reason to block the discard */
+        }
+        window.location.reload();
+    };
+
+    return (
+        <Popover
+            open={open}
+            onOpenChange={(_, data) => setOpen(data.open)}
+            positioning="below-start"
+        >
+            <PopoverTrigger disableButtonEnhancement>
+                {/* `IconAction` is a plain function component, so the trigger's ref needs a DOM node
+                    (and that node needs a `title`, or the disabled button shows no tooltip). */}
+                <span style={{ display: "inline-flex" }} title={title}>
+                    <IconAction
+                        title={title}
+                        label="Discard all"
+                        icon={<ArrowCounterclockwiseRegular />}
+                        onClick={() => setOpen(true)}
+                        enabled={enabled}
+                    />
+                </span>
+            </PopoverTrigger>
+            <PopoverSurface style={{ maxWidth: 300, padding: 12 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                    Discard all changes?
+                </div>
+                <div
+                    style={{
+                        fontSize: 11,
+                        color: tokens.colorNeutralForeground2,
+                        lineHeight: 1.5,
+                        marginBottom: 10
+                    }}
+                >
+                    Every change since the last save is lost — the project goes back to its file.
+                    The panel is not touched.
+                </div>
+                <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                    <Button size="small" onClick={() => setOpen(false)}>
+                        Cancel
+                    </Button>
+                    <Button size="small" appearance="primary" onClick={discardAll}>
+                        Discard all
+                    </Button>
+                </div>
+            </PopoverSurface>
+        </Popover>
+    );
+});
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -380,6 +477,7 @@ const EditorButtons = observer(
                                 onClick={() => this.context.save()}
                                 enabled={this.context.isModified}
                             />
+                            <DiscardAllButton />
                         </ButtonGroup>
                     )}
 
@@ -1289,13 +1387,13 @@ export const RunEditSwitchControls = observer(
                         />
 
                         {/*
-                         * Factory reset — labelled like its siblings (Edit · Run · Debug · Full Sim ·
-                         * Deploy): *Reset UI*, with the full name in the tooltip. The destructive step
-                         * itself is behind the drawer's own warning panel + inline confirm.
+                         * One entry point for the device's UI: the drawer lists the two things you
+                         * can do with it — *Reload from device* (read it, never write) and *Restore
+                         * factory screens* (erase it, restore the firmware's, replace this project).
                          */}
                         <ButtonAction
                             text="Reset UI"
-                            title="Reset Device UI — restore the firmware's factory UI on the device"
+                            title="Device UI — reload the screens from the device, or restore the device's factory screens"
                             icon={<ArrowResetRegular />}
                             iconSize={iconSize}
                             style={modeButtonStyle}

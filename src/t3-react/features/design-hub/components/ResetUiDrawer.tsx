@@ -25,11 +25,15 @@ import {
     DrawerHeaderTitle,
     FluentProvider,
     Spinner,
+    Tab,
+    TabList,
     webLightTheme,
 } from "@fluentui/react-components";
 import {
     ArrowClockwiseRegular,
+    ArrowDownloadRegular,
     ArrowResetRegular,
+    BuildingFactoryRegular,
     CheckmarkCircleRegular,
     ChevronDownRegular,
     ChevronRightRegular,
@@ -40,7 +44,13 @@ import {
 } from "@fluentui/react-icons";
 import type { DeployStepInfo } from "../types";
 import { DeployDevice as DeployDeviceType, DeployTarget, fetchDeployDevices } from "../services/deployService";
-import { resetDeviceUi, type ResetDeviceResult } from "../services/resetService";
+import {
+    parseImportLogStep,
+    reloadUiFromDevice,
+    resetDeviceUi,
+    type ReloadUiResult,
+    type ResetDeviceResult,
+} from "../services/resetService";
 import type { DeployProjectInfo } from "./DeployDeviceDrawer";
 import { deviceClient } from "project-editor/build/device-rest-client";
 import styles from "../pages/DesignHubPage.module.css";
@@ -78,7 +88,170 @@ const stepMark = (status: DeployStepInfo["status"]) => (status === "error" ? "�
 const stepColor = (status: DeployStepInfo["status"]) =>
     status === "error" ? "#d13438" : status === "skipped" ? "#b8860b" : "#2e9b4f";
 
+/**
+ * The reload plan, keyed by the step number `device-import.ts` logs (`✔ Step 4.5 — …`).
+ * Keeping the numbers as keys means the drawer can map a log line straight onto a row without
+ * duplicating the pipeline's wording.
+ */
+const RELOAD_STEP_LABELS: Record<string, string> = {
+    "0": "Prepared the project folder",
+    "1": "Connected to the device",
+    "2": "Read the device's screen list",
+    "3": "Copied the screens",
+    "4": "Rebuilt the project",
+    "4.5": "Copied the images",
+    "4.6": "Generated the parameter grids",
+    "5": "Saved the project",
+    "5.5": "Updated the deploy baseline",
+};
+
+/** Fluent makes every button label semibold; the drawer's copy reads better without it. */
+const plainText: React.CSSProperties = { fontWeight: 400 };
+
+/** One row of a step plan (`{ id, label }`), plus the detail shown while that step is running. */
+interface StepPlanEntry {
+    id: string;
+    label: string;
+    activeDetail?: string;
+}
+
+/**
+ * The step checklist, shared by both tabs.
+ *
+ * Every step is listed greyed out from the start, so the plan is visible before it runs and each row
+ * fills in as its step completes. Deliberately no card chrome — the rows read as a checklist, and
+ * once the run is over they scroll inside a fixed height instead of pushing the drawer.
+ */
+const StepRows: React.FC<{
+    plan: StepPlanEntry[];
+    steps: DeployStepInfo[];
+    running: boolean;
+    finished: boolean;
+    elapsed?: number;
+}> = ({ plan, steps, running, finished, elapsed }) => {
+    const stepById = useMemo(() => {
+        const map = new Map<string, DeployStepInfo>();
+        for (const s of steps) {
+            map.set(s.id, s);
+        }
+        return map;
+    }, [steps]);
+
+    const progressDone = plan.filter((p) => !!stepById.get(p.id)).length;
+    const activeIndex = running ? plan.findIndex((p) => !stepById.has(p.id)) : -1;
+    const extraSteps = steps.filter((s) => !plan.some((p) => p.id === s.id));
+
+    return (
+        <div style={{ display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 2px 4px" }}>
+                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.6, textTransform: "uppercase", color: "#7a8699", flex: 1 }}>
+                    Steps
+                </span>
+                {running && <Spinner size="extra-tiny" />}
+                <span style={{ fontSize: 11, color: "#7a8699", fontVariantNumeric: "tabular-nums" }}>
+                    {progressDone}/{plan.length}
+                    {running || finished ? ` · ${elapsed ?? 0}s` : ""}
+                </span>
+            </div>
+            {running && (
+                <div style={{ height: 2, borderRadius: 1, background: "#eef1f6", overflow: "hidden", marginBottom: 6 }}>
+                    <div
+                        style={{
+                            height: 2,
+                            width: `${Math.round((progressDone / plan.length) * 100)}%`,
+                            background: "#0078d4",
+                            transition: "width .3s ease",
+                        }}
+                    />
+                </div>
+            )}
+            <div
+                className={finished ? styles.thinScrollbar : undefined}
+                style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 4,
+                    padding: "2px 2px 0",
+                    maxHeight: finished ? 232 : undefined,
+                    overflowY: finished ? "auto" : "visible",
+                    scrollbarGutter: "stable",
+                }}
+            >
+                {plan.map((entry, i) => {
+                    const step = stepById.get(entry.id);
+                    const isActive = running && i === activeIndex;
+                    const missing = !step && !isActive;
+                    const detail =
+                        step?.detail ??
+                        (isActive
+                            ? entry.activeDetail ?? "working…"
+                            : finished && missing
+                              ? "not run"
+                              : undefined);
+                    const markColor = step ? stepColor(step.status) : isActive ? "#0078d4" : "#c3cad4";
+                    const textColor = step
+                        ? step.status === "error"
+                            ? "#c50f1f"
+                            : "#1c2b3a"
+                        : isActive
+                          ? "#1c2b3a"
+                          : "#8a94a6";
+                    return (
+                        <div key={entry.id} style={{ display: "flex", alignItems: "baseline", gap: 6, fontSize: 12, color: textColor, lineHeight: "18px" }}>
+                            <span style={{ width: 14, flexShrink: 0, display: "flex", justifyContent: "center", color: markColor }}>
+                                {step ? stepMark(step.status) : isActive ? <Spinner size="extra-tiny" /> : finished ? "—" : "○"}
+                            </span>
+                            <span style={{ flex: 1, minWidth: 0, fontWeight: isActive ? 600 : 400 }}>{step?.label ?? entry.label}</span>
+                            {detail && (
+                                <span
+                                    title={detail}
+                                    style={{
+                                        flexShrink: 0,
+                                        maxWidth: "55%",
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                        whiteSpace: "nowrap",
+                                        fontVariantNumeric: "tabular-nums",
+                                        color: step?.status === "error" ? "#c50f1f" : "#7a8699",
+                                    }}
+                                >
+                                    {detail}
+                                </span>
+                            )}
+                        </div>
+                    );
+                })}
+                {extraSteps.map((s, i) => (
+                    <div key={`${s.id}-${i}`} style={{ display: "flex", alignItems: "baseline", gap: 6, fontSize: 12, lineHeight: "18px", color: s.status === "error" ? "#c50f1f" : "#1c2b3a" }}>
+                        <span style={{ width: 14, flexShrink: 0, display: "flex", justifyContent: "center", color: stepColor(s.status) }}>
+                            {stepMark(s.status)}
+                        </span>
+                        <span style={{ flex: 1, minWidth: 0 }}>{s.label}</span>
+                        {s.detail && (
+                            <span style={{ color: "#7a8699", flexShrink: 0, maxWidth: "55%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {s.detail}
+                            </span>
+                        )}
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+};
+
+export type DrawerMode = "reload" | "factory";
+
 export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePath, onResetDone }) => {
+    /*
+     * One tab per action: the two restores are different operations on the same device, so showing
+     * them side by side made the user choose between two cards that both said "put the UI back". A
+     * tab makes "which one am I about to run" explicit, and gives each one the whole body (the factory
+     * reset needs it for the warning + step list; the reload needs it for the result card).
+     *
+     * Opens on the factory reset (user choice): it is the one that changes the device, so it should be
+     * visible first rather than hidden behind a tab.
+     */
+    const [mode, setMode] = useState<DrawerMode>("factory");
     const [devices, setDevices] = useState<DeployDeviceType[]>([]);
     const [loadingDevices, setLoadingDevices] = useState(false);
     const [deviceSerial, setDeviceSerial] = useState<number | "">("");
@@ -92,6 +265,26 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
     const [elapsed, setElapsed] = useState(0);
     const [steps, setSteps] = useState<DeployStepInfo[]>([]);
     const [result, setResult] = useState<ResetDeviceResult | null>(null);
+    /** "Reload from device" runs on its own — it never writes to the device. */
+    const [reloading, setReloading] = useState(false);
+    const [reloadResult, setReloadResult] = useState<ReloadUiResult | null>(null);
+    const [reloadSteps, setReloadSteps] = useState<DeployStepInfo[]>([]);
+    const [reloadElapsed, setReloadElapsed] = useState(0);
+
+    /*
+     * A run outlives a tab switch — its progress belongs to the tab that started it, so follow it
+     * instead of leaving the user on a tab whose button now looks idle while the device is working.
+     */
+    useEffect(() => {
+        if (running) {
+            setMode("factory");
+        }
+    }, [running]);
+    useEffect(() => {
+        if (reloading) {
+            setMode("reload");
+        }
+    }, [reloading]);
 
     /** The project file this reset belongs to (hub drawers pass no path). */
     const projectFilePath =
@@ -161,10 +354,10 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
      * pointer mid-run. Ids match what `resetService` emits (`import:N` are the
      * import's own ✔ lines, forwarded in order).
      */
-    const RESET_STEPS: { id: string; label: string }[] = [
+    const RESET_STEPS: StepPlanEntry[] = [
         { id: "connect", label: "Connected to the device" },
         { id: "inventory", label: "Read the device's UI inventory" },
-        { id: "reset", label: "Restored the firmware's factory UI" },
+        { id: "reset", label: "Restored the firmware's factory UI", activeDetail: "writing flash — this can take 10–20 s" },
         { id: "verify", label: "Verified the device's UI" },
         { id: "baseline", label: "Invalidated the deploy baseline" },
         { id: "import:1", label: "Step 0 — Project folder ready" },
@@ -179,25 +372,18 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
         { id: "import", label: "Re-imported the device UI into this project" },
     ];
 
-    const stepById = useMemo(() => {
-        const map = new Map<string, DeployStepInfo>();
-        for (const s of steps) {
-            map.set(s.id, s);
-        }
-        return map;
-    }, [steps]);
+    /**
+     * The reload plan — one row per `device-import` ✔ line (see `RELOAD_STEP_LABELS`), so the tab
+     * shows the same kind of checklist as the factory reset instead of a bare spinner.
+     */
+    const RELOAD_STEPS: StepPlanEntry[] = Object.entries(RELOAD_STEP_LABELS).map(([id, label]) => ({
+        id: `import:${id}`,
+        label,
+        activeDetail: id === "3" ? "reading every screen — this can take a few seconds" : undefined,
+    }));
 
-    const progressDone = RESET_STEPS.filter((p) => {
-        const s = stepById.get(p.id);
-        return s && (s.status === "done" || s.status === "skipped");
-    }).length;
-
-    /** Index of the row running now (first one with no step yet). */
-    const activeIndex = running ? RESET_STEPS.findIndex((p) => !stepById.has(p.id)) : -1;
     /** The run is over — any row still empty never ran. */
     const finished = !!result;
-    /** Steps the service emitted that the plan does not list (e.g. a target error). */
-    const extraSteps = steps.filter((s) => !RESET_STEPS.some((p) => p.id === s.id));
 
     // Inventory of the picked device — what a reset would erase.
     useEffect(() => {
@@ -242,6 +428,68 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
         const timer = window.setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 500);
         return () => window.clearInterval(timer);
     }, [running]);
+
+    /**
+     * **Reload from device** — read the device's screens into this project, leaving the device
+     * alone. Nothing to confirm beyond its own button: it cannot damage the device, and the only
+     * thing it overwrites is this project's UI, which is the whole point. The editor still holds
+     * the OLD project in memory afterwards, so the result card offers to reopen it (same as the
+     * factory reset's).
+     *
+     * The import's own `✔` lines are turned into the same step checklist the factory reset uses.
+     */
+    const handleReloadFromDevice = async () => {
+        if (!selected || !selected.ip || reloading) {
+            return;
+        }
+        setReloadResult(null);
+        setReloadSteps([]);
+        setReloading(true);
+        const started = Date.now();
+        let failed: string | undefined;
+        try {
+            const res = await reloadUiFromDevice({
+                filePath: projectFilePath,
+                device: {
+                    serialNumber: selected.serialNumber,
+                    deviceName: selected.name,
+                    ip: selected.ip,
+                    panelId: selected.panelId,
+                    building: selected.building,
+                },
+                onLog: (line) => {
+                    const parsed = parseImportLogStep(line);
+                    if (!parsed) {
+                        return;
+                    }
+                    setReloadSteps((prev) => [
+                        ...prev,
+                        {
+                            id: `import:${parsed.id}`,
+                            label: RELOAD_STEP_LABELS[parsed.id] ?? `Step ${parsed.id}`,
+                            detail: parsed.detail,
+                            status: "done",
+                        },
+                    ]);
+                },
+            });
+            failed = res.success ? undefined : res.message;
+            setReloadResult(res);
+        } catch (e: any) {
+            const message = e?.message || String(e);
+            failed = message;
+            setReloadResult({ success: false, message });
+        } finally {
+            if (failed) {
+                setReloadSteps((prev) => [
+                    ...prev,
+                    { id: "error", label: "Reload stopped", detail: failed, status: "error" },
+                ]);
+            }
+            setReloadElapsed(Math.round((Date.now() - started) / 1000));
+            setReloading(false);
+        }
+    };
 
     const handleReset = async () => {
         if (!selected) {
@@ -340,9 +588,9 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
                 <DrawerHeader style={{ paddingLeft: 15, paddingTop: 10 }}>
                     <DrawerHeaderTitle
                         style={{ fontSize: 18 }}
-                        action={<Button appearance="subtle" icon={<DismissRegular />} onClick={onClose} aria-label="Close" />}
+                        action={<Button appearance="subtle" icon={<DismissRegular />} onClick={onClose} aria-label="Close" style={plainText} />}
                     >
-                        <span style={{ fontSize: 14 }}>Reset Device UI</span>
+                        <span style={{ fontSize: 14 }}>Device UI</span>
                     </DrawerHeaderTitle>
                 </DrawerHeader>
 
@@ -370,7 +618,7 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
                                     appearance="subtle"
                                     disabled={running}
                                     onClick={() => setShowAllDevices((v) => !v)}
-                                    style={{ fontSize: 11 }}
+                                    style={{ fontSize: 11, ...plainText }}
                                 >
                                     {showAllDevices ? "Done" : "Change"}
                                 </Button>
@@ -430,18 +678,128 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
                              * powered on is the normal cause, so offer the re-read.
                              */}
                             {inventory.error && (
-                                <Button size="small" appearance="secondary" style={{ fontSize: 11, flexShrink: 0 }} onClick={() => setInventoryTick((t) => t + 1)}>
+                                <Button size="small" appearance="secondary" style={{ fontSize: 11, flexShrink: 0, ...plainText }} onClick={() => setInventoryTick((t) => t + 1)}>
                                     Re-check
                                 </Button>
                             )}
                         </div>
                     </div>
 
-                    {/* ── Warning (two lines; the long version is behind Details) ── */}
+                    {/* ── Two actions, one visible at a time: the tab says which one you are on ── */}
+                    <TabList
+                        selectedValue={mode}
+                        onTabSelect={(_, data) => setMode(data.value as DrawerMode)}
+                        size="small"
+                    >
+                        <Tab value="reload" icon={<ArrowDownloadRegular />}>
+                            <span style={plainText}>Reload from device</span>
+                        </Tab>
+                        <Tab value="factory" icon={<BuildingFactoryRegular />}>
+                            <span style={plainText}>Restore factory screens</span>
+                        </Tab>
+                    </TabList>
+
+                    {/* ── Reload from device (reads the device; never writes to it) ── */}
+                    {mode === "reload" && (
+                        <div style={{ ...panelStyle, gap: 10 }}>
+                            <ol style={{ margin: 0, paddingLeft: 16, fontSize: 11, color: "#4a5a6a", lineHeight: 1.7 }}>
+                                <li>
+                                    Copies the screens and images from{" "}
+                                    {selected ? <b>{selected.name}</b> : "the device"} into this
+                                    project, replacing the ones here.
+                                </li>
+                                <li>Nothing is written to the device — it keeps running what it has.</li>
+                                <li>Use it when the device is the one to trust. Reopen the project afterwards.</li>
+                            </ol>
+                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                                <Button
+                                    appearance="primary"
+                                    icon={
+                                        reloading ? (
+                                            <Spinner size="extra-tiny" />
+                                        ) : (
+                                            <ArrowDownloadRegular style={{ fontSize: 13 }} />
+                                        )
+                                    }
+                                    disabled={!selected || !selected.ip || reloading || running}
+                                    onClick={handleReloadFromDevice}
+                                    style={{ fontSize: 12, ...plainText }}
+                                >
+                                    {reloading ? "Reloading…" : "Reload from device"}
+                                </Button>
+                                {selected && (
+                                    <span style={{ fontSize: 11, color: "#7a8699" }}>
+                                        {selected.name} · SN {selected.serialNumber}
+                                        {selected.ip ? ` · ${selected.ip}` : ""}
+                                    </span>
+                                )}
+                            </div>
+                            {reloadResult && (
+                                <div
+                                    style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: 8,
+                                        padding: "6px 8px",
+                                        borderRadius: 6,
+                                        background: reloadResult.success ? "#f2f9f3" : "#fdf3f4",
+                                        border: `1px solid ${reloadResult.success ? "#cfe6d3" : "#f3c6ca"}`,
+                                    }}
+                                >
+                                    {reloadResult.success ? (
+                                        <CheckmarkCircleRegular style={{ fontSize: 14, color: "#2e9b4f", flexShrink: 0 }} />
+                                    ) : (
+                                        <DismissCircleRegular style={{ fontSize: 14, color: "#d13438", flexShrink: 0 }} />
+                                    )}
+                                    <span
+                                        style={{
+                                            fontSize: 11,
+                                            flex: 1,
+                                            minWidth: 0,
+                                            lineHeight: 1.5,
+                                            color: reloadResult.success ? "#25632d" : "#c50f1f",
+                                        }}
+                                    >
+                                        {reloadResult.message}
+                                    </span>
+                                    {reloadResult.success && projectFilePath && (
+                                        <Button
+                                            size="small"
+                                            appearance="secondary"
+                                            icon={<ArrowClockwiseRegular style={{ fontSize: 13 }} />}
+                                            onClick={() => window.location.reload()}
+                                            style={{ fontSize: 12, flexShrink: 0, ...plainText }}
+                                        >
+                                            Reopen project
+                                        </Button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/*
+                     * Same checklist as the factory tab, visible BEFORE the run: every step is listed
+                     * greyed out from the start, so the plan is known up front and each row fills in as
+                     * the import reports it.
+                     */}
+                    {mode === "reload" && (
+                        <StepRows
+                            plan={RELOAD_STEPS}
+                            steps={reloadSteps}
+                            running={reloading}
+                            finished={!!reloadResult}
+                            elapsed={reloadElapsed}
+                        />
+                    )}
+
+                    {/* ── Restore factory screens (two lines; the long version is behind Details) ── */}
+                    {mode === "factory" && (
+                        <>
                     <div style={{ ...panelStyle, background: "#fff8e6", border: "1px solid #f2d99b", gap: 2 }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: "#8a5a00" }}>
                             <WarningRegular style={{ fontSize: 14, flexShrink: 0 }} />
-                            <span style={{ flex: 1, minWidth: 0 }}>Factory reset — erases all screens and images on this panel</span>
+                            <span style={{ flex: 1, minWidth: 0 }}>Restore factory screens — erases all screens and images on this device</span>
                             <span
                                 role="button"
                                 onClick={() => setShowDetails((v) => !v)}
@@ -454,12 +812,13 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
                         <div style={{ fontSize: 11, color: "#6b4a00", lineHeight: 1.6, paddingLeft: 20 }}>
                             {selected ? (
                                 <>
-                                    Restores the UI built into <b>{selected.name}</b>&apos;s firmware
-                                    {inventory.screens != null ? ` (${inventory.screens} screens · ${inventory.images ?? 0} images today)` : ""} and
-                                    re-imports it into this project.
+                                    Erases every screen and image on <b>{selected.name}</b> and
+                                    restores the ones built into its firmware
+                                    {inventory.screens != null ? ` (${inventory.screens} screens · ${inventory.images ?? 0} images today)` : ""}.
+                                    This project is then replaced with those screens.
                                 </>
                             ) : (
-                                <>Restores the UI built into the picked device's firmware and re-imports it into this project.</>
+                                <>Erases every screen and image on the picked device, restores the ones built into its firmware, and replaces this project with those screens.</>
                             )}
                         </div>
                         {showDetails && (
@@ -491,9 +850,9 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
                                  */
                                 disabled={!selected || !selected.ip || running}
                                 onClick={() => setConfirming(true)}
-                                style={{ fontSize: 12 }}
+                                style={{ fontSize: 12, ...plainText }}
                             >
-                                Reset Device UI
+                                {running ? "Restoring…" : "Restore factory screens"}
                             </Button>
                             {selected && (
                                 <span style={{ fontSize: 11, color: "#7a8699" }}>
@@ -501,8 +860,8 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
                                     {selected.ip ? ` · ${selected.ip}` : ""}
                                 </span>
                             )}
-                            <span style={{ marginLeft: "auto", fontSize: 11, color: "#7a8699", flexShrink: 0 }}>
-                                {running || result ? `${progressDone}/${RESET_STEPS.length} · ${elapsed}s` : ""}
+                            <span style={{ marginLeft: "auto", fontSize: 11, color: "#7a8699", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
+                                {running || result ? `${RESET_STEPS.filter((p) => steps.some((s) => s.id === p.id)).length}/${RESET_STEPS.length} · ${elapsed}s` : ""}
                             </span>
                         </div>
                     ) : (
@@ -523,7 +882,7 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
                             }}
                         >
                             <span style={{ fontSize: 12, color: "#6b4a00" }}>
-                                Reset the UI on <b>{selected?.name}</b> (SN {selected?.serialNumber})?
+                                Restore the factory screens on <b>{selected?.name}</b> (SN {selected?.serialNumber})?
                             </span>
                             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                                 {/* Solid red = the destructive choice; the quiet one is Cancel. */}
@@ -537,11 +896,12 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
                                         backgroundColor: "#c50f1f",
                                         borderColor: "#c50f1f",
                                         color: "#fff",
+                                        ...plainText,
                                     }}
                                 >
-                                    Reset now
+                                    Restore now
                                 </Button>
-                                <Button appearance="secondary" onClick={() => setConfirming(false)} style={{ fontSize: 12 }}>
+                                <Button appearance="secondary" onClick={() => setConfirming(false)} style={{ fontSize: 12, ...plainText }}>
                                     Cancel
                                 </Button>
                             </div>
@@ -568,7 +928,7 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
                         >
                             <DismissCircleRegular style={{ fontSize: 16, color: "#d13438", flexShrink: 0 }} />
                             <span style={{ fontSize: 12, fontWeight: 600, color: "#c50f1f", flex: 1 }}>{result.message}</span>
-                            <Button size="small" appearance="secondary" onClick={() => setConfirming(true)} disabled={running}>
+                            <Button size="small" appearance="secondary" onClick={() => setConfirming(true)} disabled={running} style={plainText}>
                                 Retry
                             </Button>
                         </div>
@@ -618,6 +978,7 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
                                             appearance="secondary"
                                             icon={<ArrowClockwiseRegular style={{ fontSize: 13 }} />}
                                             onClick={() => window.location.reload()}
+                                            style={plainText}
                                         >
                                             Reopen project
                                         </Button>
@@ -628,113 +989,15 @@ export const ResetUiDrawer: React.FC<Props> = ({ open, onClose, project, filePat
                         </div>
                     )}
 
-                    {/*
-                     * The whole plan, always on screen: every step is listed greyed
-                     * out from the start, so the panel shows what is coming before it
-                     * runs, and each row fills in as its step completes. No card
-                     * chrome — the rows read as a checklist, and once the run is over
-                     * they scroll inside a fixed height instead of pushing the drawer.
-                     */}
-                    <div style={{ display: "flex", flexDirection: "column" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 2px 4px" }}>
-                            <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.6, textTransform: "uppercase", color: "#7a8699", flex: 1 }}>
-                                Steps
-                            </span>
-                            {running && <Spinner size="extra-tiny" />}
-                            <span style={{ fontSize: 11, color: "#7a8699", fontVariantNumeric: "tabular-nums" }}>
-                                {progressDone}/{RESET_STEPS.length}
-                                {running || result ? ` · ${elapsed}s` : ""}
-                            </span>
-                        </div>
-                        {running && (
-                            <div style={{ height: 2, borderRadius: 1, background: "#eef1f6", overflow: "hidden", marginBottom: 6 }}>
-                                <div
-                                    style={{
-                                        height: 2,
-                                        width: `${Math.round((progressDone / RESET_STEPS.length) * 100)}%`,
-                                        background: "#0078d4",
-                                        transition: "width .3s ease",
-                                    }}
-                                />
-                            </div>
-                        )}
-                        <div
-                            className={finished ? styles.thinScrollbar : undefined}
-                            style={{
-                                display: "flex",
-                                flexDirection: "column",
-                                gap: 4,
-                                padding: "2px 2px 0",
-                                maxHeight: finished ? 232 : undefined,
-                                overflowY: finished ? "auto" : "visible",
-                                scrollbarGutter: "stable",
-                            }}
-                        >
-                            {RESET_STEPS.map((plan, i) => {
-                                const step = stepById.get(plan.id);
-                                const isActive = running && i === activeIndex;
-                                const missing = !step && !isActive;
-                                const detail =
-                                    step?.detail ??
-                                    (isActive
-                                        ? plan.id === "reset"
-                                            ? "writing flash — this can take 10–20 s"
-                                            : "working…"
-                                        : finished && missing
-                                          ? "not run"
-                                          : undefined);
-                                const markColor = step
-                                    ? stepColor(step.status)
-                                    : isActive
-                                      ? "#0078d4"
-                                      : "#c3cad4";
-                                const textColor = step
-                                    ? step.status === "error"
-                                        ? "#c50f1f"
-                                        : "#1c2b3a"
-                                    : isActive
-                                      ? "#1c2b3a"
-                                      : "#8a94a6";
-                                return (
-                                    <div key={plan.id} style={{ display: "flex", alignItems: "baseline", gap: 6, fontSize: 12, color: textColor, lineHeight: "18px" }}>
-                                        <span style={{ width: 14, flexShrink: 0, display: "flex", justifyContent: "center", color: markColor }}>
-                                            {step ? stepMark(step.status) : isActive ? <Spinner size="extra-tiny" /> : finished ? "—" : "○"}
-                                        </span>
-                                        <span style={{ flex: 1, minWidth: 0, fontWeight: isActive ? 600 : 400 }}>{step?.label ?? plan.label}</span>
-                                        {detail && (
-                                            <span
-                                                title={detail}
-                                                style={{
-                                                    flexShrink: 0,
-                                                    maxWidth: "55%",
-                                                    overflow: "hidden",
-                                                    textOverflow: "ellipsis",
-                                                    whiteSpace: "nowrap",
-                                                    fontVariantNumeric: "tabular-nums",
-                                                    color: step?.status === "error" ? "#c50f1f" : "#7a8699",
-                                                }}
-                                            >
-                                                {detail}
-                                            </span>
-                                        )}
-                                    </div>
-                                );
-                            })}
-                            {extraSteps.map((s, i) => (
-                                <div key={`${s.id}-${i}`} style={{ display: "flex", alignItems: "baseline", gap: 6, fontSize: 12, lineHeight: "18px", color: s.status === "error" ? "#c50f1f" : "#1c2b3a" }}>
-                                    <span style={{ width: 14, flexShrink: 0, display: "flex", justifyContent: "center", color: stepColor(s.status) }}>
-                                        {stepMark(s.status)}
-                                    </span>
-                                    <span style={{ flex: 1, minWidth: 0 }}>{s.label}</span>
-                                    {s.detail && (
-                                        <span style={{ color: "#7a8699", flexShrink: 0, maxWidth: "55%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                            {s.detail}
-                                        </span>
-                                    )}
-                                </div>
-                            ))}
-                        </div>
-                    </div>
+                    <StepRows
+                        plan={RESET_STEPS}
+                        steps={steps}
+                        running={running}
+                        finished={finished}
+                        elapsed={elapsed}
+                    />
+                        </>
+                    )}
                 </DrawerBody>
             </Drawer>
         </FluentProvider>
