@@ -602,9 +602,19 @@ function emitWidget(c: any, ctx: NativeCtx, allRaw: Set<string>): { key: string;
         text_type: "literal",
     };
 
-    // ── Style + align (optional) ──
+    // ── Style + align ──
     const { style, align } = sanitizeStyle(c.localStyles?.definition, ctx, ctx.project);
-    if (align) obj.align = align;
+    /*
+     * Always state the alignment; never leave it to a default.
+     *
+     * LVGL — so the editor canvas and the WASM preview — places a widget that has no alignment at its
+     * `left`/`top` (TOP-LEFT). The device's JSON builder falls back to **CENTER** instead, so a widget
+     * whose style carries no `align` (e.g. an image dropped on the page and only positioned) lands
+     * somewhere else on the panel than in the editor: the start-up arrow exported as
+     * `x_pos:26, y_pos:78` and was centred on the device. `top_left` is the value that means
+     * "no alignment" on both sides.
+     */
+    obj.align = align ?? "top_left";
     if (style) {
         // Lift container flex layout out of `style` to the device's TOP-LEVEL
         // flex fields (flex_flow/flex_main/flex_cross/flex_track). The device
