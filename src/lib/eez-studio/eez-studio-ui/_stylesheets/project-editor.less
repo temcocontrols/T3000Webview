@@ -2801,7 +2801,13 @@
                     white-space: nowrap;
                     overflow: hidden;
                     text-overflow: ellipsis;
-                    width: 33%;
+                    /*
+                     * The label takes whatever the value does not need. A fixed `width: 33%` gave the value
+                     * ~60% of the panel for a three-digit number while clipping "main opacity" to "main opa",
+                     * so the split is now driven by the value column's own width.
+                     */
+                    flex: 1 1 auto;
+                    min-width: 0;
 
                     .form-check-label {
                         padding: 4px;
@@ -2822,7 +2828,12 @@
                         width: 80px;
                     }
                     padding-bottom: 2px;
-                    flex: 1;
+                    /* Narrow enough that labels like "Grad. Direction" are never cut, wide enough for a
+                       hex colour, a percentage or a dropdown; never more than 45% on a narrow panel. */
+                    flex: 0 0 auto;
+                    width: 120px;
+                    max-width: 45%;
+                    min-width: 0;
                 }
             }
         }

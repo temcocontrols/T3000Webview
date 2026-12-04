@@ -885,6 +885,28 @@ describe("Region rail — the old page's border", () => {
         expect(RAIL_BAR_WIDTH).toBeLessThan(40);
     });
 
+    it("keeps the bar on the window edge, with the open panel inside it", () => {
+        /*
+         * `row` on the right side put the bar between the properties column and its own panel, so an open
+         * Styles/Fonts tab sat between the bar and the window edge and the bar drifted into the middle of the
+         * window. The bar has to be the outermost thing on both sides.
+         */
+        const open = renderToStaticMarkup(
+            <RegionRail rail={rail({ activeTabId: "styles" })}>
+                <div data-panel="styles" />
+            </RegionRail>
+        );
+        expect(open).toContain("flex-direction:row-reverse");
+        // Only the visual side changes: the bar still precedes its panel in the DOM.
+        expect(open.indexOf('data-shell-rail-bar="true"')).toBeLessThan(
+            open.indexOf("data-shell-rail-content")
+        );
+
+        expect(
+            renderToStaticMarkup(<RegionRail rail={rail({ side: "left" })} />)
+        ).not.toContain("row-reverse");
+    });
+
     it("draws nothing at all when the side's border has no tabs", () => {
         // `enableTabOnBorder` gates the left border's five tabs on what the project has; most projects have
         // none of them, and a 26 px bar of nothing down the window edge is worse than no bar.
