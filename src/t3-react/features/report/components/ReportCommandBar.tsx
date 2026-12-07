@@ -104,7 +104,7 @@ export const ReportCommandBar: React.FC = () => {
           disabled={!state.hasScreenshots}
           title="Remove every screenshot from this report"
         >
-          <span className={styles.label}>Clear</span>
+          <span className={styles.label}>Clear shots</span>
         </Button>
       </div>
 
