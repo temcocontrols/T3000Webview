@@ -797,6 +797,28 @@ export function firmwareToProject(
             // to the device/deploy.
             normalizeScrollableContentWrappers(widgetComponents);
 
+            // A scrollable panel has to clip: it would otherwise paint its scrolled content
+            // over the rest of the page. Undo the OVERFLOW_VISIBLE that
+            // firmwareWidgetToComponent gives non-scrolling panels.
+            function stripOverflowOnScrollable(comps: Record<string, any>[]) {
+                for (const comp of comps) {
+                    if (
+                        typeof comp.widgetFlags === "string" &&
+                        comp.widgetFlags.indexOf("SCROLLABLE") !== -1 &&
+                        comp.widgetFlags.indexOf("OVERFLOW_VISIBLE") !== -1
+                    ) {
+                        comp.widgetFlags = comp.widgetFlags
+                            .split("|")
+                            .filter((flag: string) => flag && flag !== "OVERFLOW_VISIBLE")
+                            .join("|");
+                    }
+                    if (Array.isArray(comp.children)) {
+                        stripOverflowOnScrollable(comp.children);
+                    }
+                }
+            }
+            stripOverflowOnScrollable(widgetComponents);
+
             return {
                 objID: pageId,
                 name: s.name,
@@ -1028,7 +1050,20 @@ function firmwareWidgetToComponent(
         clickableFlagType: "literal",
         checkedStateType: "literal",
         disabledStateType: "literal",
-        widgetFlags: "CLICKABLE|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE",
+        /*
+         * A panel must not clip its children in the editor preview.
+         *
+         * The preview runs real LVGL, which clips a child to the parent's box. Every row on
+         * these screens is a 30-40 px panel, so a label dragged slightly out of it vanished —
+         * the "text turns black while I move it" report. The device document has no flags at
+         * all, so the LCD paints the child wherever it sits: the clip is editor-only. Panels
+         * that end up SCROLLABLE keep clipping and are stripped again after the scroll
+         * normalisation pass below.
+         */
+        widgetFlags:
+            lvglType === "LVGLPanelWidget" && !(w as any).scrollable
+                ? "CLICKABLE|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|OVERFLOW_VISIBLE"
+                : "CLICKABLE|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE",
         states: "",
         style: {
             objID: `${id}_style_ref_${Date.now().toString(36)}`,
