@@ -5,8 +5,11 @@
 //! a prefilled URL that the C++ host opens in the default browser, where the user's own
 //! GitHub session (or the forum) does the rest.
 //!
-//! Bundles are written to `T3000_REPORT_DIR` (default `./t3000-reports`) so the screenshot and
-//! the runtime log survive a failed send — the user can drag the files into the issue editor.
+//! Bundles are written to `T3000_REPORT_DIR` (default
+//! `<exe dir>\ResourceFile\webview\t3web\reports`) so the screenshot and the runtime log survive a
+//! failed send — the user can drag the files into the issue editor. Keeping them under `t3web`
+//! means report data sits with the rest of the WebView runtime state instead of in a stray
+//! `reports` folder in the install root.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -61,28 +64,25 @@ fn github_repo() -> String {
 /// Where bundles are written.
 ///
 /// `T3000_REPORT_DIR` wins so support can point a machine at a shared folder. Otherwise the
-/// bundle goes under `%LOCALAPPDATA%\T3000\reports` — never next to the executable, which is
-/// `Program Files` on a normal install and is not writable by the user running T3000.
+/// bundle goes to `<runtime>\ResourceFile\webview\t3web\reports`, next to `logs`,
+/// `ai-assistant` and `t3-eez` — the same folder the C++ host saves its captures in
+/// (`ReportFolder()` in `BacnetWebView.cpp`), so the report data never lands in the install root.
 fn report_root() -> PathBuf {
     if let Ok(dir) = std::env::var("T3000_REPORT_DIR") {
         if !dir.trim().is_empty() {
             return PathBuf::from(dir);
         }
     }
-    if let Ok(local) = std::env::var("LOCALAPPDATA") {
-        if !local.trim().is_empty() {
-            return PathBuf::from(local).join("T3000").join("reports");
-        }
-    }
-    let base = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    base.join("t3000-reports")
+    crate::constants::get_t3000_reports_path()
 }
 
 /// Folders a screenshot may be read from.
 ///
 /// Two writers produce screenshots: this API copies them into the bundle, and the C++ host saves
-/// its capture to `<exe dir>\reports` (see `ReportFolder()` in BacnetWebView.cpp). Both are
-/// allowed, and nothing else is — the route must not become a file browser.
+/// its capture in the report folder (see `ReportFolder()` in BacnetWebView.cpp). Both are
+/// allowed, and nothing else is — the route must not become a file browser. The bare
+/// `<exe dir>\reports` and `\reports` entries only keep captures taken by builds that wrote next
+/// to the executable previewable.
 fn image_roots() -> Vec<PathBuf> {
     let mut candidates = vec![report_root()];
     if let Ok(exe) = std::env::current_exe() {
