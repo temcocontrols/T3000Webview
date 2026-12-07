@@ -799,6 +799,23 @@ function mapNativeAction(a: any, ctx: NativeCtx): Record<string, any> | null {
             target,
         };
     }
+    /*
+     * "Clear flag HIDDEN" is the other way the designer says "show it again"
+     * (Obj Set Flag Hidden with Hidden=OFF is the first one). The device has a single
+     * action for both directions — flag_modify add/remove — so map it here instead of
+     * dropping it: otherwise an icon can hide a widget and nothing can ever bring it
+     * back. Clearing any other flag has no device equivalent.
+     */
+    if (a.action === "objClearFlag" && String(a.flag || "").toUpperCase() === "HIDDEN") {
+        const target = ctx.keyByIdent.get(a.object);
+        if (!target) return null;
+        return {
+            action: "flag_modify",
+            flag: "hidden",
+            mode: "remove",
+            target,
+        };
+    }
     // setVariable / other EEZ-only actions are not expressible natively.
     return null;
 }
