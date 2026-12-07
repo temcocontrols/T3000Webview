@@ -4,19 +4,18 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Base data directory for MCP persisted files.
+///
+/// `<runtime>\ResourceFile\webview\t3web\ai-assistant` — the same folder as the AI Assistant
+/// sessions, settings and device context, so no `data` folder appears next to `T3000.exe`.
 pub fn data_dir() -> PathBuf {
-    std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")).join("data")
+    crate::constants::get_ai_sessions_path()
 }
 
 pub fn tasks_file() -> PathBuf { data_dir().join("mcp_tasks.json") }
 pub fn memory_file() -> PathBuf { data_dir().join("mcp_memory.json") }
 
 pub fn current_device_file() -> PathBuf {
-    std::env::current_dir()
-        .unwrap_or_else(|_| PathBuf::from("."))
-        .join(crate::constants::T3WEB_REL_DIR)
-        .join("ai-assistant")
-        .join("mcp_device_context.json")
+    data_dir().join("mcp_device_context.json")
 }
 
 pub async fn load_json_file(path: &PathBuf) -> Result<Value, String> {

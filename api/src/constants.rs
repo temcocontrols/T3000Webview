@@ -60,6 +60,17 @@ pub fn get_t3000_log_path() -> PathBuf {
     get_t3000_runtime_path().join(T3WEB_REL_DIR).join("logs")
 }
 
+/// Get the report directory path
+/// (`ResourceFile\webview\t3web\reports` under the runtime folder).
+///
+/// Holds the Help → Report an Issue bundles (`<id>/report.json`, `report.md`,
+/// `runtime.log`, `screenshot-N.png`) and the raw captures the C++ host saves
+/// there (`screen-YYYYMMDD-HHMMSS.png`) — see `ReportFolder()` in
+/// `BacnetWebView.cpp`, which uses the same path.
+pub fn get_t3000_reports_path() -> PathBuf {
+    get_t3000_runtime_path().join(T3WEB_REL_DIR).join("reports")
+}
+
 /// Get the AI Assistant sessions directory path
 /// (`ResourceFile\webview\t3web\ai-assistant` under the runtime folder)
 pub fn get_ai_sessions_path() -> PathBuf {

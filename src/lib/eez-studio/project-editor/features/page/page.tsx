@@ -269,6 +269,32 @@ export const GeometryProperties = observer(
 
 ////////////////////////////////////////////////////////////////////////////////
 
+/**
+ * The device deploy writes every LVGL page as `screens/<page name>.json`, and the
+ * firmware accepts only `[A-Za-z0-9_-]`, 1 to 60 characters
+ * (`screen_deploy_api.c`, `file_handler`). A name like "New test page" is answered
+ * with `400 bad_name`, and because the deploy is transactional the client aborts
+ * and rolls *every* screen back — the new page simply never arrives on the device.
+ */
+const DEVICE_PAGE_NAME_RE = /^[A-Za-z0-9_-]{1,60}$/;
+
+export const DEVICE_PAGE_NAME_HELP =
+    'use only letters, digits, "_" and "-", 1 to 60 characters (e.g. "test_page")';
+
+/** Validation rule for the page-name field: LVGL pages become device screens. */
+function devicePageNameRule(project: Project) {
+    return (object: any, ruleName: string) => {
+        if (!isLVGLProject(project)) {
+            return null;
+        }
+        const value = object[ruleName];
+        if (!value || DEVICE_PAGE_NAME_RE.test(value)) {
+            return null;
+        }
+        return `Cannot be deployed to the device: ${DEVICE_PAGE_NAME_HELP}`;
+    };
+}
+
 export class Page extends Flow {
     id: number | undefined;
     name: string;
@@ -673,7 +699,8 @@ export class Page extends Flow {
                                     {},
                                     project.pages,
                                     "Page or User Widget with this name already exists"
-                                )
+                                ),
+                                devicePageNameRule(project)
                             ]
                         }
                     ]
@@ -726,6 +753,24 @@ export class Page extends Flow {
             const projectStore = getProjectStore(page);
 
             ProjectEditor.checkAssetId(projectStore, "pages", page, messages);
+
+            // A page the device cannot even receive: the deploy rejects the file
+            // name and rolls the whole screen set back, so say it here instead of
+            // letting the deploy fail without an explanation.
+            if (
+                isLVGLProject(page) &&
+                !page.isUsedAsUserWidget &&
+                page.name &&
+                !DEVICE_PAGE_NAME_RE.test(page.name)
+            ) {
+                messages.push(
+                    new Message(
+                        MessageType.ERROR,
+                        `Page "${page.name}" cannot be deployed to the device: ${DEVICE_PAGE_NAME_HELP}`,
+                        getChildOfObject(page, "name")
+                    )
+                );
+            }
 
             if (page.dataContextOverrides) {
                 try {

@@ -507,8 +507,8 @@ fn wrap_error(tool_name: &str, message: &str) -> String {
 
 /// Load site memories as key-value pairs for the system prompt.
 fn load_memories_for_prompt() -> Result<Vec<(String, String)>, ()> {
-    let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
-    let path = dir.join("data").join("mcp_memory.json");
+    // Same file the MCP memory tools persist — `<runtime>\ResourceFile\webview\t3web\ai-assistant`.
+    let path = crate::mcp::storage::memory_file();
     let content = std::fs::read_to_string(&path).unwrap_or_else(|_| "[]".into());
     let v: serde_json::Value = serde_json::from_str(&content).map_err(|_| ())?;
     let arr = v.as_array().ok_or(())?;

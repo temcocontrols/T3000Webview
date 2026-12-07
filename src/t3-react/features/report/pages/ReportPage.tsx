@@ -150,7 +150,13 @@ const HISTORY_PREVIEW = 3;
    large or private to keep here. */
 const DRAFT_KEY = 't3.report.draft';
 
+/* A draft is the rescue net for a page the user left by accident, not an archive. A week is long
+   enough to survive a weekend, and short enough that an old test report never comes back. */
+const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
 interface StoredDraft {
+  /** When the draft was written; a draft without one is from an older build and is dropped. */
+  savedAt?: number;
   step?: ReportStep;
   kind?: ReportKind;
   summary?: string;
@@ -169,6 +175,10 @@ const loadStoredDraft = (): StoredDraft => {
       return {};
     }
     const parsed = JSON.parse(raw) as StoredDraft;
+    if (!parsed.savedAt || Date.now() - parsed.savedAt > DRAFT_MAX_AGE_MS) {
+      localStorage.removeItem(DRAFT_KEY);
+      return {};
+    }
     // 'done' is an outcome, not a place to come back to.
     return parsed.step === 'done' ? { ...parsed, step: 'review' } : parsed;
   } catch {
@@ -178,7 +188,7 @@ const loadStoredDraft = (): StoredDraft => {
 
 const saveStoredDraft = (draft: StoredDraft) => {
   try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, savedAt: Date.now() }));
   } catch {}
 };
 
@@ -550,24 +560,46 @@ export const ReportPage: React.FC = () => {
     }
   };
 
-  const restart = () => {
-    setStep('describe');
-    setDraft(null);
-    setBundle(null);
-    setSendResult(null);
-    setSendError('');
-    setSuggestions([]);
-    setShots([]);
-    setFailedShots([]);
-    setCaptureError('');
-    setClipboardNote('');
+  /** Empty the free-text parts of the report. The kind, the screen and the screenshots stay. */
+  const clearText = () => {
     setSummary('');
     setDetails('');
     setSteps('');
     setExpected('');
     setTitle('');
     setBody('');
+    setDraft(null);
+    setError('');
+    setAiError('');
+    setSuggestions([]);
+    setSearched(0);
     clearStoredDraft();
+  };
+
+  /**
+   * Picking another kind starts a new report. The three kinds are three different issue templates
+   * (labels, body and self-check rules), so text written for one must not be carried into another:
+   * switching kind empties the form instead of leaving the old words in place.
+   */
+  const selectKind = (option: ReportKind) => {
+    if (option === kind) {
+      return;
+    }
+    setKind(option);
+    setStep('describe');
+    clearText();
+  };
+
+  const restart = () => {
+    setStep('describe');
+    setBundle(null);
+    setSendResult(null);
+    setSendError('');
+    setShots([]);
+    setFailedShots([]);
+    setCaptureError('');
+    setClipboardNote('');
+    clearText();
   };
 
   const stepIndex = STEP_ORDER.indexOf(step);
@@ -683,7 +715,7 @@ export const ReportPage: React.FC = () => {
                   key={option}
                   type="button"
                   className={[styles.kindCard, kind === option ? styles.kindCardActive : ''].join(' ')}
-                  onClick={() => setKind(option)}
+                  onClick={() => selectKind(option)}
                 >
                   <div className={styles.kindTitle}>{KIND_LABEL[option]}</div>
                   <div className={styles.kindHint}>{KIND_HINT[option]}</div>
