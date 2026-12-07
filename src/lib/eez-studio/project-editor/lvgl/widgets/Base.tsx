@@ -45,7 +45,7 @@ import type {
     IResizeHandler
 } from "project-editor/flow/flow-interfaces";
 
-import { AutoSize, Component, Widget } from "project-editor/flow/component";
+import { AutoSize, Component, Widget, getWidgetParent } from "project-editor/flow/component";
 import { isTimelineEditorActive } from "project-editor/flow/timeline";
 
 import { getComponentName } from "project-editor/flow/components/components-registry";
@@ -1309,6 +1309,67 @@ export class LVGLWidget extends Widget {
 
             if (widget.group && !projectStore.project.lvglGroups.groups.find(group => group.name == widget.group)) {
                 messages.push(propertyNotFoundMessage(widget, "group"));
+            }
+
+            /*
+             * A widget that lies completely outside its parent is never drawn: LVGL clips a
+             * child to the parent's box, and the device does the same. The editor can still
+             * show it (a panel may carry OVERFLOW_VISIBLE, which is editor-only), so this
+             * check is what tells the truth before a deploy: move the widget back inside, or
+             * make the parent panel bigger.
+             *
+             * The resolved position is computed from the model (align + offsets), not from
+             * the LVGL runtime: `relativePosition` only reports page coordinates while the
+             * preview is mounted, and returns the raw offsets otherwise, which made almost
+             * every widget look "outside".
+             */
+            const parent = getWidgetParent(widget);
+            const hidden = widget.hiddenFlag === true || widget.hiddenFlag === "true";
+            const parentScrolls = ((parent as any)?.widgetFlags || "").indexOf("SCROLLABLE") !== -1;
+            if (parent instanceof LVGLWidget && !hidden && !parentScrolls) {
+                const parentWidth = parent.componentWidth;
+                const parentHeight = parent.componentHeight;
+                const width = widget.componentWidth;
+                const height = widget.componentHeight;
+
+                const anchor: Record<string, [number, number]> = {
+                    top_left: [0, 0],
+                    top_mid: [(parentWidth - width) / 2, 0],
+                    top_right: [parentWidth - width, 0],
+                    left_mid: [0, (parentHeight - height) / 2],
+                    center: [(parentWidth - width) / 2, (parentHeight - height) / 2],
+                    right_mid: [parentWidth - width, (parentHeight - height) / 2],
+                    bottom_left: [0, parentHeight - height],
+                    bottom_mid: [(parentWidth - width) / 2, parentHeight - height],
+                    bottom_right: [parentWidth - width, parentHeight - height]
+                };
+                const alignName = String(
+                    (widget.localStyles?.definition as any)?.MAIN?.DEFAULT?.align ?? ""
+                ).toLowerCase();
+                const [anchorX, anchorY] = anchor[alignName] ?? [0, 0];
+
+                const left = anchorX + (Number(widget.left) || 0);
+                const top = anchorY + (Number(widget.top) || 0);
+                const overlaps =
+                    left < parentWidth &&
+                    left + width > 0 &&
+                    top < parentHeight &&
+                    top + height > 0;
+
+                if (!overlaps) {
+                    const parentName = parent.identifier || parent.type;
+                    messages.push(
+                        new Message(
+                            MessageType.WARNING,
+                            `Outside its parent "${parentName}" (${Math.round(
+                                parentWidth
+                            )}x${Math.round(
+                                parentHeight
+                            )}) - the device will not draw it. Move it back inside, or enlarge that panel.`,
+                            getChildOfObject(widget, "identifier")
+                        )
+                    );
+                }
             }
 
             widget.localStyles.check(messages);
