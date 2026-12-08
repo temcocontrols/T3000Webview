@@ -12,10 +12,10 @@ fn all_tools() -> &'static [t3_webview_api::mcp::ToolDef] {
 
 /// Locked tool count — every advertised tool is also asserted to be wired into
 /// the dispatcher by `tests/mcp/dispatch_coverage.rs`.
-const EXPECTED_TOOL_COUNT: usize = 74;
+const EXPECTED_TOOL_COUNT: usize = 76;
 
 #[test]
-fn test_tool_count_is_74() {
+fn test_tool_count_is_76() {
     let count = all_tools().len();
     assert_eq!(
         count, EXPECTED_TOOL_COUNT,
