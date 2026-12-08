@@ -2085,16 +2085,21 @@ pub async fn execute_tool(
                 serial, point_type, point_index, field, value_str);
             let write_result = point_write_ffi(db, serial, point_type, point_index, field, &value_str).await?;
 
-            // Optional readback to confirm
+            // Optional read-back: report the stored row after the write, for **any**
+            // field. It used to run only for `field == "value"`, and it never
+            // reported the Auto/Manual mode — so a write of the wrong mode was
+            // invisible. That is exactly what happened on 2026-11-30: the customer
+            // asked for Manual, the call sent `auto_manual: 1` (= Auto), and nothing
+            // in the response could show it.
             let readback = args.get("readback").and_then(|v| v.as_bool()).unwrap_or(false);
-            if readback && field == "value" {
+            if readback {
                 let (table, idx_col, val_col, label_col, units_col) = match point_type {
                     "INPUT" => ("INPUTS", "Input_Index", "fValue", "Label", "Units"),
                     "OUTPUT" => ("OUTPUTS", "Output_Index", "fValue", "Label", "Units"),
                     _ => ("VARIABLES", "Variable_Index", "fValue", "Label", "Units"),
                 };
                 let sql = format!(
-                    "SELECT {}, {}, {} FROM {} WHERE SerialNumber = {} AND {} = '{}'",
+                    "SELECT {}, {}, {}, Full_Label, Auto_Manual FROM {} WHERE SerialNumber = {} AND {} = '{}'",
                     val_col, label_col, units_col, table, serial, idx_col, point_index
                 );
                 if let Ok(rows) = db.query_all(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, &sql)).await {
@@ -2102,13 +2107,23 @@ pub async fn execute_tool(
                         let readback_val: Option<String> = row.try_get("", val_col).ok();
                         let readback_label: Option<String> = row.try_get("", label_col).ok();
                         let readback_units: Option<String> = row.try_get("", units_col).ok();
+                        let readback_full: Option<String> = row.try_get("", "Full_Label").ok();
+                        let readback_mode: Option<String> = row.try_get("", "Auto_Manual").ok();
                         let parsed = readback_val.as_ref().and_then(|v| v.parse::<f64>().ok());
                         let display = if point_type == "INPUT" { parsed.map(|x| x / 1000.0) } else { parsed };
                         return Ok(json!({
                             "success": true,
                             "written_field": field,
                             "written_value": value_str,
-                            "readback": { "label": readback_label, "value": display, "units": readback_units },
+                            "readback": {
+                                "label": readback_label,
+                                "full_label": readback_full,
+                                "value": display,
+                                "units": readback_units,
+                                // "1" = Auto (the program may write it), "0" = Manual
+                                "auto_manual": readback_mode,
+                                "auto_manual_mode": readback_mode.as_deref().and_then(parse_auto_manual_mode),
+                            },
                             "timestamp": Utc::now().to_rfc3339(),
                         }).to_string());
                     }
