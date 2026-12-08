@@ -36,3 +36,42 @@ pub fn resolve_text_field(
     }
 }
 
+/// The value a full-record write should store for one text field: the incoming
+/// value, or the stored one when an empty string would have erased it.
+///
+/// `resolve_text_field` returns `(None, true)` for "keep what is stored", which
+/// is not a value a caller can write; this returns the value itself so a batch
+/// or single-record writer can assign it directly.
+pub fn text_field_to_store(
+    incoming: Option<String>,
+    existing: Option<String>,
+    explicit_clear: bool,
+) -> Option<String> {
+    let (value, kept) = resolve_text_field(incoming, existing.clone(), explicit_clear);
+    if kept {
+        existing
+    } else {
+        value
+    }
+}
+
+/// The value a **replace-all** write (the batch routes, which delete a row and
+/// insert it again) should store for one text field.
+///
+/// Unlike `text_field_to_store`, an **absent** field also keeps the stored text:
+/// in a delete-then-insert there is no "leave it alone", so writing `NULL` for a
+/// field the caller did not send would erase it. Only an explicit clear erases.
+pub fn text_field_for_replace(
+    incoming: Option<String>,
+    existing: Option<String>,
+    explicit_clear: bool,
+) -> Option<String> {
+    if explicit_clear {
+        return Some(String::new());
+    }
+    match incoming {
+        Some(value) if !value.trim().is_empty() => Some(value),
+        _ => existing,
+    }
+}
+

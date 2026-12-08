@@ -8,10 +8,12 @@ use axum::{
     Router,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use tracing::{error, info};
 
 use crate::app_state::T3AppState;
 use crate::entity::t3_device::variable_points;
+use crate::t3_device::write_guard;
 use sea_orm::*;
 use sea_orm::sea_query::Expr;
 
@@ -42,6 +44,13 @@ pub struct VariableUpdate {
     pub calibration_h: Option<i32>,
     pub calibration_l: Option<i32>,
     pub control: Option<String>,
+    /// Clear the stored Label deliberately. Without this, an empty `label` keeps
+    /// whatever is already stored instead of erasing it.
+    #[serde(default)]
+    pub clear_label: bool,
+    /// Same for the Full Label (the human-readable description).
+    #[serde(default)]
+    pub clear_full_label: bool,
 }
 
 /// Response for batch save operation
@@ -136,17 +145,60 @@ async fn execute_variable_batch_save(
     let txn = db_connection.begin().await
         .map_err(|e| format!("Transaction start error: {}", e))?;
 
-    // Delete all existing rows for this serial to clean up corrupted data
-    // (Refresh from Device always sends ALL points, so replacing all rows is safe)
-    variable_points::Entity::delete_many()
+    // A batch payload can be a *subset* of the points, and it can carry empty
+    // text for rows that were only partly loaded. Both used to destroy data: the
+    // delete below dropped every row of the serial and the insert then stored the
+    // empty strings — "the MCP's copy looked fine but the web interface lost all
+    // the other variables". Capture the stored text first and only replace the
+    // rows this payload actually carries.
+    let mut stored_text: HashMap<String, (Option<String>, Option<String>)> = HashMap::new();
+    let indices: Vec<String> = payload
+        .variables
+        .iter()
+        .map(|update| update.variable_index.clone())
+        .collect();
+    if let Ok(rows) = variable_points::Entity::find()
         .filter(variable_points::Column::SerialNumber.eq(serial))
-        .exec(&txn)
+        .all(&txn)
         .await
-        .map_err(|e| format!("Failed to clean existing variable data: {}", e))?;
+    {
+        for row in rows {
+            if let Some(index) = row.variable_index.clone() {
+                stored_text.insert(index, (row.label, row.full_label));
+            }
+        }
+    }
+
+    for index in &indices {
+        variable_points::Entity::delete_many()
+            .filter(variable_points::Column::SerialNumber.eq(serial))
+            .filter(variable_points::Column::VariableIndex.eq(index))
+            .exec(&txn)
+            .await
+            .map_err(|e| format!("Failed to clean existing variable data: {}", e))?;
+    }
 
     // Insert all variable points fresh
     for variable_update in &payload.variables {
         let index = &variable_update.variable_index;
+
+        // An empty label/description never overwrites a stored one unless the
+        // caller asked for a clear; this is the same rule as the single-record
+        // routes (see `write_guard`).
+        let (stored_label, stored_full_label) = stored_text
+            .get(index.as_str())
+            .cloned()
+            .unwrap_or((None, None));
+        let label = write_guard::text_field_for_replace(
+            variable_update.label.clone(),
+            stored_label,
+            variable_update.clear_label,
+        );
+        let full_label = write_guard::text_field_for_replace(
+            variable_update.full_label.clone(),
+            stored_full_label,
+            variable_update.clear_full_label,
+        );
 
         // Find existing variable record
         let existing_variable = variable_points::Entity::find()
@@ -164,8 +216,8 @@ async fn execute_variable_batch_save(
                     .filter(variable_points::Column::VariableIndex.eq(index))
                     .col_expr(variable_points::Column::VariableId, Expr::value(variable_update.variable_id.clone()))
                     .col_expr(variable_points::Column::Panel, Expr::value(variable_update.panel.clone()))
-                    .col_expr(variable_points::Column::FullLabel, Expr::value(variable_update.full_label.clone()))
-                    .col_expr(variable_points::Column::Label, Expr::value(variable_update.label.clone()))
+                    .col_expr(variable_points::Column::FullLabel, Expr::value(full_label.clone()))
+                    .col_expr(variable_points::Column::Label, Expr::value(label.clone()))
                     .col_expr(variable_points::Column::FValue, Expr::value(variable_update.f_value.clone()))
                     .col_expr(variable_points::Column::RangeField, Expr::value(variable_update.range_field.clone()))
                     .col_expr(variable_points::Column::AutoManual, Expr::value(variable_update.auto_manual.clone()))
@@ -211,8 +263,8 @@ async fn execute_variable_batch_save(
                     variable_index: Set(Some(index.clone())),
                     variable_id: Set(variable_update.variable_id.clone()),
                     panel: Set(variable_update.panel.clone()),
-                    full_label: Set(variable_update.full_label.clone()),
-                    label: Set(variable_update.label.clone()),
+                    full_label: Set(full_label),
+                    label: Set(label),
                     f_value: Set(variable_update.f_value.clone()),
                     range_field: Set(variable_update.range_field.clone()),
                     auto_manual: Set(variable_update.auto_manual.clone()),
