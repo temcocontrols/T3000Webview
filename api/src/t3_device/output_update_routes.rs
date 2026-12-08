@@ -14,6 +14,7 @@ use tracing::{error, info};
 use crate::app_state::T3AppState;
 use crate::entity::t3_device::{devices, output_points};
 use crate::t3_device::t3_ffi_sync_service::WebViewMessageType;
+use crate::t3_device::write_guard;
 use sea_orm::*;
 
 // Entry type constants matching C++ defines
@@ -32,6 +33,13 @@ pub struct UpdateOutputFieldRequest {
 pub struct UpdateOutputFullRequest {
     pub full_label: Option<String>,
     pub label: Option<String>,
+    /// Explicit "clear it" for `label`; without it an empty label never
+    /// overwrites a stored one (see `write_guard`).
+    #[serde(default)]
+    pub clear_label: Option<bool>,
+    /// Explicit "clear it" for `full_label`.
+    #[serde(default)]
+    pub clear_full_label: Option<bool>,
     pub value: Option<f32>,
     pub range: Option<i32>,
     pub auto_manual: Option<i32>,
@@ -187,8 +195,23 @@ pub async fn update_output_full(
     }
 
     // Clone payload fields before they're moved in json! macro
-    let full_label_clone = payload.full_label.clone();
-    let label_clone = payload.label.clone();
+    // Clone payload fields before they're moved in json! macro
+    // An empty field in a full-record save must never blank a stored value.
+    let (resolved_label, label_kept) = write_guard::resolve_text_field(
+        payload.label.clone(),
+        current_output.label.clone(),
+        payload.clear_label.unwrap_or(false),
+    );
+    let (resolved_full_label, full_label_kept) = write_guard::resolve_text_field(
+        payload.full_label.clone(),
+        current_output.full_label.clone(),
+        payload.clear_full_label.unwrap_or(false),
+    );
+    if label_kept || full_label_kept {
+        info!("Output {}/{}: stored label kept - request sent an empty value", serial, index);
+    }
+    let full_label_clone = resolved_full_label;
+    let label_clone = resolved_label;
 
     // Prepare input JSON for UPDATE_WEBVIEW_LIST action
     // Note: C++ expects ALL fields, so we merge payload with current database values
@@ -212,6 +235,13 @@ pub async fn update_output_full(
 
     // Call FFI function
     let updated_fields_clone = updated_fields.clone();
+    let kept_fields_clone = vec![
+        if label_kept { "label" } else { "" },
+        if full_label_kept { "fullLabel" } else { "" },
+    ]
+    .into_iter()
+    .filter(|f| !f.is_empty())
+    .collect::<Vec<&str>>();
     match call_update_ffi(WebViewMessageType::UPDATE_WEBVIEW_LIST as i32, input_json).await {
         Ok(_response) => {
             info!("Full output record updated in device");
@@ -233,6 +263,9 @@ pub async fn update_output_full(
                     "serialNumber": serial,
                     "outputIndex": index,
                     "updatedFields": updated_fields_clone,
+                    // Fields whose incoming value was empty and whose stored value
+                    // was therefore preserved (see `write_guard`).
+                    "keptFields": kept_fields_clone,
                     "timestamp": chrono::Utc::now().to_rfc3339()
                 }
             })))
@@ -263,14 +296,25 @@ async fn save_output_to_db(
         .map_err(|e| format!("Database query error: {}", e))?;
 
     if let Some(output_model) = existing_output {
+        // Same rule as the device payload: an empty value never clears a stored one.
+        let (label, _) = write_guard::resolve_text_field(
+            payload.full_label.clone(),
+            output_model.full_label.clone(),
+            payload.clear_full_label.unwrap_or(false),
+        );
+        let (short_label, _) = write_guard::resolve_text_field(
+            payload.label.clone(),
+            output_model.label.clone(),
+            payload.clear_label.unwrap_or(false),
+        );
         // Update existing record
         let mut active_model: output_points::ActiveModel = output_model.into();
 
-        if let Some(val) = &payload.full_label {
-            active_model.full_label = Set(Some(val.clone()));
+        if let Some(val) = label {
+            active_model.full_label = Set(Some(val));
         }
-        if let Some(val) = &payload.label {
-            active_model.label = Set(Some(val.clone()));
+        if let Some(val) = short_label {
+            active_model.label = Set(Some(val));
         }
         if let Some(val) = payload.value {
             active_model.f_value = Set(Some(val.to_string()));
