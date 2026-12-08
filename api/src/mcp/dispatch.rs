@@ -28,6 +28,23 @@ fn parse_auto_manual_mode(value: &str) -> Option<&'static str> {
     }
 }
 
+/// Accept the Auto/Manual field written either as the raw device code or as a
+/// word, so a caller cannot silently pick the wrong polarity.
+///
+/// On 2026-11-30 every Auto/Manual value in a 49-point batch was sent inverted
+/// (`1` where the customer's list said Manual, `0` where it said Auto) and
+/// nothing in the tool surface objected. Words make the intent explicit.
+pub fn normalize_auto_manual(value: &str) -> Result<String, String> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "1" | "auto" | "true" => Ok("1".to_string()),
+        "0" | "manual" | "false" => Ok("0".to_string()),
+        other => Err(format!(
+            "auto_manual must be 1/\"auto\" (the program may write it) or 0/\"manual\", got '{}'",
+            other
+        )),
+    }
+}
+
 // ── Modbus register catalog ──
 //
 // The register catalog lives in `webview_database.db` while the device, its
@@ -2080,6 +2097,11 @@ pub async fn execute_tool(
                 Value::String(s) => s.clone(),
                 _ => return Err("value must be number, boolean, or string".to_string()),
             };
+            let value_str = if field == "auto_manual" {
+                normalize_auto_manual(&value_str)?
+            } else {
+                value_str
+            };
 
             info!("[MCP] point_write: serial={} type={} idx={} field={} val={}",
                 serial, point_type, point_index, field, value_str);
@@ -2298,6 +2320,18 @@ pub async fn execute_tool(
                             "error": "value must be number, boolean, or string" }));
                         continue;
                     }
+                };
+                let value_str = if field == "auto_manual" {
+                    match normalize_auto_manual(&value_str) {
+                        Ok(normalized) => normalized,
+                        Err(error) => {
+                            errors.push(json!({ "serial_number": sn, "point_type": pt, "point_index": one_based_index,
+                                "field": field, "error": error }));
+                            continue;
+                        }
+                    }
+                } else {
+                    value_str
                 };
                 match point_write_ffi(db, sn, pt, one_based_index - 1, field, &value_str).await {
                     Ok(_) => updated += 1,
