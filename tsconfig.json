@@ -6,9 +6,10 @@
     "module": "ESNext",
     "skipLibCheck": true,
 
-    /* Silence the baseUrl deprecation (TS 6.x) — baseUrl is still required by
-       the legacy path aliases in this repo. */
-    "ignoreDeprecations": "6.0",
+    /* Silence the baseUrl deprecation — baseUrl is still required by the
+       legacy path aliases in this repo. TypeScript 5.x only accepts "5.0"
+       here; "6.0" made every `tsc -p tsconfig.json` fail with TS5103. */
+    "ignoreDeprecations": "5.0",
     "allowJs": true,
 
     /* Bundler mode */

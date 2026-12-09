@@ -41,7 +41,9 @@
     "test:unit:ui": "vitest --ui",
     "test:unit": "vitest",
     "test:unit:ci": "vitest run",
-    "check:import-paths": "node scripts/check-import-paths.mjs"
+    "check:import-paths": "node scripts/check-import-paths.mjs",
+    "typecheck": "node scripts/typecheck-app.mjs",
+    "typecheck:all": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@emotion/css": "^11.13.5",
