@@ -380,6 +380,13 @@ function transformComponent(
 export interface DeviceScreen {
     /** Top-level screen background color, e.g. "#000000". */
     bg_color?: string;
+    /**
+     * File-level wallpaper bitmap name (`ui_json_render.c` `build_screen()`):
+     * a name is painted opaque over `bg_color`, `""` means colour only, and a
+     * *missing* field makes the firmware paint its compiled legacy
+     * `ui_img_background` — so this is always written.
+     */
+    bg_image: string;
     /** Bitmap names used by THIS screen only. */
     bitmaps: string[];
     /** Fonts used by THIS screen only: `[fontId, size]` pairs. */
@@ -826,7 +833,23 @@ function extractBgColor(bg: any): string | undefined {
     return bg?.localStyles?.definition?.MAIN?.DEFAULT?.bg_color || undefined;
 }
 
-/** Name of the child widget that carries a custom (non-theme) screen background. */
+/** Extract the wallpaper bitmap name from the same panel. The EEZ property is
+ *  `bg_img_src`; LVGL 9 spells it `bg_image_src`. */
+function extractBgImageSrc(bg: any): string | undefined {
+    const def = bg?.localStyles?.definition?.MAIN?.DEFAULT;
+    const v = def?.bg_img_src ?? def?.bg_image_src;
+    if (typeof v === "string") return v || undefined;
+    const inner = v && typeof v === "object" ? (v as any).value : undefined;
+    return typeof inner === "string" && inner ? inner : undefined;
+}
+
+/**
+ * Child widget name an older hub emitted for a custom (non-theme) screen
+ * background. It is no longer written — the file-level `bg_image` field now says
+ * whether a wallpaper is painted over `bg_color` — but screens deployed before
+ * that change still carry such a panel, so the name is kept to recognise and
+ * strip it on import.
+ */
 export const BG_PANEL_CHILD_NAME = "BgPanel";
 
 /** `#3f9350` and `#3F9350` are the same colour. */
@@ -902,6 +925,9 @@ export function transformToDeviceJson(project: any): Record<string, DeviceScreen
         const children: Record<string, any> = {};
         let bgObjId: string | undefined;
         let bgColor: string | undefined;
+        /** The identifier-less full-screen panel the loader builds from the
+         *  device file's `bg_color` / `bg_image` pair. */
+        let bgPanel: any;
         /** A widget of the user's own that already covers the screen. */
         let hasOwnFullScreenPanel = false;
 
@@ -909,6 +935,7 @@ export function transformToDeviceJson(project: any): Record<string, DeviceScreen
             if (isBackgroundPanel(child, ctx)) {
                 bgObjId = child.objID;
                 bgColor = extractBgColor(child);
+                bgPanel = child;
                 continue;
             }
             if (coversDisplay(child, ctx)) {
@@ -919,21 +946,34 @@ export function transformToDeviceJson(project: any): Record<string, DeviceScreen
             children[r.key] = r.obj;
         }
 
-        // ── Custom screen background ──
+        // ── Screen wallpaper ──
         //
-        // The file-level `bg_color` is applied by the firmware and then covered by
-        // its own opaque, full-screen `ui_img_background` (ui_json_render.c), so a
-        // colour chosen in the editor could never be seen. A child widget IS drawn
-        // above that image, so a non-default colour is emitted as one: a
-        // full-screen panel, first in `children` (bottom of the stacking order, the
-        // labels still come after it).
+        // The background travels in the file itself instead of in a child widget:
+        // `bg_image` names the bitmap the firmware paints opaque over `bg_color`,
+        // and `""` means "colour only". A `BgPanel` child was only needed while
+        // the firmware covered `bg_color` with its own image whatever the file
+        // said — with the field in place the firmware draws `bg_color` itself, so
+        // a colour panel would just paint over the wallpaper the user chose.
         //
-        // Factory screens keep the theme default and are left byte-identical, and a
-        // screen that already carries its own full-screen panel (e.g. one that came
-        // back from a "Load from device") does not get a second one.
+        // A page that came back from "Load from device" carries the loader's
+        // identifier-less full-screen panel; a page built in the editor has none
+        // and may keep the name on the LVGLScreenWidget instead.
+        const bgImage = extractBgImageSrc(bgPanel) || extractBgImageSrc(screenWidget);
+
+        // ── Colour-only screens: keep the colour panel (TEMPORARY) ──
+        //
+        // Deliberate deviation from the hand-off doc (§3.4 / §7), to be removed
+        // once the firmware reads `bg_image`. Panels still in the field run
+        // firmware that covers `bg_color` with its own opaque `ui_img_background`,
+        // so without this child a custom colour would vanish from the LCD between
+        // now and that firmware update.
+        //
+        // Emitted ONLY when the screen has no wallpaper (`bg_image === ""`). With
+        // a wallpaper set, an opaque full-screen panel would be painted over it —
+        // exactly the bug this work removes — so that case is never allowed.
         const themeBgColor = settings.darkTheme === false ? "#FFFFFF" : "#000000";
         const bgChild =
-            bgColor && !sameColor(bgColor, themeBgColor) && !hasOwnFullScreenPanel
+            !bgImage && bgColor && !sameColor(bgColor, themeBgColor) && !hasOwnFullScreenPanel
                 ? {
                       type: "Widget",
                       sub_type: "panel",
@@ -1001,10 +1041,14 @@ export function transformToDeviceJson(project: any): Record<string, DeviceScreen
         const fonts: [string, number][] = Array.from(ctx.usedFonts.entries())
             .filter(([, size]) => size > 0)
             .map(([id, size]) => [id, size] as [string, number]);
+        // The wallpaper is one of the screen's bitmaps: the device serves it from
+        // images/<name>.json, and the hub needs it listed to pull it back.
+        if (bgImage) ctx.usedBitmaps.add(bgImage);
         const bitmaps: string[] = Array.from(ctx.usedBitmaps);
 
         result[screenName] = {
             bg_color: bgColor || (settings.darkTheme === false ? "#FFFFFF" : "#000000"),
+            bg_image: bgImage || "",
             fonts,
             bitmaps,
             widgets: { [rootKey]: root },

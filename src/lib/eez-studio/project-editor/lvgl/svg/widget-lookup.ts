@@ -59,6 +59,7 @@ interface WidgetRecord {
     placeholder?: unknown;
     image?: unknown;
     imageReleased?: unknown;
+    localStyles?: unknown;
 }
 
 /**
@@ -80,6 +81,21 @@ const ASSET_MISS_REFILL_MS = 500;
 /** `LVGLImageWidget` → `image`, `LVGLImgbuttonWidget` → `imgbutton`. */
 function subTypeOf(className: string): string {
     return className.replace(/^LVGL/, "").replace(/Widget$/, "").toLowerCase();
+}
+
+/**
+ * The bitmap a widget draws as its BACKGROUND: `bg_image_src` in LVGL 9, `bg_img_src`
+ * in the project.
+ *
+ * Only the widget model has it. The LVGL state dump describes a background image
+ * only when it is a SYMBOL (a font glyph), so a bitmap wallpaper is invisible to the
+ * renderer unless it is read from here — which is why a screen imported from a device
+ * used to draw its background as a flat colour.
+ */
+function backgroundImageName(record: WidgetRecord): string | undefined {
+    const def = (record.localStyles as any)?.definition?.MAIN?.DEFAULT;
+    const raw = def?.bg_img_src ?? def?.bg_image_src;
+    return typeof raw === "string" && raw ? raw : undefined;
 }
 
 export function buildWidgetLookup(
@@ -185,6 +201,18 @@ export function buildWidgetLookup(
                 (typeof record.imageReleased === "string" && record.imageReleased) ||
                 "";
             const data = raw ? resolveImageData(raw) : undefined;
+            if (data) {
+                info.img = { srcId: data };
+            }
+        }
+        /*
+         * A background bitmap — the wallpaper of a screen imported from a device. Read
+         * after the image widgets above so a component carrying both still draws its own
+         * `image`. The source is an asset name, exactly like a widget's `image`.
+         */
+        if (!info.img) {
+            const rawBg = backgroundImageName(record);
+            const data = rawBg ? resolveImageData(rawBg) : undefined;
             if (data) {
                 info.img = { srcId: data };
             }

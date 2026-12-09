@@ -264,6 +264,21 @@ interface FirmwareWidget {
     clickable?: boolean;
 }
 
+/**
+ * The wallpaper a screen JSON declares (file-level `bg_image`).
+ *
+ *   "background" (or any bitmap name) → painted opaque, full screen
+ *   ""                               → `bg_color` only, no wallpaper
+ *   field absent                     → legacy device file: the firmware painted
+ *                                      its own compiled `ui_img_background`, so
+ *                                      resolve to "background" and the hub shows
+ *                                      the same image as the LCD
+ */
+export function resolveBgImage(json: any): string {
+    const v = json?.bg_image;
+    return typeof v === "string" ? v : "background";
+}
+
 export interface FirmwareScreen {
     name: string;
     json: {
@@ -271,6 +286,10 @@ export interface FirmwareScreen {
         // {name, size} objects. Accept both.
         fonts?: ({ name: string; size: number } | [string, number])[];
         bitmaps?: string[];
+        /** File-level screen background colour, e.g. "#000000". */
+        bg_color?: string;
+        /** File-level wallpaper bitmap name; "" = colour only. */
+        bg_image?: string;
         widgets?: Record<string, FirmwareWidget>;
     };
 }
@@ -342,6 +361,15 @@ export function firmwareToProject(
                 seenBitmaps.add(b);
                 allBitmaps.push(b);
             }
+        }
+        // The wallpaper is a bitmap like any other: the device serves it from
+        // images/<name>.json, so it has to be listed or step 4.5 never pulls it
+        // and the editor has no pixels to draw (Load from device stays a flat
+        // colour while the LCD shows the wallpaper).
+        const bgImage = resolveBgImage(screen.json);
+        if (bgImage && !seenBitmaps.has(bgImage)) {
+            seenBitmaps.add(bgImage);
+            allBitmaps.push(bgImage);
         }
     }
 
@@ -475,7 +503,8 @@ export function firmwareToProject(
 
             // ── Background panel (full-screen) ──
             const isDark = meta?.darkTheme ?? true;
-            const bgColor = (s.json as any).bg_color || (isDark ? "#000000" : "#FFFFFF");
+            const bgColor = s.json.bg_color || (isDark ? "#000000" : "#FFFFFF");
+            const bgImage = resolveBgImage(s.json);
                 const bgId = genId();
                 widgetComponents.push({
                     objID: bgId,
@@ -506,7 +535,15 @@ export function firmwareToProject(
                     localStyles: {
                         objID: `${bgId}_style_${Date.now().toString(36)}`,
                         definition: {
-                            MAIN: { DEFAULT: { bg_color: bgColor } },
+                            // `bg_img_src` is the EEZ name for the LVGL 9
+                            // `bg_image_src` style: the wallpaper painted over
+                            // bg_color. "" leaves the panel colour-only.
+                            MAIN: {
+                                DEFAULT: {
+                                    bg_color: bgColor,
+                                    ...(bgImage ? { bg_img_src: bgImage } : {}),
+                                },
+                            },
                         },
                     },
                     groupIndex: 0,
