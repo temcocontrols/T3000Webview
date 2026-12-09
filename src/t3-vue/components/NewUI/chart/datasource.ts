@@ -32,7 +32,7 @@ export class T3000DataSource {
    */
   async query(request: T3000QueryRequest): Promise<T3000QueryResponse> {
     try {
-      const { range, targets } = request;
+      const { targets } = request;
       const results: T3000ChartData[][] = [];
 
       for (const target of targets) {
@@ -115,7 +115,7 @@ export class T3000DataSource {
   /**
    * Get available channels for a device
    */
-  async getChannels(deviceId: string): Promise<number[]> {
+  async getChannels(_deviceId: string): Promise<number[]> {
     // Mock implementation
     return [1, 2, 3, 4, 5, 6, 7, 8];
   }

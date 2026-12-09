@@ -46,7 +46,7 @@ const MobileShellInner: React.FC = () => {
   const { pathname } = useLocation();
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [isDeviceOpen, setIsDeviceOpen] = useState(false);
-  const { title, onRefresh } = useMobilePageMeta();
+  const { title } = useMobilePageMeta();
 
   const globalMessage = useUIStore((s) => s.globalMessage);
   const dismissGlobalMessage = useUIStore((s) => s.dismissGlobalMessage);

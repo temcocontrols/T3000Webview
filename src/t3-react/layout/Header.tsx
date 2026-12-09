@@ -16,9 +16,6 @@ import {
   MenuList,
   MenuItem,
   MenuDivider,
-  Toolbar,
-  ToolbarButton,
-  ToolbarDivider,
   Avatar,
   Popover,
   PopoverTrigger,
@@ -31,7 +28,6 @@ import {
   PersonRegular,
   SignOutRegular,
   SaveRegular,
-  FolderRegular,
   DeleteRegular,
   InfoRegular,
   FolderOpenRegular,
@@ -74,7 +70,6 @@ import {
   TableSimpleRegular,
   FlashRegular,
   TemperatureRegular,
-  LineHorizontal3Regular,
   PersonAccountsRegular,
   ColorBackgroundRegular,
   ColorRegular,
@@ -108,7 +103,6 @@ import { useUIStore } from '@t3-react/store/uiStore';
 import { useChatStore } from '@t3-react/store/chatStore';
 import { t3000Routes } from '@t3-react/app/router/routes';
 import { designerPath } from '@t3-react/features/designer/kinds';
-import { ThemeSelector, useTheme } from '@t3-react/theme';
 import { devVersion } from '@hvac/Data/T3Data';
 import { useFileMenu } from '@t3-react/shared/hooks/useFileMenu';
 import { useToolsMenu } from '@t3-react/shared/hooks/useToolsMenu';
@@ -314,12 +308,11 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
 
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
-  const { theme } = useTheme();
-  const { selectedDevice, getDeviceById } = useDeviceData();
+  const { selectedDevice } = useDeviceData();
 
   // File menu handlers
-  const { handlers: fileHandlers, state: fileState } = useFileMenu(
-    (message) => {
+  const { handlers: fileHandlers } = useFileMenu(
+    (_message) => {
       // Show success notification
       // TODO: Show toast notification
     },
@@ -331,19 +324,19 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
   );
 
   // Tools menu handlers
-  const { handlers: toolsHandlers, state: toolsState } = useToolsMenu(
-    (message) => {
+  const { handlers: toolsHandlers } = useToolsMenu(
+    (_message) => {
       // Show success notification
       // TODO: Show toast notification
     },
-    (error) => {
+    (_error) => {
       // Show error notification
       // TODO: Show error toast
     }
   );
 
   // View menu handlers
-  const { handlers: viewHandlers, viewState } = useViewMenu();
+  const { handlers: viewHandlers } = useViewMenu();
 
   // Database menu handlers
   const { handlers: databaseHandlers } = useDatabaseMenu();

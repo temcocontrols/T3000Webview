@@ -3,7 +3,6 @@
  * Handles database-related operations matching C++ T3000 Database menu
  */
 
-import { API_BASE_URL } from '../config/constants';
 
 /**
  * Open Building Config Database

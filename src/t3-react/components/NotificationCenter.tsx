@@ -4,7 +4,7 @@
  * Toast notifications for user feedback
  */
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useCallback } from 'react';
 import {
   Toast,
   ToastTitle,

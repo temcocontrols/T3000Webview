@@ -3,7 +3,6 @@
  * Handles control panel operations matching C++ T3000 Control menu
  */
 
-import { API_BASE_URL } from '../config/constants';
 
 /**
  * Open Graphics screen (Alt + G)

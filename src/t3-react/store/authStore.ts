@@ -124,7 +124,7 @@ export const useAuthStore = create<AuthState>()(
           return user.role === role;
         },
 
-        canAccessWindow: (windowId: number) => {
+        canAccessWindow: (_windowId: number) => {
           const { user } = get();
           if (!user) return false;
 

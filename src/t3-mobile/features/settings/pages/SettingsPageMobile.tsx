@@ -29,7 +29,6 @@ import {
   mergeClasses,
 } from '@fluentui/react-components';
 import {
-  SaveRegular,
   PowerRegular,
   BroomRegular,
   DeleteRegular,
@@ -690,7 +689,7 @@ export const SettingsPageMobile: React.FC = () => {
       // ── Email (entryType 43 = READ_EMAIL_ALARM) ──────────────────────────────
       // ⚠️  Waiting for C++ to add case 43 in GET_WEBVIEW_LIST handler
       try {
-        const resp = await transport.send(WebViewMessageType.GET_WEBVIEW_LIST, {
+        await transport.send(WebViewMessageType.GET_WEBVIEW_LIST, {
           panelId: device.panel_number,
           serialNumber,
           entryType: 43,  // READ_EMAIL_ALARM
@@ -725,7 +724,7 @@ export const SettingsPageMobile: React.FC = () => {
       // ── Expansion IO (entryType 37 = READEXT_IO_T3000) ───────────────────────
       // ⚠️  Waiting for C++ to add case 37 in GET_WEBVIEW_LIST handler
       try {
-        const resp = await transport.send(WebViewMessageType.GET_WEBVIEW_LIST, {
+        await transport.send(WebViewMessageType.GET_WEBVIEW_LIST, {
           panelId: device.panel_number,
           serialNumber,
           entryType: 37,  // READEXT_IO_T3000
