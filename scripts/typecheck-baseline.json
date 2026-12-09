@@ -1,0 +1,10 @@
+{
+  "ownedErrors": 322,
+  "ownedPrefixes": [
+    "src/t3-react/",
+    "src/shared/",
+    "src/lib/react/"
+  ],
+  "updatedAt": "2026-12-09T06:12:00.000Z",
+  "note": "Accepted TypeScript error count for src/t3-react, src/shared and src/lib/react. Lower it with `npm run typecheck:baseline`. Never raise it — fix the code instead."
+}

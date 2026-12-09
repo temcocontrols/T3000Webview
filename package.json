@@ -6,8 +6,13 @@
   "author": "Alaa Rihan <alaa@temcocontrols.com>",
   "private": true,
   "scripts": {
-    "lint": "eslint --ext .js,.vue ./",
-    "lint:app": "eslint --ext .ts,.tsx src/t3-react src/t3-vue src/t3-mobile src/shared",
+    "lint": "node scripts/lint-app.mjs",
+    "lint:js": "eslint --ext .js,.vue ./",
+    "lint:app": "node scripts/lint-app.mjs",
+    "lint:app:baseline": "node scripts/lint-app.mjs --update-baseline",
+    "lint:app:raw": "eslint --ext .ts,.tsx src/t3-react src/t3-vue src/t3-mobile src/shared",
+    "lint:repo": "eslint --ext .js,.vue,.ts,.tsx ./",
+    "lint:fix": "eslint --ext .ts,.tsx src/t3-react src/t3-vue src/t3-mobile src/shared --fix",
     "format": "prettier --write \"**/*.{js,vue,css,html,md,json}\" --ignore-path .gitignore",
     "build": "cross-env NODE_OPTIONS=--max-old-space-size=8192 quasar build",
     "build:analyze": "cross-env NODE_OPTIONS=--max-old-space-size=8192 ANALYZE=true quasar build",
@@ -43,7 +48,9 @@
     "test:unit:ci": "vitest run",
     "check:import-paths": "node scripts/check-import-paths.mjs",
     "typecheck": "node scripts/typecheck-app.mjs",
-    "typecheck:all": "tsc -p tsconfig.json --noEmit"
+    "typecheck:baseline": "node scripts/typecheck-app.mjs --update-baseline",
+    "typecheck:all": "tsc -p tsconfig.json --noEmit",
+    "verify": "npm run lint:app && npm run typecheck && npm run test:unit:ci"
   },
   "dependencies": {
     "@emotion/css": "^11.13.5",

@@ -1,0 +1,15 @@
+{
+  "rules": {
+    "@typescript-eslint/no-explicit-any": 619,
+    "@typescript-eslint/no-unused-vars": 6
+  },
+  "scanned": [
+    "src/t3-react",
+    "src/t3-vue",
+    "src/t3-mobile",
+    "src/shared"
+  ],
+  "extensions": ".ts,.tsx",
+  "updatedAt": "2026-12-09T06:19:41.589Z",
+  "note": "Accepted lint findings per rule for the application code. Lower a number by fixing the findings, then run `npm run lint:app:baseline`. Never raise one — fix the code instead."
+}
