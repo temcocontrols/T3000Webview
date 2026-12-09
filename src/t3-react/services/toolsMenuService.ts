@@ -430,8 +430,11 @@ export class ToolsMenuService {
    */
   static async loginMyAccount(): Promise<{ success: boolean; message: string }> {
     try {
-      // Navigate to login page or open login dialog
-      window.location.href = '/login';
+      // The cloud sign-in flow lives in the legacy Vue tree at `#/login` (it opens
+      // the account page in the OS browser and receives the token over a
+      // WebSocket). The bare `/login` path used here landed on the SPA root and
+      // ended up back in the classic view without ever reaching the login page.
+      window.location.hash = '#/login';
       return {
         success: true,
         message: 'Login page opened',

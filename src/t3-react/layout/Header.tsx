@@ -873,7 +873,10 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
   // Handle logout
   const handleLogout = async () => {
     await logout();
-    navigate('/login');
+    // There is no login route in this view — `logout` only clears the local
+    // operator state. Going to `/login` used to land on the catch-all route
+    // (`/t3000/report`); go home instead so the cleared state is visible.
+    navigate('/t3000');
   };
 
   // Listen for "Open AI Chat" menu event

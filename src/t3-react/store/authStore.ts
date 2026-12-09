@@ -1,18 +1,24 @@
 /**
- * Auth Store - Manages authentication state
+ * Auth Store — who is operating this view, and what they may do.
  *
- * Responsibilities:
- * - User authentication
- * - Session management
- * - User profile
- * - Permissions
+ * There is no login in the React app. The cloud sign-in flow (a WebSocket
+ * hand-off where `/api/login` opens a browser page) belongs to the legacy Vue
+ * tree and is still served from `t3-vue/pages/LoginPage.vue`. This view runs
+ * inside T3000 as a single-operator local UI and only calls the device API, so
+ * the store models an operator, not a session:
+ *
+ *   - `setUser` is the only way `user` becomes non-null (device USERS table),
+ *   - `logout` just clears the local state,
+ *   - permissions are pure checks against whatever `user` was set.
+ *
+ * A `token` field is kept for compatibility with the persisted shape; nothing
+ * in this app issues or validates one.
  */
 
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
-// TODO(auth): these types belong in '@t3-types/auth' once the auth transport
-// exists. They mirror the User model in src/shared/auth/authService.ts so the
-// two cannot drift while auth is still a scaffold.
+// TODO(auth): these types belong in '@t3-types/auth' if a real transport is ever
+// added. They mirror the User model in src/shared/auth/authService.ts.
 export type UserRole = string; // server-defined, e.g. 'admin'
 export type Permission = string;
 export interface LoginCredentials {
@@ -27,26 +33,6 @@ export interface User {
   name?: string;
   permissions?: Permission[];
 }
-// TODO(auth): authApi is not implemented yet - see '@lib/api/auth'.
-// Until the backend exists every call rejects with a clear message instead of
-// throwing a ReferenceError; `logout` succeeds and clears the local session,
-// which is the whole logout in a deployment without auth.
-const AUTH_NOT_IMPLEMENTED = 'Authentication is not available yet.';
-function notImplemented(): never {
-  throw new Error(AUTH_NOT_IMPLEMENTED);
-}
-/** Shape the store reads today; mirrors the calls below, not an invented API. */
-interface AuthApiResponse<T> {
-  data: T;
-}
-const authApi = {
-  login: async (_credentials: LoginCredentials): Promise<AuthApiResponse<{ user: User; token: string }>> => notImplemented(),
-  logout: async (): Promise<void> => undefined,
-  refreshToken: async (): Promise<AuthApiResponse<{ token: string }>> => notImplemented(),
-  validateSession: async (): Promise<AuthApiResponse<{ valid: boolean }>> => notImplemented(),
-  updateProfile: async (_updates: Partial<User>): Promise<AuthApiResponse<User>> => notImplemented(),
-  changePassword: async (_params: { currentPassword: string; newPassword: string }): Promise<void> => notImplemented(),
-};
 
 export interface AuthState {
   // State
@@ -60,15 +46,17 @@ export interface AuthState {
   sessionTimeout: number; // milliseconds
   lastActivity: number | null;
 
-  // Auth actions
-  login: (credentials: LoginCredentials) => Promise<void>;
+  // The only way `user` changes today.
+  //
+  // This store used to expose login / refreshToken / validateSession /
+  // updateProfile / changePassword, all of which called an `authApi` that threw
+  // `Authentication is not available yet.` — a scaffold for a transport that was
+  // never built. The React view has no login route and talks only to the device
+  // API, so those methods could not succeed and `ProtectedRoute` could not work.
+  // They are gone; the operator shown in the header comes from the device's own
+  // USERS table, and `logout` only clears this local state.
+  setUser: (user: User | null) => void;
   logout: () => Promise<void>;
-  refreshToken: () => Promise<void>;
-  validateSession: () => Promise<boolean>;
-
-  // User management
-  updateProfile: (updates: Partial<User>) => Promise<void>;
-  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 
   // Permissions
   hasPermission: (permission: Permission) => boolean;
@@ -100,112 +88,25 @@ export const useAuthStore = create<AuthState>()(
       (set, get) => ({
         ...initialState,
 
-        // Auth actions
-        login: async (credentials: LoginCredentials) => {
-          set({ isLoading: true, error: null });
-          try {
-            const response = await authApi.login(credentials);
-
-            set({
-              user: response.data.user,
-              token: response.data.token,
-              isAuthenticated: true,
-              isLoading: false,
-              lastActivity: Date.now(),
-            });
-          } catch (error) {
-            set({
-              isLoading: false,
-              error: error instanceof Error ? error.message : 'Login failed',
-            });
-            throw error;
-          }
+        setUser: (user: User | null) => {
+          set({
+            user,
+            isAuthenticated: user !== null,
+            lastActivity: user ? Date.now() : null,
+            error: null,
+          });
         },
 
         logout: async () => {
-          try {
-            await authApi.logout();
-          } catch (error) {
-            console.error('Logout error:', error);
-          } finally {
-            set({
-              user: null,
-              token: null,
-              isAuthenticated: false,
-              lastActivity: null,
-              error: null,
-            });
-          }
-        },
-
-        refreshToken: async () => {
-          try {
-            const response = await authApi.refreshToken();
-
-            set({
-              token: response.data.token,
-              lastActivity: Date.now(),
-            });
-          } catch (error) {
-            // Token refresh failed - logout
-            get().logout();
-            throw error;
-          }
-        },
-
-        validateSession: async () => {
-          if (!get().isAuthenticated) {
-            return false;
-          }
-
-          try {
-            const response = await authApi.validateSession();
-
-            if (response.data.valid) {
-              set({ lastActivity: Date.now() });
-              return true;
-            } else {
-              get().logout();
-              return false;
-            }
-          } catch (error) {
-            get().logout();
-            return false;
-          }
-        },
-
-        // User management
-        updateProfile: async (updates: Partial<User>) => {
-          set({ isLoading: true, error: null });
-          try {
-            const response = await authApi.updateProfile(updates);
-
-            set({
-              user: response.data,
-              isLoading: false,
-            });
-          } catch (error) {
-            set({
-              isLoading: false,
-              error: error instanceof Error ? error.message : 'Failed to update profile',
-            });
-            throw error;
-          }
-        },
-
-        changePassword: async (currentPassword: string, newPassword: string) => {
-          set({ isLoading: true, error: null });
-          try {
-            await authApi.changePassword({ currentPassword, newPassword });
-
-            set({ isLoading: false });
-          } catch (error) {
-            set({
-              isLoading: false,
-              error: error instanceof Error ? error.message : 'Failed to change password',
-            });
-            throw error;
-          }
+          // No server call: this app has no session to end. Clearing the local
+          // state is the whole logout.
+          set({
+            user: null,
+            token: null,
+            isAuthenticated: false,
+            lastActivity: null,
+            error: null,
+          });
         },
 
         // Permissions

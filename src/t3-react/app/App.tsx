@@ -211,19 +211,19 @@ const ProjectDetailPage = React.lazy(() =>
 // );
 
 /**
- * Protected Route Wrapper
- * Redirects to login if not authenticated
- * TODO: Re-enable authentication after testing
+ * This app has no login of its own, by design.
+ *
+ * The cloud sign-in flow (WebSocket hand-off + `/api/login` opening a browser) belongs to the
+ * legacy Vue tree, which still serves it from `t3-vue/pages/LoginPage.vue`. The React view runs
+ * inside T3000 as a single-operator local UI and talks only to `/api/t3_device/*`, `/api/develop/*`
+ * and `/api/database/*`, none of which require a credential.
+ *
+ * A `ProtectedRoute` used to live here, redirecting to `/login` when a scaffold store said the
+ * user was not signed in. It was disabled from the start because that store could never sign
+ * anyone in, and it stayed as a TODO — while any attempt to enable it would have redirected to a
+ * route that does not exist and looped. Do not reintroduce it without also porting a login route,
+ * a working `authStore` and a bypass for the embedded host (`window.chrome?.webview`).
  */
-const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Temporarily disable authentication for testing
-  // const isAuthenticated = useAuthStore((state: any) => state.isAuthenticated);
-  // if (!isAuthenticated) {
-  //   return <Navigate to="/login" replace />;
-  // }
-
-  return <>{children}</>;
-};
 
 /**
  * Main App Component
@@ -255,11 +255,7 @@ export const App: React.FC = () => {
                         page, so this page must render under a layout that has the menu bar. */}
                     <Route
                       path="/t3000/report"
-                      element={
-                        <ProtectedRoute>
-                          <ReportLayout />
-                        </ProtectedRoute>
-                      }
+                      element={<ReportLayout />}
                     >
                       <Route
                         index
@@ -280,14 +276,10 @@ export const App: React.FC = () => {
                       <Route path="*" element={<Navigate to="/t3000/report" replace />} />
                     </Route>
 
-                    {/* T3000 Routes - All protected with MainLayout wrapper */}
+                    {/* T3000 Routes - all render inside the main layout. */}
                     <Route
                       path="/t3000"
-                      element={
-                        <ProtectedRoute>
-                          <MainLayout />
-                        </ProtectedRoute>
-                      }
+                      element={<MainLayout />}
                     >
                       {/* Nested routes */}
                       <Route
@@ -618,11 +610,9 @@ export const App: React.FC = () => {
                     <Route
                       path="/t3000/develop"
                       element={
-                        <ProtectedRoute>
-                          <React.Suspense fallback={<div>Loading...</div>}>
-                            <DevelopLayoutWrapper />
-                          </React.Suspense>
-                        </ProtectedRoute>
+                        <React.Suspense fallback={<div>Loading...</div>}>
+                          <DevelopLayoutWrapper />
+                        </React.Suspense>
                       }
                     >
                       <Route
