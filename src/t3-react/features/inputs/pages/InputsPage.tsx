@@ -29,7 +29,6 @@ import {
   TableCellLayout,
   TableColumnDefinition,
   createTableColumn,
-  Button,
   Spinner,
   Text,
   Badge,
@@ -37,7 +36,6 @@ import {
   Tooltip,
 } from '@fluentui/react-components';
 import {
-  ArrowSyncRegular,
   ArrowClockwiseRegular,
   SearchRegular,
   ErrorCircleRegular,
@@ -48,10 +46,8 @@ import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { RangeSelectionDrawer } from '../components/RangeSelectionDrawer';
 import { getRangeLabel, getUnitSymbol, inferDigitalAnalog } from '../data/rangeData';
 import { API_BASE_URL } from '../../../config/constants';
-import { T3Database } from '../../../../lib/t3-database';
 import { PanelDataRefreshService } from '../../../shared/services/panelDataRefreshService';
 import { useStatusBarStore } from '../../../store/statusBarStore';
-import { PageSyncStatus } from '@t3-react/shared/components/PageSyncStatus';
 import { useResponsive } from '@t3-shared/core/hooks/useResponsive';
 import { InputsPageMobile } from '@t3-mobile/features/inputs/pages/InputsPageMobile';
 import styles from './InputsPage.module.css';
@@ -99,7 +95,6 @@ const InputsPageDesktop: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshingItems, setRefreshingItems] = useState<Set<string>>(new Set());
   const [autoRefreshed, setAutoRefreshed] = useState(false);
   const [dbChecked, setDbChecked] = useState(false); // true after fetchInputs completes for current device
   const deviceRefreshedRef = useRef<number | null>(null); // stores serialNumber to prevent StrictMode double-fire
@@ -241,17 +236,6 @@ const InputsPageDesktop: React.FC = () => {
   }, [dbChecked, loading, selectedDevice, autoRefreshed, fetchInputs, inputs.length, setMessage]);
 
   // Handlers
-  const handleRefresh = async () => {
-    // Save current scroll position before refresh
-    if (scrollContainerRef.current) {
-      savedScrollPosition.current = scrollContainerRef.current.scrollTop;
-    }
-
-    setRefreshing(true);
-    await fetchInputs();
-    setRefreshing(false);
-  };
-
   // Refresh all inputs from device (Trigger #2: Manual "Refresh All" button)
   const handleRefreshFromDevice = async () => {
     if (!selectedDevice) return;
@@ -291,33 +275,6 @@ const InputsPageDesktop: React.FC = () => {
   };
 
   usePageRefresh(handleRefreshFromDevice);
-
-  // Refresh single input from device (Trigger #3: Per-row refresh icon)
-  const handleRefreshSingleInput = async (inputIndex: string) => {
-    if (!selectedDevice) return;
-
-    const index = parseInt(inputIndex, 10);
-    if (isNaN(index)) {
-      LogUtil.Error('[InputsPage] Invalid input index:', inputIndex);
-      return;
-    }
-
-    setRefreshingItems(prev => new Set(prev).add(inputIndex));
-    try {
-      const result = await PanelDataRefreshService.refreshSingleInput(selectedDevice.serialNumber, index);
-
-      // Reload data from database after save
-      await fetchInputs();
-    } catch (error) {
-      LogUtil.Error(`[InputsPage] Failed to refresh input ${index}:`, error);
-    } finally {
-      setRefreshingItems(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(inputIndex);
-        return newSet;
-      });
-    }
-  };
 
   const handleExport = () => {
     if (inputs.length === 0) return;
@@ -864,26 +821,10 @@ const InputsPageDesktop: React.FC = () => {
       compare: (a, b) => new Intl.Collator(undefined, { numeric: true }).compare(String(a.inputId || a.inputIndex || ''), String(b.inputId || b.inputIndex || '')),
       renderHeaderCell: () => <span>Input</span>,
       renderCell: (item) => {
-        const inputIndex = item.inputIndex || '';
-        const isRefreshingThis = refreshingItems.has(inputIndex);
-
         return (
           <TableCellLayout>
             {!isEmptyRow(item) && (
               <div className={styles.cellFlexContainer}>
-                {/* <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleRefreshSingleInput(inputIndex);
-                  }}
-                  className={`${styles.refreshIconButton} ${isRefreshingThis ? styles.isRefreshing : ''}`}
-                  title="Refresh this input from device"
-                  disabled={isRefreshingThis}
-                >
-                  <ArrowSyncRegular
-                    className={`${styles.iconSmall} ${isRefreshingThis ? styles.rotating : ''}`}
-                  />
-                </button> */}
                 <Text size={200} weight="regular">
                   {item.inputId || (item.inputIndex ? `IN${parseInt(item.inputIndex) + 1}` : '')}
                 </Text>

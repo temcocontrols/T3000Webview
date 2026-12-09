@@ -3,7 +3,6 @@ import { useResponsive } from '@t3-shared/core/hooks/useResponsive';
 import { AlarmsPageMobile } from '@t3-mobile/features/alarms/pages/AlarmsPageMobile';
 import {
   DataGrid,
-  DataGridProps,
   DataGridBody,
   DataGridRow,
   DataGridHeader,
@@ -14,16 +13,12 @@ import {
   createTableColumn,
   Badge,
   Button,
-  Input,
   Spinner,
   Text,
-  tokens,
   Tooltip,
 } from '@fluentui/react-components';
 import {
-  ArrowSyncRegular,
   ArrowClockwiseRegular,
-  SettingsRegular,
   SearchRegular,
   Save24Regular,
   Dismiss24Regular,
@@ -75,7 +70,6 @@ const AlarmsPageDesktop: React.FC = () => {
   const prevSortRef = React.useRef<{ sortColumn: string; sortDirection: string } | undefined>();
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshingItems, setRefreshingItems] = useState<Set<string>>(new Set());
   const [autoRefreshed, setAutoRefreshed] = useState(false);
   const [dbChecked, setDbChecked] = useState(false);
   const deviceRefreshedRef = useRef<number | null>(null);
@@ -112,9 +106,6 @@ const AlarmsPageDesktop: React.FC = () => {
 
   // Register CSV export/import handlers with global context (Tools menu)
   useRegisterCsvHandlers(handleExport, handleImport);
-
-  const handleSettings = () => {
-  };
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(e.target.value);
@@ -187,7 +178,7 @@ const AlarmsPageDesktop: React.FC = () => {
 
       try {
         const serial = selectedDevice.serialNumber;
-        const response = await AlarmRefreshApi.refreshAllFromDevice(serial);
+        await AlarmRefreshApi.refreshAllFromDevice(serial);
         await fetchAlarms();
         setAutoRefreshed(true);
       } catch (err) {
@@ -206,7 +197,7 @@ const AlarmsPageDesktop: React.FC = () => {
 
     try {
       const serial = selectedDevice.serialNumber;
-      const response = await AlarmRefreshApi.refreshAllFromDevice(serial);
+      await AlarmRefreshApi.refreshAllFromDevice(serial);
       await fetchAlarms();
     } catch (err) {
       LogUtil.Error('Refresh from device failed:', err);
@@ -217,30 +208,6 @@ const AlarmsPageDesktop: React.FC = () => {
   };
 
   usePageRefresh(handleRefreshFromDevice);
-
-  // Refresh single alarm from device (Trigger #3 - Per-row icon)
-  const handleRefreshSingleAlarm = async (item: Alarm) => {
-    if (!selectedDevice || !item.alarm_id) return;
-
-    const alarmKey = item.alarm_id;
-    setRefreshingItems(prev => new Set(prev).add(alarmKey));
-
-    try {
-      const serial = selectedDevice.serialNumber;
-      const alarmIndex = parseInt(item.alarm_id);
-
-      const response = await AlarmRefreshApi.refreshSingleFromDevice(serial, alarmIndex);
-      await fetchAlarms();
-    } catch (err) {
-      LogUtil.Error('Single alarm refresh failed:', err);
-    } finally {
-      setRefreshingItems(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(alarmKey);
-        return newSet;
-      });
-    }
-  };
 
   // Handle field edit
   const handleFieldEdit = (alarmId: string, field: keyof Alarm, value: string) => {
@@ -288,7 +255,7 @@ const AlarmsPageDesktop: React.FC = () => {
   };
 
   // Handle Delete
-  const handleDelete = (alarm: Alarm) => {
+  const handleDelete = (_alarm: Alarm) => {
     // TODO: Implement delete logic
   };
 
@@ -306,7 +273,7 @@ const AlarmsPageDesktop: React.FC = () => {
   // Display alarms with empty rows when no data (show 10 empty rows)
   const displayAlarms = React.useMemo(() => {
     if (alarms.length === 0) {
-      return Array(18).fill(null).map((_, index) => ({
+      return Array(18).fill(null).map((_, _index) => ({
         alarm_id: '',
         panel: '',
         message: '',
@@ -331,23 +298,10 @@ const AlarmsPageDesktop: React.FC = () => {
       compare: (a, b) => Number(a.alarm_id) - Number(b.alarm_id),
       renderHeaderCell: () => <span>NUM</span>,
       renderCell: (alarm) => {
-        const isRefreshing = alarm.alarm_id && refreshingItems.has(alarm.alarm_id);
         return (
           <TableCellLayout className={styles.numCell}>
             {!isEmptyRow(alarm) && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                {/* <button
-                  className={`${styles.refreshIconButton} ${isRefreshing ? styles.rotating : ''}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleRefreshSingleAlarm(alarm);
-                  }}
-                  disabled={isRefreshing}
-                  title="Refresh this alarm from device"
-                  aria-label="Refresh alarm"
-                >
-                  <ArrowSyncRegular fontSize={16} />
-                </button> */}
                 <span>{alarm.alarm_id}</span>
               </div>
             )}
@@ -462,8 +416,6 @@ const AlarmsPageDesktop: React.FC = () => {
   ], [editedValues]);
 
   // Count active vs resolved alarms
-  const activeAlarms = alarms.filter(a => a.status !== 'Resolved' && a.status !== 'Yes').length;
-  const resolvedAlarms = alarms.length - activeAlarms;
 
   return (
     <div className={styles.container}>

@@ -28,14 +28,12 @@ import {
   TableCellLayout,
   TableColumnDefinition,
   createTableColumn,
-  Button,
   Spinner,
   Text,
   Switch,
   Tooltip,
 } from '@fluentui/react-components';
 import {
-  ArrowSyncRegular,
   ArrowClockwiseRegular,
   SearchRegular,
   ErrorCircleRegular,
@@ -48,8 +46,6 @@ import { getRangeLabel, getUnitSymbol } from '../data/rangeData';
 import { API_BASE_URL } from '@t3-react/config/constants';
 import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefreshService';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';
-import { SyncStatusBar } from '@t3-react/shared/components/SyncStatusBar';
-import { PageSyncStatus } from '@t3-react/shared/components/PageSyncStatus';
 import styles from './VariablesPage.module.css';
 import { useRegisterCsvHandlers } from '@t3-react/shared/context/CsvOperationsContext';
 import { exportToCsv, parseCsvFile, mapCsvToObjects } from '@t3-react/shared/utils/csvUtils';
@@ -95,7 +91,6 @@ const VariablesPageDesktop: React.FC = () => {
   const [loadingPvars, setLoadingPvars] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshingItems, setRefreshingItems] = useState<Set<string>>(new Set());
   const [autoRefreshed, setAutoRefreshed] = useState(false);
   const [dbChecked, setDbChecked] = useState(false);
   const deviceRefreshedRef = useRef<number | null>(null);
@@ -317,12 +312,6 @@ const VariablesPageDesktop: React.FC = () => {
   }, [dbChecked, loading, loadingPvars, selectedDevice, autoRefreshed, fetchVariables, fetchPvariables, variables.length, pvariables.length, setMessage]);
 
   // Handlers
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await fetchVariables();
-    setRefreshing(false);
-  };
-
   // Refresh all variables from device (Trigger #2: Manual "Refresh All" button)
   const handleRefreshFromDevice = async () => {
     if (!selectedDevice) return;
@@ -358,33 +347,6 @@ const VariablesPageDesktop: React.FC = () => {
   };
 
   usePageRefresh(handleRefreshFromDevice);
-
-  // Refresh single variable from device (Trigger #3: Per-row refresh icon)
-  const handleRefreshSingleVariable = async (variableIndex: string) => {
-    if (!selectedDevice) return;
-
-    const index = parseInt(variableIndex, 10);
-    if (isNaN(index)) {
-      LogUtil.Error('[VariablesPage] Invalid variable index:', variableIndex);
-      return;
-    }
-
-    setRefreshingItems(prev => new Set(prev).add(variableIndex));
-    try {
-      const result = await PanelDataRefreshService.refreshSingleVariable(selectedDevice.serialNumber, index);
-
-      // Reload data from database after save
-      await fetchVariables();
-    } catch (error) {
-      LogUtil.Error(`[VariablesPage] Failed to refresh variable ${index}:`, error);
-    } finally {
-      setRefreshingItems(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(variableIndex);
-        return newSet;
-      });
-    }
-  };
 
   const handleExport = () => {
     if (variables.length === 0) return;
@@ -790,7 +752,7 @@ const VariablesPageDesktop: React.FC = () => {
         throw new Error(`HTTP ${response.status}: ${errorText}`);
       }
 
-      const result = await response.json();
+      await response.json();
 
       // Update local state optimistically (compare as text — the API returns the
       // index as a string and a type mismatch left the row un-updated) …
@@ -912,26 +874,9 @@ const VariablesPageDesktop: React.FC = () => {
           return <TableCellLayout></TableCellLayout>;
         }
 
-        const isRefreshing = refreshingItems.has(item.variableIndex || '');
-
-        const isItemPvar = isPvar(item);
-
         return (
           <TableCellLayout>
             <div className={styles.cellFlexContainer}>
-              {/* <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleRefreshSingleVariable(item.variableIndex || '');
-                }}
-                className={`${styles.refreshIconButton} ${isRefreshing ? styles.isRefreshing : ''}`}
-                title="Refresh this variable from device"
-                disabled={isRefreshing}
-              >
-                <ArrowSyncRegular
-                  className={`${styles.iconSmall} ${isRefreshing ? styles.rotating : ''}`}
-                />
-              </button> */}
               <Text size={200} weight="regular">
                 {item.variableId || (item.variableIndex ? `VAR${parseInt(item.variableIndex) + 1}` : '')}
               </Text>
@@ -1195,7 +1140,7 @@ const VariablesPageDesktop: React.FC = () => {
               throw new Error(`HTTP ${response.status}: ${errorText}`);
             }
 
-            const result = await response.json();
+            await response.json();
 
             // Update local state optimistically
             setVariables(prevVariables =>

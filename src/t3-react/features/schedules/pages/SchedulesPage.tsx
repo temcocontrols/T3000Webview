@@ -22,14 +22,12 @@ import {
   TableCellLayout,
   TableColumnDefinition,
   createTableColumn,
-  Button,
   Spinner,
   Text,
   Switch,
   Tooltip,
 } from '@fluentui/react-components';
 import {
-  ArrowSyncRegular,
   ArrowClockwiseRegular,
   SearchRegular,
   ErrorCircleRegular,
@@ -77,7 +75,6 @@ export const SchedulesPage: React.FC = () => {
   const [sortState, setSortState] = useState<{ sortColumn: string; sortDirection: 'ascending' | 'descending' } | undefined>();
   const [sortKey, setSortKey] = useState(0);
   const prevSortRef = React.useRef<{ sortColumn: string; sortDirection: string } | undefined>();
-  const [refreshingItems, setRefreshingItems] = useState<Set<string>>(new Set());
   const [autoRefreshed, setAutoRefreshed] = useState(false);
   const [dbChecked, setDbChecked] = useState(false);
   const deviceRefreshedRef = useRef<number | null>(null);
@@ -158,7 +155,7 @@ export const SchedulesPage: React.FC = () => {
 
       try {
         const serial = selectedDevice.serialNumber;
-        const result = await PanelDataRefreshService.refreshAllSchedules(serial);
+        await PanelDataRefreshService.refreshAllSchedules(serial);
         // Data already saved by service, just reload from database
         await fetchSchedules();
         setAutoRefreshed(true);
@@ -170,12 +167,6 @@ export const SchedulesPage: React.FC = () => {
     checkAndRefresh();
   }, [dbChecked, loading, selectedDevice, autoRefreshed, fetchSchedules, schedules.length]);
 
-  // Refresh from database (toolbar button)
-  const handleRefreshFromDatabase = () => {
-    setRefreshing(true);
-    fetchSchedules();
-  };
-
   // Refresh from device (Trigger #2 - Manual button)
   const handleRefreshFromDevice = async () => {
     if (!selectedDevice) return;
@@ -184,7 +175,7 @@ export const SchedulesPage: React.FC = () => {
 
     try {
       const serial = selectedDevice.serialNumber;
-      const result = await PanelDataRefreshService.refreshAllSchedules(serial);
+      await PanelDataRefreshService.refreshAllSchedules(serial);
       // Data already saved by service, just reload from database
       await fetchSchedules();
     } catch (err) {
@@ -196,31 +187,6 @@ export const SchedulesPage: React.FC = () => {
   };
 
   usePageRefresh(handleRefreshFromDevice);
-
-  // Refresh single schedule from device (Trigger #3 - Per-row icon)
-  const handleRefreshSingleSchedule = async (item: SchedulePoint) => {
-    if (!selectedDevice || !item.scheduleId) return;
-
-    const scheduleKey = item.scheduleId;
-    setRefreshingItems(prev => new Set(prev).add(scheduleKey));
-
-    try {
-      const serial = selectedDevice.serialNumber;
-      const scheduleIndex = parseInt(item.scheduleId);
-
-      const result = await PanelDataRefreshService.refreshSingleSchedule(serial, scheduleIndex);
-      // Data already saved by service, just reload from database
-      await fetchSchedules();
-    } catch (err) {
-      LogUtil.Error('Single schedule refresh failed:', err);
-    } finally {
-      setRefreshingItems(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(scheduleKey);
-        return newSet;
-      });
-    }
-  };
 
   // Export handler
   const handleExport = () => {
@@ -324,7 +290,7 @@ export const SchedulesPage: React.FC = () => {
   // Display schedules with empty rows when no data (show 10 empty rows)
   const displaySchedules = React.useMemo(() => {
     if (schedules.length === 0) {
-      return Array(18).fill(null).map((_, index) => ({
+      return Array(18).fill(null).map((_, _index) => ({
         serialNumber: 0,
         scheduleId: '',
         autoManual: '',
@@ -376,23 +342,10 @@ export const SchedulesPage: React.FC = () => {
         <span>Schedule</span>
       ),
       renderCell: (item) => {
-        const isRefreshing = item.scheduleId && refreshingItems.has(item.scheduleId);
         return (
           <TableCellLayout>
             {!isEmptyRow(item) && (
               <div className={styles.headerCellWith8Gap}>
-                {/* <button
-                  className={`${styles.refreshIconButton} ${isRefreshing ? styles.rotating : ''}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleRefreshSingleSchedule(item);
-                  }}
-                  disabled={isRefreshing}
-                  title="Refresh this schedule from device"
-                  aria-label="Refresh schedule"
-                >
-                  <ArrowSyncRegular fontSize={16} />
-                </button> */}
                 <span>{item.scheduleId || '---'}</span>
               </div>
             )}
@@ -680,7 +633,7 @@ export const SchedulesPage: React.FC = () => {
                       <Button
                         appearance="subtle"
                         icon={<ArrowSyncRegular />}
-                        onClick={handleRefreshFromDatabase}
+                        onClick={fetchSchedules}
                         style={{ minWidth: '120px', fontWeight: 'normal' }}
                       >
                         Refresh
