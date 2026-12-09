@@ -60,10 +60,13 @@ export const Property = observer(
         declare context: React.ContextType<typeof ProjectContext>;
 
         textarea: HTMLTextAreaElement | undefined;
-        input: HTMLInputElement;
-        select: HTMLSelectElement;
+        input!: HTMLInputElement;
+        select!: HTMLSelectElement;
 
         _value: any = undefined;
+
+        /** True while the input has focus; the raw value is shown then. */
+        _focused = false;
 
         static propertyComponents: Property[] = [];
         static resizeTextAreaInterval: any;
@@ -169,11 +172,17 @@ export const Property = observer(
             });
         }
 
-        onFocus = (event: JQuery.FocusEvent) =>
+        onFocus = (_event: JQuery.FocusEvent) => {
+            this._focused = true;
+            this.forceUpdate();
             this.context.undoManager.setCombineCommands(true);
+        };
 
-        onBlur = (event: JQuery.BlurEvent) =>
+        onBlur = (_event: JQuery.BlurEvent) => {
+            this._focused = false;
+            this.forceUpdate();
             this.context.undoManager.setCombineCommands(false);
+        };
 
         onInputKeyDown = (event: JQuery.KeyDownEvent) => {
             if (event.target.readOnly && event.key == "Delete") {
@@ -301,9 +310,24 @@ export const Property = observer(
                 ) {
                     newValue = undefined;
                 } else {
-                    newValue = filterNumber(newValue);
+                    // A styled number can also be spelled by name: "content",
+                    // "none", "50 %". The style catalog knows the encoding; if
+                    // it does not, the edit is rejected as before.
+                    const text = newValue;
+                    newValue = filterNumber(text);
                     if (isNaN(newValue)) {
-                        return;
+                        const toNum = (this.props.propertyInfo as any)
+                            .lvglStyleProp?.valueToNum;
+                        // `context` is the ProjectStore, which is what the
+                        // catalog hook needs to encode for the right LVGL version.
+                        const parsed =
+                            typeof toNum === "function"
+                                ? toNum(text, this.context)
+                                : undefined;
+                        if (typeof parsed !== "number" || isNaN(parsed)) {
+                            return;
+                        }
+                        newValue = parsed;
                     }
                 }
             }
@@ -311,6 +335,30 @@ export const Property = observer(
             this.props.updateObject({
                 [this.props.propertyInfo.name]: newValue
             });
+        }
+
+        /**
+         * A numeric style value is often one of LVGL's named encodings, and the
+         * style catalog declares how to read it (`lvglStyleProp.valueRead`):
+         * 1073741823 → "content", 255 → "100 %". Show that text while the field
+         * is not being edited, and the raw text being typed while it is.
+         */
+        displayNumberValue() {
+            if (!this._focused) {
+                const read = (this.props.propertyInfo as any).lvglStyleProp
+                    ?.valueRead;
+                if (
+                    typeof read === "function" &&
+                    typeof this._value === "number"
+                ) {
+                    const text = read(this._value);
+                    if (typeof text === "string") {
+                        return text;
+                    }
+                }
+            }
+
+            return this._value != undefined ? this._value : "";
         }
 
         onChange = (event: any) => {
@@ -1005,7 +1053,7 @@ export const Property = observer(
                             ref={(ref: any) => (this.input = ref)}
                             type="text"
                             className="form-control"
-                            value={this._value != undefined ? this._value : ""}
+                            value={this.displayNumberValue()}
                             onChange={this.onChange}
                             onKeyDown={this.onKeyDown}
                             readOnly={readOnly}

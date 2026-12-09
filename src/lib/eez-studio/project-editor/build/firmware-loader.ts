@@ -1636,13 +1636,13 @@ function firmwareWidgetToComponent(
     // Only 3+ IDENTICAL visible boxes trigger it — a genuine overlay rarely stacks
     // that many same-size, same-position visible widgets.
     if (!flexFlow) {
-        const kids = (comp.children || []).filter((c) => !(c as any).hiddenFlag);
+        const kids = (comp.children || []).filter((c: any) => !(c as any).hiddenFlag);
         const first = kids[0];
         const stacked =
             kids.length >= 3 &&
             !!first &&
             kids.every(
-                (c) =>
+                (c: any) =>
                     (c.top ?? 0) === (first.top ?? 0) &&
                     (c.left ?? 0) === (first.left ?? 0) &&
                     (c.height ?? 0) === (first.height ?? 0)

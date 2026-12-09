@@ -49,6 +49,11 @@ import { getEnumItems } from "project-editor/ui-components/PropertyGrid/utils";
 import { settingsController } from "home/settings";
 import { registerSystemEnum } from "project-editor/features/variable/value-type";
 import { getLvglCoord } from "project-editor/lvgl/lvgl-versions";
+import {
+    formatStyleValue,
+    hasNamedStyleValue,
+    parseStyleValue
+} from "project-editor/lvgl/lvgl-style-values";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -706,7 +711,7 @@ const grid_row_align_property_info: LVGLPropertyInfo = makeEnumPropertyInfo(
     "LV_GRID_ALIGN_"
 );
 
-function dscArrayValueRead(value: number) {
+function dscArrayValueRead(_value: number) {
     return "";
 }
 
@@ -2079,10 +2084,12 @@ export const text_font_property_info: LVGLPropertyInfo = {
     displayName: "Text Font",
     type: PropertyType.Enum,
     referencedObjectCollectionPath: "fonts",
-    enumItems: (propertyValueHolder: PropertyValueHolder) => {
+    enumItems: (object: IEezObject) => {
+        // The grid hands over the PropertyValueHolder that carries the store.
+        const propertyValueHolder = object as unknown as PropertyValueHolder;
         let project = propertyValueHolder.projectStore?.project;
         if (!project) {
-            project = ProjectEditor.getProject(propertyValueHolder);
+            project = ProjectEditor.getProject(object);
         }
         return [
             ...project.fonts.map(font => ({
@@ -2825,6 +2832,40 @@ lvglProperties.forEach(propertyGroup =>
             console.error("UNEXPECTED!", property.name);
         }
         lvglPropertiesMap.set(property.name, property);
+    })
+);
+
+/**
+ * Give the numeric style values that LVGL stores as a sentinel a readable
+ * spelling: `1073741823` is "as big as the content", `255` is "100 %".
+ * See lvgl-style-values.ts; properties not listed there keep their number.
+ */
+lvglProperties.forEach(propertyGroup =>
+    propertyGroup.properties.forEach(property => {
+        if (!hasNamedStyleValue(property.name)) {
+            return;
+        }
+
+        const propertyName = property.name;
+
+        property.lvglStyleProp.valueRead = (value: number) =>
+            formatStyleValue(propertyName, value) ?? String(value);
+
+        property.lvglStyleProp.valueToNum = (
+            value: string,
+            projectStore: ProjectStore
+        ) => {
+            const named = parseStyleValue(
+                propertyName,
+                String(value ?? ""),
+                projectStore?.project
+                    ? getLvglCoord(projectStore.project)
+                    : undefined
+            );
+            // A plain number keeps its meaning (px, raw opacity); anything else
+            // is rejected by the property grid.
+            return named != undefined ? named : Number(value);
+        };
     })
 );
 
