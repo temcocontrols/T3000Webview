@@ -36,7 +36,12 @@ export const HaystackTagsPage: React.FC = () => {
   };
 
   const toggleExpand = (id: string) => {
-    setExpanded(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next; });
+    setExpanded(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
 
   const expandAll = () => {
@@ -236,7 +241,6 @@ export const HaystackTagsPage: React.FC = () => {
                   const expandMatching = (nodes: any[]) => {
                     for (const n of nodes) {
                       if (n.tag_name.toLowerCase().includes(q)) {
-                        let parent = n;
                         // We can't walk up, so just ensure visible nodes are expanded
                         expanded.add(n.tag_name);
                       }

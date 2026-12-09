@@ -1,16 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  DataFrame,
-  Field,
-  FieldType,
   TimeRange,
   dateTime,
-  LoadingState,
   PanelData,
-  FieldConfig,
-  FieldDisplay
 } from '@grafana/data';
-import { T3000DataPoint, T3000Config } from './types';
+import { T3000Config } from './types';
 
 // Simple fallback components to avoid broken Grafana UI imports
 const SimpleButton: React.FC<{
@@ -88,7 +82,6 @@ interface T3000PanelProps {
  */
 export const T3000Panel: React.FC<T3000PanelProps> = ({
   data,
-  timeRange,
   onTimeRangeChange,
   config,
   onDataRefresh,
@@ -193,17 +186,18 @@ export const T3000Panel: React.FC<T3000PanelProps> = ({
             <SimpleButton
               variant="secondary"
               onClick={() => {
-                // Test data generation directly
-                const { t3000Api } = require('./api');
-                t3000Api.getData({
-                  deviceId: 123,
-                  timeRange: {
-                    from: { valueOf: () => Date.now() - 30 * 60 * 1000 },
-                    to: { valueOf: () => Date.now() }
-                  },
-                  channels: [1, 2, 3, 4, 5]
-                }).then(result => {
-                });
+                // Test data generation directly. Dynamic import keeps `./api` out of the main
+                // bundle — this button is debug scaffolding, not a production path.
+                void import('./api').then(({ t3000Api }) =>
+                  t3000Api.getData({
+                    deviceId: 123,
+                    timeRange: {
+                      from: { valueOf: () => Date.now() - 30 * 60 * 1000 },
+                      to: { valueOf: () => Date.now() }
+                    },
+                    channels: [1, 2, 3, 4, 5]
+                  })
+                );
               }}
             >
               Test API

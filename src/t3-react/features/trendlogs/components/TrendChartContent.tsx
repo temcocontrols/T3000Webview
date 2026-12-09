@@ -1617,7 +1617,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
       };
 
       const timeRangeMs = timeRanges[timeBase];
-      let startTime = now - timeRangeMs;
+      const startTime = now - timeRangeMs;
       let endTime = now;
 
       // SMART LOADING: Check if we already have data in this time range (skip when force reload)
@@ -1997,7 +1997,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
    * then pushes { timestamp, value } directly to the chart — no DB read.
    */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  // @ts-ignore -- kept for FFI re-enable; replace setInterval(() => loadHistoricalData(true), ...) calls when Action=15 is stable
+  // @ts-expect-error TS6133 — kept for the FFI Action=15 path; a leading `_` exempts parameters, not locals
   const _pollRealtimeData = useCallback(async () => {
     const currentSeries = seriesRef.current;
     if (!serialNumber || !panelId || currentSeries.length === 0) return;

@@ -389,7 +389,7 @@ const useStyles = makeStyles({
     fontSize: '10px',
     color: '#8a8886',
     fontWeight: 600,
-    textTransform: 'uppercase' as 'uppercase',
+    textTransform: 'uppercase' as const,
     letterSpacing: '0.04em',
     marginBottom: '2px',
   },
@@ -397,7 +397,7 @@ const useStyles = makeStyles({
     fontSize: '12px',
     color: '#323130',
     fontWeight: 400,
-    wordBreak: 'break-word' as 'break-word',
+    wordBreak: 'break-word' as const,
   },
 });
 
