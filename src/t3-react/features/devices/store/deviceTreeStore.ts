@@ -1016,7 +1016,6 @@ export const useDeviceTreeStore = create<DeviceTreeState>()(
         // Sub-devices follow their parent's bucket; orphan sub-devices (parent
         // missing from this view) use their own status.
         const byName = (a: DeviceInfo, b: DeviceInfo) => a.nameShowOnTree.localeCompare(b.nameShowOnTree);
-        const isTopLevelDevice = (d: DeviceInfo) => Number(d.parentSerialNumber ?? d.noteParentSerialNumber ?? 0) <= 0;
         const subByParent = new Map<number, DeviceInfo[]>();
         const topLevelDevices: DeviceInfo[] = [];
         filteredDevices.forEach((d) => {

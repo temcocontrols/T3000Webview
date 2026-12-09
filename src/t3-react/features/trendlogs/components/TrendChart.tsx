@@ -7,7 +7,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import Chart from 'chart.js/auto';
 import 'chartjs-adapter-date-fns';
-import { ScatterDataPoint, ChartConfiguration, ChartDataset, TooltipItem } from 'chart.js';
+import { ScatterDataPoint, ChartConfiguration, ChartDataset } from 'chart.js';
 import { makeStyles, tokens } from '@fluentui/react-components';
 import './piecewise-scale';
 
@@ -369,18 +369,6 @@ const buildPointRadius = (points: ChartPoint[]) => {
     const nextIsGap = index === points.length - 1 || !Number.isFinite(points[index + 1]?.y);
     return prevIsGap && nextIsGap ? 4 : 0;
   });
-};
-
-const formatTimestamp = (timestamp: number, timeBase: string) => {
-  const date = new Date(timestamp);
-  const hours = date.getHours().toString().padStart(2, '0');
-  const minutes = date.getMinutes().toString().padStart(2, '0');
-  const month = (date.getMonth() + 1).toString().padStart(2, '0');
-  const day = date.getDate().toString().padStart(2, '0');
-  if (timeBase === '5m' || timeBase === '10m' || timeBase === '30m' || timeBase === '1h') {
-    return `${hours}:${minutes}`;
-  }
-  return `${month}-${day} ${hours}:${minutes}`;
 };
 
 const formatDateISO = (timestamp: number) => {

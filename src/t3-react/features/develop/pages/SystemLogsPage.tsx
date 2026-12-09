@@ -130,7 +130,6 @@ export const SystemLogsPage: React.FC = () => {
       // Fallback to today's date
       const today = new Date();
       const yearMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-      const day = String(today.getDate()).padStart(2, '0');
       const mmdd = `${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
       const fallbackDate = `${yearMonth}/${mmdd}`;
       setSelectedDate(fallbackDate);

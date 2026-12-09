@@ -180,7 +180,6 @@ const TreeNodeItem: React.FC<{ node: TreeNode; level: number }> = React.memo(({ 
 
   const isSelected = selectedNodeId === node.id;
   const hasDeviceInfo = !!node.data;
-  const isUnknownDevice = node.data?.productName === '(Unknown)';
 
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsPos, setDetailsPos] = useState<{ top: number; left: number } | null>(null);

@@ -107,17 +107,6 @@ export function useDesignerShortcuts(
     useEffect(() => {
         if (!enabled) return;
 
-        const { history } = layout;
-
-        // A document without `history` has nothing to offer undo/redo — leave the key to the engine.
-        const undo = history && (history.canUndo ? history.canUndo() : true) ? history.undo : undefined;
-        const redo = history && (history.canRedo ? history.canRedo() : true) ? history.redo : undefined;
-
-        const command = (id: string): (() => void) | undefined => {
-            const found: Command | undefined = bus.get(id);
-            return found && found.enabled() ? () => void found.run() : undefined;
-        };
-
         const onKeyDown = (event: KeyboardEvent) => {
             const claim = resolveShortcut({ event, target: event.target, history: layout.history, bus });
 

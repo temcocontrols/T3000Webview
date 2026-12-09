@@ -417,7 +417,6 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
     ) => {
         const info: DeployStepInfo = { id, label, detail, status, error };
         steps.push(info);
-        const mark = status === "done" ? "✔" : status === "error" ? "✖" : "▪";
         // eslint-disable-next-line no-console
         opts.onStep?.(info);
     };

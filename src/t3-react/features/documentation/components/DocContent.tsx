@@ -3,7 +3,7 @@
  * Renders markdown content with User Guide / Technical tabs
  */
 
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Text, Spinner } from '@fluentui/react-components';
 import { Marked } from 'marked';
 import { useMarkdownContent } from '../hooks/useMarkdownContent';

@@ -13,9 +13,6 @@ import {
   Tooltip,
 } from '@fluentui/react-components';
 import {
-  ChevronDoubleDown20Regular,
-  ChevronDoubleUp20Regular,
-  Filter20Regular,
   BuildingRegular,
   DatabaseRegular,
   ArrowSyncRegular,
@@ -35,10 +32,9 @@ interface TreeToolbarProps {
 /**
  * TreeToolbar Component
  */
-export const TreeToolbar: React.FC<TreeToolbarProps> = ({ showFilter, onToggleFilter }) => {
-  const { expandAll, collapseAll, viewMode, setViewMode, scanForDevices, loadDevicesWithSync, fetchDevices } = useDeviceTreeStore();
+export const TreeToolbar: React.FC<TreeToolbarProps> = (_props) => {
+  const { viewMode, setViewMode, scanForDevices, loadDevicesWithSync, fetchDevices } = useDeviceTreeStore();
   const setMessage = useStatusBarStore((state) => state.setMessage);
-  const [isExpanded, setIsExpanded] = React.useState(false);
   const [isRefreshing, setIsRefreshing] = React.useState(false);
 
   const handleRefresh = async () => {
@@ -67,16 +63,6 @@ export const TreeToolbar: React.FC<TreeToolbarProps> = ({ showFilter, onToggleFi
   const handleToggleViewMode = () => {
     const newMode = viewMode === 'equipment' ? 'projectPoint' : 'equipment';
     setViewMode(newMode);
-  };
-
-  const handleToggleExpandCollapse = () => {
-    if (isExpanded) {
-      collapseAll();
-      setIsExpanded(false);
-    } else {
-      expandAll();
-      setIsExpanded(true);
-    }
   };
 
   const isProjectMode = viewMode === 'projectPoint';

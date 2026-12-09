@@ -77,7 +77,6 @@ export const TrendChartPage: React.FC = () => {
   }, [navState, location.search]);
 
   const params = navState ?? urlParams;
-  const fromReact = !!navState;
   const returnUrl = React.useMemo(() => {
     if (navState?.returnUrl) return navState.returnUrl;
     const hasContext =

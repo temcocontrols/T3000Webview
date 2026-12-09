@@ -12,7 +12,6 @@
  */
 
 import { T3Transport } from '../../../../lib/t3-transport/core/T3Transport';
-import { T3Database } from '../../../../lib/t3-database';
 import { API_BASE_URL } from '../../../config/constants';
 import LogUtil from '../../../../lib/t3-hvac/Util/LogUtil';
 
@@ -233,7 +232,7 @@ export class SettingsRefreshApi {
    * @param serialNumber - Device serial number
    * @returns Settings data or undefined if not found
    */
-  static async loadFromDB(serialNumber: number): Promise<DeviceSettings | undefined> {
+  static async loadFromDB(_serialNumber: number): Promise<DeviceSettings | undefined> {
     try {
       // For now, return undefined to force fresh device read
       // TODO: Implement proper database caching when NETWORK_SETTINGS table schema is defined

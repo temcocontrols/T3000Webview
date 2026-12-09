@@ -67,9 +67,9 @@ export const DatabaseViewerPage: React.FC = () => {
   const [result, setResult] = useState<QueryResult | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabType>('results');
-  const [objectExplorerWidth, setObjectExplorerWidth] = useState(280);
+  const [objectExplorerWidth] = useState(280);
   const [queryEditorHeight, setQueryEditorHeight] = useState(200);
   const [isExplorerCollapsed, setIsExplorerCollapsed] = useState(false);
   const [isResizing, setIsResizing] = useState(false);

@@ -60,7 +60,7 @@ export async function fetchTagsForDevice(serialNumber: number): Promise<CachedEn
           bySerial.get(k)!.tags.push(e);
         }
         for (const [ptk, bc] of Object.entries(brickClasses)) {
-          for (const [k, v] of bySerial.entries()) {
+          for (const v of bySerial.values()) {
             v.bc[ptk] = bc;
           }
         }

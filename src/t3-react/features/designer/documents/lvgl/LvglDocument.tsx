@@ -56,7 +56,7 @@ import React, { useEffect, useMemo, useSyncExternalStore, useLayoutEffect } from
 import { EezStudioApp } from "@/t3-react/app/EezStudioApp";
 import { ProjectContext } from "project-editor/project/context";
 import { getPanelComponent } from "project-editor/project/ui/panelRegistry";
-import { RunEditSwitchControls, Toolbar } from "project-editor/project/ui/Toolbar";
+import { RunEditSwitchControls } from 'project-editor/project/ui/Toolbar';
 import { ProjectToolbarView } from "project-editor/project/ui/ProjectToolbarView";
 import { EditorTabsView } from "project-editor/project/ui/EditorTabsView";
 import { OutputSectionIcon, OutputSectionCount } from "project-editor/project/ui/OutputSectionTabStatus";

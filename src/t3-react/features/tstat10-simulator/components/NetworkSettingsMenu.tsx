@@ -27,7 +27,6 @@ export const NetworkSettingsMenu: React.FC<NetworkSettingsMenuProps> = ({
   menuRows,
   focusedIndex,
   menuStyles,
-  isSetupMenu = false,
 }) => {
   const bg = menuStyles.bg || '#2c7cc4';
   const highlight = menuStyles.highlight || '#008080';

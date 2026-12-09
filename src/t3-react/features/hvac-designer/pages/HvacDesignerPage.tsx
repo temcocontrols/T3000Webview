@@ -92,7 +92,7 @@ export const HvacDesignerPage: React.FC = () => {
   const navigate = useNavigate();
   const { graphicId } = useParams<{ graphicId?: string }>();
   const { loadDrawing: loadDrawingFromDB, createNew, isLoading, error } = useDrawing();
-  const [showMessageBar, setShowMessageBar] = useState(true);
+  const [showMessageBar] = useState(true);
   const { name, coords, msg } = useStatusMessage();
   const [isLeftPanelCollapsed, setIsLeftPanelCollapsed] = useState(false);
 

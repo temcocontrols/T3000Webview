@@ -14,7 +14,6 @@ import {
 } from '@fluentui/react-components';
 import { Dismiss24Regular } from '@fluentui/react-icons';
 import {
-  INPUT_ANALOG_RANGES,
   DIGITAL_RANGES,
   getRangeLabel,
 } from '../data/rangeData';
@@ -109,7 +108,7 @@ export const RangeSelectionDrawer: React.FC<RangeSelectionDrawerProps> = ({
   }, [isOpen, currentRange, digitalAnalog]);
 
   // Determine the type based on selected value and current section
-  const getDigitalAnalogForValue = (value: number): number => {
+  const getDigitalAnalogForValue = (_value: number): number => {
     // Use the selected section to disambiguate overlapping ranges
     if (selectedSection === 'analog') return 1; // BAC_UNITS_ANALOG
     if (selectedSection === 'digital') return 0; // BAC_UNITS_DIGITAL

@@ -15,7 +15,6 @@ import {
 } from '@fluentui/react-components';
 import {
   ArrowClockwiseRegular,
-  SettingsRegular,
   SearchRegular,
   ErrorCircleRegular,
   InfoRegular,
@@ -149,9 +148,6 @@ const ArrayPage: React.FC = () => {
 
   // Register CSV export/import handlers with global context (Tools menu)
   useRegisterCsvHandlers(handleExport, handleImport);
-
-  const handleSettings = () => {
-  };
 
   // Display arrays with empty rows when no data (show 10 empty rows)
   const displayArrays = React.useMemo(() => {

@@ -664,23 +664,6 @@ function backendLabel(backendType: string): string {
   }
 }
 
-function centerDbStatusLabel(status?: string, connected?: boolean): string {
-  switch (status) {
-    case 'healthy':
-      return 'Connected';
-    case 'server_unreachable':
-      return 'SQL Server Down';
-    case 'db_missing':
-      return 'Database Missing';
-    case 'schema_missing':
-      return 'Needs Init';
-    case 'misconfigured_backend':
-      return 'Misconfigured';
-    default:
-      return connected ? 'Connected' : 'Disconnected';
-  }
-}
-
 function effectiveCenterBackendType(health: SyncHealthData): string {
   // In Shared DB mode, sqlite means local fallback while the center target remains SQL Server.
   if (health.centerDbEnabled && health.backendType === 'sqlite') {

@@ -4,11 +4,10 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Spinner, Button, Tooltip } from '@fluentui/react-components';
-import { ArrowDownloadRegular, ArrowUploadRegular, SparkleRegular, ErrorCircleRegular, ArrowSyncRegular } from '@fluentui/react-icons';
+import { Spinner, Button } from '@fluentui/react-components';
+import { SparkleRegular, ErrorCircleRegular, ArrowSyncRegular } from '@fluentui/react-icons';
 import type { DrawingType, HubProject } from '../types';
 import { useDesignHubStore } from '../store/designHubStore';
-import { designHubService } from '../services/designHubService';
 import type { DeployTarget } from '../services/deployService';
 import { getDrawingType } from '../drawingTypes';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';

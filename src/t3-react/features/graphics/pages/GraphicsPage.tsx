@@ -21,9 +21,7 @@ import {
   Tooltip,
 } from '@fluentui/react-components';
 import {
-  ArrowSyncRegular,
   ArrowClockwiseRegular,
-  SettingsRegular,
   SearchRegular,
   ErrorCircleRegular,
   InfoRegular,

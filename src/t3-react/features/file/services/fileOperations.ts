@@ -154,7 +154,7 @@ export async function loadConfigFile(filePath: string): Promise<{ success: boole
  * @param filePath - Path to database file to import
  * @returns Promise with import result
  */
-export async function importFromDatabase(filePath: string): Promise<{ success: boolean; message: string }> {
+export async function importFromDatabase(_filePath: string): Promise<{ success: boolean; message: string }> {
   try {
     // TODO: Implement database import functionality
     return { success: true, message: 'Data imported successfully' };

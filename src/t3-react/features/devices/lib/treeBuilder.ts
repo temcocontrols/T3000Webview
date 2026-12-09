@@ -138,59 +138,6 @@ export function getBuildingIcon(protocol: string): string {
 }
 
 /**
- * Create building/subnet node with device children
- */
-function createBuildingNode(
-  buildingName: string,
-  devices: DeviceInfo[],
-  expandedNodes: Set<string>,
-  deviceStatuses: Map<number, DeviceStatus>
-): TreeNode {
-  const nodeId = `building-${buildingName}`;
-  const protocol = devices[0]?.protocol || 'Unknown';
-
-  // Create child device nodes (sub-devices nested under their parent)
-  const childNodes = buildNestedDeviceNodes(devices, expandedNodes, deviceStatuses);
-
-  return {
-    id: nodeId,
-    type: 'building',
-    label: `${buildingName} (${devices.length})`,
-    icon: getBuildingIcon(protocol),
-    children: childNodes,
-    expanded: expandedNodes.has(nodeId),
-    level: 0,  // Top level
-  };
-}
-
-/**
- * Create subnet node (Level 2: e.g., "Local View")
- */
-function createSubnetNode(
-  subnetName: string,
-  devices: DeviceInfo[],
-  expandedNodes: Set<string>,
-  deviceStatuses: Map<number, DeviceStatus>,
-  parentBuilding: string
-): TreeNode {
-  const nodeId = `subnet-${parentBuilding}-${subnetName}`;
-  const protocol = devices[0]?.protocol || 'Unknown';
-
-  // Create child device nodes (sub-devices nested under their parent)
-  const childNodes = buildNestedDeviceNodes(devices, expandedNodes, deviceStatuses);
-
-  return {
-    id: nodeId,
-    type: 'building',
-    label: `${subnetName} (${devices.length})`,
-    icon: getBuildingIcon(protocol),
-    children: childNodes,
-    expanded: expandedNodes.has(nodeId),
-    level: 1,  // Level 1: Subnet (under root building)
-  };
-}
-
-/**
  * Create root building node (Level 1: e.g., "Default_Building")
  */
 function createRootBuildingNode(

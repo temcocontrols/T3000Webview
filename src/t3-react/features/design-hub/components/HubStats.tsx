@@ -3,7 +3,6 @@
  */
 import React, { useMemo } from 'react';
 import { useDesignHubStore } from '../store/designHubStore';
-import { designHubService } from '../services/designHubService';
 import { HubIcon } from '../icons';
 
 export const HubStats: React.FC = () => {

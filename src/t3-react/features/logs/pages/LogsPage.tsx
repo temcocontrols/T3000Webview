@@ -533,7 +533,7 @@ function readLogsHashParams(): { viewFiles: boolean; category: string } {
 export const LogsPage: React.FC = () => {
   const s = useStyles();
   const initialHash = readLogsHashParams();
-  const [logData, setLogData] = useState<EventLogResponse | null>(null);
+  const [, setLogData] = useState<EventLogResponse | null>(null);
   const [latestLog, setLatestLog] = useState<AppLogEntry | null>(null);
   const [summary, setSummary] = useState({
     total: 0,
