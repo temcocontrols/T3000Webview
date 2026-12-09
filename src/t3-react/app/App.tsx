@@ -71,9 +71,6 @@ const UsersPage = React.lazy(() =>
 const CustomUnitsPage = React.lazy(() =>
   import('../features/customUnits/pages/CustomUnitsPage').then((m) => ({ default: m.CustomUnitsPage }))
 );
-const SettingsPage = React.lazy(() =>
-  import('../features/settings/pages/SettingsPage')
-);
 const SettingsPageResponsive = React.lazy(() =>
   Promise.all([
     import('../features/settings/pages/SettingsPage'),
@@ -109,26 +106,6 @@ const AutoTaggingMcpPage = React.lazy(() =>
 );
 const FddPage = React.lazy(() =>
   import('../features/fdd/pages/FddPage')
-);
-const Tstat10SimulatorPage = React.lazy(() =>
-  Promise.all([
-    import('../features/tstat10-simulator/pages/Tstat10SimulatorPage').then(m => m.Tstat10SimulatorPage),
-    import('../../t3-mobile/features/tstat10-simulator/pages/Tstat10SimulatorPageMobile').then(m => m.Tstat10SimulatorPageMobile),
-  ]).then(([DesktopComp, MobileComp]) => {
-    const ResponsiveWrapper: React.FC = () => {
-      const [isMobile, setIsMobile] = React.useState(() => window.innerWidth < 1200);
-      React.useEffect(() => {
-        const handler = () => setIsMobile(window.innerWidth < 1200);
-        window.addEventListener('resize', handler);
-        return () => window.removeEventListener('resize', handler);
-      }, []);
-      return isMobile ? React.createElement(MobileComp) : React.createElement(DesktopComp);
-    };
-    return { default: ResponsiveWrapper };
-  })
-);
-const HvacDesignerPage = React.lazy(() =>
-  import('../features/hvac-designer/pages/HvacDesignerPage').then((m) => ({ default: m.HvacDesignerPage }))
 );
 // Unified Designer shell — additive. The legacy routes below keep rendering their own pages.
 const DesignerPage = React.lazy(() =>
@@ -183,11 +160,6 @@ const AiChatPage = React.lazy(() =>
 );
 const McpServerPage = React.lazy(() =>
   import('../features/ai-chat').then((m) => ({ default: m.McpServerPage }))
-);
-
-// EEZ Studio — full-page embedded app
-const EezStudioPage = React.lazy(() =>
-  import('./EezStudioApp').then((m) => ({ default: m.EezStudioApp }))
 );
 
 // Design Hub — unified design center
