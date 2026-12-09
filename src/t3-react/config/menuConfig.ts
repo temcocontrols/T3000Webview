@@ -771,38 +771,11 @@ const haystackMenu: MenuItem = {
  * Simulator mode menus — Tstat10 Simulator / LCD UI editor.
  * Structure defined; editor-specific actions wired later.
  */
-const simFileMenu: MenuItem = {
-  id: 'sim-file',
-  label: 'File',
-  type: 'submenu',
-  children: [
-    { id: 'sim-file-new', label: 'New Screen', type: 'item', action: () => { /* TODO: wire */ }, disabled: true, icon: 'DocumentAdd' },
-    { id: 'sim-file-open', label: 'Open...', type: 'item', action: () => { /* TODO: wire */ }, disabled: true, icon: 'FolderOpen' },
-    { id: 'sim-file-div1', type: 'divider' },
-    { id: 'sim-file-save', label: 'Save', type: 'item', action: () => { /* TODO: wire */ }, shortcut: 'Ctrl+S', disabled: true, icon: 'Save' },
-    { id: 'sim-file-export', label: 'Export...', type: 'item', action: () => { /* TODO: wire */ }, disabled: true, icon: 'ArrowDownload' },
-  ],
-};
-
-const simDesignMenu: MenuItem = {
-  id: 'sim-design',
-  label: 'Design',
-  type: 'submenu',
-  children: [
-    { id: 'sim-design-screens', label: 'Screens', type: 'item', action: () => { /* TODO: wire */ }, disabled: true, icon: 'Image' },
-    { id: 'sim-design-widget', label: 'Add Widget...', type: 'item', action: () => { /* TODO: wire */ }, disabled: true, icon: 'DocumentAdd' },
-    { id: 'sim-design-library', label: 'Widget Library', type: 'item', action: () => { /* TODO: wire */ }, disabled: true, icon: 'Toolbox' },
-  ],
-};
-
 const simulateMenu: MenuItem = {
   id: 'sim-simulate',
   label: 'Simulate',
   type: 'submenu',
   children: [
-    { id: 'sim-simulate-run', label: 'Run', type: 'item', action: () => { /* TODO: wire */ }, disabled: true, icon: 'Play' },
-    { id: 'sim-simulate-pause', label: 'Pause', type: 'item', action: () => { /* TODO: wire */ }, disabled: true, icon: 'Stop' },
-    { id: 'sim-simulate-div1', type: 'divider' },
     {
       id: 'sim-simulate-drift',
       label: 'Toggle Temperature Drift',
@@ -827,28 +800,13 @@ const simulateMenu: MenuItem = {
   ],
 };
 
-const simViewMenu: MenuItem = {
-  id: 'sim-view',
-  label: 'View',
-  type: 'submenu',
-  children: [
-    { id: 'sim-view-lcd', label: 'LCD View', type: 'item', action: () => { /* TODO: wire */ }, disabled: true, icon: 'DeveloperBoard' },
-    { id: 'sim-view-bezel', label: 'Bezel View', type: 'item', action: () => { /* TODO: wire */ }, disabled: true, icon: 'Image' },
-    { id: 'sim-view-div1', type: 'divider' },
-    { id: 'sim-view-debug', label: 'Debug Panel', type: 'item', action: () => { /* TODO: wire */ }, disabled: true, icon: 'Bug' },
-  ],
-};
-
 /**
  * Simulator mode menu set
  */
 export const simulatorMenuConfig: MenuItem[] = [
   homeMenu,
   designHubBackMenu,
-  simFileMenu,
-  simDesignMenu,
   simulateMenu,
-  simViewMenu,
   helpMenu,
 ];
 
