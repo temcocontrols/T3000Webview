@@ -35,6 +35,7 @@ import {
   Switch,
   Tooltip,
 } from '@fluentui/react-components';
+import { isAutoMode } from '@t3-shared/utils/autoManual';
 import {
   ArrowSyncRegular,
   ArrowClockwiseRegular,
@@ -500,11 +501,10 @@ export const ProgramsPage: React.FC = () => {
           return <TableCellLayout></TableCellLayout>;
         }
 
-        const value = item.autoManual?.toString().toLowerCase();
-        const isAuto = value === 'auto' || value === '1';
+        const isAuto = isAutoMode(item.autoManual) ?? true;
 
         const handleToggle = () => {
-          const newValue = !isAuto ? 'Auto' : 'Manual';
+          const newValue = isAuto ? 'Manual' : 'Auto';
 
           setPrograms(prevPrograms =>
             prevPrograms.map(program =>
@@ -523,7 +523,7 @@ export const ProgramsPage: React.FC = () => {
               style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}
             >
               <Switch
-                checked={isAuto}
+                checked={!isAuto}
                 style={{ transform: 'scale(0.8)' }}
               />
             </div>

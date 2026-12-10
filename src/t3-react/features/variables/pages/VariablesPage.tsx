@@ -33,6 +33,7 @@ import {
   Switch,
   Tooltip,
 } from '@fluentui/react-components';
+import { isAutoMode, autoManualCode } from '@t3-shared/utils/autoManual';
 import {
   ArrowClockwiseRegular,
   SearchRegular,
@@ -1093,12 +1094,12 @@ const VariablesPageDesktop: React.FC = () => {
           return <TableCellLayout></TableCellLayout>;
         }
 
-        // Check if Auto: value could be 'auto', 'Auto', or '1' (Manual is '0')
-        const value = item.autoManual?.toString().toLowerCase();
-        const isAuto = value === 'auto' || value === '1';
+        // Device codes: 0 = Auto, 1 = Manual (`BAC_AUTO`/`BAC_MANUAL`,
+        // T3000\global_define.h:380-381). Auto = the program may write the point.
+        const isAuto = isAutoMode(item.autoManual) ?? true;
 
-        const handleToggle = async () => {
-          const newValue = !isAuto ? '1' : '0';
+        const handleSet = async (nextIsAuto: boolean) => {
+          const newValue = autoManualCode(nextIsAuto);
 
           try {
             // Find the current variable data to pass all fields for Action 16
@@ -1159,11 +1160,12 @@ const VariablesPageDesktop: React.FC = () => {
         return (
           <TableCellLayout>
             <div
-              onClick={handleToggle}
+              onClick={() => handleSet(!isAuto)}
               className={styles.switchContainer}
+              title="On = Manual (1): the program may not write this point. Off = Auto (0): it may."
             >
               <Switch
-                checked={isAuto}
+                checked={!isAuto}
                 className={styles.switchScale}
               />
             </div>

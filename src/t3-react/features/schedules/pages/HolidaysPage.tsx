@@ -32,6 +32,7 @@ import {
   Input,
   Tooltip,
 } from '@fluentui/react-components';
+import { isAutoMode, autoManualCode } from '@t3-shared/utils/autoManual';
 import {
   ArrowClockwiseRegular,
   SearchRegular,
@@ -340,7 +341,8 @@ export const HolidaysPage: React.FC = () => {
 
   // Auto/Manual toggle
   const handleAutoManualToggle = async (item: HolidayPoint) => {
-    const newValue = item.autoManual === '1' ? '0' : '1';
+    const isAuto = isAutoMode(item.autoManual) ?? true;
+    const newValue = autoManualCode(!isAuto);
 
     setHolidays(prevHolidays =>
       prevHolidays.map(holiday =>
@@ -422,14 +424,14 @@ export const HolidaysPage: React.FC = () => {
         </div>
       ),
       renderCell: (item) => {
-        const isAuto = item.autoManual === '1' || item.autoManual?.toLowerCase() === 'auto';
+        const isAuto = isAutoMode(item.autoManual) ?? true;
 
         return (
           <TableCellLayout>
             {!isEmptyRow(item) && (
               <div className={styles.headerCellWith8Gap}>
                 <Switch
-                  checked={isAuto}
+                  checked={!isAuto}
                   onChange={() => handleAutoManualToggle(item)}
                 />
                 <Text size={200}>{isAuto ? 'Auto' : 'Manual'}</Text>

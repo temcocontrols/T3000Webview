@@ -458,7 +458,7 @@ const PIDLoopsPage: React.FC = () => {
           <TableCellLayout>
             <div className={styles.autoManualContainer}>
               <Switch
-                checked={isAuto}
+                checked={!isAuto}
                 onChange={() => handleAutoManualToggle(controller)}
                 className={styles.autoManualSwitch}
               />

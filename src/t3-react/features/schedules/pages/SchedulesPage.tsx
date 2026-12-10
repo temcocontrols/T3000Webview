@@ -27,6 +27,7 @@ import {
   Switch,
   Tooltip,
 } from '@fluentui/react-components';
+import { isAutoMode, autoManualCode } from '@t3-shared/utils/autoManual';
 import {
   ArrowClockwiseRegular,
   SearchRegular,
@@ -319,7 +320,8 @@ export const SchedulesPage: React.FC = () => {
 
   // Auto/Manual toggle handler
   const handleAutoManualToggle = async (item: SchedulePoint) => {
-    const newValue = item.autoManual === '1' ? '0' : '1';
+    const isAuto = isAutoMode(item.autoManual) ?? true;
+    const newValue = autoManualCode(!isAuto);
 
     // Optimistic update
     setSchedules(prevSchedules =>
@@ -363,13 +365,13 @@ export const SchedulesPage: React.FC = () => {
         </div>
       ),
       renderCell: (item) => {
-        const isAuto = item.autoManual === '1';
+        const isAuto = isAutoMode(item.autoManual) ?? true;
         return (
           <TableCellLayout>
             {!isEmptyRow(item) && (
               <div className={styles.headerCellWith8Gap}>
                 <Switch
-                  checked={isAuto}
+                  checked={!isAuto}
                   onChange={() => handleAutoManualToggle(item)}
                 />
                 <Text size={200}>{isAuto ? 'AUTO' : 'MAN'}</Text>
