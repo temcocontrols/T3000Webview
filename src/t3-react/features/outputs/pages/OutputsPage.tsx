@@ -46,7 +46,7 @@ import {
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { RangeSelectionDrawer } from '../components/RangeSelectionDrawer';
-import { getRangeLabel } from '../data/rangeData';
+import { getRangeLabel } from '@t3-shared/data/rangeTables';
 import { API_BASE_URL } from '@t3-react/config/constants';
 import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefreshService';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';
@@ -1067,7 +1067,7 @@ const OutputsPageDesktop: React.FC = () => {
       renderCell: (item) => {
         const rangeValue = parseInt(item.rangeField || item.range || '0', 10);
         const digitalAnalog = parseInt(item.digitalAnalog || '0', 10);
-        const rangeLabel = getRangeLabel(rangeValue, digitalAnalog);
+        const rangeLabel = getRangeLabel('OUTPUT', rangeValue, digitalAnalog);
         return (
           <TableCellLayout>
             {!isEmptyRow(item) && rangeLabel && rangeLabel !== 'Unknown' && (
@@ -1090,7 +1090,7 @@ const OutputsPageDesktop: React.FC = () => {
         // Parse range value and digital_analog type
         const rangeValue = parseInt(item.rangeField || item.range || '0', 10);
         const digitalAnalog = parseInt(item.digitalAnalog || '0', 10);
-        const rangeLabel = getRangeLabel(rangeValue, digitalAnalog);
+        const rangeLabel = getRangeLabel('OUTPUT', rangeValue, digitalAnalog);
 
         return (
           <TableCellLayout>

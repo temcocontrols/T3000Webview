@@ -33,7 +33,7 @@ import {
   INPUT_ANALOG_RANGES,
   DIGITAL_RANGES,
   getRangeLabel,
-} from '../../../../t3-react/features/inputs/data/rangeData';
+} from '@t3-shared/data/rangeTables';
 
 const ANALOG_DISPLAY_OFFSET = 30;
 
@@ -263,7 +263,7 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
   // Current label text
   const getDigitalAnalogForValue = (): number =>
     selectedSection === 'analog' ? 1 : 0;
-  const currentRangeLabel = getRangeLabel(selectedRange, getDigitalAnalogForValue());
+  const currentRangeLabel = getRangeLabel('INPUT', selectedRange, getDigitalAnalogForValue());
 
   // Reset when drawer opens
   React.useEffect(() => {

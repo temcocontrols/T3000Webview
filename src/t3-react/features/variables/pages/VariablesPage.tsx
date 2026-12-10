@@ -42,7 +42,7 @@ import {
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '@t3-react/features/devices/store/deviceTreeStore';
 import { RangeSelectionDrawer } from '../components/RangeSelectionDrawer';
-import { getRangeLabel, getUnitSymbol } from '../data/rangeData';
+import { getRangeLabel, getUnitSymbol } from '@t3-shared/data/rangeTables';
 import { API_BASE_URL } from '@t3-react/config/constants';
 import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefreshService';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';
@@ -1064,8 +1064,8 @@ const VariablesPageDesktop: React.FC = () => {
         // Parse range value and digital_analog type
         const rangeValue = item.rangeField ? parseInt(item.rangeField) : 0;
         const digitalAnalog = item.digitalAnalog === '1' ? 1 : 0;
-        const rangeLabel = getRangeLabel(rangeValue, digitalAnalog);
-        const unitSymbol = getUnitSymbol(rangeValue, digitalAnalog);
+        const rangeLabel = getRangeLabel('VARIABLE', rangeValue, digitalAnalog);
+        const unitSymbol = getUnitSymbol('VARIABLE', rangeValue, digitalAnalog);
 
         return (
           <TableCellLayout>

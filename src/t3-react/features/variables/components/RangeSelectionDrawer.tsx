@@ -12,8 +12,13 @@ import {
   Label,
 } from '@fluentui/react-components';
 import { Dismiss24Regular } from '@fluentui/react-icons';
-import { VARIABLE_ANALOG_RANGES, DIGITAL_RANGES, getRangeLabel, inferDigitalAnalog } from '../data/rangeData';
+import { VARIABLE_ANALOG_RANGES, DIGITAL_RANGES, getRangeLabel, inferDigitalAnalog } from '@t3-shared/data/rangeTables';
 import styles from '../../inputs/components/RangeSelectionDrawer.module.css';
+
+// T3000's range dialog shows an analog code at code + 30 (`BacnetRange.cpp:421`;
+// `T3000.rc`, IDD_DIALOG_BACNET_RANGES: "31. deg.C" for code 1).
+// Digital codes and the MSV ids 101-104 are shown as they are.
+const ANALOG_DISPLAY_OFFSET = 30;
 
 interface RangeSelectionDrawerProps {
   isOpen: boolean;
@@ -33,39 +38,54 @@ export const RangeSelectionDrawer: React.FC<RangeSelectionDrawerProps> = ({
   inputLabel,
 }) => {
   const [selectedRange, setSelectedRange] = useState<number>(currentRange);
-  const [manualInput, setManualInput] = useState<string>(currentRange.toString());
+  // manualInput holds the DISPLAY number (analog = code + 30), as T3000 shows it
+  const [manualInput, setManualInput] = useState<string>(() =>
+    digitalAnalog === 1 && currentRange > 0
+      ? (currentRange + ANALOG_DISPLAY_OFFSET).toString()
+      : currentRange.toString()
+  );
   // Analog (1–33) and digital (1–30) codes overlap, so the mode cannot be derived
   // from the number — it comes from the section the user picked.
   const [mode, setMode] = useState<number>(digitalAnalog);
 
+  /** Stored code → the number the desktop dialog shows. */
+  const cppToDisplay = (cpp: number, isAnalog: boolean): string =>
+    (isAnalog && cpp > 0 ? cpp + ANALOG_DISPLAY_OFFSET : cpp).toString();
+
   const handleSave = () => {
     // A manually typed code that only one table defines overrides the radio choice
     // (e.g. 101 = MSV is digital-only, 32 = BTU is analog-only).
-    onSave(selectedRange, inferDigitalAnalog(selectedRange) ?? mode);
+    onSave(selectedRange, inferDigitalAnalog('VARIABLE', selectedRange) ?? mode);
     onClose();
   };
 
   const handleCancel = () => {
     setSelectedRange(currentRange);
-    setManualInput(currentRange.toString());
+    setManualInput(cppToDisplay(currentRange, digitalAnalog === 1));
     onClose();
   };
 
+  // Typed input is a DISPLAY number: 0 = Unused, 1-30 = digital, 31-69 = analog
+  // (stored code = display - 30), 101-104 = MSV.
   const handleManualInputChange = (value: string) => {
     setManualInput(value);
-    const numValue = parseInt(value, 10);
-    if (!isNaN(numValue) && numValue >= 0 && numValue <= 104) {
-      setSelectedRange(numValue);
+    const displayNum = parseInt(value, 10);
+    if (isNaN(displayNum) || displayNum < 0) return;
+    if (displayNum >= 31 && displayNum <= 69) {
+      setSelectedRange(displayNum - ANALOG_DISPLAY_OFFSET);
+      setMode(1);
+    } else if (displayNum <= 104) {
+      setSelectedRange(displayNum);
       // Keep the visible mode in step with a code only one table defines.
-      const inferred = inferDigitalAnalog(numValue);
-      if (inferred !== undefined) setMode(inferred);
+      const inferred = inferDigitalAnalog('VARIABLE', displayNum);
+      setMode(inferred ?? 0);
     }
   };
 
   React.useEffect(() => {
     if (isOpen) {
       setSelectedRange(currentRange);
-      setManualInput(currentRange.toString());
+      setManualInput(cppToDisplay(currentRange, digitalAnalog === 1));
       setMode(digitalAnalog);
     }
   }, [isOpen, currentRange, digitalAnalog]);
@@ -73,22 +93,26 @@ export const RangeSelectionDrawer: React.FC<RangeSelectionDrawerProps> = ({
   // Analog units are the firmware's 0-based indices 1..33 (`1 = °C`); digital
   // states are 1..30 and the MSV codes 101..104. The number alone is ambiguous,
   // so the label shown follows the mode the user is editing.
-  const currentRangeLabel = getRangeLabel(selectedRange, mode);
+  const currentRangeLabel = getRangeLabel('VARIABLE', selectedRange, mode);
 
-  const handleRadioChange = (_: React.ChangeEvent<HTMLInputElement>, data: { value: string }) => {
+  const handleRadioChange = (
+    _: React.ChangeEvent<HTMLInputElement>,
+    data: { value: string },
+    isAnalog: boolean
+  ) => {
     const num = parseInt(data.value);
     setSelectedRange(num);
-    setManualInput(num.toString());
+    setManualInput(cppToDisplay(num, isAnalog));
   };
 
   const handleDigitalChange = (ev: React.FormEvent<HTMLDivElement>, data: { value: string }) => {
     setMode(0);
-    handleRadioChange(ev as unknown as React.ChangeEvent<HTMLInputElement>, data);
+    handleRadioChange(ev as unknown as React.ChangeEvent<HTMLInputElement>, data, false);
   };
 
   const handleAnalogChange = (ev: React.FormEvent<HTMLDivElement>, data: { value: string }) => {
     setMode(1);
-    handleRadioChange(ev as unknown as React.ChangeEvent<HTMLInputElement>, data);
+    handleRadioChange(ev as unknown as React.ChangeEvent<HTMLInputElement>, data, true);
   };
 
   const digitalGroupValue = mode === 0 ? selectedRange.toString() : '';
@@ -96,7 +120,7 @@ export const RangeSelectionDrawer: React.FC<RangeSelectionDrawerProps> = ({
 
   // Split analog into two columns
   const analogLeft  = VARIABLE_ANALOG_RANGES.filter(r => r.value >= 1 && r.value <= 17);
-  const analogRight = VARIABLE_ANALOG_RANGES.filter(r => r.value >= 18 && r.value <= 33);
+  const analogRight = VARIABLE_ANALOG_RANGES.filter(r => r.value >= 18 && r.value <= 38);
 
   return (
     <Drawer
@@ -208,7 +232,7 @@ export const RangeSelectionDrawer: React.FC<RangeSelectionDrawerProps> = ({
                 <div className={styles.rangeGroup}>
                   {[101,102,103,104].map(v => (
                     <div key={v} className={styles.rangeOption}>
-                      <Radio value={v.toString()} label={`${v}. ${getRangeLabel(v, 0)}`} />
+                      <Radio value={v.toString()} label={`${v}. ${getRangeLabel('VARIABLE', v, 0)}`} />
                     </div>
                   ))}
                 </div>
@@ -237,7 +261,7 @@ export const RangeSelectionDrawer: React.FC<RangeSelectionDrawerProps> = ({
                 <div className={styles.rangeGroup}>
                   {analogLeft.map((range) => (
                     <div key={range.value} className={styles.rangeOption}>
-                      <Radio value={range.value.toString()} label={`${range.value}. ${range.label}`} />
+                      <Radio value={range.value.toString()} label={`${range.value + ANALOG_DISPLAY_OFFSET}. ${range.label}`} />
                     </div>
                   ))}
                 </div>
@@ -251,7 +275,7 @@ export const RangeSelectionDrawer: React.FC<RangeSelectionDrawerProps> = ({
                 <div className={styles.rangeGroup}>
                   {analogRight.map((range) => (
                     <div key={range.value} className={styles.rangeOption}>
-                      <Radio value={range.value.toString()} label={`${range.value}. ${range.label}`} />
+                      <Radio value={range.value.toString()} label={`${range.value + ANALOG_DISPLAY_OFFSET}. ${range.label}`} />
                     </div>
                   ))}
                 </div>

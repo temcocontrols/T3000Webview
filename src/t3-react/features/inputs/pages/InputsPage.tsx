@@ -44,7 +44,7 @@ import {
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { RangeSelectionDrawer } from '../components/RangeSelectionDrawer';
-import { getRangeLabel, getUnitSymbol, inferDigitalAnalog } from '../data/rangeData';
+import { getRangeLabel, getUnitSymbol, inferDigitalAnalog } from '@t3-shared/data/rangeTables';
 import { API_BASE_URL } from '../../../config/constants';
 import { PanelDataRefreshService } from '../../../shared/services/panelDataRefreshService';
 import { useStatusBarStore } from '../../../store/statusBarStore';
@@ -333,7 +333,7 @@ const InputsPageDesktop: React.FC = () => {
       if (current === '0' || current === '1') return { ...input, digitalAnalog: current };
 
       const code = Number(String(input.range ?? '').trim());
-      const inferred = Number.isFinite(code) ? inferDigitalAnalog(code) : undefined;
+      const inferred = Number.isFinite(code) ? inferDigitalAnalog('INPUT', code) : undefined;
       if (inferred === undefined) {
         unresolved.push(String(input.inputId));
         return input;
@@ -1087,7 +1087,7 @@ const InputsPageDesktop: React.FC = () => {
       renderCell: (item) => {
         const rangeValue = parseInt(item.rangeField || item.range || '0', 10);
         const digitalAnalog = parseInt(item.digitalAnalog || '0', 10);
-        const unitSymbol = getUnitSymbol(rangeValue, digitalAnalog);
+        const unitSymbol = getUnitSymbol('INPUT', rangeValue, digitalAnalog);
         return (
           <TableCellLayout>
             {!isEmptyRow(item) && unitSymbol && unitSymbol !== '---' && (
@@ -1106,7 +1106,7 @@ const InputsPageDesktop: React.FC = () => {
         // Parse range value and digital_analog type
         const rangeValue = parseInt(item.rangeField || item.range || '0', 10);
         const digitalAnalog = parseInt(item.digitalAnalog || '0', 10);
-        const rangeLabel = getRangeLabel(rangeValue, digitalAnalog);
+        const rangeLabel = getRangeLabel('INPUT', rangeValue, digitalAnalog);
 
         return (
           <TableCellLayout>

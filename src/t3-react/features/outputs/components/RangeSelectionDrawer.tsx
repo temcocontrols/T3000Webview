@@ -17,8 +17,13 @@ import {
   OUTPUT_DIGITAL_RANGES,
   getRangeLabel,
   inferDigitalAnalog,
-} from '../data/rangeData';
+} from '@t3-shared/data/rangeTables';
 import styles from './RangeSelectionDrawer.module.css';
+
+// T3000's range dialog shows an analog code at code + 30 (`BacnetRange.cpp:596`;
+// `T3000.rc`, IDD_DIALOG_BACNET_RANGES: "36.   0.0 -> 20   ma" for code 6).
+// Digital codes and the MSV ids 101-104 are shown as they are.
+const ANALOG_DISPLAY_OFFSET = 30;
 
 interface RangeSelectionDrawerProps {
   isOpen: boolean;
@@ -38,32 +43,47 @@ export const RangeSelectionDrawer: React.FC<RangeSelectionDrawerProps> = ({
   inputLabel,
 }) => {
   const [selectedRange, setSelectedRange] = useState<number>(currentRange);
-  const [manualInput, setManualInput] = useState<string>(currentRange.toString());
+  // manualInput holds the DISPLAY number (analog = code + 30), as T3000 shows it
+  const [manualInput, setManualInput] = useState<string>(() =>
+    digitalAnalog === 1 && currentRange > 0
+      ? (currentRange + ANALOG_DISPLAY_OFFSET).toString()
+      : currentRange.toString()
+  );
   // Analog (1-8) and digital (1-30) codes overlap, so the mode cannot be derived
   // from the number — it comes from the section the user picked.
   const [mode, setMode] = useState<number>(digitalAnalog);
 
+  /** Stored code → the number the desktop dialog shows. */
+  const cppToDisplay = (cpp: number, isAnalog: boolean): string =>
+    (isAnalog && cpp > 0 ? cpp + ANALOG_DISPLAY_OFFSET : cpp).toString();
+
   const handleSave = () => {
     // A manually typed code that only one table defines overrides the radio choice
     // (e.g. 101 = MSV is digital-only, 32 = BTU is analog-only).
-    onSave(selectedRange, inferDigitalAnalog(selectedRange) ?? mode);
+    onSave(selectedRange, inferDigitalAnalog('OUTPUT', selectedRange) ?? mode);
     onClose();
   };
 
   const handleCancel = () => {
     setSelectedRange(currentRange); // Reset to original
-    setManualInput(currentRange.toString());
+    setManualInput(cppToDisplay(currentRange, digitalAnalog === 1));
     onClose();
   };
 
+  // Typed input is a DISPLAY number: 0 = Unused, 1-30 = digital, 31-69 = analog
+  // (stored code = display - 30), 101-104 = MSV.
   const handleManualInputChange = (value: string) => {
     setManualInput(value);
-    const numValue = parseInt(value, 10);
-    if (!isNaN(numValue) && numValue >= 0 && numValue <= 104) {
-      setSelectedRange(numValue);
+    const displayNum = parseInt(value, 10);
+    if (isNaN(displayNum) || displayNum < 0) return;
+    if (displayNum >= 31 && displayNum <= 69) {
+      setSelectedRange(displayNum - ANALOG_DISPLAY_OFFSET);
+      setMode(1);
+    } else if (displayNum <= 104) {
+      setSelectedRange(displayNum);
       // Keep the visible mode in step with a code only one table defines.
-      const inferred = inferDigitalAnalog(numValue);
-      if (inferred !== undefined) setMode(inferred);
+      const inferred = inferDigitalAnalog('OUTPUT', displayNum);
+      setMode(inferred ?? 0);
     }
   };
 
@@ -71,30 +91,30 @@ export const RangeSelectionDrawer: React.FC<RangeSelectionDrawerProps> = ({
   React.useEffect(() => {
     if (isOpen) {
       setSelectedRange(currentRange);
-      setManualInput(currentRange.toString());
+      setManualInput(cppToDisplay(currentRange, digitalAnalog === 1));
       setMode(digitalAnalog);
     }
   }, [isOpen, currentRange, digitalAnalog]);
 
-  const handleRangeChange = (value: number) => {
+  const handleRangeChange = (value: number, isAnalog: boolean) => {
     setSelectedRange(value);
-    setManualInput(value.toString());
+    setManualInput(cppToDisplay(value, isAnalog));
   };
 
   const handleDigitalChange = (_: unknown, data: { value: string }) => {
     setMode(0);
-    handleRangeChange(Number(data.value));
+    handleRangeChange(Number(data.value), false);
   };
 
   const handleAnalogChange = (_: unknown, data: { value: string }) => {
     setMode(1);
-    handleRangeChange(Number(data.value));
+    handleRangeChange(Number(data.value), true);
   };
 
   // Output analog ranges are the firmware's 0-based indices 1..8; digital states
   // are 1..30 plus the MSV codes 101..104. The number alone is ambiguous, so the
   // label follows the mode the user is editing.
-  const currentRangeLabel = getRangeLabel(selectedRange, mode);
+  const currentRangeLabel = getRangeLabel('OUTPUT', selectedRange, mode);
 
   const digitalGroupValue = mode === 0 ? selectedRange.toString() : '';
   const analogGroupValue = mode === 1 ? selectedRange.toString() : '';
@@ -261,7 +281,7 @@ export const RangeSelectionDrawer: React.FC<RangeSelectionDrawerProps> = ({
                 <div className={styles.rangeGroup}>
                   {[101, 102, 103, 104].map(v => (
                     <div key={v} className={styles.rangeOption}>
-                      <Radio value={v.toString()} label={`${v}. ${getRangeLabel(v, 0)}`} />
+                      <Radio value={v.toString()} label={`${v}. ${getRangeLabel('OUTPUT', v, 0)}`} />
                     </div>
                   ))}
                 </div>
@@ -299,7 +319,7 @@ export const RangeSelectionDrawer: React.FC<RangeSelectionDrawerProps> = ({
                   <div key={range.value} className={styles.rangeOption}>
                     <Radio
                       value={range.value.toString()}
-                      label={`${range.value}. ${range.label}`}
+                      label={`${range.value + ANALOG_DISPLAY_OFFSET}. ${range.label}`}
                     />
                   </div>
                 ))}

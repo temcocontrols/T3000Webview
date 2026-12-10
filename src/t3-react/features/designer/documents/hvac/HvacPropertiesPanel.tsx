@@ -1760,7 +1760,7 @@ const DataSection: React.FC<{ onError: (message: string | undefined) => void }> 
     const isPointEntry = entry.type === "INPUT" || entry.type === "OUTPUT" || entry.type === "VARIABLE";
     /*
      * Which control the Value row gets, and what its states are called, is asked of `PointRange` — the class that
-     * reads the **point pages'** own tables (`features/<kind>/data/rangeData.ts`). See the class for why the
+     * reads the point pages' table (`shared/data/rangeTables.ts`). See the class for why the
      * engine's `T3Data.ranges` must not answer this (`direct` pairs come out swapped, units are symbols).
      */
     const isDigitalEntry = PointRange.isDigital(entry);

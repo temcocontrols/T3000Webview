@@ -21,7 +21,7 @@ import {
 import { useMobilePage } from '../../../layout/MobilePageContext';
 import { PointListRow, PointListHeader } from '../../../components/PointListRow/PointListRow';
 import { useOutputsPage } from '../../../../shared/features/outputs/hooks/useOutputsPage';
-import { getRangeLabel } from '../../../../t3-react/features/outputs/data/rangeData';
+import { getRangeLabel } from '@t3-shared/data/rangeTables';
 import { MobileRangeDrawer } from '../components/MobileRangeDrawer';
 
 const useStyles = makeStyles({
@@ -232,7 +232,7 @@ export const OutputsPageMobile: React.FC = () => {
           const isRefreshing = refreshingItems.has(output.outputIndex || '');
           const rangeValue = parseInt(output.rangeField || output.range || '0', 10);
           const digitalAnalog = parseInt(output.digitalAnalog || '0', 10);
-          const rangeLabel = getRangeLabel(rangeValue, digitalAnalog);
+          const rangeLabel = getRangeLabel('OUTPUT', rangeValue, digitalAnalog);
           const displayValue = output.fValue ? (parseFloat(output.fValue) / 1000).toFixed(2) : 'N/A';
           const isManual = output.autoManual === '1';
 

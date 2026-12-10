@@ -32,7 +32,11 @@ import {
   OUTPUT_ANALOG_RANGES,
   OUTPUT_DIGITAL_RANGES,
   getRangeLabel,
-} from '../../../../t3-react/features/outputs/data/rangeData';
+} from '@t3-shared/data/rangeTables';
+
+// T3000's range dialog shows an analog code at code + 30 (`BacnetRange.cpp:596`).
+// Digital codes and the MSV ids 101-104 are shown as they are.
+const ANALOG_DISPLAY_OFFSET = 30;
 
 /* ────────────────────────────────────────────── Styles ── */
 
@@ -128,8 +132,14 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
     digitalAnalog === 0 ? 'digital' : 'analog'
   );
   const [manualInput, setManualInput] = useState<string>(() =>
-    currentRange.toString()
+    digitalAnalog === 1 && currentRange > 0
+      ? (currentRange + ANALOG_DISPLAY_OFFSET).toString()
+      : currentRange.toString()
   );
+
+  /** Stored code → the number the desktop dialog shows. */
+  const cppToDisplay = (cpp: number, isAnalog: boolean): string =>
+    (isAnalog && cpp > 0 ? cpp + ANALOG_DISPLAY_OFFSET : cpp).toString();
 
   const radioGroupValue = selectedRange === 0
     ? '0'
@@ -137,7 +147,7 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
       ? 'a' + selectedRange
       : selectedRange.toString();
 
-  const currentRangeLabel = getRangeLabel(selectedRange, selectedSection === 'analog' ? 1 : 0);
+  const currentRangeLabel = getRangeLabel('OUTPUT', selectedRange, selectedSection === 'analog' ? 1 : 0);
 
   // Reset when drawer opens
   React.useEffect(() => {
@@ -145,7 +155,7 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
       setSelectedRange(currentRange);
       const section = digitalAnalog === 0 ? 'digital' : 'analog';
       setSelectedSection(section);
-      setManualInput(currentRange.toString());
+      setManualInput(cppToDisplay(currentRange, section === 'analog'));
     }
   }, [isOpen, currentRange, digitalAnalog]);
 
@@ -155,7 +165,7 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
       const num = parseInt(v.slice(1));
       setSelectedSection('analog');
       setSelectedRange(num);
-      setManualInput(num.toString());
+      setManualInput((num + ANALOG_DISPLAY_OFFSET).toString());
     } else {
       const num = parseInt(v);
       setSelectedSection('digital');
@@ -174,8 +184,8 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
     } else if (num >= 1 && num <= 30) {
       setSelectedRange(num);
       setSelectedSection('digital');
-    } else if (num >= 31 && num <= 38) {
-      setSelectedRange(num);
+    } else if (num >= 31 && num <= 69) {
+      setSelectedRange(num - ANALOG_DISPLAY_OFFSET);
       setSelectedSection('analog');
     } else if (num >= 101 && num <= 104) {
       setSelectedRange(num);
@@ -192,7 +202,7 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
     setSelectedRange(currentRange);
     const section = digitalAnalog === 0 ? 'digital' : 'analog';
     setSelectedSection(section);
-    setManualInput(currentRange.toString());
+    setManualInput(cppToDisplay(currentRange, section === 'analog'));
     onClose();
   };
 
@@ -202,7 +212,7 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
   const digitalStandard = OUTPUT_DIGITAL_RANGES.filter(r => r.value >= 1 && r.value <= 22);
   const digitalCustom = OUTPUT_DIGITAL_RANGES.filter(r => r.value >= 23 && r.value <= 30);
   const multiState = OUTPUT_DIGITAL_RANGES.filter(r => r.value >= 101 && r.value <= 104);
-  const analogRanges = OUTPUT_ANALOG_RANGES.filter(r => r.value >= 31);
+  const analogRanges = OUTPUT_ANALOG_RANGES.filter(r => r.value >= 1 && r.value <= 8);
 
   return (
     <Drawer
@@ -298,7 +308,7 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
             <div className={styles.radioGrid}>
               {analogRanges.map(r => (
                 <div key={r.value} className={styles.radioItem}>
-                  <Radio value={'a' + r.value} label={<Text size={200}>{r.value}. {r.label}</Text>} />
+                  <Radio value={'a' + r.value} label={<Text size={200}>{r.value + ANALOG_DISPLAY_OFFSET}. {r.label}</Text>} />
                 </div>
               ))}
             </div>

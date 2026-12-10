@@ -13,17 +13,17 @@
  */
 
 import {
-    getRangeLabel as inputRangeLabel,
-    getRangeOptions as inputGetRangeOptions,
-} from "../../../../t3-react/features/inputs/data/rangeData";
-import {
-    getRangeLabel as outputRangeLabel,
-    getRangeOptions as outputGetRangeOptions,
-} from "../../../../t3-react/features/outputs/data/rangeData";
-import {
-    getRangeLabel as variableRangeLabel,
-    getRangeOptions as variableGetRangeOptions,
-} from "../../../../t3-react/features/variables/data/rangeData";
+    getRangeLabel,
+    getRangeOptions,
+    type PointKind
+} from "@t3-shared/data/rangeTables";
+
+/** The grid's own type names → the shared table's point kinds. */
+const POINT_KIND: Record<ParameterPointType, PointKind> = {
+    input: "INPUT",
+    output: "OUTPUT",
+    variable: "VARIABLE"
+};
 
 /** Which point table the grid shows. Matches the firmware's PARAM_TABLE_*. */
 export type ParameterPointType = "input" | "output" | "variable";
@@ -180,12 +180,7 @@ export function gridCellText(
             const rv = parseInt(pt.rangeField || "0", 10);
             // firmware: range table depends on the point type
             // (param_table_get_range_options(PARAM_TABLE_INPUT/OUTPUT/VARIABLE)).
-            const label =
-                pointType === "output"
-                    ? outputRangeLabel(rv, da)
-                    : pointType === "variable"
-                      ? variableRangeLabel(rv, da)
-                      : inputRangeLabel(rv, da);
+            const label = getRangeLabel(POINT_KIND[pointType], rv, da);
             return label && label !== "Unknown" ? label : (pt.rangeField || "-");
         }
         default:
@@ -278,12 +273,7 @@ function getRangeOptionsForType(
     pointType: ParameterPointType,
     digitalAnalog: number
 ): { value: number; label: string }[] {
-    const opts =
-        pointType === "output"
-            ? outputGetRangeOptions(digitalAnalog)
-            : pointType === "variable"
-              ? variableGetRangeOptions(digitalAnalog)
-              : inputGetRangeOptions(digitalAnalog);
+    const opts = getRangeOptions(POINT_KIND[pointType], digitalAnalog);
     return (opts || []).map(o => ({ value: o.value, label: o.label }));
 }
 

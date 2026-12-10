@@ -16,7 +16,7 @@ import { Dismiss24Regular } from '@fluentui/react-icons';
 import {
   DIGITAL_RANGES,
   getRangeLabel,
-} from '../data/rangeData';
+} from '@t3-shared/data/rangeTables';
 import styles from './RangeSelectionDrawer.module.css';
 
 // Display offset: analog display number = C++ value + 30 (so digital 1-30 and analog 31+ don't overlap visually)
@@ -116,7 +116,7 @@ export const RangeSelectionDrawer: React.FC<RangeSelectionDrawerProps> = ({
   };
 
   // Get current range label with correct type
-  const currentRangeLabel = getRangeLabel(selectedRange, getDigitalAnalogForValue(selectedRange));
+  const currentRangeLabel = getRangeLabel('INPUT', selectedRange, getDigitalAnalogForValue(selectedRange));
 
   // Temp sensor helpers — C++ native: odd = °C, even = °F, range 1–10
   const isTempSensorRange = (range: number) => range >= 1 && range <= 10;
@@ -320,7 +320,7 @@ export const RangeSelectionDrawer: React.FC<RangeSelectionDrawerProps> = ({
                 <div className={styles.rangeGroup}>
                   {[101, 102, 103, 104].map(v => (
                     <div key={v} className={styles.rangeOption}>
-                      <Radio value={v.toString()} label={`${v}. ${getRangeLabel(v, 0)}`} />
+                      <Radio value={v.toString()} label={`${v}. ${getRangeLabel('INPUT', v, 0)}`} />
                     </div>
                   ))}
                 </div>
@@ -424,7 +424,11 @@ export const RangeSelectionDrawer: React.FC<RangeSelectionDrawerProps> = ({
                   <Radio value="a19" label="49. 0.0 to 10.0 Volts" />
                 </div>
                 <div className={styles.rangeOption}>
-                  <Radio value="a35" label="65. Reserved" />
+                  <Radio value="a35" label="65." />
+                </div>
+                <div className={styles.rangeOption}>
+                  {/* Code 36. T3000's caption is "66.  AHKC-AC DC"; the array text is the range. */}
+                  <Radio value="a36" label="66. -200A to 200A" />
                 </div>
                 <div className={styles.rangeOption}>
                   <Radio value="a25" label="55. Pulse Count (Fast 100Hz)" />
