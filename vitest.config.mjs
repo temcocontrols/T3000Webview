@@ -40,8 +40,10 @@ export default defineConfig({
       "@t3-shared": fileURLToPath(new URL("./src/shared", import.meta.url)),
       "@t3-mobile": fileURLToPath(new URL("./src/t3-mobile", import.meta.url)),
       // Layer aliases - keep in sync with quasar.config.js and tsconfig.json.
+      // Rule: one alias per layer (@t3-react/<layer>/...); the per-layer shortcuts
+      // '@app', '@layout', '@store', '@features', '@theme' and '@react-shared'
+      // are retired.
       // '@legacy-hvac' must stay before the broader '@legacy' entry.
-      "@react-shared": fileURLToPath(new URL("./src/t3-react/shared", import.meta.url)),
       "@hvac": fileURLToPath(new URL("./src/lib/t3-hvac", import.meta.url)),
       "@legacy-hvac": fileURLToPath(new URL("./src/lib/vue/T3000/Hvac", import.meta.url)),
       "@legacy": fileURLToPath(new URL("./src/lib/vue", import.meta.url)),

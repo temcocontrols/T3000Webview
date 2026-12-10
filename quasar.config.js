@@ -94,8 +94,12 @@ module.exports = configure(function (/* ctx */) {
         viteConf.resolve.alias['@t3-mobile'] = require('path').resolve(__dirname, 'src/t3-mobile');
 
         // Layer aliases: the import names the dependency instead of a folder.
+        // Rule: one alias per layer - every React layer is reached through
+        // '@t3-react/<layer>/...'. The per-layer shortcuts ('@app', '@layout',
+        // '@store', '@features', '@theme', '@react-shared') are retired; having
+        // two names for one layer is how src/t3-react/app/config/ survived as an
+        // unimported duplicate.
         // '@legacy-hvac' must stay before the broader '@legacy' entry.
-        viteConf.resolve.alias['@react-shared'] = require('path').resolve(__dirname, 'src/t3-react/shared');
         viteConf.resolve.alias['@hvac'] = require('path').resolve(__dirname, 'src/lib/t3-hvac');
         viteConf.resolve.alias['@legacy-hvac'] = require('path').resolve(__dirname, 'src/lib/vue/T3000/Hvac');
         viteConf.resolve.alias['@legacy'] = require('path').resolve(__dirname, 'src/lib/vue');

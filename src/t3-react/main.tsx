@@ -6,7 +6,7 @@
 
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { App } from '@app/App';
+import { App } from '@t3-react/app/App';
 
 // Initialize React app
 const root = ReactDOM.createRoot(
