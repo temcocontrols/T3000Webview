@@ -17,9 +17,6 @@ import {
   MenuItem,
   MenuDivider,
   Avatar,
-  Popover,
-  PopoverTrigger,
-  PopoverSurface,
   Tooltip,
   makeStyles,
 } from '@fluentui/react-components';
@@ -1031,8 +1028,16 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
           </span>
           {/* <ThemeSelector appearance="subtle" size="small" /> */}
 
-          <Popover>
-            <PopoverTrigger>
+          {/*
+            User menu.
+
+            Must be Menu > MenuTrigger > MenuPopover > MenuList: in Fluent v9 a
+            MenuList is mounted by MenuPopover, so wrapping it in a bare <Menu>
+            inside a <PopoverSurface> rendered nothing — clicking the avatar
+            opened an empty white box.
+          */}
+          <Menu>
+            <MenuTrigger>
               <div className={styles.userAvatar}>
                 <span className={styles.userName}>{user?.username || 'T3000'}</span>
                 <Avatar
@@ -1041,10 +1046,9 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
                   size={28}
                 />
               </div>
-            </PopoverTrigger>
-            <PopoverSurface>
-              <Menu>
-                <MenuList>
+            </MenuTrigger>
+            <MenuPopover>
+              <MenuList>
                   <MenuItem
                     icon={<PersonRegular />}
                     style={{
@@ -1078,9 +1082,8 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
                     Logout
                   </MenuItem>
                 </MenuList>
-              </Menu>
-            </PopoverSurface>
-          </Popover>
+            </MenuPopover>
+          </Menu>
         </div>
       </div>
 
