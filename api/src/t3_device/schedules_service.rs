@@ -205,11 +205,11 @@ impl T3ScheduleService {
         let schedules_list = Self::get_schedules_by_device(db, device_id).await?;
 
         let active_count = schedules_list.iter()
-            .filter(|s| s.auto_manual.as_ref() == Some(&"AUTO".to_string()))
+            .filter(|s| crate::t3_device::write_guard::is_auto_mode(s.auto_manual.as_deref()) == Some(true))
             .count();
 
         let manual_count = schedules_list.iter()
-            .filter(|s| s.auto_manual.as_ref() == Some(&"MANUAL".to_string()))
+            .filter(|s| crate::t3_device::write_guard::is_auto_mode(s.auto_manual.as_deref()) == Some(false))
             .count();
 
         Ok(serde_json::json!({

@@ -159,11 +159,11 @@ impl T3ProgramService {
         let programs_list = Self::get_programs_by_device(db, device_id).await?;
 
         let active_count = programs_list.iter()
-            .filter(|p| p.auto_manual.as_ref() == Some(&"AUTO".to_string()))
+            .filter(|p| crate::t3_device::write_guard::is_auto_mode(p.auto_manual.as_deref()) == Some(true))
             .count();
 
         let manual_count = programs_list.iter()
-            .filter(|p| p.auto_manual.as_ref() == Some(&"MANUAL".to_string()))
+            .filter(|p| crate::t3_device::write_guard::is_auto_mode(p.auto_manual.as_deref()) == Some(false))
             .count();
 
         let running_count = programs_list.iter()
@@ -194,8 +194,7 @@ impl T3ProgramService {
                 .map(|status| status == "Running" || status == "RUNNING")
                 .unwrap_or(false);
 
-            let is_auto = program.auto_manual.as_ref()
-                .map(|mode| mode == "AUTO")
+let is_auto = crate::t3_device::write_guard::is_auto_mode(program.auto_manual.as_deref())
                 .unwrap_or(false);
 
             serde_json::json!({

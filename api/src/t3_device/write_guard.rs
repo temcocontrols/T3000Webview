@@ -10,6 +10,21 @@
 //! clear a field deliberately the caller must say so (`clearLabel` /
 //! `clearFullLabel`), so "I did not touch this field" can never destroy data.
 
+/// Read the Auto/Manual field, in either shape the mirror stores it.
+///
+/// Point tables hold the device code — `BAC_AUTO = 0`, `BAC_MANUAL = 1`
+/// (`T3000\global_define.h:380-381`, rendered by `BacnetVariable.cpp:294-300`) —
+/// while the program and schedule tables are written with the words by some
+/// paths and with `"0"`/`"1"` by others. `Some(true)` = Auto (the device program
+/// may write the point), `Some(false)` = Manual, `None` = not set.
+pub fn is_auto_mode(value: Option<&str>) -> Option<bool> {
+    match value?.trim().to_ascii_lowercase().as_str() {
+        "0" | "auto" => Some(true),
+        "1" | "manual" => Some(false),
+        _ => None,
+    }
+}
+
 /// Decide what to write for one text field.
 ///
 /// Returns `(value_to_write, kept)`:

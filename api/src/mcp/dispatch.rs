@@ -17,29 +17,33 @@ use crate::haystack::tags_service as ts;
 use crate::t3_device::services::T3DeviceService;
 use crate::t3_device::trendlog_data_service::{T3TrendlogDataService, TrendlogHistoryRequest, SpecificPoint};
 
-/// `Auto_Manual` is stored as the string "0"/"1" in every point table.
-/// 1 = Auto (the device program may write the value), 0 = Manual (it may not),
-/// which is why a keypad variable left in Manual never updates.
+/// `Auto_Manual` is stored as the string "0"/"1" in every point table, and the
+/// device's constants are the opposite of what the numbers suggest:
+/// **`BAC_AUTO = 0`, `BAC_MANUAL = 1`** (`T3000\global_define.h:380-381`), which
+/// is what `BacnetVariable.cpp:294-300` prints as "Auto" / "Manual". A point the
+/// program maintains is therefore `0`; one left in Manual (`1`) never updates.
 fn parse_auto_manual_mode(value: &str) -> Option<&'static str> {
-    match value.trim() {
-        "1" => Some("auto"),
-        "0" => Some("manual"),
-        _ => None,
+    // One parser for the whole crate: it also understands the words, because the
+    // program and schedule tables are stored with them.
+    match crate::t3_device::write_guard::is_auto_mode(Some(value)) {
+        Some(true) => Some("auto"),
+        Some(false) => Some("manual"),
+        None => None,
     }
 }
 
 /// Accept the Auto/Manual field written either as the raw device code or as a
 /// word, so a caller cannot silently pick the wrong polarity.
 ///
-/// On 2026-11-30 every Auto/Manual value in a 49-point batch was sent inverted
-/// (`1` where the customer's list said Manual, `0` where it said Auto) and
-/// nothing in the tool surface objected. Words make the intent explicit.
+/// `0` is Auto, not Off — the numbers are easy to invert, which is why the words
+/// are the safe form: `"auto"` → `0`, `"manual"` → `1`. Booleans are rejected
+/// rather than guessed: `true` does not say which side of the pair it means.
 pub fn normalize_auto_manual(value: &str) -> Result<String, String> {
     match value.trim().to_ascii_lowercase().as_str() {
-        "1" | "auto" | "true" => Ok("1".to_string()),
-        "0" | "manual" | "false" => Ok("0".to_string()),
+        "0" | "auto" => Ok("0".to_string()),
+        "1" | "manual" => Ok("1".to_string()),
         other => Err(format!(
-            "auto_manual must be 1/\"auto\" (the program may write it) or 0/\"manual\", got '{}'",
+            "auto_manual must be 0/\"auto\" (the program may write the point) or 1/\"manual\" (it may not), got '{}'",
             other
         )),
     }
