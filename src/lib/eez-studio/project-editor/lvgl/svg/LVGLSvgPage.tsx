@@ -153,6 +153,10 @@ export const LVGLSvgPage = observer(
         private indexRebuilds = 0;
         /** Re-draws the overlay when the editor selection changes. */
         private selectionDisposer: (() => void) | undefined;
+        /** Re-reads the bitmaps' data URIs when one of their images is replaced. */
+        private bitmapDisposer: (() => void) | undefined;
+        /** Fingerprint of the bitmap data URIs the current lookup was built from. */
+        private lastBitmapSignature: string | undefined;
         /** P5 harness: offscreen copy of the LVGL framebuffer, only when `?svgDiff=1`. */
         private harnessMirror: HTMLCanvasElement | undefined;
         /** Scene signature of the previous harness run, for `harnessSceneSettled()`. */
@@ -237,6 +241,7 @@ export const LVGLSvgPage = observer(
             };
             this.runtime.attachSvgPipeline(pipeline);
             this.observeSelection();
+            this.observeBitmaps();
             void this.mountWhenArtifactsAreUsable();
             this.exposeDevHandle();
         }
@@ -289,6 +294,72 @@ export const LVGLSvgPage = observer(
                 (count, object) => count + (this.flowObjectIds.has(object.ptr) ? 1 : 0),
                 0
             );
+        }
+
+        /**
+         * Repaint when a bitmap's image is replaced.
+         *
+         * A bitmap's data URI lives in the model, not in the LVGL dump, and the lookup resolves it through
+         * a cache that only ever filled gaps — so swapping an image (same name, new bytes) kept drawing the
+         * old one until the surface was recreated by a page reload. Reading the URIs inside an autorun makes
+         * the replacement observable; refreshing the assets and repainting the current dump is enough, so
+         * the runtime is not torn down for a picture change.
+         */
+        private observeBitmaps(): void {
+            this.bitmapDisposer?.();
+            this.lastBitmapSignature = undefined;
+            this.bitmapDisposer = autorun(() => {
+                const signature = this.bitmapSignature();
+                if (signature === this.lastBitmapSignature) {
+                    return;
+                }
+                const first = this.lastBitmapSignature === undefined;
+                this.lastBitmapSignature = signature;
+                if (first) {
+                    return;
+                }
+                /*
+                 * Deferred by a tick: the property panel commits the new image inside a transaction,
+                 * and reading the assets as the reaction fires can still see the old bytes. Painting
+                 * once here (rather than waiting for the runtime's next frame) is what makes the new
+                 * picture show on the first try.
+                 */
+                setTimeout(() => {
+                    this.widgetIndex?.refreshAssets();
+                    this.runtime?.repaintScene();
+                    this.runtime?.paintScene();
+                }, 0);
+            });
+        }
+
+        /** Cheap fingerprint of every bitmap's data URI; reading it is what the autorun observes. */
+        private bitmapSignature(): string {
+            const project = this.context.project as {
+                _assets?: {
+                    maps?: {
+                        name?: {
+                            getAllObjectsOfType?: (type: string) => unknown[];
+                        };
+                    };
+                };
+            };
+            const maps = project?._assets?.maps?.name;
+            const bitmaps =
+                typeof maps?.getAllObjectsOfType === "function"
+                    ? maps.getAllObjectsOfType("bitmaps")
+                    : [];
+            let signature = "";
+            for (const entry of bitmaps) {
+                const record = entry as {
+                    name?: string;
+                    object?: { image?: unknown };
+                };
+                const image = record?.object?.image;
+                signature += typeof image === "string"
+                    ? `${record?.name}:${image.length}:${image.slice(-16)};`
+                    : `${record?.name}:-;`;
+            }
+            return signature;
         }
 
         /**
@@ -1013,6 +1084,8 @@ export const LVGLSvgPage = observer(
             setTimeout(() => {
                 this.selectionDisposer?.();
                 this.selectionDisposer = undefined;
+                this.bitmapDisposer?.();
+                this.bitmapDisposer = undefined;
                 this.runtime?.unmount();
                 this.sink?.teardown();
                 this.dumper?.dispose();

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Flow Log Tab — 3-panel layout
  *
  * Left (220px):  Type list with info tooltips
@@ -38,6 +38,7 @@ import {
   InfoRegular,
 } from '@fluentui/react-icons';
 import { API_BASE_URL } from '../../../config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
 
 const FLOWS_URL = `${API_BASE_URL}/api/flows`;
 const TYPES_URL = `${API_BASE_URL}/api/flows/types`;
@@ -612,7 +613,7 @@ export const FlowLogTab: React.FC<FlowLogTabProps> = ({
       const allTypes = Array.isArray(typesRes) ? typesRes : [];
       setTypes(forceTypeFilter ? allTypes.filter((t) => t.flow_type === forceTypeFilter) : allTypes);
     } catch (e) {
-      console.error('FlowLogTab fetch error', e);
+      LogUtil.Error('FlowLogTab fetch error', e);
     } finally {
       setLoading(false);
     }

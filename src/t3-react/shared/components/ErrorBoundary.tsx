@@ -7,6 +7,7 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { Button, makeStyles, tokens } from '@fluentui/react-components';
 import { ErrorCircleRegular } from '@fluentui/react-icons';
+import LogUtil from '@hvac/Util/LogUtil';
 
 const useStyles = makeStyles({
   container: {
@@ -74,7 +75,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('ErrorBoundary caught an error:', error, errorInfo);
+    LogUtil.Error('ErrorBoundary caught an error:', error, errorInfo);
 
     this.setState({
       error,

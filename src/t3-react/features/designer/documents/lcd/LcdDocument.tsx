@@ -69,7 +69,7 @@ const Slot: React.FC<{ slot: keyof typeof LCD_SLOTS }> = ({ slot }) => {
     );
 };
 
-export const LcdDocumentHost: React.FC<DocumentHostProps> = ({ navigate }) => {
+export const LcdDocumentHost: React.FC<DocumentHostProps> = (_props) => {
     /*
      * The page resolves its portal targets (`#page-header-actions`, the region slots) with
      * `document.getElementById` **during render**, so it may only mount once the layout has committed

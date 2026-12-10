@@ -1,20 +1,9 @@
 // Simple type definitions to replace Grafana types
-interface DataFrame {
-  name: string
-  fields: Field[]
-}
-
 interface Field {
   name: string
   type: string
   values: any[]
   config?: any
-}
-
-enum FieldType {
-  time = 'time',
-  number = 'number',
-  string = 'string'
 }
 
 interface TimeRange {

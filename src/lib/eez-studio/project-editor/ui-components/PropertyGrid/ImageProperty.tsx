@@ -10,6 +10,12 @@ import * as notification from "eez-studio-ui/notification";
 
 import type { PropertyProps } from "project-editor/core/object";
 import { ProjectContext } from "project-editor/project/context";
+import {
+    MAX_BITMAP_FILE_BYTES,
+    exceedsPushBudget,
+    oversizeEncodedMessage,
+    oversizeFileMessage
+} from "project-editor/ui-components/image-size";
 import { Icon } from "eez-studio-ui/icon";
 
 export const ImageProperty = observer(
@@ -23,12 +29,42 @@ export const ImageProperty = observer(
             super(props);
 
             makeObservable(this, {
-                hasClipboardImage: observable
+                hasClipboardImage: observable,
+                imageSize: observable
             });
         }
 
         interval: any;
         hasClipboardImage: boolean;
+        /** Natural size of the embedded image, once it has decoded. */
+        imageSize: { width: number; height: number } | undefined;
+        /** The value `imageSize` describes, so a replacement is measured once. */
+        private imageSizeFor: string | undefined;
+
+        /**
+         * Measure an embedded image so the field can say `PNG 480×320` instead of "<embedded image>".
+         * Decoding is asynchronous, hence a stored size rather than a read during render.
+         */
+        measureImage = (value: string) => {
+            if (!value.startsWith("data:image")) {
+                this.imageSize = undefined;
+                this.imageSizeFor = undefined;
+                return;
+            }
+            if (this.imageSizeFor === value) {
+                return;
+            }
+            this.imageSizeFor = value;
+            const image = new Image();
+            image.onload = () =>
+                runInAction(() => {
+                    this.imageSize = {
+                        width: image.naturalWidth,
+                        height: image.naturalHeight
+                    };
+                });
+            image.src = value;
+        };
 
         /**
          * The web build has no OS file dialog — `@electron/remote` is aliased to
@@ -54,8 +90,24 @@ export const ImageProperty = observer(
                     );
                     return;
                 }
+                if (file.size > MAX_BITMAP_FILE_BYTES) {
+                    notification.error(
+                        oversizeFileMessage(file.name, file.size)
+                    );
+                    return;
+                }
                 const reader = new FileReader();
-                reader.onload = () => changeValue(String(reader.result));
+                reader.onload = () => {
+                    const dataUrl = String(reader.result);
+                    /* One push body is capped at 512 KB by the panel — see image-size.ts. */
+                    if (exceedsPushBudget(dataUrl)) {
+                        notification.error(
+                            oversizeEncodedMessage(file.name, dataUrl)
+                        );
+                        return;
+                    }
+                    changeValue(dataUrl);
+                };
                 reader.onerror = () =>
                     notification.error("Could not read that file.");
                 reader.readAsDataURL(file);
@@ -64,6 +116,7 @@ export const ImageProperty = observer(
         }
 
         componentDidMount(): void {
+            this.measureImage(this.props.value || "");
             this.interval = setInterval(() => {
                 runInAction(() => {
                     this.hasClipboardImage =
@@ -75,6 +128,10 @@ export const ImageProperty = observer(
             }, 100);
         }
 
+        componentDidUpdate(): void {
+            this.measureImage(this.props.value || "");
+        }
+
         componentWillUnmount(): void {
             clearInterval(this.interval);
         }
@@ -84,16 +141,36 @@ export const ImageProperty = observer(
 
             const imageValue = value || "";
             const embeddedImage = imageValue.startsWith("data:image");
+            const embeddedLabel = embeddedImage
+                ? this.imageSize
+                    ? `PNG ${this.imageSize.width}×${this.imageSize.height}`
+                    : "embedded PNG"
+                : imageValue;
 
             return (
                 <div style={{ width: "100%" }}>
                     <div className="input-group">
+                        {embeddedImage && (
+                            <img
+                                src={imageValue}
+                                alt=""
+                                title={embeddedLabel}
+                                style={{
+                                    width: 26,
+                                    height: 26,
+                                    marginRight: 6,
+                                    objectFit: "contain",
+                                    border: "1px solid var(--bs-border-color)",
+                                    borderRadius: 3,
+                                    background:
+                                        "repeating-conic-gradient(rgba(127,127,127,0.15) 0% 25%, transparent 0% 50%) 50% / 8px 8px"
+                                }}
+                            />
+                        )}
                         <input
                             type="text"
                             className="form-control"
-                            value={
-                                embeddedImage ? "<embedded image>" : imageValue
-                            }
+                            value={embeddedLabel}
                             readOnly
                         />
                         {embeddedImage && (
@@ -120,9 +197,19 @@ export const ImageProperty = observer(
                                 className="btn btn-secondary"
                                 type="button"
                                 onClick={() => {
-                                    changeValue(
-                                        clipboard.readImage().toDataURL()
-                                    );
+                                    const pasted = clipboard
+                                        .readImage()
+                                        .toDataURL();
+                                    if (exceedsPushBudget(pasted)) {
+                                        notification.error(
+                                            oversizeEncodedMessage(
+                                                "The clipboard image",
+                                                pasted
+                                            )
+                                        );
+                                        return;
+                                    }
+                                    changeValue(pasted);
                                 }}
                                 title="Paste image from clipboard"
                             >
@@ -182,15 +269,51 @@ export const ImageProperty = observer(
                                                 ),
                                                 "base64",
                                                 (err: any, data: any) => {
-                                                    if (!err) {
-                                                        changeValue(
-                                                            "data:image/png;base64," +
-                                                                data
-                                                        );
+                                                    if (err) {
+                                                        return;
                                                     }
+                                                    const dataUrl =
+                                                        "data:image/png;base64," +
+                                                        data;
+                                                    if (
+                                                        exceedsPushBudget(
+                                                            dataUrl
+                                                        )
+                                                    ) {
+                                                        notification.error(
+                                                            oversizeEncodedMessage(
+                                                                filePaths[0],
+                                                                dataUrl
+                                                            )
+                                                        );
+                                                        return;
+                                                    }
+                                                    changeValue(dataUrl);
                                                 }
                                             );
                                         } else {
+                                            /* Referenced by path, but the bytes still travel in a 512 KB body. */
+                                            try {
+                                                const bytes = fs.statSync(
+                                                    this.context.getAbsoluteFilePath(
+                                                        filePaths[0]
+                                                    )
+                                                ).size;
+                                                if (
+                                                    bytes >
+                                                    MAX_BITMAP_FILE_BYTES
+                                                ) {
+                                                    notification.error(
+                                                        oversizeFileMessage(
+                                                            filePaths[0],
+                                                            bytes
+                                                        )
+                                                    );
+                                                    return;
+                                                }
+                                            } catch {
+                                                /* unreadable here — the project checker reports it */
+                                            }
                                             changeValue(
                                                 this.context.getFilePathRelativeToProjectPath(
                                                     filePaths[0]

@@ -18,7 +18,7 @@ function shapeRefs(drawing: any): ShapeRef[] {
   }));
 }
 
-function SvgView({ drawing, label, highlight }: { drawing: any; label: string; highlight?: string }) {
+function SvgView({ drawing, label }: { drawing: any; label: string; highlight?: string }) {
   const svg = useMemo(() => (drawing ? drawingToSvg(drawing) : '<svg xmlns="http://www.w3.org/2000/svg"/>'), [drawing]);
   return (
     <div style={{ flex: 1, minWidth: 0 }}>

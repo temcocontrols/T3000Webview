@@ -23,6 +23,7 @@ import {
 } from '@fluentui/react-components';
 import { ArrowClockwiseRegular, ChevronLeftRegular, ChevronRightRegular } from '@fluentui/react-icons';
 import { API_BASE_URL } from '../../../config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
 
 const ACTIVITY_LOG_URL = `${API_BASE_URL}/api/sync/event-log`;
 
@@ -275,7 +276,7 @@ export const ActivityLogTab: React.FC<ActivityLogTabProps> = ({
       const json: EventLogResponse = await fetchActivityLogOnce(`${ACTIVITY_LOG_URL}?${params}`);
       setData(json);
     } catch (error) {
-      console.error('Failed to load activity log:', error);
+      LogUtil.Error('Failed to load activity log:', error);
     } finally {
       setLoading(false);
     }

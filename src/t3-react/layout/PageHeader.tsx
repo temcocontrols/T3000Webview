@@ -18,7 +18,6 @@ import {
 import {
   ChevronLeftRegular,
 } from '@fluentui/react-icons';
-import { useDeviceTreeStore } from '../features/devices/store/deviceTreeStore';
 
 const useStyles = makeStyles({
   container: {
@@ -152,12 +151,11 @@ const routeToBreadcrumb: Record<string, { label: string; segments?: string[]; su
   '/t3000/ai-assistant/mcp': { label: 'MCP Server', segments: ['AI Assistant'], subtitle: 'Connect LLM agents (Claude Desktop, VS Code Copilot, Cursor) to the T3000 MCP server on port 9103. Browse available tools and copy natural-language prompts.' },
 };
 
-export const PageHeader: React.FC<PageHeaderProps> = ({ title, syncConfig }) => {
+export const PageHeader: React.FC<PageHeaderProps> = ({ title }) => {
   const styles = useStyles();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { selectedDevice } = useDeviceTreeStore();
 
   // Back navigation
   const backTo = searchParams.get('backTo');
@@ -165,25 +163,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({ title, syncConfig }) => 
   // Get breadcrumb info from route
   const breadcrumbInfo = routeToBreadcrumb[location.pathname];
   const pageTitle = title || breadcrumbInfo?.label || 'T3000';
-  const segments = breadcrumbInfo?.segments || ['T3000'];
   const subtitle = breadcrumbInfo?.subtitle;
-
-  // Determine page data type (for breadcrumb / title only)
-  const dataTypeByRoute: Record<string, string> = {
-    '/t3000/inputs': 'INPUTS',
-    '/t3000/outputs': 'OUTPUTS',
-    '/t3000/variables': 'VARIABLES',
-    '/t3000/programs': 'PROGRAMS',
-  };
-  const dataType = dataTypeByRoute[location.pathname];
-
-  const handleBreadcrumbClick = (index: number) => {
-    if (index === 0) {
-      // Home - go to dashboard
-      navigate('/t3000/dashboard');
-    }
-    // Could add more navigation logic for intermediate segments if needed
-  };
 
   return (
     <div className={styles.container}>

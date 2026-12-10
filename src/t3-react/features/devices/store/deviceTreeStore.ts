@@ -699,7 +699,7 @@ export const useDeviceTreeStore = create<DeviceTreeState>()(
                 }
               }
             } catch (dbError) {
-              console.warn('[loadDevicesWithSync] Database operations failed:', dbError);
+              LogUtil.Warn('[loadDevicesWithSync] Database operations failed:', dbError);
             }
 
             // Show detailed statistics
@@ -771,7 +771,7 @@ export const useDeviceTreeStore = create<DeviceTreeState>()(
               }
             }
           } else {
-            console.warn('[loadDevicesWithSync] No panel list in response:', response);
+            LogUtil.Warn('[loadDevicesWithSync] No panel list in response:', response);
             setMessage(
               'T3000 UDP panel list is empty — serial (RS485) devices come from the T3000 database',
               'info'
@@ -801,7 +801,7 @@ export const useDeviceTreeStore = create<DeviceTreeState>()(
           // If all counts are zero, DB is empty - need sync
           return inputCount === 0 && outputCount === 0 && variableCount === 0;
         } catch (error) {
-          console.warn('[checkIfDeviceNeedsSync] Failed:', error);
+          LogUtil.Warn('[checkIfDeviceNeedsSync] Failed:', error);
           return false; // On error, don't auto-sync
         }
       },
@@ -1016,7 +1016,6 @@ export const useDeviceTreeStore = create<DeviceTreeState>()(
         // Sub-devices follow their parent's bucket; orphan sub-devices (parent
         // missing from this view) use their own status.
         const byName = (a: DeviceInfo, b: DeviceInfo) => a.nameShowOnTree.localeCompare(b.nameShowOnTree);
-        const isTopLevelDevice = (d: DeviceInfo) => Number(d.parentSerialNumber ?? d.noteParentSerialNumber ?? 0) <= 0;
         const subByParent = new Map<number, DeviceInfo[]>();
         const topLevelDevices: DeviceInfo[] = [];
         filteredDevices.forEach((d) => {

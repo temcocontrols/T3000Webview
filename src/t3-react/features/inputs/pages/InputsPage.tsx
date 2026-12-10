@@ -29,15 +29,14 @@ import {
   TableCellLayout,
   TableColumnDefinition,
   createTableColumn,
-  Button,
   Spinner,
   Text,
   Badge,
   Switch,
   Tooltip,
 } from '@fluentui/react-components';
+import { isAutoMode, autoManualCode } from '@t3-shared/utils/autoManual';
 import {
-  ArrowSyncRegular,
   ArrowClockwiseRegular,
   SearchRegular,
   ErrorCircleRegular,
@@ -46,12 +45,10 @@ import {
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { RangeSelectionDrawer } from '../components/RangeSelectionDrawer';
-import { getRangeLabel, getUnitSymbol, inferDigitalAnalog } from '../data/rangeData';
+import { getRangeLabel, getUnitSymbol, inferDigitalAnalog } from '@t3-shared/data/rangeTables';
 import { API_BASE_URL } from '../../../config/constants';
-import { T3Database } from '../../../../lib/t3-database';
 import { PanelDataRefreshService } from '../../../shared/services/panelDataRefreshService';
 import { useStatusBarStore } from '../../../store/statusBarStore';
-import { PageSyncStatus } from '@t3-react/shared/components/PageSyncStatus';
 import { useResponsive } from '@t3-shared/core/hooks/useResponsive';
 import { InputsPageMobile } from '@t3-mobile/features/inputs/pages/InputsPageMobile';
 import styles from './InputsPage.module.css';
@@ -99,7 +96,6 @@ const InputsPageDesktop: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshingItems, setRefreshingItems] = useState<Set<string>>(new Set());
   const [autoRefreshed, setAutoRefreshed] = useState(false);
   const [dbChecked, setDbChecked] = useState(false); // true after fetchInputs completes for current device
   const deviceRefreshedRef = useRef<number | null>(null); // stores serialNumber to prevent StrictMode double-fire
@@ -241,17 +237,6 @@ const InputsPageDesktop: React.FC = () => {
   }, [dbChecked, loading, selectedDevice, autoRefreshed, fetchInputs, inputs.length, setMessage]);
 
   // Handlers
-  const handleRefresh = async () => {
-    // Save current scroll position before refresh
-    if (scrollContainerRef.current) {
-      savedScrollPosition.current = scrollContainerRef.current.scrollTop;
-    }
-
-    setRefreshing(true);
-    await fetchInputs();
-    setRefreshing(false);
-  };
-
   // Refresh all inputs from device (Trigger #2: Manual "Refresh All" button)
   const handleRefreshFromDevice = async () => {
     if (!selectedDevice) return;
@@ -291,33 +276,6 @@ const InputsPageDesktop: React.FC = () => {
   };
 
   usePageRefresh(handleRefreshFromDevice);
-
-  // Refresh single input from device (Trigger #3: Per-row refresh icon)
-  const handleRefreshSingleInput = async (inputIndex: string) => {
-    if (!selectedDevice) return;
-
-    const index = parseInt(inputIndex, 10);
-    if (isNaN(index)) {
-      LogUtil.Error('[InputsPage] Invalid input index:', inputIndex);
-      return;
-    }
-
-    setRefreshingItems(prev => new Set(prev).add(inputIndex));
-    try {
-      const result = await PanelDataRefreshService.refreshSingleInput(selectedDevice.serialNumber, index);
-
-      // Reload data from database after save
-      await fetchInputs();
-    } catch (error) {
-      LogUtil.Error(`[InputsPage] Failed to refresh input ${index}:`, error);
-    } finally {
-      setRefreshingItems(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(inputIndex);
-        return newSet;
-      });
-    }
-  };
 
   const handleExport = () => {
     if (inputs.length === 0) return;
@@ -376,7 +334,7 @@ const InputsPageDesktop: React.FC = () => {
       if (current === '0' || current === '1') return { ...input, digitalAnalog: current };
 
       const code = Number(String(input.range ?? '').trim());
-      const inferred = Number.isFinite(code) ? inferDigitalAnalog(code) : undefined;
+      const inferred = Number.isFinite(code) ? inferDigitalAnalog('INPUT', code) : undefined;
       if (inferred === undefined) {
         unresolved.push(String(input.inputId));
         return input;
@@ -486,8 +444,8 @@ const InputsPageDesktop: React.FC = () => {
   /*
   const updateFullLabelUsingAction3 = async (serialNumber: number, inputIndex: string, newLabel: string) => {
     try {
-      console.warn('[Action 3] WARNING: fullLabel is NOT supported by Action 3 in C++!');
-      console.warn('[Action 3] C++ only supports: control, value, auto_manual');
+      LogUtil.Warn('[Action 3] WARNING: fullLabel is NOT supported by Action 3 in C++!');
+      LogUtil.Warn('[Action 3] C++ only supports: control, value, auto_manual');
 
       const response = await fetch(
         `/api/t3-device/inputs/${serialNumber}/${inputIndex}/field/fullLabel`,
@@ -504,10 +462,10 @@ const InputsPageDesktop: React.FC = () => {
       }
 
       const result = await response.json();
-      console.warn('[Action 3] The API may return success, but C++ did NOT update the field!');
+      LogUtil.Warn('[Action 3] The API may return success, but C++ did NOT update the field!');
       return result;
     } catch (error) {
-      console.error('[Action 3] Failed (Expected!):', error);
+      LogUtil.Error('[Action 3] Failed (Expected!):', error);
       throw error;
     }
   };
@@ -864,26 +822,10 @@ const InputsPageDesktop: React.FC = () => {
       compare: (a, b) => new Intl.Collator(undefined, { numeric: true }).compare(String(a.inputId || a.inputIndex || ''), String(b.inputId || b.inputIndex || '')),
       renderHeaderCell: () => <span>Input</span>,
       renderCell: (item) => {
-        const inputIndex = item.inputIndex || '';
-        const isRefreshingThis = refreshingItems.has(inputIndex);
-
         return (
           <TableCellLayout>
             {!isEmptyRow(item) && (
               <div className={styles.cellFlexContainer}>
-                {/* <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleRefreshSingleInput(inputIndex);
-                  }}
-                  className={`${styles.refreshIconButton} ${isRefreshingThis ? styles.isRefreshing : ''}`}
-                  title="Refresh this input from device"
-                  disabled={isRefreshingThis}
-                >
-                  <ArrowSyncRegular
-                    className={`${styles.iconSmall} ${isRefreshingThis ? styles.rotating : ''}`}
-                  />
-                </button> */}
                 <Text size={200} weight="regular">
                   {item.inputId || (item.inputIndex ? `IN${parseInt(item.inputIndex) + 1}` : '')}
                 </Text>
@@ -1008,12 +950,12 @@ const InputsPageDesktop: React.FC = () => {
         </div>
       ),
       renderCell: (item) => {
-        // Check if Auto: value could be 'auto', 'Auto', or '1' (Manual is '0')
-        const value = item.autoManual?.toString().toLowerCase();
-        const isAuto = value === 'auto' || value === '1';
+        // Device codes: 0 = Auto, 1 = Manual (`BAC_AUTO`/`BAC_MANUAL`,
+        // T3000\global_define.h:380-381). Auto = the program may write the point.
+        const isAuto = isAutoMode(item.autoManual) ?? true;
 
-        const handleToggle = async () => {
-          const newValue = !isAuto ? '1' : '0';
+        const handleSet = async (nextIsAuto: boolean) => {
+          const newValue = autoManualCode(nextIsAuto);
 
           try {
             // Find the current input data
@@ -1069,11 +1011,12 @@ const InputsPageDesktop: React.FC = () => {
           <TableCellLayout>
             {!isEmptyRow(item) && (
               <div
-                onClick={handleToggle}
+                onClick={() => handleSet(!isAuto)}
                 className={styles.switchContainer}
+                title="On = Manual (1): the program may not write this point. Off = Auto (0): it may."
               >
                 <Switch
-                  checked={isAuto}
+                  checked={!isAuto}
                   className={styles.switchScale}
                 />
               </div>
@@ -1146,7 +1089,7 @@ const InputsPageDesktop: React.FC = () => {
       renderCell: (item) => {
         const rangeValue = parseInt(item.rangeField || item.range || '0', 10);
         const digitalAnalog = parseInt(item.digitalAnalog || '0', 10);
-        const unitSymbol = getUnitSymbol(rangeValue, digitalAnalog);
+        const unitSymbol = getUnitSymbol('INPUT', rangeValue, digitalAnalog);
         return (
           <TableCellLayout>
             {!isEmptyRow(item) && unitSymbol && unitSymbol !== '---' && (
@@ -1165,7 +1108,7 @@ const InputsPageDesktop: React.FC = () => {
         // Parse range value and digital_analog type
         const rangeValue = parseInt(item.rangeField || item.range || '0', 10);
         const digitalAnalog = parseInt(item.digitalAnalog || '0', 10);
-        const rangeLabel = getRangeLabel(rangeValue, digitalAnalog);
+        const rangeLabel = getRangeLabel('INPUT', rangeValue, digitalAnalog);
 
         return (
           <TableCellLayout>

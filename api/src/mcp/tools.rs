@@ -264,7 +264,7 @@ lazy_static::lazy_static! {
     ToolDef {
         name: "t3000_point_get_metadata",
         title: "Get Point Metadata",
-        description: "Get complete metadata for one point: label, engineering units, range, digital/analog type, description, current value, Haystack tags, and Brick class.",
+        description: "Get complete metadata for one point: label (short program identifier), full_label, engineering units and their code, range code, digital/analog type, auto_manual mode ('0' = Auto, '1' = Manual), filter, current value, Haystack tags, and Brick class. A point left in Manual cannot be updated by the device program.",
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -365,7 +365,7 @@ lazy_static::lazy_static! {
     ToolDef {
         name: "t3000_point_write",
         title: "Write Point Value",
-        description: "Write to a point field. Defaults to 'value' (fValue). Also supports: label, description, range, auto_manual, digital_analog. All other fields are preserved from the current device state. Requires confirm:true for OUTPUT/VARIABLE points as a safety measure.",
+        description: "Write to a point field. Defaults to 'value' (fValue). Also supports: label, description (Full Label), range, auto_manual, digital_analog. All other fields are preserved from the current device state — an empty string never clears a stored label. Requires confirm:true for OUTPUT/VARIABLE points as a safety measure.\n\nField semantics: 'label' is the SHORT program identifier (e.g. HPDAY) and is required by the program compiler for any point a program references; 'description' is the human-readable Full Label and is cosmetic. Write in this order: digital_analog → range (units) → description → label → value → auto_manual, reading back after each field, and stop at the first mismatch.\n\nValue scaling: write the value as DISPLAYED (3). The device stores it ×1000 (3000). Timers take seconds, so 0:05:00 = 300.\n\nAuto/Manual: 0 = Auto (the device program may write the point), 1 = Manual (it may not). Passing the word \"auto\" or \"manual\" is accepted and translated, so the polarity cannot be guessed wrong — a point left in Manual is never updated by the program.\n\nWith readback:true the response returns the stored row after the write — label, full_label, value, units, auto_manual and auto_manual_mode — for any field, so a write of the wrong field or mode is visible immediately instead of after the fact.",
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -427,7 +427,7 @@ lazy_static::lazy_static! {
     ToolDef {
         name: "t3000_point_write_batch",
         title: "Batch Write Points",
-        description: "Write values to multiple points in a single call. Each point may specify an optional 'field' (defaults to 'value'). Requires confirm:true.",
+        description: "Write values to multiple points in a single call. Each point may specify an optional 'field' (defaults to 'value'). Requires confirm:true. Keep batches small and read back after each one: when several fields of the same point must change, write them in the order digital_analog → range → description → label → value → auto_manual, because later writes are ignored if the type is still wrong.\n\nauto_manual takes 0 = Auto or 1 = Manual, and the words \"auto\" / \"manual\" are accepted and translated. Send the mode for every point you intend to change — an inverted flag is silent, and the program then cannot update the points you meant to leave in Auto.",
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -825,7 +825,7 @@ lazy_static::lazy_static! {
     ToolDef {
         name: "t3000_program_read",
         title: "Read Program Source",
-        description: "Read a specific PLC program's full details: source code (program_list), label, status, auto/manual mode, size, and switch node. The source code is truncated to 2000 characters in the response.",
+        description: "Read a specific PLC program's full details: source code (program_list), label, status, auto/manual mode, size, and switch node. The source code is truncated to 2000 characters unless full_source is true — set it when you need to verify or reproduce the whole program.",
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -836,9 +836,56 @@ lazy_static::lazy_static! {
                 "program_id": {
                     "type": "string",
                     "description": "Program ID (from program_list)"
+                },
+                "full_source": {
+                    "type": "boolean",
+                    "description": "Return the complete program source instead of the first 2000 characters"
                 }
             },
             "required": ["serial_number", "program_id"]
+        }),
+    },
+    ToolDef {
+        name: "t3000_modbus_register_list",
+        title: "List Modbus Registers",
+        description: "List the Modbus register map for a device: address, operation (read/write), length, register name, data format, description and unit. The device's register profile is resolved from its product id (product_device_mapping, then product class, then product name) and reported in 'profile'. Use this to find the register behind a sensor value (e.g. enthalpy/dew point) instead of guessing, and to simplify programs that re-implement a calculation the device already exposes.",
+        input_schema: json!({
+            "type": "object",
+            "properties": {
+                "serial_number": {
+                    "type": "integer",
+                    "description": "Device serial number"
+                },
+                "query": {
+                    "type": "string",
+                    "description": "Optional case-insensitive filter on register name, description or address"
+                }
+            },
+            "required": ["serial_number"]
+        }),
+    },
+    ToolDef {
+        name: "t3000_device_compare",
+        title: "Compare Two Devices",
+        description: "Compare the points of two devices (typically a real controller and its virtual duplicate) and report what differs: points only in one side, and fields that changed (label, full label, units, range, digital/analog, auto/manual, value). Use after writing to a virtual device, or after a backup, to prove the two match exactly.",
+        input_schema: json!({
+            "type": "object",
+            "properties": {
+                "serial_number_a": {
+                    "type": "integer",
+                    "description": "First device serial (e.g. the real controller)"
+                },
+                "serial_number_b": {
+                    "type": "integer",
+                    "description": "Second device serial (e.g. the virtual device)"
+                },
+                "point_types": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Optional subset of INPUT, OUTPUT, VARIABLE (default: all three)"
+                }
+            },
+            "required": ["serial_number_a", "serial_number_b"]
         }),
     },
     ToolDef {

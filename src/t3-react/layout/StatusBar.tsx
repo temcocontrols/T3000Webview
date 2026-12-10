@@ -8,7 +8,7 @@
 import React from 'react';
 import { makeStyles, mergeClasses, Tooltip } from '@fluentui/react-components';
 import { Info16Regular } from '@fluentui/react-icons';
-import type { MessageType } from '@store/statusBarStore';
+import type { MessageType } from '@t3-react/store/statusBarStore';
 
 const useStyles = makeStyles({
   statusBar: {
@@ -124,8 +124,6 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   deviceName = '',
   deviceSerialNumber = null,
   devicePanelId = null,
-  protocol = '',
-  connectionType = '',
   message = 'Ready',
   messageType = 'info',
 }) => {

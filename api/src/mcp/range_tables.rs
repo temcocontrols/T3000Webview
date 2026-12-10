@@ -35,11 +35,11 @@ fn input_analog(code: i64) -> Option<(&'static str, &'static str)> {
         17 => ("0 to 100", "%"),
         18 => ("0 to 100", "%"),
         19 => ("0.0 to 10.0", "Volts"),
-        20 => ("Table 1", "Custom"),
-        21 => ("Table 2", "Custom"),
-        22 => ("Table 3", "Custom"),
-        23 => ("Table 4", "Custom"),
-        24 => ("Table 5", "Custom"),
+        20 => ("Table 1", ""),
+        21 => ("Table 2", ""),
+        22 => ("Table 3", ""),
+        23 => ("Table 4", ""),
+        24 => ("Table 5", ""),
         25 => ("Pulse Count (Fast 100Hz)", "counts"),
         26 => ("Frequency", "Hz"),
         27 => ("Humidity %", "%"),
@@ -50,6 +50,12 @@ fn input_analog(code: i64) -> Option<(&'static str, &'static str)> {
         32 => ("#/cm3", "#/cm3"),
         33 => ("dB", "dB"),
         34 => ("Lux", "Lux"),
+        // 35 and 37–39 are empty slots; 36 is the ±200 A current input.
+        // Mirrors `T3000_Building_Automation_System\T3000\global_define.h:941`
+        // (`Input_Analog_Units_Array` + `Input_List_Analog_Units`).
+        35 => ("", ""),
+        36 => ("-200A to 200A", "A"),
+        37..=39 => ("", ""),
         _ => return None,
     })
 }
@@ -134,6 +140,13 @@ fn variable_analog_label(code: i64) -> Option<&'static str> {
         31 => "CF",
         32 => "BTU",
         33 => "m³/h",
+        // 34-38 are the five custom variable units (`BacnetRange.cpp:1380`, shown as
+        // 64-68). The device owns their text; these names are placeholders.
+        34 => "Custom 1",
+        35 => "Custom 2",
+        36 => "Custom 3",
+        37 => "Custom 4",
+        38 => "Custom 5",
         _ => return None,
     })
 }

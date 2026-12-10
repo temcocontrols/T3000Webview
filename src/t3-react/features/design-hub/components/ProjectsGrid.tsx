@@ -11,7 +11,7 @@ import {
   DeleteRegular,
   ArrowDownloadRegular,
 } from '@fluentui/react-icons';
-import type { HubProject, HubView, ProjectTab, SortKey } from '../types';
+import type { HubProject, ProjectTab, SortKey } from '../types';
 import { getDrawingType } from '../drawingTypes';
 import { HubIcon } from '../icons';
 import { designHubService } from '../services/designHubService';

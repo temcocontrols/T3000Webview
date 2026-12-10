@@ -39,6 +39,7 @@ import {
 } from '@fluentui/react-icons';
 import styles from './SystemLogsPage.module.css';
 import { API_BASE_URL as BASE_URL } from '../../../config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
 
 /** System log endpoints: /api/develop/logs/dates, /files, /content, /clear */
 const API_BASE_URL = `${BASE_URL}/api/develop/logs`;
@@ -123,14 +124,13 @@ export const SystemLogsPage: React.FC = () => {
           setSelectedDate(dates[0].path);
         }
       } else {
-        console.error('📅 Failed to load dates, status:', response.status);
+        LogUtil.Error('📅 Failed to load dates, status:', response.status);
       }
     } catch (error) {
-      console.error('📅 Failed to load dates:', error);
+      LogUtil.Error('📅 Failed to load dates:', error);
       // Fallback to today's date
       const today = new Date();
       const yearMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-      const day = String(today.getDate()).padStart(2, '0');
       const mmdd = `${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
       const fallbackDate = `${yearMonth}/${mmdd}`;
       setSelectedDate(fallbackDate);
@@ -168,10 +168,10 @@ export const SystemLogsPage: React.FC = () => {
           setSelectedFile(logFileList[0]);
         }
       } else {
-        console.error('📁 Failed to load files, status:', response.status);
+        LogUtil.Error('📁 Failed to load files, status:', response.status);
       }
     } catch (error) {
-      console.error('📁 Failed to load log files:', error);
+      LogUtil.Error('📁 Failed to load log files:', error);
     } finally {
       setLoading(false);
     }
@@ -190,12 +190,12 @@ export const SystemLogsPage: React.FC = () => {
         setLogContent(content);
         parseLogContent(content);
       } else {
-        console.error('📄 Failed to load content, status:', response.status);
+        LogUtil.Error('📄 Failed to load content, status:', response.status);
         setLogContent('');
         setParsedLogs([]);
       }
     } catch (error) {
-      console.error('📄 Failed to load log content:', error);
+      LogUtil.Error('📄 Failed to load log content:', error);
       setLogContent('');
       setParsedLogs([]);
     } finally {
@@ -315,7 +315,7 @@ export const SystemLogsPage: React.FC = () => {
       setParsedLogs([]);
       loadLogFiles(selectedDate);
     } catch (error) {
-      console.error('Failed to clear logs:', error);
+      LogUtil.Error('Failed to clear logs:', error);
     }
   };
 

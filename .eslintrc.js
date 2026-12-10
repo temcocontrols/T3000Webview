@@ -84,9 +84,34 @@ module.exports = {
   },
 
   overrides: [
+    // ── TypeScript ─────────────────────────────────────────────────────────
+    // This block is the reason eslint "sees" the React code at all. Without
+    // `plugin:@typescript-eslint/recommended` the only rules that ever reached
+    // a .tsx file were the two console/debugger overrides further down, so
+    // `any`, unused bindings and bad imports went unreported across ~113k
+    // lines. `recommended` is not type-aware (no parserOptions.project), so it
+    // stays fast enough for a pre-commit run.
     {
       files: ["*.ts", "*.tsx"],
       parser: "@typescript-eslint/parser",
+      extends: ["plugin:@typescript-eslint/recommended"],
+      rules: {
+        // Downgraded to warn: legitimate uses exist and the existing backlog is
+        // large. `npm run lint` stays green; the counts remain visible.
+        "@typescript-eslint/no-explicit-any": "warn",
+        "@typescript-eslint/no-unused-vars": [
+          "warn",
+          { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrors: "none" },
+        ],
+        "@typescript-eslint/no-require-imports": "warn",
+        "@typescript-eslint/ban-ts-comment": "warn",
+        "@typescript-eslint/no-empty-object-type": "warn",
+
+        // These catch real defects (unsafe call sites, wrapper objects,
+        // duplicate enum values) and cost nothing to satisfy in new code.
+        "@typescript-eslint/no-unsafe-function-type": "error",
+        "@typescript-eslint/no-wrapper-object-types": "error",
+      },
     },
 
     // App code only (src/lib/* is vendored EEZ/HVAC and keeps its own logging).

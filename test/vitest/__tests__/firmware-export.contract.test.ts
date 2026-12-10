@@ -59,6 +59,10 @@ describe("firmware export contract", () => {
         const scr = out["home_screen"];
         expect(scr).toBeDefined();
         expect(scr).toHaveProperty("bg_color");
+        // File-level wallpaper; "" = colour only. Always written, because a
+        // missing field means "legacy: paint the compiled ui_img_background".
+        expect(scr).toHaveProperty("bg_image");
+        expect(scr.bg_image).toBe("");
         expect(Array.isArray(scr.fonts)).toBe(true);
         expect(Array.isArray(scr.bitmaps)).toBe(true);
 

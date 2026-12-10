@@ -10,6 +10,7 @@
  */
 
 import { API_BASE_URL } from '../../../config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export interface ProjectInfo {
   name: string;
@@ -67,7 +68,7 @@ export async function createNewProject(projectName: string): Promise<{ success: 
 
     return { success: true, message: `Project "${projectName}" created successfully` };
   } catch (error) {
-    console.error('Error creating project:', error);
+    LogUtil.Error('Error creating project:', error);
     return { success: false, message: error instanceof Error ? error.message : 'Unknown error' };
   }
 }
@@ -102,7 +103,7 @@ export async function saveAsConfigFile(fileName?: string): Promise<{ success: bo
       filePath: fileName
     };
   } catch (error) {
-    console.error('Error saving config file:', error);
+    LogUtil.Error('Error saving config file:', error);
     return { success: false, message: error instanceof Error ? error.message : 'Unknown error' };
   }
 }
@@ -140,7 +141,7 @@ export async function loadConfigFile(filePath: string): Promise<{ success: boole
 
     return { success: true, message: `Configuration loaded from ${filePath}` };
   } catch (error) {
-    console.error('Error loading config file:', error);
+    LogUtil.Error('Error loading config file:', error);
     return { success: false, message: error instanceof Error ? error.message : 'Unknown error' };
   }
 }
@@ -154,12 +155,12 @@ export async function loadConfigFile(filePath: string): Promise<{ success: boole
  * @param filePath - Path to database file to import
  * @returns Promise with import result
  */
-export async function importFromDatabase(filePath: string): Promise<{ success: boolean; message: string }> {
+export async function importFromDatabase(_filePath: string): Promise<{ success: boolean; message: string }> {
   try {
     // TODO: Implement database import functionality
     return { success: true, message: 'Data imported successfully' };
   } catch (error) {
-    console.error('Error importing from database:', error);
+    LogUtil.Error('Error importing from database:', error);
     return { success: false, message: error instanceof Error ? error.message : 'Unknown error' };
   }
 }
@@ -174,7 +175,7 @@ export async function getRecentProjects(): Promise<ProjectInfo[]> {
     // TODO: Implement API call to get recent projects
     return [];
   } catch (error) {
-    console.error('Error getting recent projects:', error);
+    LogUtil.Error('Error getting recent projects:', error);
     return [];
   }
 }

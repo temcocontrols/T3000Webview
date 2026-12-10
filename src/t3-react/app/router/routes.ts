@@ -10,10 +10,6 @@ import { createResponsiveRoute } from '@t3-shared/core/router/ViewRouter';
 // Lazy load page components for code splitting
 const HomePage = lazy(() => import('../pages').then(m => ({ default: m.HomePage })));
 const DashboardPage = lazy(() => import('../pages').then(m => ({ default: m.DashboardPage })));
-const InputsPage = lazy(() => import('../pages').then(m => ({ default: m.InputsPage })));
-const InputsPageMobile = lazy(() => import('../../../t3-mobile/features/inputs/pages/InputsPageMobile').then(m => ({ default: m.InputsPageMobile })));
-const OutputsPage = lazy(() => import('../pages').then(m => ({ default: m.OutputsPage })));
-const VariablesPage = lazy(() => import('../pages').then(m => ({ default: m.VariablesPage })));
 const ProgramsPage = lazy(() => import('../pages').then(m => ({ default: m.ProgramsPage })));
 const PIDLoopsPage = lazy(() => import('../pages').then(m => ({ default: m.PIDLoopsPage })));
 const GraphicsPage = lazy(() => import('../pages').then(m => ({ default: m.GraphicsPage })));
@@ -26,23 +22,10 @@ const HolidaysPage = lazy(() => import('../pages').then(m => ({ default: m.Holid
 const TrendLogsPage = lazy(() => import('../pages').then(m => ({ default: m.TrendLogsPage })));
 const TrendPolicyRouteAdapterPage = lazy(() => import('../../features/trendlogs/pages/TrendPolicyRouteAdapterPage').then(m => ({ default: m.TrendPolicyRouteAdapterPage })));
 const TrendChartPage = lazy(() => import('../pages').then(m => ({ default: m.TrendChartPage })));
-const AlarmsPage = lazy(() => import('../pages').then(m => ({ default: m.AlarmsPage })));
 const NetworkPage = lazy(() => import('../pages').then(m => ({ default: m.NetworkPage })));
 const ArrayPage = lazy(() => import('../pages').then(m => ({ default: m.ArrayPage })));
 const DiscoverPage = lazy(() => import('../pages').then(m => ({ default: m.DiscoverPage })));
 const BuildingsPage = lazy(() => import('../pages').then(m => ({ default: m.BuildingsPage })));
-const Tstat10SimulatorPage = lazy(() => import('../pages').then(m => ({ default: m.Tstat10SimulatorPage })));
-
-// Create responsive route for Tstat10 Simulator (desktop + mobile)
-const Tstat10SimulatorPageResponsive = lazy(() =>
-  Promise.all([
-    import('../pages').then(m => m.Tstat10SimulatorPage),
-    import('../../../t3-mobile/features/tstat10-simulator/pages/Tstat10SimulatorPageMobile').then(m => m.Tstat10SimulatorPageMobile),
-  ]).then(([DesktopPage, MobilePage]) => ({
-    default: createResponsiveRoute(DesktopPage, MobilePage)
-  }))
-);
-
 // Create responsive route components that switch between desktop and mobile
 const InputsPageResponsive = lazy(() =>
   Promise.all([
@@ -97,7 +80,6 @@ const SyncConfigurationPage = lazy(() => import('../../features/develop/pages/Sy
 const TablesPage = lazy(() => import('../../features/tables/pages/TablesPage').then(m => ({ default: m.TablesPage })));
 const UsersPage = lazy(() => import('../../features/users/pages/UsersPage').then(m => ({ default: m.UsersPage })));
 const CustomUnitsPage = lazy(() => import('../../features/customUnits/pages/CustomUnitsPage').then(m => ({ default: m.CustomUnitsPage })));
-const HvacDesignerPage = lazy(() => import('../../features/hvac-designer/pages/HvacDesignerPage').then(m => ({ default: m.HvacDesignerPage })));
 
 /** P4 — legacy composer route: redirects into the unified Designer (see `legacyRedirects.ts`). */
 const LegacyDesignerRedirect = lazy(() => import('./LegacyDesignerRedirect').then(m => ({ default: m.LegacyDesignerRedirect })));

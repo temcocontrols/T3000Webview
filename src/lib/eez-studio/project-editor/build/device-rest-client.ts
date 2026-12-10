@@ -45,6 +45,8 @@ export interface DeployAllResponse {
     imagesDeployed?: number;
     /** Number of images that failed to push (0 if none). */
     imagesFailed?: number;
+    /** Why each image was refused — the device's message, for the deploy error banner. */
+    imageFailures?: ImagePushFailure[];
 }
 
 /** Device capacity and free space — `GET /api/eez-device/storage/capacity`. */
@@ -169,6 +171,15 @@ export interface DeviceImageJson {
     png_base64: string;
     data_base64: string;
     image: string;
+}
+
+/** One image the device refused, with the reason it gave for refusing it. */
+export interface ImagePushFailure {
+    name: string;
+    /** The device's own words (`Failed to read body`), never just the status code. */
+    reason: string;
+    /** Bytes of base64 the push tried to send — the usual cause of a refusal. */
+    bytes: number;
 }
 
 /** Response from PUT /api/v1/screens/:name (deploy single). */
@@ -353,6 +364,43 @@ function normalizeInfoScreens(screens: any): string[] {
 /** Coerce an optional JSON array of names into string[]. */
 function toStringArray(value: any): string[] | undefined {
     return Array.isArray(value) ? value.filter((s): s is string => typeof s === "string") : undefined;
+}
+
+/**
+ * The reason behind a non-2xx answer, taken from the body that actually arrived.
+ *
+ * The panel answers `{"status":"error","message":"Failed to read body"}` (or `{"error":"bad_mode"}`)
+ * and the local proxy sends its own 502 text, so the body is read first and kept. Without it a failed
+ * deploy could only ever say "Device returned 400", which tells the user nothing about the cause.
+ */
+async function describeHttpFailure(response: Response, what: string): Promise<string> {
+    const text = (await response.text().catch(() => "")).trim();
+    let parsed: any = null;
+    try {
+        parsed = text ? JSON.parse(text) : null;
+    } catch {
+        parsed = null;
+    }
+    const reason =
+        (typeof parsed?.message === "string" && parsed.message) ||
+        (typeof parsed?.error === "string" && parsed.error) ||
+        text.slice(0, 300);
+    return `${what} failed: ${response.status}${reason ? ` — ${reason}` : ""}`;
+}
+
+/** A request that never got an HTTP answer (timeout, unreachable panel, dead proxy). */
+function describeFetchFailure(e: any): string {
+    const name = String(e?.name || "");
+    if (name === "TimeoutError" || name === "AbortError") {
+        return "the request timed out";
+    }
+    const message = e?.message ? String(e.message) : String(e);
+    return message || "the request could not be sent";
+}
+
+/** `412 KB` — the numbers in these messages are read by whoever has to fix the file. */
+function kb(bytes: number): string {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 export class DeviceRestClient {
@@ -541,10 +589,12 @@ export class DeviceRestClient {
         // Step 2 — push images first (best-effort; screen push still proceeds)
         let imagesDeployed = 0;
         let imagesFailed = 0;
+        let imageFailures: ImagePushFailure[] = [];
         if (images.length > 0) {
             const imgResult = await this.pushImages(images);
             imagesDeployed = imgResult.deployed;
             imagesFailed = imgResult.failed;
+            imageFailures = imgResult.failures;
         }
 
         // Step 3 — transform + push screens
@@ -557,7 +607,7 @@ export class DeviceRestClient {
         // Direct REST only — BACnet fallback removed.
         const result = await this.restDeployAll(screens);
 
-        return { ...result, imagesDeployed, imagesFailed };
+        return { ...result, imagesDeployed, imagesFailed, imageFailures };
     }
 
     // ── Transactional deploy (screen deploy lifecycle v2) ──────────────
@@ -954,34 +1004,51 @@ export class DeviceRestClient {
      * REST: POST http://<ip>/api/eez-device/images/push  body {name,data_base64}
      * (device API is single-device — no panelId segment needed)
      */
-    async pushImages(images: DeviceImageJson[]): Promise<{ deployed: number; failed: number }> {
+    async pushImages(
+        images: DeviceImageJson[]
+    ): Promise<{ deployed: number; failed: number; failures: ImagePushFailure[] }> {
         let deployed = 0;
-        let failed = 0;
+        const failures: ImagePushFailure[] = [];
         for (const img of images) {
             try {
                 // Direct REST only — BACnet fallback removed.
                 await this.restPushImage(img);
                 deployed++;
-            } catch {
-                failed++;
+            } catch (e: any) {
+                failures.push({
+                    name: img.name,
+                    reason: e?.message || String(e),
+                    bytes: img.data_base64?.length ?? 0,
+                });
             }
         }
-        return { deployed, failed };
+        return { deployed, failed: failures.length, failures };
     }
 
     private async restPushImage(img: DeviceImageJson): Promise<void> {
         // Device image API: POST /api/eez-device/images/push  body {name, data_base64}
-        const response = await fetch(
-            restUrl(`images/push`, this.deviceIp),
-            {
+        const body = JSON.stringify({ name: img.name, data_base64: img.data_base64 });
+        let response: Response;
+        try {
+            response = await fetch(restUrl(`images/push`, this.deviceIp), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name: img.name, data_base64: img.data_base64 }),
+                body,
                 signal: AbortSignal.timeout(DEPLOY_TIMEOUT_MS),
-            }
-        );
+            });
+        } catch (e: any) {
+            /* Nothing came back: say so, and how big the payload was that never arrived. */
+            throw new Error(`${describeFetchFailure(e)} (${kb(body.length)} payload)`);
+        }
         if (!response.ok) {
-            throw new Error(`Device returned ${response.status}`);
+            /**
+             * The device's own sentence, e.g. `Failed to read body` — which is what a body over its
+             * 512 KB `read_body_dynamic` cap looks like from here. `images/push` stores the JSON it is
+             * given, so the payload size is the first thing to check.
+             */
+            throw new Error(
+                `${await describeHttpFailure(response, "image push")} (${kb(body.length)} payload)`
+            );
         }
     }
 
@@ -1068,7 +1135,9 @@ export class DeviceRestClient {
             }
         );
         if (!response.ok) {
-            throw new Error(`Device returned ${response.status}`);
+            throw new Error(
+                await describeHttpFailure(response, `screen "${name}"`)
+            );
         }
         return response.json();
     }

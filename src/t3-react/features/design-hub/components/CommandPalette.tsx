@@ -5,11 +5,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   SearchRegular,
-  FlowRegular,
-  DocumentAddRegular,
-  ArrowUploadRegular,
-  ArrowDownloadRegular,
-  FolderRegular,
   OpenRegular,
 } from '@fluentui/react-icons';
 import { getAllDrawingTypes } from '../drawingTypes';

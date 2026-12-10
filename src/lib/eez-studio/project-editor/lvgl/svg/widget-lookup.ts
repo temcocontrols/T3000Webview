@@ -43,6 +43,14 @@ export interface WidgetIndex {
      * four objects unmapped.
      */
     refresh: () => void;
+    /**
+     * Re-read the bitmaps' data URIs.
+     *
+     * The asset map only ever filled gaps, so replacing a bitmap's image (same name, new bytes) kept
+     * resolving to the old data URI until the whole index was recreated — the editor showed the old
+     * picture until the page was reloaded.
+     */
+    refreshAssets: () => void;
 }
 
 /** `getId(object)` — injected so this module does not depend on the project-editor core. */
@@ -59,6 +67,7 @@ interface WidgetRecord {
     placeholder?: unknown;
     image?: unknown;
     imageReleased?: unknown;
+    localStyles?: unknown;
 }
 
 /**
@@ -80,6 +89,21 @@ const ASSET_MISS_REFILL_MS = 500;
 /** `LVGLImageWidget` → `image`, `LVGLImgbuttonWidget` → `imgbutton`. */
 function subTypeOf(className: string): string {
     return className.replace(/^LVGL/, "").replace(/Widget$/, "").toLowerCase();
+}
+
+/**
+ * The bitmap a widget draws as its BACKGROUND: `bg_image_src` in LVGL 9, `bg_img_src`
+ * in the project.
+ *
+ * Only the widget model has it. The LVGL state dump describes a background image
+ * only when it is a SYMBOL (a font glyph), so a bitmap wallpaper is invisible to the
+ * renderer unless it is read from here — which is why a screen imported from a device
+ * used to draw its background as a flat colour.
+ */
+function backgroundImageName(record: WidgetRecord): string | undefined {
+    const def = (record.localStyles as any)?.definition?.MAIN?.DEFAULT;
+    const raw = def?.bg_img_src ?? def?.bg_image_src;
+    return typeof raw === "string" && raw ? raw : undefined;
 }
 
 export function buildWidgetLookup(
@@ -189,6 +213,18 @@ export function buildWidgetLookup(
                 info.img = { srcId: data };
             }
         }
+        /*
+         * A background bitmap — the wallpaper of a screen imported from a device. Read
+         * after the image widgets above so a component carrying both still draws its own
+         * `image`. The source is an asset name, exactly like a widget's `image`.
+         */
+        if (!info.img) {
+            const rawBg = backgroundImageName(record);
+            const data = rawBg ? resolveImageData(rawBg) : undefined;
+            if (data) {
+                info.img = { srcId: data };
+            }
+        }
         return info;
     };
 
@@ -229,5 +265,15 @@ export function buildWidgetLookup(
         records = buildPointers();
     };
 
-    return { lookup, flowObjectIds, refresh };
+    /**
+     * Throw away the cached asset URIs and read them again. Names that had been reported as missing are
+     * forgotten too, so a bitmap that has just been added (or fixed) stops being "missing" at once.
+     */
+    const refreshAssets = (): void => {
+        reportedMissing.clear();
+        imageData.clear();
+        fillAssets();
+    };
+
+    return { lookup, flowObjectIds, refresh, refreshAssets };
 }

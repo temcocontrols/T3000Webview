@@ -85,7 +85,7 @@ export class GraphicRefreshApi {
    *
    * @param serialNumber - Device serial number
    */
-  static async refreshAllFromDevice(serialNumber: number): Promise<any> {
+  static async refreshAllFromDevice(_serialNumber: number): Promise<any> {
     throw new Error('GraphicRefreshApi.refreshAllFromDevice not yet implemented - use Action 0/1');
   }
 
@@ -97,7 +97,7 @@ export class GraphicRefreshApi {
    * @param serialNumber - Device serial number
    * @param index - Graphic index
    */
-  static async refreshSingleFromDevice(serialNumber: number, index: number): Promise<any> {
+  static async refreshSingleFromDevice(_serialNumber: number, _index: number): Promise<any> {
     throw new Error('GraphicRefreshApi.refreshSingleFromDevice not yet implemented - use Action 7');
   }
 }

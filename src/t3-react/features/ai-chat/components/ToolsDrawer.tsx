@@ -98,8 +98,6 @@ const TOOL_CATEGORIES = [
   },
 ];
 
-const TOTAL_BUILTIN = TOOL_CATEGORIES.reduce((sum, c) => sum + c.tools.length, 0);
-
 export const ToolsDrawer: React.FC<Props> = ({
   open,
   mcpServers,

@@ -7,6 +7,7 @@
 
 import { useState, useCallback } from 'react';
 import { API_BASE_URL } from '../../../config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export interface AiSettings {
   provider: 'local' | 'anthropic' | 'gemini';
@@ -52,7 +53,7 @@ export function useAiSettings(): UseAiSettingsReturn {
         }),
       });
     } catch (err) {
-      console.error('[AI Settings] Failed to save:', err);
+      LogUtil.Error('[AI Settings] Failed to save:', err);
     } finally {
       setIsLoading(false);
     }

@@ -17,6 +17,197 @@ use crate::haystack::tags_service as ts;
 use crate::t3_device::services::T3DeviceService;
 use crate::t3_device::trendlog_data_service::{T3TrendlogDataService, TrendlogHistoryRequest, SpecificPoint};
 
+/// `Auto_Manual` is stored as the string "0"/"1" in every point table, and the
+/// device's constants are the opposite of what the numbers suggest:
+/// **`BAC_AUTO = 0`, `BAC_MANUAL = 1`** (`T3000\global_define.h:380-381`), which
+/// is what `BacnetVariable.cpp:294-300` prints as "Auto" / "Manual". A point the
+/// program maintains is therefore `0`; one left in Manual (`1`) never updates.
+fn parse_auto_manual_mode(value: &str) -> Option<&'static str> {
+    // One parser for the whole crate: it also understands the words, because the
+    // program and schedule tables are stored with them.
+    match crate::t3_device::write_guard::is_auto_mode(Some(value)) {
+        Some(true) => Some("auto"),
+        Some(false) => Some("manual"),
+        None => None,
+    }
+}
+
+/// Accept the Auto/Manual field written either as the raw device code or as a
+/// word, so a caller cannot silently pick the wrong polarity.
+///
+/// `0` is Auto, not Off — the numbers are easy to invert, which is why the words
+/// are the safe form: `"auto"` → `0`, `"manual"` → `1`. Booleans are rejected
+/// rather than guessed: `true` does not say which side of the pair it means.
+pub fn normalize_auto_manual(value: &str) -> Result<String, String> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "0" | "auto" => Ok("0".to_string()),
+        "1" | "manual" => Ok("1".to_string()),
+        other => Err(format!(
+            "auto_manual must be 0/\"auto\" (the program may write the point) or 1/\"manual\" (it may not), got '{}'",
+            other
+        )),
+    }
+}
+
+// ── Modbus register catalog ──
+//
+// The register catalog lives in `webview_database.db` while the device, its
+// product id and all point data live in `webview_t3_device.db`. They are two
+// different SQLite files, so the device → product → register-profile walk cannot
+// be a single JOIN: the product id is read from one connection and the catalog
+// from the other.
+
+/// Read one nullable integer column (aliased `value`) from a single-row query.
+async fn scalar_i64(conn: &sea_orm::DatabaseConnection, sql: String) -> Option<i64> {
+    conn.query_all(sea_orm::Statement::from_string(
+        sea_orm::DatabaseBackend::Sqlite,
+        sql,
+    ))
+    .await
+    .ok()?
+    .first()
+    .and_then(|row| row.try_get::<i64>("", "value").ok())
+}
+
+/// Read one nullable text column (aliased `value`) from a single-row query.
+async fn scalar_text(conn: &sea_orm::DatabaseConnection, sql: String) -> Option<String> {
+    conn.query_all(sea_orm::Statement::from_string(
+        sea_orm::DatabaseBackend::Sqlite,
+        sql,
+    ))
+    .await
+    .ok()?
+    .first()
+    .and_then(|row| row.try_get::<String>("", "value").ok())
+}
+
+/// The register profile a device's product maps to:
+/// `(profile id, profile name, how it was matched)`.
+///
+/// T3000 links them in `modbus_register_product_device_mapping`
+/// (`product_id` → register profile `device_id`); the product name is the last
+/// resort for controllers whose product id is not in that table.
+async fn modbus_profile_for(
+    conn: &sea_orm::DatabaseConnection,
+    product_id: Option<i64>,
+    product_class_id: Option<i64>,
+    product_name: Option<&str>,
+) -> Result<Option<(i64, String, &'static str)>, String> {
+    let mut candidates: Vec<(i64, &'static str)> = Vec::new();
+    if let Some(id) = product_id {
+        candidates.push((id, "product_id"));
+    }
+    if let Some(id) = product_class_id {
+        candidates.push((id, "product_class_id"));
+    }
+
+    for (product, matched_by) in candidates {
+        let sql = format!(
+            "SELECT d.id AS value, d.name AS label \
+             FROM modbus_register_product_device_mapping m \
+             JOIN modbus_register_devices d ON d.id = m.device_id \
+             WHERE m.product_id = {} ORDER BY d.id LIMIT 1",
+            product
+        );
+        let rows = conn
+            .query_all(sea_orm::Statement::from_string(
+                sea_orm::DatabaseBackend::Sqlite,
+                sql,
+            ))
+            .await
+            .map_err(|e| format!("Modbus register catalog query failed: {}", e))?;
+        if let Some(row) = rows.first() {
+            if let Some(id) = row.try_get::<i64>("", "value").ok() {
+                return Ok(Some((
+                    id,
+                    row.try_get::<String>("", "label").ok().unwrap_or_default(),
+                    matched_by,
+                )));
+            }
+        }
+    }
+
+    if let Some(name) = product_name.map(str::trim).filter(|n| !n.is_empty() && *n != "(Unknown)") {
+        let sql = format!(
+            "SELECT id AS value, name AS label FROM modbus_register_devices \
+             WHERE lower(name) = lower('{}') ORDER BY id LIMIT 1",
+            name.replace('\'', "''")
+        );
+        let rows = conn
+            .query_all(sea_orm::Statement::from_string(
+                sea_orm::DatabaseBackend::Sqlite,
+                sql,
+            ))
+            .await
+            .map_err(|e| format!("Modbus register catalog query failed: {}", e))?;
+        if let Some(row) = rows.first() {
+            if let Some(id) = row.try_get::<i64>("", "value").ok() {
+                return Ok(Some((
+                    id,
+                    row.try_get::<String>("", "label").ok().unwrap_or_default(),
+                    "product_name",
+                )));
+            }
+        }
+    }
+
+    Ok(None)
+}
+
+/// Every register of one register profile, optionally filtered by a
+/// case-insensitive substring of name, description or address.
+async fn modbus_registers_for(
+    conn: &sea_orm::DatabaseConnection,
+    profile_id: i64,
+    filter: Option<&str>,
+) -> Result<Vec<Value>, String> {
+    let sql = format!(
+        "SELECT register_address, operation, register_length, register_name, \
+                data_format, description, unit \
+         FROM modbus_register WHERE device_id = {} ORDER BY register_address",
+        profile_id
+    );
+    let rows = conn
+        .query_all(sea_orm::Statement::from_string(
+            sea_orm::DatabaseBackend::Sqlite,
+            sql,
+        ))
+        .await
+        .map_err(|e| format!("Modbus register query failed: {}", e))?;
+
+    let mut registers = Vec::new();
+    for row in &rows {
+        let address: Option<i64> = row.try_get("", "register_address").ok();
+        let name: Option<String> = row.try_get("", "register_name").ok();
+        let description: Option<String> = row.try_get("", "description").ok();
+
+        if let Some(needle) = filter {
+            let haystack = [
+                name.clone().unwrap_or_default(),
+                description.clone().unwrap_or_default(),
+                address.map(|a| a.to_string()).unwrap_or_default(),
+            ]
+            .join(" ")
+            .to_ascii_lowercase();
+            if !haystack.contains(needle) {
+                continue;
+            }
+        }
+
+        registers.push(json!({
+            "address": address,
+            "operation": row.try_get::<String>("", "operation").ok(),
+            "length": row.try_get::<i32>("", "register_length").ok(),
+            "name": name,
+            "data_format": row.try_get::<String>("", "data_format").ok(),
+            "description": description,
+            "unit": row.try_get::<String>("", "unit").ok(),
+        }));
+    }
+
+    Ok(registers)
+}
+
 // ═══ Request Dispatch ═══ 
 
 pub(crate) async fn handle_request(req: &JsonRpcRequest, db: &sea_orm::DatabaseConnection) -> JsonRpcResponse {
@@ -1392,7 +1583,7 @@ pub async fn execute_tool(
                 meta_sql = format!(
                     "SELECT '{}' as point_type, {} as point_index, Label, Units as engineering_units, \
                      Range_Field as range_field, Digital_Analog as digital_analog, Full_Label as description, \
-                     fValue as current_value \
+                     fValue as current_value, Auto_Manual as auto_manual, Filter_Field as filter_field \
                      FROM {} WHERE SerialNumber = {}",
                     pt_filter, idx_col, table, serial
                 );
@@ -1400,11 +1591,11 @@ pub async fn execute_tool(
                 meta_sql = format!(
                     "SELECT 'INPUT' as point_type, Input_Index as point_index, Label, Units as engineering_units, \
                      Range_Field as range_field, Digital_Analog as digital_analog, Full_Label as description, \
-                     fValue as current_value \
+                     fValue as current_value, Auto_Manual as auto_manual, Filter_Field as filter_field \
                      FROM INPUTS WHERE SerialNumber = {0} \
-                     UNION ALL SELECT 'OUTPUT', Output_Index, Label, Units, Range_Field, Digital_Analog, Full_Label, fValue \
+                     UNION ALL SELECT 'OUTPUT', Output_Index, Label, Units, Range_Field, Digital_Analog, Full_Label, fValue, Auto_Manual, Filter_Field \
                      FROM OUTPUTS WHERE SerialNumber = {0} \
-                     UNION ALL SELECT 'VARIABLE', Variable_Index, Label, Units, Range_Field, Digital_Analog, Full_Label, fValue \
+                     UNION ALL SELECT 'VARIABLE', Variable_Index, Label, Units, Range_Field, Digital_Analog, Full_Label, fValue, Auto_Manual, Filter_Field \
                      FROM VARIABLES WHERE SerialNumber = {0}",
                     serial
                 );
@@ -1422,6 +1613,8 @@ pub async fn execute_tool(
                 digital_analog: Option<String>,
                 description: Option<String>,
                 current_value: Option<String>,
+                auto_manual: Option<String>,
+                filter_field: Option<String>,
             }
             let mut meta_map: std::collections::HashMap<String, PointMeta> = std::collections::HashMap::new();
             for row in &meta_rows {
@@ -1436,6 +1629,8 @@ pub async fn execute_tool(
                         digital_analog: row.try_get("", "digital_analog").ok(),
                         description: row.try_get("", "description").ok(),
                         current_value: row.try_get("", "current_value").ok(),
+                        auto_manual: row.try_get("", "auto_manual").ok(),
+                        filter_field: row.try_get("", "filter_field").ok(),
                     });
                 }
             }
@@ -1482,6 +1677,13 @@ pub async fn execute_tool(
                         "range_code": meta.and_then(|m| m.range_field.clone()),
                         "digital": digital,
                         "digital_analog": meta.and_then(|m| m.digital_analog.clone()),
+                        // "0" = Manual, "1" = Auto. A keypad variable left in Manual
+                        // cannot be updated by the device program.
+                        "auto_manual": meta.and_then(|m| m.auto_manual.clone()),
+                        "auto_manual_mode": meta
+                            .and_then(|m| m.auto_manual.as_deref())
+                            .and_then(parse_auto_manual_mode),
+                        "filter": meta.and_then(|m| m.filter_field.clone()),
                         "haystack_tags": tags,
                         "brick_class": brick_class,
                     }));
@@ -1545,7 +1747,8 @@ pub async fn execute_tool(
                 "INPUT" => "Input_Index", "OUTPUT" => "Output_Index", _ => "Variable_Index"
             };
             let pt_sql = format!(
-                "SELECT Label, Units, Range_Field, Digital_Analog, Full_Label, fValue
+                "SELECT Label, Units, Range_Field, Digital_Analog, Full_Label, fValue, \
+                 Auto_Manual, Filter_Field
                  FROM {} WHERE SerialNumber = {} AND {} = '{}'",
                 table_name, serial, idx_col, point_index
             );
@@ -1554,7 +1757,7 @@ pub async fn execute_tool(
                 .await
                 .map_err(|e| format!("Point query failed: {}", e))?;
 
-            let (label, units, range_field, digital_analog, description, current_value) = if let Some(row) = pt_rows.first() {
+            let (label, units, range_field, digital_analog, description, current_value, auto_manual, filter_field) = if let Some(row) = pt_rows.first() {
                 (
                     row.try_get::<String>("", "Label").ok(),
                     row.try_get::<String>("", "Units").ok(),
@@ -1562,9 +1765,11 @@ pub async fn execute_tool(
                     row.try_get::<String>("", "Digital_Analog").ok(),
                     row.try_get::<String>("", "Full_Label").ok(),
                     row.try_get::<String>("", "fValue").ok(),
+                    row.try_get::<String>("", "Auto_Manual").ok(),
+                    row.try_get::<String>("", "Filter_Field").ok(),
                 )
             } else {
-                (None, None, None, None, None, None)
+                (None, None, None, None, None, None, None, None)
             };
 
             let point_id = format!("dev{}.{}{}",
@@ -1600,6 +1805,11 @@ pub async fn execute_tool(
                 "range_code": range_field,
                 "digital": digital,
                 "digital_analog": digital_analog,
+                // "0" = Manual, "1" = Auto. A keypad variable left in Manual
+                // cannot be updated by the device program.
+                "auto_manual": auto_manual,
+                "auto_manual_mode": auto_manual.as_deref().and_then(parse_auto_manual_mode),
+                "filter": filter_field,
                 "haystack_tags": tags,
                 "brick_class": brick_class,
             }))
@@ -1891,21 +2101,31 @@ pub async fn execute_tool(
                 Value::String(s) => s.clone(),
                 _ => return Err("value must be number, boolean, or string".to_string()),
             };
+            let value_str = if field == "auto_manual" {
+                normalize_auto_manual(&value_str)?
+            } else {
+                value_str
+            };
 
             info!("[MCP] point_write: serial={} type={} idx={} field={} val={}",
                 serial, point_type, point_index, field, value_str);
             let write_result = point_write_ffi(db, serial, point_type, point_index, field, &value_str).await?;
 
-            // Optional readback to confirm
+            // Optional read-back: report the stored row after the write, for **any**
+            // field. It used to run only for `field == "value"`, and it never
+            // reported the Auto/Manual mode — so a write of the wrong mode was
+            // invisible. That is exactly what happened on 2026-11-30: the customer
+            // asked for Manual, the call sent `auto_manual: 1` (= Auto), and nothing
+            // in the response could show it.
             let readback = args.get("readback").and_then(|v| v.as_bool()).unwrap_or(false);
-            if readback && field == "value" {
+            if readback {
                 let (table, idx_col, val_col, label_col, units_col) = match point_type {
                     "INPUT" => ("INPUTS", "Input_Index", "fValue", "Label", "Units"),
                     "OUTPUT" => ("OUTPUTS", "Output_Index", "fValue", "Label", "Units"),
                     _ => ("VARIABLES", "Variable_Index", "fValue", "Label", "Units"),
                 };
                 let sql = format!(
-                    "SELECT {}, {}, {} FROM {} WHERE SerialNumber = {} AND {} = '{}'",
+                    "SELECT {}, {}, {}, Full_Label, Auto_Manual FROM {} WHERE SerialNumber = {} AND {} = '{}'",
                     val_col, label_col, units_col, table, serial, idx_col, point_index
                 );
                 if let Ok(rows) = db.query_all(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, &sql)).await {
@@ -1913,13 +2133,23 @@ pub async fn execute_tool(
                         let readback_val: Option<String> = row.try_get("", val_col).ok();
                         let readback_label: Option<String> = row.try_get("", label_col).ok();
                         let readback_units: Option<String> = row.try_get("", units_col).ok();
+                        let readback_full: Option<String> = row.try_get("", "Full_Label").ok();
+                        let readback_mode: Option<String> = row.try_get("", "Auto_Manual").ok();
                         let parsed = readback_val.as_ref().and_then(|v| v.parse::<f64>().ok());
                         let display = if point_type == "INPUT" { parsed.map(|x| x / 1000.0) } else { parsed };
                         return Ok(json!({
                             "success": true,
                             "written_field": field,
                             "written_value": value_str,
-                            "readback": { "label": readback_label, "value": display, "units": readback_units },
+                            "readback": {
+                                "label": readback_label,
+                                "full_label": readback_full,
+                                "value": display,
+                                "units": readback_units,
+                                // "1" = Auto (the program may write it), "0" = Manual
+                                "auto_manual": readback_mode,
+                                "auto_manual_mode": readback_mode.as_deref().and_then(parse_auto_manual_mode),
+                            },
                             "timestamp": Utc::now().to_rfc3339(),
                         }).to_string());
                     }
@@ -1979,7 +2209,7 @@ pub async fn execute_tool(
                         "INPUT" => "Input_Index", "OUTPUT" => "Output_Index", _ => "Variable_Index"
                     };
                     let sql = format!(
-                        "SELECT {}, {}, {}, Full_Label, Range_Field, Digital_Analog FROM {} \
+                        "SELECT {}, {}, {}, Full_Label, Range_Field, Digital_Analog, Auto_Manual FROM {} \
                          WHERE SerialNumber = {} AND {} = '{}'",
                         label_col, value_col, units_col, table, sn, idx_col, idx
                     );
@@ -2002,12 +2232,14 @@ pub async fn execute_tool(
                                 digital,
                             );
                             let val = scaled_value(fvalue.as_deref());
+                            let auto_manual: Option<String> = row.try_get("", "Auto_Manual").ok();
                             results.push(json!({
                                 "serial_number": sn,
                                 "point_type": pt,
                                 "point_index": one_based_index,
                                 "label": full_label.clone().filter(|v| !v.is_empty()).or(label.clone()),
                                 "short_label": label,
+                                "full_label": full_label,
                                 "value": val,
                                 "raw_value": fvalue,
                                 "units": mapped["units"],
@@ -2015,6 +2247,9 @@ pub async fn execute_tool(
                                 "units_code": units,
                                 "range_code": range_code,
                                 "digital": digital,
+                                // "0" = Manual (the program cannot write it), "1" = Auto
+                                "auto_manual": auto_manual,
+                                "auto_manual_mode": auto_manual.as_deref().and_then(parse_auto_manual_mode),
                             }));
                         } else {
                             errors.push(json!({ "serial_number": sn, "point_type": pt, "point_index": one_based_index,
@@ -2089,6 +2324,18 @@ pub async fn execute_tool(
                             "error": "value must be number, boolean, or string" }));
                         continue;
                     }
+                };
+                let value_str = if field == "auto_manual" {
+                    match normalize_auto_manual(&value_str) {
+                        Ok(normalized) => normalized,
+                        Err(error) => {
+                            errors.push(json!({ "serial_number": sn, "point_type": pt, "point_index": one_based_index,
+                                "field": field, "error": error }));
+                            continue;
+                        }
+                    }
+                } else {
+                    value_str
                 };
                 match point_write_ffi(db, sn, pt, one_based_index - 1, field, &value_str).await {
                     Ok(_) => updated += 1,
@@ -3575,8 +3822,9 @@ pub async fn execute_tool(
                 .ok_or_else(|| format!("Program '{}' not found on device {}", prog_id, serial))?;
 
             let source: String = row.try_get("", "Program_List").unwrap_or_default();
-            let truncated = if source.len() > 2000 {
-                format!("{}... (truncated, {} chars total)", &source[..2000], source.len())
+            let full_source = args.get("full_source").and_then(|v| v.as_bool()).unwrap_or(false);
+            let truncated = if !full_source && source.len() > 2000 {
+                format!("{}... (truncated, {} chars total - pass full_source:true for the rest)", &source[..2000], source.len())
             } else { source.clone() };
 
             serde_json::to_string_pretty(&json!({
@@ -3588,6 +3836,341 @@ pub async fn execute_tool(
                 "auto_manual": row.try_get::<String>("", "Auto_Manual").ok(),
                 "size": row.try_get::<String>("", "Program_Size").ok(),
                 "switch_node": row.try_get::<String>("", "Switch_Node").ok(),
+            }))
+            .map_err(|e| format!("Serialize error: {}", e))
+        }
+
+        // ── v5: Modbus register map ──
+        //
+        // The register catalog already exists (`modbus_register`, one row per
+        // register, grouped into a `modbus_register_devices` profile and linked to
+        // a product by `modbus_register_product_device_mapping`). Without this tool
+        // the agent had to be shown a screenshot of T3000's Register Viewer before
+        // it could validate a calculation against what the device sees.
+        "t3000_modbus_register_list" => {
+            let serial: i32 = args.get("serial_number")
+                .and_then(|v| v.as_i64()).map(|n| n as i32)
+                .ok_or_else(|| "serial_number required".to_string())?;
+            let query = args.get("query")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| !s.is_empty());
+
+            // Which register profile does this device use? The product id is in
+            // the device database, the catalog in the configuration database.
+            let device_db = db.clone();
+            let product_id = scalar_i64(
+                &device_db,
+                format!(
+                    "SELECT Product_ID AS value FROM DEVICES WHERE SerialNumber = {}",
+                    serial
+                ),
+            )
+            .await;
+            let product_class_id = scalar_i64(
+                &device_db,
+                format!(
+                    "SELECT Product_Class_ID AS value FROM DEVICES WHERE SerialNumber = {}",
+                    serial
+                ),
+            )
+            .await;
+            let product_name = scalar_text(
+                &device_db,
+                format!(
+                    "SELECT Product_Name AS value FROM DEVICES WHERE SerialNumber = {}",
+                    serial
+                ),
+            )
+            .await;
+
+            // Prefer the connection we were handed (tests and single-file
+            // deployments keep the catalog next to the device tables); fall back
+            // to webview_database.db, where `Migrator` creates it.
+            let mut catalog_conn: Option<sea_orm::DatabaseConnection> = None;
+            let mut profile = modbus_profile_for(
+                &device_db,
+                product_id,
+                product_class_id,
+                product_name.as_deref(),
+            )
+            .await;
+            if profile.is_err() {
+                if let Ok(conn) = crate::db_connection::config_connection().await {
+                    let retry = modbus_profile_for(
+                        &conn,
+                        product_id,
+                        product_class_id,
+                        product_name.as_deref(),
+                    )
+                    .await;
+                    if retry.is_ok() {
+                        catalog_conn = Some(conn);
+                        profile = retry;
+                    }
+                }
+            }
+            let profile = profile.map_err(|_| {
+                "The Modbus register catalog is not available in this installation \
+                 (webview_database.db is missing or unreadable)."
+                    .to_string()
+            })?;
+            let catalog: &sea_orm::DatabaseConnection =
+                catalog_conn.as_ref().unwrap_or(&device_db);
+
+            let mut profile_json = Value::Null;
+            let mut registers: Vec<Value> = Vec::new();
+            let mut note: Option<String> = None;
+
+            match profile {
+                Some((profile_id, profile_name, matched_by)) => {
+                    profile_json = json!({
+                        "device_id": profile_id,
+                        "name": profile_name,
+                        "matched_by": matched_by,
+                    });
+                    registers = modbus_registers_for(catalog, profile_id, query.as_deref()).await?;
+                    if registers.is_empty() {
+                        note = Some(match &query {
+                            Some(needle) => format!(
+                                "No register in the '{}' profile matches '{}'.",
+                                profile_name, needle
+                            ),
+                            None => format!(
+                                "The '{}' register profile contains no registers.",
+                                profile_name
+                            ),
+                        });
+                    }
+                }
+                None => {
+                    note = Some(format!(
+                        "No Modbus register profile is mapped to this device \
+                         (Product_ID = {}, Product_Class_ID = {}, Product_Name = {}).",
+                        product_id
+                            .map(|v| v.to_string())
+                            .unwrap_or_else(|| "-".to_string()),
+                        product_class_id
+                            .map(|v| v.to_string())
+                            .unwrap_or_else(|| "-".to_string()),
+                        product_name.clone().unwrap_or_else(|| "-".to_string()),
+                    ));
+                }
+            }
+
+            let total = registers.len();
+            serde_json::to_string_pretty(&json!({
+                "serial_number": serial,
+                "product": {
+                    "product_id": product_id,
+                    "product_class_id": product_class_id,
+                    "name": product_name,
+                },
+                "profile": profile_json,
+                "catalog": if catalog_conn.is_some() { "webview_database.db" } else { "device database" },
+                "query": query,
+                "registers": registers,
+                "total": total,
+                "note": note,
+            }))
+            .map_err(|e| format!("Serialize error: {}", e))
+        }
+
+        // ── v5: Virtual-vs-real verification ──
+        //
+        // The customer's most valued workflow was writing to a virtual duplicate
+        // and comparing it with the real controller by eye. This turns it into one
+        // call: same point set, field by field.
+        "t3000_device_compare" => {
+            let serial_a: i32 = args.get("serial_number_a")
+                .and_then(|v| v.as_i64()).map(|n| n as i32)
+                .ok_or_else(|| "serial_number_a required".to_string())?;
+            let serial_b: i32 = args.get("serial_number_b")
+                .and_then(|v| v.as_i64()).map(|n| n as i32)
+                .ok_or_else(|| "serial_number_b required".to_string())?;
+            if serial_a == serial_b {
+                return Err("serial_number_a and serial_number_b must be different devices".to_string());
+            }
+
+            let point_types: Vec<&str> = match args.get("point_types").and_then(|v| v.as_array()) {
+                None => vec!["INPUT", "OUTPUT", "VARIABLE"],
+                Some(list) => {
+                    let mut out = Vec::new();
+                    for item in list {
+                        match item.as_str().map(|s| s.trim().to_ascii_uppercase()).as_deref() {
+                            Some("INPUT") => out.push("INPUT"),
+                            Some("OUTPUT") => out.push("OUTPUT"),
+                            Some("VARIABLE") => out.push("VARIABLE"),
+                            Some(other) => return Err(format!(
+                                "Invalid point type '{}'. Use INPUT, OUTPUT or VARIABLE.",
+                                other
+                            )),
+                            None => {}
+                        }
+                    }
+                    if out.is_empty() { vec!["INPUT", "OUTPUT", "VARIABLE"] } else { out }
+                }
+            };
+
+            const MAX_LISTED: usize = 100;
+
+            #[derive(Clone)]
+            struct PointRow {
+                label: Option<String>,
+                full_label: Option<String>,
+                units: Option<String>,
+                range: Option<String>,
+                digital_analog: Option<String>,
+                auto_manual: Option<String>,
+                value: Option<String>,
+            }
+
+            let mut report = serde_json::Map::new();
+            let mut total_added = 0usize;
+            let mut total_removed = 0usize;
+            let mut total_changed = 0usize;
+            let mut matched_total = 0usize;
+
+            for point_type in point_types {
+                let (table, idx_col) = match point_type {
+                    "INPUT" => ("INPUTS", "Input_Index"),
+                    "OUTPUT" => ("OUTPUTS", "Output_Index"),
+                    _ => ("VARIABLES", "Variable_Index"),
+                };
+                let sql = format!(
+                    "SELECT {} AS idx, Label, Full_Label, Units, Range_Field, Digital_Analog, Auto_Manual, fValue \
+                     FROM {} WHERE SerialNumber = ",
+                    idx_col, table
+                );
+
+                let mut sides: Vec<std::collections::BTreeMap<i64, PointRow>> = Vec::new();
+                for serial in [serial_a, serial_b] {
+                    let full_sql = format!("{}{}", sql, serial);
+                    let rows = db
+                        .query_all(sea_orm::Statement::from_string(
+                            sea_orm::DatabaseBackend::Sqlite,
+                            &full_sql,
+                        ))
+                        .await
+                        .map_err(|e| format!("Compare query failed for {}: {}", table, e))?;
+                    let mut map = std::collections::BTreeMap::new();
+                    for r in &rows {
+                        // The *_Index columns are TEXT in this schema (they hold the
+                        // device's own numbering), so try the numeric form first and
+                        // fall back to parsing the string.
+                        let idx = r
+                            .try_get::<i64>("", "idx")
+                            .ok()
+                            .or_else(|| {
+                                r.try_get::<String>("", "idx")
+                                    .ok()
+                                    .and_then(|s| s.trim().parse::<i64>().ok())
+                            });
+                        let Some(idx) = idx else { continue };
+                        map.insert(idx, PointRow {
+                            label: r.try_get("", "Label").ok(),
+                            full_label: r.try_get("", "Full_Label").ok(),
+                            units: r.try_get("", "Units").ok(),
+                            range: r.try_get("", "Range_Field").ok(),
+                            digital_analog: r.try_get("", "Digital_Analog").ok(),
+                            auto_manual: r.try_get("", "Auto_Manual").ok(),
+                            value: r.try_get("", "fValue").ok(),
+                        });
+                    }
+                    sides.push(map);
+                }
+                let (a_map, b_map) = (sides[0].clone(), sides[1].clone());
+
+                let mut only_in_a = Vec::new();
+                let mut only_in_b = Vec::new();
+                let mut changed = Vec::new();
+                let mut matched = 0usize;
+
+                for (idx, a) in &a_map {
+                    match b_map.get(idx) {
+                        None => {
+                            if only_in_a.len() < MAX_LISTED {
+                                only_in_a.push(json!({
+                                    "index": idx + 1,
+                                    "label": a.label,
+                                    "full_label": a.full_label,
+                                }));
+                            }
+                        }
+                        Some(b) => {
+                            let mut fields = serde_json::Map::new();
+                            let pairs = [
+                                ("label", &a.label, &b.label),
+                                ("full_label", &a.full_label, &b.full_label),
+                                ("units", &a.units, &b.units),
+                                ("range", &a.range, &b.range),
+                                ("digital_analog", &a.digital_analog, &b.digital_analog),
+                                ("auto_manual", &a.auto_manual, &b.auto_manual),
+                                ("value", &a.value, &b.value),
+                            ];
+                            for (name, left, right) in pairs {
+                                if left != right {
+                                    fields.insert(
+                                        name.to_string(),
+                                        json!({ "a": left, "b": right }),
+                                    );
+                                }
+                            }
+                            if fields.is_empty() {
+                                matched += 1;
+                            } else if changed.len() < MAX_LISTED {
+                                changed.push(json!({
+                                    "index": idx + 1,
+                                    "label": a.label,
+                                    "fields": Value::Object(fields),
+                                }));
+                            }
+                        }
+                    }
+                }
+                for (idx, b) in &b_map {
+                    if a_map.contains_key(idx) {
+                        continue;
+                    }
+                    if only_in_b.len() < MAX_LISTED {
+                        only_in_b.push(json!({
+                            "index": idx + 1,
+                            "label": b.label,
+                            "full_label": b.full_label,
+                        }));
+                    }
+                }
+
+                total_added += only_in_a.len();
+                total_removed += only_in_b.len();
+                total_changed += changed.len();
+                matched_total += matched;
+
+                report.insert(
+                    point_type.to_string(),
+                    json!({
+                        "points_in_a": a_map.len(),
+                        "points_in_b": b_map.len(),
+                        // "a" = only in serial_number_a, "b" = only in serial_number_b
+                        "only_in_a": only_in_a,
+                        "only_in_b": only_in_b,
+                        "changed": changed,
+                        "matched": matched,
+                    }),
+                );
+            }
+
+            serde_json::to_string_pretty(&json!({
+                "serial_number_a": serial_a,
+                "serial_number_b": serial_b,
+                "point_types": report,
+                "summary": {
+                    "only_in_a": total_added,
+                    "only_in_b": total_removed,
+                    "changed": total_changed,
+                    "matched": matched_total,
+                },
+                "note": "Lists are capped at 100 entries per category; check the counts when they hit the cap.",
             }))
             .map_err(|e| format!("Serialize error: {}", e))
         }

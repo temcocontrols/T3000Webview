@@ -11,7 +11,7 @@ one library for the shell and every panel it draws. This document is the concret
 |---|---|---|
 | `FluentProvider` | `src/t3-react/app/App.tsx:220` | `theme={theme === 'light' ? webLightTheme : webDarkTheme}` |
 | The theme value | `App.tsx:204` | `const [theme] = React.useState<'light' \| 'dark'>('light')` — **hardcoded light**, no setter, **dark is not reachable** |
-| T3000 brand tokens | `src/t3-react/app/config/theme.ts:38` | `t3000Theme = createLightTheme(t3000BrandColors)` — **defined but never passed to `FluentProvider`** |
+| T3000 brand tokens | `src/t3-react/theme/tokens.ts` | spacing / typography / radius / shadow / z-index tokens, re-exported by `config/constants.ts`. `t3000Theme` was retired with `app/config/` — it was never passed to `FluentProvider`, and the live themes are `theme/lightTheme`, `theme/darkTheme`, `theme/azureTheme` |
 | T3000 theme store | `src/t3-react/theme/ThemeProvider.tsx` | `useTheme()` → `{ theme, themeName, setTheme }`; `ThemeName = 'azure' \| 'light' \| 'dark'`; writes `--t3-*` CSS variables on `document.documentElement` (`:60-77`) |
 | Fluent `tokens` | imported from `@fluentui/react-components` | used by `tstat10-simulator` etc. |
 | `--t3-*` variables | `var(--t3-color-header-background)` etc. | used by `Header.tsx:142-160`, `MinimalLayout.tsx:31`, `DesignMenuBar.tsx:60-68` |

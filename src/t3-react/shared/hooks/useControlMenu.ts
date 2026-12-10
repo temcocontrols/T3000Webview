@@ -5,6 +5,7 @@
 
 import { useState, useCallback } from 'react';
 import { ControlMenuService } from '../../services/controlMenuService';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export const useControlMenu = () => {
   const [loading, setLoading] = useState(false);
@@ -14,7 +15,7 @@ export const useControlMenu = () => {
     try {
       await ControlMenuService.openGraphics();
     } catch (error) {
-      console.error('Failed to open graphics:', error);
+      LogUtil.Error('Failed to open graphics:', error);
     } finally {
       setLoading(false);
     }
@@ -25,7 +26,7 @@ export const useControlMenu = () => {
     try {
       await ControlMenuService.openPrograms();
     } catch (error) {
-      console.error('Failed to open programs:', error);
+      LogUtil.Error('Failed to open programs:', error);
     } finally {
       setLoading(false);
     }
@@ -36,7 +37,7 @@ export const useControlMenu = () => {
     try {
       await ControlMenuService.openInputs();
     } catch (error) {
-      console.error('Failed to open inputs:', error);
+      LogUtil.Error('Failed to open inputs:', error);
     } finally {
       setLoading(false);
     }
@@ -47,7 +48,7 @@ export const useControlMenu = () => {
     try {
       await ControlMenuService.openOutputs();
     } catch (error) {
-      console.error('Failed to open outputs:', error);
+      LogUtil.Error('Failed to open outputs:', error);
     } finally {
       setLoading(false);
     }
@@ -58,7 +59,7 @@ export const useControlMenu = () => {
     try {
       await ControlMenuService.openVariables();
     } catch (error) {
-      console.error('Failed to open variables:', error);
+      LogUtil.Error('Failed to open variables:', error);
     } finally {
       setLoading(false);
     }
@@ -69,7 +70,7 @@ export const useControlMenu = () => {
     try {
       await ControlMenuService.openLoops();
     } catch (error) {
-      console.error('Failed to open loops:', error);
+      LogUtil.Error('Failed to open loops:', error);
     } finally {
       setLoading(false);
     }
@@ -80,7 +81,7 @@ export const useControlMenu = () => {
     try {
       await ControlMenuService.openSchedules();
     } catch (error) {
-      console.error('Failed to open schedules:', error);
+      LogUtil.Error('Failed to open schedules:', error);
     } finally {
       setLoading(false);
     }
@@ -91,7 +92,7 @@ export const useControlMenu = () => {
     try {
       await ControlMenuService.openHolidays();
     } catch (error) {
-      console.error('Failed to open holidays:', error);
+      LogUtil.Error('Failed to open holidays:', error);
     } finally {
       setLoading(false);
     }
@@ -102,7 +103,7 @@ export const useControlMenu = () => {
     try {
       await ControlMenuService.openTrendLogs();
     } catch (error) {
-      console.error('Failed to open trend logs:', error);
+      LogUtil.Error('Failed to open trend logs:', error);
     } finally {
       setLoading(false);
     }
@@ -113,7 +114,7 @@ export const useControlMenu = () => {
     try {
       await ControlMenuService.openAlarms();
     } catch (error) {
-      console.error('Failed to open alarms:', error);
+      LogUtil.Error('Failed to open alarms:', error);
     } finally {
       setLoading(false);
     }
@@ -124,7 +125,7 @@ export const useControlMenu = () => {
     try {
       await ControlMenuService.openNetworkPanel();
     } catch (error) {
-      console.error('Failed to open network panel:', error);
+      LogUtil.Error('Failed to open network panel:', error);
     } finally {
       setLoading(false);
     }
@@ -135,7 +136,7 @@ export const useControlMenu = () => {
     try {
       await ControlMenuService.openRemotePoints();
     } catch (error) {
-      console.error('Failed to open remote points:', error);
+      LogUtil.Error('Failed to open remote points:', error);
     } finally {
       setLoading(false);
     }
@@ -146,7 +147,7 @@ export const useControlMenu = () => {
     try {
       await ControlMenuService.openConfiguration();
     } catch (error) {
-      console.error('Failed to open configuration:', error);
+      LogUtil.Error('Failed to open configuration:', error);
     } finally {
       setLoading(false);
     }

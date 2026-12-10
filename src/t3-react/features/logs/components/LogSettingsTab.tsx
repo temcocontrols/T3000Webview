@@ -16,6 +16,7 @@ import {
 import { ArrowClockwiseRegular, SaveRegular, ErrorCircleRegular, InfoRegular } from '@fluentui/react-icons';
 import { API_BASE_URL } from '../../../config/constants';
 import HvConstant from '../../../../lib/t3-hvac/Data/Constant/HvConstant';
+import LogUtil from '@hvac/Util/LogUtil';
 
 const SETTINGS_URL = `${API_BASE_URL}/api/logs/settings`;
 
@@ -663,7 +664,7 @@ export const LogSettingsTab: React.FC = () => {
       setDirty(false);
       setOfflineMode(false);
     } catch (err) {
-      console.error('Failed to load log settings:', err);
+      LogUtil.Error('Failed to load log settings:', err);
       setDirty(false);
       setOfflineMode(true);
       setSettings(prev => prev);
@@ -765,7 +766,7 @@ export const LogSettingsTab: React.FC = () => {
         setTimeout(() => setSaved(false), 3000);
       }
     } catch (error) {
-      console.error('Failed to save log settings:', error);
+      LogUtil.Error('Failed to save log settings:', error);
     } finally {
       setSaving(false);
     }

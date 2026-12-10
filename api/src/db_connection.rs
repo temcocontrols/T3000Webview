@@ -21,6 +21,35 @@ pub async fn establish_connection() -> Result<DatabaseConnection, Box<dyn std::e
     Database::connect(opt).await.map_err(|error| error.into())
 }
 
+/// One shared pool for `webview_database.db` — the local configuration database
+/// created by `Migrator`. It also holds the Modbus register catalog
+/// (`modbus_register`, `modbus_register_devices`,
+/// `modbus_register_product_device_mapping`), which is why the MCP register tool
+/// needs it: those tables do not exist in `webview_t3_device.db`.
+static CONFIG_DB: tokio::sync::OnceCell<DatabaseConnection> = tokio::sync::OnceCell::const_new();
+
+/// Establish (or reuse) the pool to the local configuration database.
+///
+/// Returns `DbErr` rather than `Box<dyn Error>` on purpose: this is awaited from
+/// request handlers, so the future has to be `Send`, and a boxed error is not.
+pub async fn config_connection() -> Result<DatabaseConnection, sea_orm::DbErr> {
+    let db = CONFIG_DB.get_or_try_init(create_config_connection).await?;
+    Ok(db.clone())
+}
+
+async fn create_config_connection() -> Result<DatabaseConnection, sea_orm::DbErr> {
+    let mut opt = ConnectOptions::new(DATABASE_URL.as_str());
+    opt.max_connections(2)
+        .min_connections(1)
+        .connect_timeout(Duration::from_secs(8))
+        .acquire_timeout(Duration::from_secs(8))
+        .idle_timeout(Duration::from_secs(60))
+        .max_lifetime(Duration::from_secs(300))
+        .sqlx_logging(false);
+
+    Database::connect(opt).await
+}
+
 /// One shared pool for the local T3 device database.
 ///
 /// Every call used to open a brand-new pool (`min_connections(2)`, 64 MB SQLite page

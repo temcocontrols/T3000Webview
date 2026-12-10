@@ -47,6 +47,7 @@ import { designHubService } from '../services/designHubService';
 import { HubIcon } from '../icons';
 import { resolveImportLog } from 'project-editor/build/device-import';
 import styles from '../pages/DesignHubPage.module.css';
+import LogUtil from '@hvac/Util/LogUtil';
 
 interface ImportDevice {
   serialNumber: number;
@@ -249,7 +250,7 @@ export const LvglCreateDialog: React.FC<{
       try {
         navigate(target);
       } catch (err) {
-        console.error('[LvglCreateDialog] navigate failed:', err, target);
+        LogUtil.Error('[LvglCreateDialog] navigate failed:', err, target);
       }
     }, 0);
   };
@@ -313,7 +314,7 @@ export const LvglCreateDialog: React.FC<{
           /* in-memory store not loaded — localStorage is enough */
         }
       } catch (err) {
-        console.error('[LvglCreateDialog] MRU update failed:', err);
+        LogUtil.Error('[LvglCreateDialog] MRU update failed:', err);
       }
       push('✔ Step 6 — Registered in Recent Projects');
 
@@ -327,7 +328,7 @@ export const LvglCreateDialog: React.FC<{
         try {
           navigate(`${designerPath(lvglKind)}?open=${encodeURIComponent(projectPath)}`);
         } catch (err) {
-          console.error('[LvglCreateDialog] navigate failed:', err);
+          LogUtil.Error('[LvglCreateDialog] navigate failed:', err);
         }
       }, 900);
     } catch (err: any) {

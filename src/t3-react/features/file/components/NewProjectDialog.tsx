@@ -8,7 +8,6 @@
 import React, { useState } from 'react';
 import {
   Dialog,
-  DialogTrigger,
   DialogSurface,
   DialogTitle,
   DialogBody,

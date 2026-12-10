@@ -15,7 +15,6 @@ import {
 } from '@fluentui/react-components';
 import {
   ArrowClockwiseRegular,
-  SettingsRegular,
   SearchRegular,
   ErrorCircleRegular,
   InfoRegular,
@@ -26,6 +25,7 @@ import styles from './ArrayPage.module.css';
 import { useRegisterCsvHandlers } from '@t3-react/shared/context/CsvOperationsContext';
 import { exportToCsv, parseCsvFile, mapCsvToObjects } from '@t3-react/shared/utils/csvUtils';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
+import LogUtil from '@hvac/Util/LogUtil';
 
 // Array interface matching C++ CBacnetArray structure (4 columns)
 interface ArrayItem {
@@ -105,7 +105,7 @@ const ArrayPage: React.FC = () => {
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to load arrays';
       setError(errorMessage);
-      console.error('Error fetching arrays:', err);
+      LogUtil.Error('Error fetching arrays:', err);
       // DON'T clear arrays on database fetch error - preserve what we have
     } finally {
       setLoading(false);
@@ -149,9 +149,6 @@ const ArrayPage: React.FC = () => {
 
   // Register CSV export/import handlers with global context (Tools menu)
   useRegisterCsvHandlers(handleExport, handleImport);
-
-  const handleSettings = () => {
-  };
 
   // Display arrays with empty rows when no data (show 10 empty rows)
   const displayArrays = React.useMemo(() => {

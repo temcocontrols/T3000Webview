@@ -43,7 +43,7 @@ export const TrendChartDrawer: React.FC<TrendChartDrawerProps> = ({
       type="overlay"
       separator
       open={isOpen}
-      onOpenChange={(_, { open }) => {
+      onOpenChange={(_, { open: _open }) => {
         // Only allow closing via the close button (don't close on backdrop click)
       }}
       position="end"

@@ -206,7 +206,7 @@ export const TransportTesterPage: React.FC = () => {
           setTransport('ffi');
         } catch (ffiError) {
           // If FFI fails, try auto-connect (webview → websocket → ffi)
-          console.warn('FFI connection failed, trying auto-connect:', ffiError);
+          LogUtil.Warn('FFI connection failed, trying auto-connect:', ffiError);
           const detectedType = await t3transport.autoConnect();
           setConnectionStatus(`Connected via ${detectedType}`);
           setTransport(detectedType as TransportType);
@@ -214,7 +214,7 @@ export const TransportTesterPage: React.FC = () => {
 
         transportRef.current = t3transport;
       } catch (error) {
-        console.error('Transport initialization error:', error);
+        LogUtil.Error('Transport initialization error:', error);
         setConnectionStatus(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
       }
     };
@@ -309,7 +309,7 @@ export const TransportTesterPage: React.FC = () => {
             const customPayload = JSON.parse(customData);
             payload = { ...payload, ...customPayload };
           } catch (e) {
-            console.warn('Invalid custom JSON data:', e);
+            LogUtil.Warn('Invalid custom JSON data:', e);
           }
         }
       }

@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { Text, Button } from '@fluentui/react-components';
+import { Text } from '@fluentui/react-components';
 import {
   ChevronDownRegular,
   ChevronRightRegular,

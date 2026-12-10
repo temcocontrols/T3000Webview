@@ -417,7 +417,6 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
     ) => {
         const info: DeployStepInfo = { id, label, detail, status, error };
         steps.push(info);
-        const mark = status === "done" ? "✔" : status === "error" ? "✖" : "▪";
         // eslint-disable-next-line no-console
         opts.onStep?.(info);
     };
@@ -796,16 +795,24 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                 imagesDeployed = result?.imagesDeployed ?? 0;
                 const status = result?.status ?? "ok";
                 pushOk = status === "ok";
+                /* A best-effort image push can be refused while the screens still land — say which. */
+                const refused = (result?.imageFailures ?? [])
+                    .map(f => `"${f.name}" — ${f.reason}`)
+                    .join("; ");
                 pushMessage =
                     status === "ok"
-                        ? `Pushed ${deployed} screen${deployed === 1 ? "" : "s"} + ${imagesDeployed} image${imagesDeployed === 1 ? "" : "s"} to device`
-                        : `Pushed ${deployed}/${count} screens (${status})`;
+                        ? `Pushed ${deployed} screen${deployed === 1 ? "" : "s"} + ${imagesDeployed} image${imagesDeployed === 1 ? "" : "s"} to device${refused ? ` — device refused ${refused}` : ""}`
+                        : `Pushed ${deployed}/${count} screens (${status})${refused ? ` — device refused ${refused}` : ""}`;
                 emitStep(
                     "push-all",
                     "Deployed all screens (full push)",
                     `${deployed}/${count} screens + ${imagesDeployed} images`,
                     pushOk ? "done" : "error",
-                    pushOk ? undefined : `device returned ${status}`
+                    pushOk
+                        ? refused
+                            ? `device refused ${refused}`
+                            : undefined
+                        : `device returned ${status}${refused ? ` — ${refused}` : ""}`
                 );
             } else {
                 // Incremental deploy: only the changed files go over the wire.
@@ -826,8 +833,12 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                     const imgRes = await deviceClient.pushImages(changedImages);
                     imagesDeployed = imgRes.deployed;
                     if (imgRes.failed > 0) {
+                        /* Name the file and quote the device's own words — a bare count is not a reason. */
+                        const why = imgRes.failures
+                            .map(f => `"${f.name}" — ${f.reason}`)
+                            .join("; ");
                         throw new Error(
-                            `${imgRes.failed} image${imgRes.failed === 1 ? "" : "s"} failed to upload`
+                            `${imgRes.failed} image${imgRes.failed === 1 ? "" : "s"} failed to upload: ${why}`
                         );
                     }
                     emitStep(

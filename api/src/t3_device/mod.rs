@@ -25,6 +25,7 @@ pub mod action17_refresh_helper; // Shared lookup for Action 17 panelId/objectin
 pub mod input_update_routes;    // T3000 Input Update API Routes using UPDATE_WEBVIEW_LIST (Action 16)
 pub mod output_update_routes;   // T3000 Output Update API Routes using UPDATE_WEBVIEW_LIST (Action 16)
 pub mod variable_update_routes; // T3000 Variable Update API Routes using UPDATE_WEBVIEW_LIST (Action 16)
+pub mod write_guard;            // Rules shared by every full-record write (never blank a stored value)
 pub mod input_batch_routes;     // T3000 Input Batch Save API Routes (batch update multiple inputs)
 pub mod output_batch_routes;    // T3000 Output Batch Save API Routes (batch update multiple outputs)
 pub mod variable_batch_routes;  // T3000 Variable Batch Save API Routes (batch update multiple variables)

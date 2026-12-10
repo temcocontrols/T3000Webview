@@ -310,7 +310,6 @@ export const TimeSettingsTab: React.FC<TimeSettingsTabProps> = ({
   timeSettings,
   setTimeSettings,
   updateSettings,
-  onSave,
   onSyncPC,
   onSyncTimeServer,
   onRefreshTime,

@@ -33,6 +33,13 @@ jobs:
       - name: Lint app code (console / debugger)
         run: npm run lint:app
 
+      # Type-check gate. tsc runs over the whole project but only diagnostics in
+      # application code (src/t3-react, src/shared, src/lib/react) count. The
+      # accepted total lives in scripts/typecheck-baseline.json, so this fails on
+      # regressions without demanding a 113k-line clean-up first.
+      - name: Type-check app code (ratchet)
+        run: npm run typecheck
+
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@master
         with:

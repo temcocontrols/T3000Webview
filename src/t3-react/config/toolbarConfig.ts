@@ -23,14 +23,8 @@ import {
   WINDOW_BUILDINGS,
 } from '@t3-types/window';
 import {
-  InfoRegular,
-  ArrowCircleDownRegular,
-  ArrowCircleUpRegular,
-  SettingsRegular,
   OptionsRegular,
   WrenchRegular,
-  CodeRegular,
-  CircleFilled,
   CircleMultipleConcentricRegular,
   DeveloperBoardRegular,
   DeskMultipleRegular,
@@ -38,18 +32,14 @@ import {
   ImageRegular,
   CalendarRegular,
   CalendarDateRegular,
-  CalendarStarRegular,
   ChartMultipleRegular,
   AlertRegular,
-  TableRegular,
   ListRegular,
   NetworkCheckRegular,
   SettingsRegular as SettingsGearRegular,
   SearchRegular,
   BuildingMultipleRegular,
   ArrowClockwiseRegular,
-  ArrowSyncRegular,
-  TagRegular,
   WindowDevToolsRegular,
 } from '@fluentui/react-icons';
 

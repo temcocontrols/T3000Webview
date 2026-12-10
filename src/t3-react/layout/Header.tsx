@@ -16,13 +16,7 @@ import {
   MenuList,
   MenuItem,
   MenuDivider,
-  Toolbar,
-  ToolbarButton,
-  ToolbarDivider,
   Avatar,
-  Popover,
-  PopoverTrigger,
-  PopoverSurface,
   Tooltip,
   makeStyles,
 } from '@fluentui/react-components';
@@ -31,7 +25,6 @@ import {
   PersonRegular,
   SignOutRegular,
   SaveRegular,
-  FolderRegular,
   DeleteRegular,
   InfoRegular,
   FolderOpenRegular,
@@ -74,7 +67,6 @@ import {
   TableSimpleRegular,
   FlashRegular,
   TemperatureRegular,
-  LineHorizontal3Regular,
   PersonAccountsRegular,
   ColorBackgroundRegular,
   ColorRegular,
@@ -108,7 +100,6 @@ import { useUIStore } from '@t3-react/store/uiStore';
 import { useChatStore } from '@t3-react/store/chatStore';
 import { t3000Routes } from '@t3-react/app/router/routes';
 import { designerPath } from '@t3-react/features/designer/kinds';
-import { ThemeSelector, useTheme } from '@t3-react/theme';
 import { devVersion } from '@hvac/Data/T3Data';
 import { useFileMenu } from '@t3-react/shared/hooks/useFileMenu';
 import { useToolsMenu } from '@t3-react/shared/hooks/useToolsMenu';
@@ -314,36 +305,35 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
 
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
-  const { theme } = useTheme();
-  const { selectedDevice, getDeviceById } = useDeviceData();
+  const { selectedDevice } = useDeviceData();
 
   // File menu handlers
-  const { handlers: fileHandlers, state: fileState } = useFileMenu(
-    (message) => {
+  const { handlers: fileHandlers } = useFileMenu(
+    (_message) => {
       // Show success notification
       // TODO: Show toast notification
     },
     (error) => {
       // Show error notification
-      console.error('❌ File operation error:', error);
+      LogUtil.Error('File operation error:', error);
       // TODO: Show error toast
     }
   );
 
   // Tools menu handlers
-  const { handlers: toolsHandlers, state: toolsState } = useToolsMenu(
-    (message) => {
+  const { handlers: toolsHandlers } = useToolsMenu(
+    (_message) => {
       // Show success notification
       // TODO: Show toast notification
     },
-    (error) => {
+    (_error) => {
       // Show error notification
       // TODO: Show error toast
     }
   );
 
   // View menu handlers
-  const { handlers: viewHandlers, viewState } = useViewMenu();
+  const { handlers: viewHandlers } = useViewMenu();
 
   // Database menu handlers
   const { handlers: databaseHandlers } = useDatabaseMenu();
@@ -392,7 +382,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
             const deviceInfo = convertTreeNodeToDeviceInfo(selectedDevice);
             fileHandlers.handleSaveAs(deviceInfo);
           } else {
-            console.warn('No device selected for Save As operation');
+            LogUtil.Warn('No device selected for Save As operation');
             // TODO: Show notification to select a device
           }
           break;
@@ -401,7 +391,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
             const deviceInfo = convertTreeNodeToDeviceInfo(selectedDevice);
             fileHandlers.handleLoadFile(deviceInfo);
           } else {
-            console.warn('No device selected for Load operation');
+            LogUtil.Warn('No device selected for Load operation');
             // TODO: Show notification to select a device
           }
           break;
@@ -430,7 +420,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
             const deviceInfo = convertTreeNodeToDeviceInfo(selectedDevice);
             toolsHandlers.handleChangeModbusId(deviceInfo);
           } else {
-            console.warn('No device selected for Change Modbus ID');
+            LogUtil.Warn('No device selected for Change Modbus ID');
           }
           break;
         case MenuAction.BacnetTool:
@@ -453,7 +443,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
             const deviceInfo = convertTreeNodeToDeviceInfo(selectedDevice);
             toolsHandlers.handleLoadFirmwareSingle(deviceInfo);
           } else {
-            console.warn('No device selected for firmware upload');
+            LogUtil.Warn('No device selected for firmware upload');
           }
           break;
         case MenuAction.LoadFirmwareMany:
@@ -464,7 +454,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
             const deviceInfo = convertTreeNodeToDeviceInfo(selectedDevice);
             toolsHandlers.handleFlashSN(deviceInfo);
           } else {
-            console.warn('No device selected for Flash SN');
+            LogUtil.Warn('No device selected for Flash SN');
           }
           break;
         case MenuAction.Psychrometry:
@@ -873,7 +863,10 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
   // Handle logout
   const handleLogout = async () => {
     await logout();
-    navigate('/login');
+    // There is no login route in this view — `logout` only clears the local
+    // operator state. Going to `/login` used to land on the catch-all route
+    // (`/t3000/report`); go home instead so the cleared state is visible.
+    navigate('/t3000');
   };
 
   // Listen for "Open AI Chat" menu event
@@ -1035,8 +1028,16 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
           </span>
           {/* <ThemeSelector appearance="subtle" size="small" /> */}
 
-          <Popover>
-            <PopoverTrigger>
+          {/*
+            User menu.
+
+            Must be Menu > MenuTrigger > MenuPopover > MenuList: in Fluent v9 a
+            MenuList is mounted by MenuPopover, so wrapping it in a bare <Menu>
+            inside a <PopoverSurface> rendered nothing — clicking the avatar
+            opened an empty white box.
+          */}
+          <Menu>
+            <MenuTrigger>
               <div className={styles.userAvatar}>
                 <span className={styles.userName}>{user?.username || 'T3000'}</span>
                 <Avatar
@@ -1045,10 +1046,9 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
                   size={28}
                 />
               </div>
-            </PopoverTrigger>
-            <PopoverSurface>
-              <Menu>
-                <MenuList>
+            </MenuTrigger>
+            <MenuPopover>
+              <MenuList>
                   <MenuItem
                     icon={<PersonRegular />}
                     style={{
@@ -1082,9 +1082,8 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
                     Logout
                   </MenuItem>
                 </MenuList>
-              </Menu>
-            </PopoverSurface>
-          </Popover>
+            </MenuPopover>
+          </Menu>
         </div>
       </div>
 

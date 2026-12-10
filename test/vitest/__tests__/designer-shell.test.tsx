@@ -158,19 +158,44 @@ describe("menu resolution", () => {
     });
 
     it("hangs the designer's panel commands on the kind's View menu — on a copy", () => {
-        const viewIds = (menus: { label?: string; children?: { id: string }[] }[]) => {
-            const view = menus.find((menu) => (menu.label ?? "").toLowerCase() === "view");
-            return (view?.children ?? []).map((child) => child.id);
+        const PANEL_COMMANDS = ["designer-panels-toggle", "designer-panels-reset"];
+
+        /*
+         * The commands ride in the kind's **View** menu. A kind whose menu set has no View menu at all
+         * (lcd-ui → `simulatorMenuConfig`, which the menu cleanup left without one) gets the documented
+         * `Panels` fallback from `withDesignerPanelItems` instead of silently losing the commands, so the
+         * helper has to consider both hosts.
+         */
+        const panelHostIds = (menus: { label?: string; children?: { id: string }[] }[]) => {
+            const host =
+                menus.find((menu) => (menu.label ?? "").toLowerCase() === "view") ??
+                menus.find((menu) => (menu.label ?? "").toLowerCase() === "panels");
+            return (host?.children ?? []).map((child) => child.id);
         };
+
+        const hasMenu = (menus: { label?: string }[], label: string) =>
+            menus.some((menu) => (menu.label ?? "").toLowerCase() === label);
 
         // Every kind the shell can open gets them, whatever its menu set looks like…
         for (const kind of ["hvac-schematic", "lcd-ui", "lvgl-9-5", "lvgl-flow-9-5"]) {
-            expect(viewIds(getMenusForKind(kind)), kind).toContain("designer-panels-toggle");
-            expect(viewIds(getMenusForKind(kind)), kind).toContain("designer-panels-reset");
+            for (const id of PANEL_COMMANDS) {
+                expect(panelHostIds(getMenusForKind(kind)), `${kind} → ${id}`).toContain(id);
+            }
         }
 
+        // Kinds that already own a View menu keep the commands there, with no extra Panels menu…
+        for (const kind of ["hvac-schematic", "lvgl-9-5", "lvgl-flow-9-5"]) {
+            expect(hasMenu(getMenusForKind(kind), "panels"), kind).toBe(false);
+        }
+
+        // …and the one that has no View menu gets exactly the fallback, once.
+        const lcdMenus = getMenusForKind("lcd-ui");
+        expect(hasMenu(lcdMenus, "view")).toBe(false);
+        expect(lcdMenus.filter((menu) => (menu.label ?? "").toLowerCase() === "panels")).toHaveLength(1);
+
         // …while the shared configs stay exactly as the legacy pages need them.
-        expect(viewIds(hvacMenuConfig)).not.toContain("designer-panels-toggle");
+        expect(panelHostIds(hvacMenuConfig)).not.toContain("designer-panels-toggle");
+        expect(hasMenu(hvacMenuConfig, "panels")).toBe(false);
         expect(getMenusForPath("/t3000/hvac-designer/42")).toBe(hvacMenuConfig);
     });
 

@@ -72,6 +72,7 @@ const NOOP_BRIDGE: BridgeAPI = {
     makeFolder: () => Promise.resolve(),
     fileExists: () => Promise.resolve(false),
     deleteFile: () => Promise.resolve(),
+    deleteRecursive: () => Promise.resolve(),
     listFiles: () => Promise.resolve([]),
     getFileSize: () => Promise.resolve(0),
     isDirectory: () => Promise.resolve(false),

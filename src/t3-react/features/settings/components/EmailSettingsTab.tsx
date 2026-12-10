@@ -35,7 +35,6 @@ import {
   Input,
   Option,
   makeStyles,
-  mergeClasses,
   tokens,
 } from '@fluentui/react-components';
 import { CheckmarkRegular } from '@fluentui/react-icons';

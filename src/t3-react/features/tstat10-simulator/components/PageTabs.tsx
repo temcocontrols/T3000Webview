@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useCallback } from 'react';
-import { makeStyles, tokens, Button, Checkbox, Text } from '@fluentui/react-components';
+import { makeStyles, tokens, Button, Checkbox } from '@fluentui/react-components';
 import { AddRegular } from '@fluentui/react-icons';
 import simStyles from '../styles/simulator.module.css';
 import type { PageDefinition } from './LcdPageRenderer';

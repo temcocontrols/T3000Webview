@@ -16,6 +16,7 @@ mod m20260611_add_device_online_status;
 mod m20260715_add_auto_tagging_rules;
 mod m20260812_add_lan_scan_fields;
 mod m20260819_add_fdd_tables;
+pub mod m20261208_base_schema_sync;
 
 /// Migrator for webview_database.db (users, files, app config, LCD options)
 pub struct Migrator;
@@ -51,6 +52,9 @@ impl MigratorTrait for T3DeviceMigrator {
             Box::new(m20260715_add_auto_tagging_rules::Migration),
             Box::new(m20260812_add_lan_scan_fields::Migration),
             Box::new(m20260819_add_fdd_tables::Migration),
+            // Catch-up for installations created before these objects existed in the
+            // base schema; idempotent, see the module docs.
+            Box::new(m20261208_base_schema_sync::Migration),
         ]
     }
 }

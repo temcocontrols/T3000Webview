@@ -6,5 +6,6 @@
 export * from './menuConfig';
 export * from './toolbarConfig';
 export * from './contextMenuConfig';
-export * from './theme';
+// Design tokens now live in the theme layer (`theme/tokens.ts`) and are
+// re-exported by `./constants`; this barrel no longer has its own `./theme`.
 export * from './constants';

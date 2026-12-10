@@ -23,14 +23,12 @@ import {
   Button,
   Input,
   Field,
-  Switch,
   Dropdown,
   Option,
   Checkbox,
   Text,
   Spinner,
   Dialog,
-  DialogTrigger,
   DialogSurface,
   DialogTitle,
   DialogBody,
@@ -43,12 +41,9 @@ import {
 } from '@fluentui/react-components';
 import {
   SaveRegular,
-  SettingsRegular,
-  ArrowSyncRegular,
   ArrowClockwiseRegular,
   ErrorCircleRegular,
   InfoRegular,
-  ArrowResetRegular,
   PowerRegular,
   WarningRegular,
   BroomRegular,
@@ -775,14 +770,14 @@ export const SettingsPage: React.FC = () => {
         : (deviceListResp.data?.data ?? []);
       const device = deviceList.find((d: any) => d.serial_number === serialNumber);
       if (!device) {
-        console.warn('[fetchExternalSettings] Device not found in list for serial:', serialNumber);
+        LogUtil.Warn('[fetchExternalSettings] Device not found in list for serial:', serialNumber);
         return;
       }
 
       // ── Email (Str_Email_point entryType 43 = READ_EMAIL_ALARM) ────────────
       //   Waiting for C++ to add case 43 in GET_WEBVIEW_LIST handler
       try {
-        const resp = await transport.send(WebViewMessageType.GET_WEBVIEW_LIST, {
+        await transport.send(WebViewMessageType.GET_WEBVIEW_LIST, {
           panelId: device.panel_number,
           serialNumber,
           entryType: 43,  // READ_EMAIL_ALARM
@@ -792,7 +787,7 @@ export const SettingsPage: React.FC = () => {
         });
         // TODO: parse resp.data when C++ implements this mirrors Str_Email_point fields
       } catch (e) {
-        console.warn('[fetchExternalSettings] Email FFI call failed:', e);
+        LogUtil.Warn('[fetchExternalSettings] Email FFI call failed:', e);
       }
 
       // ── Users (Str_userlogin_point[8] entryType 14 = ENUM_USER_NAME) ───────
@@ -815,13 +810,13 @@ export const SettingsPage: React.FC = () => {
           setUserLoginSettings(prev => ({ ...prev, users }));
         }
       } catch (e) {
-        console.warn('[fetchExternalSettings] Users FFI call failed:', e);
+        LogUtil.Warn('[fetchExternalSettings] Users FFI call failed:', e);
       }
 
       // ── Expansion IO (Str_Extio_point[] entryType 37 = READEXT_IO_T3000) ───
       //   Waiting for C++ to add case 37 in GET_WEBVIEW_LIST handler
       try {
-        const resp = await transport.send(WebViewMessageType.GET_WEBVIEW_LIST, {
+        await transport.send(WebViewMessageType.GET_WEBVIEW_LIST, {
           panelId: device.panel_number,
           serialNumber,
           entryType: 37,  // READEXT_IO_T3000
@@ -831,7 +826,7 @@ export const SettingsPage: React.FC = () => {
         });
         // TODO: parse resp.data when C++ implements this mirrors Str_Extio_point fields
       } catch (e) {
-        console.warn('[fetchExternalSettings] Expansion IO FFI call failed:', e);
+        LogUtil.Warn('[fetchExternalSettings] Expansion IO FFI call failed:', e);
       }
     } finally {
       await transport.disconnect();
@@ -1162,7 +1157,7 @@ export const SettingsPage: React.FC = () => {
 
   const handleSaveBasicInfo = async () => {
     if (!selectedDevice || !settings) {
-      console.warn('[Done] EARLY EXIT selectedDevice:', selectedDevice, '| settings:', settings);
+      LogUtil.Warn('[Done] EARLY EXIT selectedDevice:', selectedDevice, '| settings:', settings);
       return;
     }
 
@@ -1220,7 +1215,7 @@ export const SettingsPage: React.FC = () => {
         try {
           await updateDevice(selectedDevice.serialNumber, { showLabelName: merged.panel_name });
         } catch (e) {
-          console.warn('[Done] Failed to sync device name to tree:', e);
+          LogUtil.Warn('[Done] Failed to sync device name to tree:', e);
         }
       }
     } catch (err) {

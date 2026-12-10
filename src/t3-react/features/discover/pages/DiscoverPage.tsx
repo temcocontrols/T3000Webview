@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   DataGrid,
   DataGridHeader,
@@ -50,7 +50,7 @@ interface Device {
 export const DiscoverPage: React.FC = () => {
   const { selectedDevice, loadDevicesWithSync } = useDeviceTreeStore();
   const [devices, setDevices] = useState<Device[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -166,7 +166,7 @@ export const DiscoverPage: React.FC = () => {
   // Display data with 10 empty rows when no devices
   const displayDevices = React.useMemo(() => {
     if (devices.length === 0) {
-      return Array(18).fill(null).map((_, index) => ({
+      return Array(18).fill(null).map((_, _index) => ({
         id: '',
         model: '',
         building: '',

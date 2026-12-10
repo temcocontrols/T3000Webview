@@ -69,310 +69,6 @@ function extractImageSrc(c: any): string | undefined {
     return undefined;
 }
 
-/**
- * Restore the original device widget name by removing the import-uniquify
- * suffix (`_2`, `_3`, ...) that firmware-loader adds to keep LVGL widget
- * identifiers unique in EEZ's project-wide namespace. The device stores
- * widget names per-screen, so the original name is used when deploying back.
- */
-function restoreDeviceWidgetName(name: string): string {
-    return name.replace(/_\d+$/, "");
-}
-
-// ── Recursively transform one component tree ──
-// `registerObj` lets the caller capture each EEZ objID → exported device widget
-// name so page connectionLines (widget events → actions) still resolve after
-// widgets are promoted out of an LVGLScreenWidget wrapper.
-function transformComponent(
-    c: any,
-    registerObj?: (objID: string, ident: string) => void
-): Record<string, any> | null {
-    const t: string = c.type || "";
-    // UI-only parameter-grid range popups (editor preview) — never deployed.
-    // These are the hidden "Select digital range .." panels plus their
-    // objSetFlagHidden flow components; the device has its own range dialog.
-    if (c.paramGridPopup === true) return null;
-    if (SKIP_TYPES.has(t)) return null;
-
-    // Unwrap screen widget — promote children directly
-    if (t === "LVGLScreenWidget") {
-        const result: Record<string, any> = {};
-        for (const child of c.children || []) {
-            const r = transformComponent(child, registerObj);
-            if (r) Object.assign(result, r);
-        }
-        return result;
-    }
-
-    const mapped = TYPE_MAP[t];
-
-    // ── Action component (flow logic — changeScreen, setVariable, etc.) ──
-    if (t === "LVGLActionComponent" && c.actions?.length) {
-        const ident = c.objID?.slice(0, 8) || ("act_" + Math.random().toString(36).slice(2, 8));
-        if (registerObj && c.objID) registerObj(c.objID, ident);
-        return { [ident]: {
-            type: "Widget",
-            sub_type: "action",
-            x_pos: c.left ?? 0,
-            y_pos: c.top ?? 0,
-            width: 0,
-            height: 0,
-            obj_text: "",
-            text_type: "literal",
-            actions: c.actions.map((a: any) => ({
-                action: a.action || "?",
-                ...(a.screen ? { screen: a.screen } : {}),
-                ...(a.variableName ? { variable: a.variableName } : {}),
-                ...(a.value ? { value: a.value } : {}),
-            })),
-        }};
-    }
-
-    if (!mapped) return null;
-
-    // ── UI-only parameter-grid Range dropdowns ──
-    // These are editor-interactive dropdowns (click to pick a range) but must
-    // NOT reach the device: the firmware has its own native range dialog.
-    // Strip them back to a plain label showing the currently-selected option.
-    if (t === "LVGLDropdownWidget" && c.paramGrid === true) {
-        const ident = restoreDeviceWidgetName(
-            c.identifier ||
-                (c.name ? c.name.replace(/\s+/g, "_") : "") ||
-                ("w_" + (c.objID || "").slice(0, 8))
-        );
-        // options is a newline-joined string in the EEZ project
-        // (array:string literal). Split to pick the selected label.
-        const options: string[] = typeof c.options === "string"
-            ? c.options.split("\n")
-            : Array.isArray(c.options)
-              ? c.options.map((o: any) => (typeof o === "string" ? o : o.label || o.text || "?"))
-              : [];
-        const selIdx = typeof c.selected === "number" ? c.selected : 0;
-        const label = options[selIdx] ?? "";
-        const obj: Record<string, any> = {
-            type: "Widget",
-            sub_type: "label",
-            x_pos: c.left ?? 0,
-            y_pos: c.top ?? 0,
-            width: c.width ?? 0,
-            height: c.height ?? 0,
-            obj_text: label,
-            text_type: "literal",
-        };
-        const ls = c.localStyles;
-        if (ls?.definition) obj.style = ls.definition;
-        return { [ident]: obj };
-    }
-
-    // Widget name = identifier, falling back to objID prefix. Strip the
-    // import-uniquify suffix so the device gets its original widget name back.
-    const ident: string = restoreDeviceWidgetName(
-        c.identifier ||
-            (c.name ? c.name.replace(/\s+/g, "_") : "") ||
-            ("w_" + (c.objID || "").slice(0, 8))
-    );
-
-    // ═══ 8 base fields (EVERY widget has these) ═══
-    const obj: Record<string, any> = {
-        type: "Widget",
-        sub_type: mapped,
-        x_pos: c.left ?? 0,
-        y_pos: c.top ?? 0,
-        width: c.width ?? 0,
-        height: c.height ?? 0,
-        obj_text: "",
-        text_type: "literal",
-    };
-
-    // ── Style (optional, any widget) ──
-    const ls = c.localStyles;
-    if (ls?.definition) obj.style = ls.definition;
-
-    // ── Events (optional, any widget) ──
-    // Parameter-grid cells are UI-only: the editor wires CLICKED handlers onto
-    // the clickable Range cells to open their popup, but that must NOT reach
-    // the device — the firmware handles the range edit itself. Drop events for
-    // every paramGrid cell so they export as plain static labels.
-    const events = c.paramGrid === true ? undefined : c.eventHandlers;
-    if (events?.length) {
-        obj.events = {};
-        for (const e of events) {
-            const evtName = e.eventName || e.trigger || "?";
-            obj.events[evtName] = {
-                action: e.handlerType || "?",
-                user_data: e.userData ?? 0,
-            };
-        }
-    }
-
-    // ═══ Type-specific properties ═══
-    switch (mapped) {
-        case "label":
-            if (c.text != null && c.text !== "") {
-                obj.obj_text = c.text;
-                obj.text_type = c.textType || "literal";
-            }
-            if (c.longMode) obj.long_mode = c.longMode;
-            if (c.recolor) obj.recolor = true;
-            break;
-
-        case "button":
-            // innerAlign for button labels
-            if (c.innerAlign) obj.inner_align = c.innerAlign;
-            // checked state (toggle button)
-            if (c.checkedStateType === "expression") {
-                obj.checked = c.checkedState || "";
-                obj.checked_type = "expression";
-            }
-            break;
-
-        case "arc":
-        case "bar":
-        case "slider":
-            // Range
-            obj.min = c.min ?? c.rangeMin ?? 0;
-            obj.max = c.max ?? c.rangeMax ?? 100;
-            // Value
-            if (c.value != null) {
-                obj.value = c.value;
-                obj.value_type = c.valueType || "expression";
-            }
-            // Second value (range slider)
-            if (c.valueLeft != null) {
-                obj.value_left = c.valueLeft;
-                obj.value_left_type = c.valueLeftType || "expression";
-            }
-            // Slider mode
-            if (c.mode) obj.mode = c.mode;
-            break;
-
-        case "image":
-            // Image source
-            const src = extractImageSrc(c);
-            if (src) obj.src = src;
-            // Rotation / pivot (from animation properties)
-            if (c.rotation != null) obj.rotation = c.rotation;
-            if (c.pivotX != null) obj.pivot_x = c.pivotX;
-            if (c.pivotY != null) obj.pivot_y = c.pivotY;
-            break;
-
-        case "switch":
-            if (c.checkedStateType === "expression") {
-                obj.checked = c.checkedState || "";
-                obj.checked_type = "expression";
-            }
-            break;
-
-        case "dropdown": {
-            // EEZ stores LVGL dropdown `options` as a NEWLINE-JOINED STRING in
-            // the project (array:string edited as MultilineText) — handle both
-            // that and a plain string array.
-            const options: string[] = typeof c.options === "string"
-                ? c.options.split("\n").filter((line: string) => line !== "")
-                : Array.isArray(c.options)
-                  ? c.options.map((o: any) =>
-                        typeof o === "string" ? o : o.label || o.text || "?"
-                    )
-                  : [];
-            if (options.length > 0) obj.options = options;
-            if (c.selected != null) obj.selected = c.selected;
-            break;
-        }
-
-        case "imagebutton":
-            // Reconstruct the device image-button fields (inverse of loader):
-            // device uses img_pressed / img_released / img_disabled.
-            if (c.imageReleased) obj.img_released = c.imageReleased;
-            if (c.imagePressed) obj.img_pressed = c.imagePressed;
-            else if (c.imageReleased) obj.img_pressed = c.imageReleased;
-            if (c.imageDisabled) obj.img_disabled = c.imageDisabled;
-            break;
-
-        case "textarea":
-            // Text areas carry obj_text + placeholder + one_line on the device.
-            if (c.text != null && c.text !== "") {
-                obj.obj_text = c.text;
-                obj.text_type = c.textType || "literal";
-            }
-            if (c.placeholder) obj.placeholder = c.placeholder;
-            if (c.oneLineMode) obj.one_line = true;
-            break;
-
-        case "roller": {
-            // Roller options are stored like dropdown options (newline string
-            // or array) and go back as a plain array to the device.
-            const options: string[] = typeof c.options === "string"
-                ? c.options.split("\n").filter((line: string) => line !== "")
-                : Array.isArray(c.options)
-                  ? c.options.map((o: any) =>
-                        typeof o === "string" ? o : o.label || o.text || "?"
-                    )
-                  : [];
-            if (options.length > 0) obj.options = options;
-            if (c.selected != null) obj.selected = c.selected;
-            break;
-        }
-
-        case "calendar":
-            // Calendar date/header fields (device uses today_year etc.).
-            if (c.todayYear != null) obj.today_year = c.todayYear;
-            if (c.todayMonth != null) obj.today_month = c.todayMonth;
-            if (c.todayDay != null) obj.today_day = c.todayDay;
-            if (c.header) obj.header = c.header;
-            break;
-
-        case "checkbox":
-            // Checkbox label text lives in obj_text on the device.
-            if (c.text != null && c.text !== "") {
-                obj.obj_text = c.text;
-                obj.text_type = c.textType || "literal";
-            }
-            break;
-
-        case "keyboard":
-            // No extra device fields — geometry / style / events already exported.
-            break;
-
-        case "user_widget":
-            // Reference the user widget by name
-            if (c.userWidgetPageName) obj.widget = c.userWidgetPageName;
-            break;
-    }
-
-    // ── State flags (optional) ──
-    if (c.disabledStateType === "expression" && c.disabledState) {
-        obj.disabled = c.disabledState;
-    }
-    if (c.hiddenFlagType === "expression" && c.hiddenFlag) {
-        obj.hidden = c.hiddenFlag;
-    }
-    if (c.clickableFlag != null && !c.clickableFlag) {
-        obj.clickable = false;
-    }
-    // Grid cells are static on the device (the firmware drives their edits), so
-    // force clickable off even though the editor marks the Range cells
-    // clickable in order to open their popup.
-    if (c.paramGrid === true) {
-        obj.clickable = false;
-    }
-
-    // ── Children (optional, recursive) ──
-    const children = c.children;
-    if (children?.length) {
-        obj.children = {};
-        for (const child of children) {
-            const r = transformComponent(child, registerObj);
-            if (r) Object.assign(obj.children, r);
-        }
-    }
-
-    if (registerObj && c.objID) {
-        registerObj(c.objID, ident);
-    }
-
-    return { [ident]: obj };
-}
-
 // ═══════════════════════════════════════════════════════════════════════════
 // Public API — native (device) nested screen export
 // ═══════════════════════════════════════════════════════════════════════════
@@ -380,6 +76,13 @@ function transformComponent(
 export interface DeviceScreen {
     /** Top-level screen background color, e.g. "#000000". */
     bg_color?: string;
+    /**
+     * File-level wallpaper bitmap name (`ui_json_render.c` `build_screen()`):
+     * a name is painted opaque over `bg_color`, `""` means colour only, and a
+     * *missing* field makes the firmware paint its compiled legacy
+     * `ui_img_background` — so this is always written.
+     */
+    bg_image: string;
     /** Bitmap names used by THIS screen only. */
     bitmaps: string[];
     /** Fonts used by THIS screen only: `[fontId, size]` pairs. */
@@ -475,7 +178,7 @@ function sanitizeStyle(
     const clone = JSON.parse(JSON.stringify(definition));
     let align: string | undefined;
 
-    const walk = (node: any, isDefaultState: boolean) => {
+    const walk = (node: any, _isDefaultState: boolean) => {
         for (const key of Object.keys(node)) {
             const v = node[key];
             if (typeof v === "object" && v !== null) {
@@ -490,7 +193,7 @@ function sanitizeStyle(
             if (key === "text_font" && typeof v === "string" && v) {
                 const id = canonicalFontId(v);
                 node[key] = id;
-                ctx.usedFonts.set(id, fontSizeFor(ctx, project, v, id));
+                ctx.usedFonts.set(id, fontSizeFor(project, v));
             } else if ((key === "bg_img_src" || key === "src") && typeof v === "string" && v) {
                 ctx.usedBitmaps.add(v);
             } else if (STYLE_ENUM_PROPS.has(key) && typeof v === "string") {
@@ -504,7 +207,7 @@ function sanitizeStyle(
     return { style: clone, align };
 }
 
-function fontSizeFor(ctx: NativeCtx, project: any, cleanName: string, id: string): number {
+function fontSizeFor(project: any, cleanName: string): number {
     const digit = /^MONTSERRAT_(\d+)$/.exec(cleanName || "");
     if (digit) return Number(digit[1]);
     const f = (project.fonts || []).find((x: any) => x.name === cleanName);
@@ -826,7 +529,23 @@ function extractBgColor(bg: any): string | undefined {
     return bg?.localStyles?.definition?.MAIN?.DEFAULT?.bg_color || undefined;
 }
 
-/** Name of the child widget that carries a custom (non-theme) screen background. */
+/** Extract the wallpaper bitmap name from the same panel. The EEZ property is
+ *  `bg_img_src`; LVGL 9 spells it `bg_image_src`. */
+function extractBgImageSrc(bg: any): string | undefined {
+    const def = bg?.localStyles?.definition?.MAIN?.DEFAULT;
+    const v = def?.bg_img_src ?? def?.bg_image_src;
+    if (typeof v === "string") return v || undefined;
+    const inner = v && typeof v === "object" ? (v as any).value : undefined;
+    return typeof inner === "string" && inner ? inner : undefined;
+}
+
+/**
+ * Child widget name an older hub emitted for a custom (non-theme) screen
+ * background. It is no longer written — the file-level `bg_image` field now says
+ * whether a wallpaper is painted over `bg_color` — but screens deployed before
+ * that change still carry such a panel, so the name is kept to recognise and
+ * strip it on import.
+ */
 export const BG_PANEL_CHILD_NAME = "BgPanel";
 
 /** `#3f9350` and `#3F9350` are the same colour. */
@@ -902,6 +621,9 @@ export function transformToDeviceJson(project: any): Record<string, DeviceScreen
         const children: Record<string, any> = {};
         let bgObjId: string | undefined;
         let bgColor: string | undefined;
+        /** The identifier-less full-screen panel the loader builds from the
+         *  device file's `bg_color` / `bg_image` pair. */
+        let bgPanel: any;
         /** A widget of the user's own that already covers the screen. */
         let hasOwnFullScreenPanel = false;
 
@@ -909,6 +631,7 @@ export function transformToDeviceJson(project: any): Record<string, DeviceScreen
             if (isBackgroundPanel(child, ctx)) {
                 bgObjId = child.objID;
                 bgColor = extractBgColor(child);
+                bgPanel = child;
                 continue;
             }
             if (coversDisplay(child, ctx)) {
@@ -919,21 +642,34 @@ export function transformToDeviceJson(project: any): Record<string, DeviceScreen
             children[r.key] = r.obj;
         }
 
-        // ── Custom screen background ──
+        // ── Screen wallpaper ──
         //
-        // The file-level `bg_color` is applied by the firmware and then covered by
-        // its own opaque, full-screen `ui_img_background` (ui_json_render.c), so a
-        // colour chosen in the editor could never be seen. A child widget IS drawn
-        // above that image, so a non-default colour is emitted as one: a
-        // full-screen panel, first in `children` (bottom of the stacking order, the
-        // labels still come after it).
+        // The background travels in the file itself instead of in a child widget:
+        // `bg_image` names the bitmap the firmware paints opaque over `bg_color`,
+        // and `""` means "colour only". A `BgPanel` child was only needed while
+        // the firmware covered `bg_color` with its own image whatever the file
+        // said — with the field in place the firmware draws `bg_color` itself, so
+        // a colour panel would just paint over the wallpaper the user chose.
         //
-        // Factory screens keep the theme default and are left byte-identical, and a
-        // screen that already carries its own full-screen panel (e.g. one that came
-        // back from a "Load from device") does not get a second one.
+        // A page that came back from "Load from device" carries the loader's
+        // identifier-less full-screen panel; a page built in the editor has none
+        // and may keep the name on the LVGLScreenWidget instead.
+        const bgImage = extractBgImageSrc(bgPanel) || extractBgImageSrc(screenWidget);
+
+        // ── Colour-only screens: keep the colour panel (TEMPORARY) ──
+        //
+        // Deliberate deviation from the hand-off doc (§3.4 / §7), to be removed
+        // once the firmware reads `bg_image`. Panels still in the field run
+        // firmware that covers `bg_color` with its own opaque `ui_img_background`,
+        // so without this child a custom colour would vanish from the LCD between
+        // now and that firmware update.
+        //
+        // Emitted ONLY when the screen has no wallpaper (`bg_image === ""`). With
+        // a wallpaper set, an opaque full-screen panel would be painted over it —
+        // exactly the bug this work removes — so that case is never allowed.
         const themeBgColor = settings.darkTheme === false ? "#FFFFFF" : "#000000";
         const bgChild =
-            bgColor && !sameColor(bgColor, themeBgColor) && !hasOwnFullScreenPanel
+            !bgImage && bgColor && !sameColor(bgColor, themeBgColor) && !hasOwnFullScreenPanel
                 ? {
                       type: "Widget",
                       sub_type: "panel",
@@ -1001,10 +737,14 @@ export function transformToDeviceJson(project: any): Record<string, DeviceScreen
         const fonts: [string, number][] = Array.from(ctx.usedFonts.entries())
             .filter(([, size]) => size > 0)
             .map(([id, size]) => [id, size] as [string, number]);
+        // The wallpaper is one of the screen's bitmaps: the device serves it from
+        // images/<name>.json, and the hub needs it listed to pull it back.
+        if (bgImage) ctx.usedBitmaps.add(bgImage);
         const bitmaps: string[] = Array.from(ctx.usedBitmaps);
 
         result[screenName] = {
             bg_color: bgColor || (settings.darkTheme === false ? "#FFFFFF" : "#000000"),
+            bg_image: bgImage || "",
             fonts,
             bitmaps,
             widgets: { [rootKey]: root },

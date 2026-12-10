@@ -24,6 +24,7 @@ import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
 import { API_BASE_URL } from '../../../config/constants';
 import styles from './TablesPage.module.css';
+import LogUtil from '@hvac/Util/LogUtil';
 
 // Table interface matching TABLES entity
 interface TableItem {
@@ -88,7 +89,7 @@ const TablesPage: React.FC = () => {
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to load tables';
       setError(errorMessage);
-      console.error('Error fetching tables:', err);
+      LogUtil.Error('Error fetching tables:', err);
     } finally {
       setLoading(false);
     }

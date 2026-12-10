@@ -1,4 +1,4 @@
-import { ref, reactive } from 'vue'
+import { ref } from 'vue';
 
 // T3000 native chart interfaces
 export interface T3000ChartData {
@@ -46,7 +46,7 @@ export interface T3000DataPoint {
 
 // Mock API for demonstration
 const t3000Api = {
-  async fetchData(config: T3000Config): Promise<T3000ApiResponse> {
+  async fetchData(_config: T3000Config): Promise<T3000ApiResponse> {
     // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 500));
 

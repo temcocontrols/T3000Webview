@@ -6,9 +6,10 @@
     "module": "ESNext",
     "skipLibCheck": true,
 
-    /* Silence the baseUrl deprecation (TS 6.x) — baseUrl is still required by
-       the legacy path aliases in this repo. */
-    "ignoreDeprecations": "6.0",
+    /* Silence the baseUrl deprecation — baseUrl is still required by the
+       legacy path aliases in this repo. TypeScript 5.x only accepts "5.0"
+       here; "6.0" made every `tsc -p tsconfig.json` fail with TS5103. */
+    "ignoreDeprecations": "5.0",
     "allowJs": true,
 
     /* Bundler mode */
@@ -21,20 +22,36 @@
 
     /* Linting */
     "strict": true,
-    "noImplicitAny": false,
-    "noUnusedLocals": false,
-    "noUnusedParameters": false,
+    "noImplicitAny": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "forceConsistentCasingInFileNames": true,
 
-    /* Path aliases */
+    /* Path aliases.
+       Rule: ONE alias per layer. Every React layer is reached through
+       `@t3-react/<layer>/...`, so an import always shows which layer it crosses:
+         @t3-react/app/...       composition root (main, App, router, pages)
+         @t3-react/config/...    menus, toolbars, constants
+         @t3-react/theme/...     Fluent themes + design tokens
+         @t3-react/layout/... @t3-react/features/... @t3-react/store/...
+         @t3-react/shared/...
+       The layer shortcuts (`@app/*`, `@layout/*`, `@store/*`, `@features/*`,
+       `@theme/*`) are retired: two names for one layer is how
+       `src/t3-react/app/config/` survived as an unimported duplicate.
+       Nothing outside the shell may import `@t3-react/app/*` - dependencies
+       point down (app -> layout/features -> store/shared -> config/theme).
+       Keep in sync with quasar.config.js and vitest.config.mjs. */
     "baseUrl": ".",
     "paths": {
-      /* Vue path alias */
+      /* Vue side */
       "@/*": ["src/*"],
-      /* Legacy paths */
       "@t3-vue/*": ["src/t3-vue/*"],
+
+      /* React side: one alias for every layer */
       "@t3-react/*": ["src/t3-react/*"],
+
+      /* Quasar + legacy folder aliases (Vue side) */
       "src/*": ["src/*"],
       "app/*": ["*"],
       "components/*": ["src/components/*"],
@@ -44,23 +61,13 @@
       "boot/*": ["src/boot/*"],
       "stores/*": ["src/stores/*"],
 
-      /* New feature-based structure */
-      "@app/*": ["src/t3-react/app/*"],
-      "@features/*": ["src/t3-react/features/*"],
-      "@layout/*": ["src/t3-react/layout/*"],
-      "@store/*": ["src/t3-react/store/*"],
-      "@theme/*": ["src/t3-react/theme/*"],
-
       /* Multi-platform architecture */
       "@t3-shared/*": ["src/shared/*"],
       "@t3-mobile/*": ["src/t3-mobile/*"],
 
-      /* Layer aliases: the import names the dependency, not a folder.
+      /* Lib layer aliases: the import names the dependency, not a folder.
          Bare entries are needed too - many files import the folder root.
-         Keep in sync with quasar.config.js and vitest.config.mjs.
-         '@common/*' and '@shared/*' are retired; use the layer aliases below. */
-      "@react-shared": ["src/t3-react/shared"],
-      "@react-shared/*": ["src/t3-react/shared/*"],
+         Keep in sync with quasar.config.js and vitest.config.mjs. */
       "@hvac": ["src/lib/t3-hvac"],
       "@hvac/*": ["src/lib/t3-hvac/*"],
       "@legacy-hvac": ["src/lib/vue/T3000/Hvac"],

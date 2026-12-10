@@ -36,7 +36,6 @@ import {
   SearchRegular,
   DismissRegular,
   ErrorCircleRegular,
-  ChartMultipleRegular,
   FullScreenMaximizeRegular,
   InfoRegular,
   ChevronUpRegular,
@@ -49,7 +48,6 @@ import { TrendlogRefreshApi } from '../services/trendlogRefreshApi';
 import { PanelDataRefreshService } from '../../../shared/services/panelDataRefreshService';
 import { API_BASE_URL } from '../../../config/constants';
 import { TrendChartContent } from '../components/TrendChartContent';
-import { TrendPolicyPage } from './TrendPolicyPage';
 import { TrendlogVerifyDrawer } from '../components/TrendlogVerifyDrawer';
 import { FlowLogTab } from '../../logs/components/FlowLogTab';
 import LogUtil from '@hvac/Util/LogUtil';
@@ -203,7 +201,6 @@ export const TrendLogsPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshingItems, setRefreshingItems] = useState<Set<string>>(new Set());
   const [autoRefreshed, setAutoRefreshed] = useState(false);
   const [dbChecked, setDbChecked] = useState(false);
   const deviceRefreshedRef = useRef<number | null>(null);
@@ -219,9 +216,6 @@ export const TrendLogsPage: React.FC = () => {
   const [devicePointSyncSummary, setDevicePointSyncSummary] = useState<DevicePointSyncSummary>(EMPTY_POINT_SYNC_SUMMARY);
   const [, setSyncingPointTypes] = useState<Set<string>>(new Set());
   const [verifyDrawerOpen, setVerifyDrawerOpen] = useState(false);
-  const [infoBannerDismissed, setInfoBannerDismissed] = useState(() =>
-    sessionStorage.getItem('tl-infobanner-v1') === '1'
-  );
   const [searchQuery, setSearchQuery] = useState('');
   const [sortState, setSortState] = useState<{ sortColumn: string; sortDirection: 'ascending' | 'descending' } | undefined>();
   const [sortKey, setSortKey] = useState(0);
@@ -1027,18 +1021,6 @@ const fetchTrendLogs = useCallback(async () => {
   }
 }, [selectedPanelId, selectedSerial]);
 
-// Load inputs for a specific trendlog
-const loadTrendlogInputs = useCallback(async (trendlog: TrendLogData) => {
-  if (!selectedSerial || !trendlog.trendlogId) {
-    setSelectedMonitor(trendlog);
-    setMonitorInputs([]);
-    return;
-  }
-
-  setSelectedMonitor(trendlog);
-  await loadTrendlogInputsInternal(trendlog);
-}, [selectedSerial]);
-
 useEffect(() => {
   if (activeTab === 'point-sets' || isPointSetChartMode) return;
   fetchTrendLogs();
@@ -1099,7 +1081,7 @@ useEffect(() => {
       } finally {
         setPointTypeSyncing('VARIABLES', false);
       }
-      const refreshResponse = await TrendlogRefreshApi.refreshAllFromDevice(serial);
+      await TrendlogRefreshApi.refreshAllFromDevice(serial);
       await fetchTrendLogs();
       setAutoRefreshed(true);
     } catch (error) {
@@ -1142,7 +1124,7 @@ const handleRefreshFromDevice = async () => {
     } finally {
       setPointTypeSyncing('VARIABLES', false);
     }
-    const refreshResponse = await TrendlogRefreshApi.refreshAllFromDevice(serial);
+    await TrendlogRefreshApi.refreshAllFromDevice(serial);
     await fetchTrendLogs();
   } catch (error) {
     LogUtil.Error('[TrendLogsPage] Failed to refresh from device:', error);
@@ -1155,33 +1137,6 @@ const handleRefreshFromDevice = async () => {
 };
 
 usePageRefresh(handleRefreshFromDevice);
-
-// Refresh single trendlog from device (Trigger #3: Per-row refresh icon)
-const handleRefreshSingleTrendlog = async (trendlogIndex: string) => {
-  if (!selectedDevice) return;
-
-  // Extract numeric index from MON string (e.g., "MON3" → 2, zero-based for C++)
-  const match = trendlogIndex.match(/^MON(\d+)$/i);
-  const index = match ? parseInt(match[1], 10) - 1 : parseInt(trendlogIndex, 10);
-  if (isNaN(index) || index < 0) {
-    LogUtil.Error('[TrendLogsPage] Invalid trendlog index:', trendlogIndex);
-    return;
-  }
-
-  setRefreshingItems(prev => new Set(prev).add(trendlogIndex));
-  try {
-    const refreshResponse = await TrendlogRefreshApi.refreshSingleFromDevice(selectedDevice.serialNumber, index);
-    await fetchTrendLogs();
-  } catch (error) {
-    LogUtil.Error(`[TrendLogsPage] Failed to refresh trendlog ${index}:`, error);
-  } finally {
-    setRefreshingItems(prev => {
-      const newSet = new Set(prev);
-      newSet.delete(trendlogIndex);
-      return newSet;
-    });
-  }
-};
 
 const handleExport = () => {
   if (trendLogs.length === 0) return;
@@ -1242,18 +1197,6 @@ const handleSortChange = (_e: any, newState: { sortColumn: string; sortDirection
 const selectedMonitorIndex = selectedMonitor?.trendlogIndex || selectedMonitor?.trendlogId || '0';
 const selectedTrendlogId = selectedMonitor?.trendlogId || '0';
 const selectedMonitorTitle = selectedMonitor?.trendlogLabel || `Monitor ${selectedMonitorIndex}`;
-const activeMonitorCount = trendLogs.filter((item) => (item.status || '').toUpperCase() === 'ON').length;
-const autoModeCount = trendLogs.filter((item) => {
-  const value = (item.autoManual || '').toUpperCase();
-  return value === 'AUTO' || value === '1';
-}).length;
-const monitorsWithLabel = trendLogs.filter((item) => !!item.trendlogLabel?.trim()).length;
-const intervalValues = trendLogs
-  .map((item) => item.intervalSeconds)
-  .filter((value): value is number => typeof value === 'number' && value > 0);
-const avgIntervalSeconds = intervalValues.length > 0
-  ? Math.round(intervalValues.reduce((sum, value) => sum + value, 0) / intervalValues.length)
-  : null;
 const formatTimeAgo = (timestampSeconds: number | null) => {
   if (!timestampSeconds) return 'N/A';
   const diffSeconds = Math.max(0, Math.floor(Date.now() / 1000) - timestampSeconds);
@@ -2294,25 +2237,11 @@ const columns: TableColumnDefinition<TrendLogData>[] = [
     renderHeaderCell: () => <span>Trendlog ID</span>,
     renderCell: (item) => {
       const trendlogIndex = item.trendlogId || item.trendlogIndex || '';
-      const isRefreshingThis = refreshingItems.has(trendlogIndex);
 
       return (
         <TableCellLayout>
           {!isEmptyRow(item) && (
             <div className={styles.refreshContainer}>
-              {/* <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleRefreshSingleTrendlog(trendlogIndex);
-                  }}
-                  className={`${styles.refreshIconButton} ${isRefreshingThis ? styles.isRefreshing : ''}`}
-                  title="Refresh this trendlog from device"
-                  disabled={isRefreshingThis}
-                >
-                  <ArrowSyncRegular
-                    className={`${styles.iconSmall} ${isRefreshingThis ? styles.rotating : ''}`}
-                  />
-                </button> */}
               <Text size={200} weight="regular">{trendlogIndex || ''}</Text>
             </div>
           )}

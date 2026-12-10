@@ -38,6 +38,7 @@ import {
 } from '@fluentui/react-icons';
 import { API_BASE_URL } from '../../../config/constants';
 import styles from '../../develop/pages/SystemLogsPage.module.css';
+import LogUtil from '@hvac/Util/LogUtil';
 
 const FILE_LOG_BASE = `${API_BASE_URL}/api/develop/logs`;
 
@@ -131,7 +132,7 @@ export const FileLogsTab: React.FC<FileLogsTabProps> = ({ headerPrefix }) => {
         setSelectedDate(prev => (prev || (dates.length > 0 ? dates[0].path : '')));
       }
     } catch (error) {
-      console.error('Failed to load dates:', error);
+      LogUtil.Error('Failed to load dates:', error);
     }
   };
 
@@ -160,7 +161,7 @@ export const FileLogsTab: React.FC<FileLogsTabProps> = ({ headerPrefix }) => {
         }
       }
     } catch (error) {
-      console.error('Failed to load log files:', error);
+      LogUtil.Error('Failed to load log files:', error);
     } finally {
       setLoading(false);
     }
@@ -181,7 +182,7 @@ export const FileLogsTab: React.FC<FileLogsTabProps> = ({ headerPrefix }) => {
         setParsedLogs([]);
       }
     } catch (error) {
-      console.error('Failed to load log content:', error);
+      LogUtil.Error('Failed to load log content:', error);
       setLogContent('');
       setParsedLogs([]);
     } finally {
@@ -249,7 +250,7 @@ export const FileLogsTab: React.FC<FileLogsTabProps> = ({ headerPrefix }) => {
       setParsedLogs([]);
       loadLogFiles(selectedDate);
     } catch (error) {
-      console.error('Failed to clear logs:', error);
+      LogUtil.Error('Failed to clear logs:', error);
     }
   };
 

@@ -11,7 +11,7 @@
  */
 
 import { T3Transport } from '@transport/core/T3Transport';
-import { EntryType, WebViewMessageType } from '@transport/types/message-enums';
+import { EntryType } from '@transport/types/message-enums';
 import { T3Database } from '@db';
 import { API_BASE_URL } from '@t3-react/config/constants';
 import LogUtil from '@hvac/Util/LogUtil';

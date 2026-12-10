@@ -27,7 +27,7 @@ fn runtime_db_path() -> &'static Option<String> {
 
 // ═══ Tool list access ═══
 
-/// Get every MCP tool definition (74 today).
+/// Get every MCP tool definition (76 today).
 pub fn all_tools() -> &'static [t3_webview_api::mcp::ToolDef] {
     &t3_webview_api::mcp::TOOLS
 }

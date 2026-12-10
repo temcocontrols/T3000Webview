@@ -28,14 +28,13 @@ import {
   TableCellLayout,
   TableColumnDefinition,
   createTableColumn,
-  Button,
   Spinner,
   Text,
   Switch,
   Tooltip,
 } from '@fluentui/react-components';
+import { isAutoMode, autoManualCode } from '@t3-shared/utils/autoManual';
 import {
-  ArrowSyncRegular,
   ArrowClockwiseRegular,
   SearchRegular,
   ErrorCircleRegular,
@@ -44,12 +43,10 @@ import {
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '@t3-react/features/devices/store/deviceTreeStore';
 import { RangeSelectionDrawer } from '../components/RangeSelectionDrawer';
-import { getRangeLabel, getUnitSymbol } from '../data/rangeData';
+import { getRangeLabel, getUnitSymbol } from '@t3-shared/data/rangeTables';
 import { API_BASE_URL } from '@t3-react/config/constants';
 import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefreshService';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';
-import { SyncStatusBar } from '@t3-react/shared/components/SyncStatusBar';
-import { PageSyncStatus } from '@t3-react/shared/components/PageSyncStatus';
 import styles from './VariablesPage.module.css';
 import { useRegisterCsvHandlers } from '@t3-react/shared/context/CsvOperationsContext';
 import { exportToCsv, parseCsvFile, mapCsvToObjects } from '@t3-react/shared/utils/csvUtils';
@@ -95,7 +92,6 @@ const VariablesPageDesktop: React.FC = () => {
   const [loadingPvars, setLoadingPvars] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshingItems, setRefreshingItems] = useState<Set<string>>(new Set());
   const [autoRefreshed, setAutoRefreshed] = useState(false);
   const [dbChecked, setDbChecked] = useState(false);
   const deviceRefreshedRef = useRef<number | null>(null);
@@ -317,12 +313,6 @@ const VariablesPageDesktop: React.FC = () => {
   }, [dbChecked, loading, loadingPvars, selectedDevice, autoRefreshed, fetchVariables, fetchPvariables, variables.length, pvariables.length, setMessage]);
 
   // Handlers
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await fetchVariables();
-    setRefreshing(false);
-  };
-
   // Refresh all variables from device (Trigger #2: Manual "Refresh All" button)
   const handleRefreshFromDevice = async () => {
     if (!selectedDevice) return;
@@ -358,33 +348,6 @@ const VariablesPageDesktop: React.FC = () => {
   };
 
   usePageRefresh(handleRefreshFromDevice);
-
-  // Refresh single variable from device (Trigger #3: Per-row refresh icon)
-  const handleRefreshSingleVariable = async (variableIndex: string) => {
-    if (!selectedDevice) return;
-
-    const index = parseInt(variableIndex, 10);
-    if (isNaN(index)) {
-      LogUtil.Error('[VariablesPage] Invalid variable index:', variableIndex);
-      return;
-    }
-
-    setRefreshingItems(prev => new Set(prev).add(variableIndex));
-    try {
-      const result = await PanelDataRefreshService.refreshSingleVariable(selectedDevice.serialNumber, index);
-
-      // Reload data from database after save
-      await fetchVariables();
-    } catch (error) {
-      LogUtil.Error(`[VariablesPage] Failed to refresh variable ${index}:`, error);
-    } finally {
-      setRefreshingItems(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(variableIndex);
-        return newSet;
-      });
-    }
-  };
 
   const handleExport = () => {
     if (variables.length === 0) return;
@@ -790,7 +753,7 @@ const VariablesPageDesktop: React.FC = () => {
         throw new Error(`HTTP ${response.status}: ${errorText}`);
       }
 
-      const result = await response.json();
+      await response.json();
 
       // Update local state optimistically (compare as text — the API returns the
       // index as a string and a type mismatch left the row un-updated) …
@@ -912,26 +875,9 @@ const VariablesPageDesktop: React.FC = () => {
           return <TableCellLayout></TableCellLayout>;
         }
 
-        const isRefreshing = refreshingItems.has(item.variableIndex || '');
-
-        const isItemPvar = isPvar(item);
-
         return (
           <TableCellLayout>
             <div className={styles.cellFlexContainer}>
-              {/* <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleRefreshSingleVariable(item.variableIndex || '');
-                }}
-                className={`${styles.refreshIconButton} ${isRefreshing ? styles.isRefreshing : ''}`}
-                title="Refresh this variable from device"
-                disabled={isRefreshing}
-              >
-                <ArrowSyncRegular
-                  className={`${styles.iconSmall} ${isRefreshing ? styles.rotating : ''}`}
-                />
-              </button> */}
               <Text size={200} weight="regular">
                 {item.variableId || (item.variableIndex ? `VAR${parseInt(item.variableIndex) + 1}` : '')}
               </Text>
@@ -1119,8 +1065,8 @@ const VariablesPageDesktop: React.FC = () => {
         // Parse range value and digital_analog type
         const rangeValue = item.rangeField ? parseInt(item.rangeField) : 0;
         const digitalAnalog = item.digitalAnalog === '1' ? 1 : 0;
-        const rangeLabel = getRangeLabel(rangeValue, digitalAnalog);
-        const unitSymbol = getUnitSymbol(rangeValue, digitalAnalog);
+        const rangeLabel = getRangeLabel('VARIABLE', rangeValue, digitalAnalog);
+        const unitSymbol = getUnitSymbol('VARIABLE', rangeValue, digitalAnalog);
 
         return (
           <TableCellLayout>
@@ -1148,12 +1094,12 @@ const VariablesPageDesktop: React.FC = () => {
           return <TableCellLayout></TableCellLayout>;
         }
 
-        // Check if Auto: value could be 'auto', 'Auto', or '1' (Manual is '0')
-        const value = item.autoManual?.toString().toLowerCase();
-        const isAuto = value === 'auto' || value === '1';
+        // Device codes: 0 = Auto, 1 = Manual (`BAC_AUTO`/`BAC_MANUAL`,
+        // T3000\global_define.h:380-381). Auto = the program may write the point.
+        const isAuto = isAutoMode(item.autoManual) ?? true;
 
-        const handleToggle = async () => {
-          const newValue = !isAuto ? '1' : '0';
+        const handleSet = async (nextIsAuto: boolean) => {
+          const newValue = autoManualCode(nextIsAuto);
 
           try {
             // Find the current variable data to pass all fields for Action 16
@@ -1195,7 +1141,7 @@ const VariablesPageDesktop: React.FC = () => {
               throw new Error(`HTTP ${response.status}: ${errorText}`);
             }
 
-            const result = await response.json();
+            await response.json();
 
             // Update local state optimistically
             setVariables(prevVariables =>
@@ -1214,11 +1160,12 @@ const VariablesPageDesktop: React.FC = () => {
         return (
           <TableCellLayout>
             <div
-              onClick={handleToggle}
+              onClick={() => handleSet(!isAuto)}
               className={styles.switchContainer}
+              title="On = Manual (1): the program may not write this point. Off = Auto (0): it may."
             >
               <Switch
-                checked={isAuto}
+                checked={!isAuto}
                 className={styles.switchScale}
               />
             </div>

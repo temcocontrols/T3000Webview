@@ -13,9 +13,6 @@ import {
   Tooltip,
 } from '@fluentui/react-components';
 import {
-  ChevronDoubleDown20Regular,
-  ChevronDoubleUp20Regular,
-  Filter20Regular,
   BuildingRegular,
   DatabaseRegular,
   ArrowSyncRegular,
@@ -23,6 +20,7 @@ import {
 import { useDeviceTreeStore } from '../../store/deviceTreeStore';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';
 import styles from './TreeToolbar.module.css';
+import LogUtil from '@hvac/Util/LogUtil';
 
 /**
  * TreeToolbar Component Props
@@ -35,10 +33,9 @@ interface TreeToolbarProps {
 /**
  * TreeToolbar Component
  */
-export const TreeToolbar: React.FC<TreeToolbarProps> = ({ showFilter, onToggleFilter }) => {
-  const { expandAll, collapseAll, viewMode, setViewMode, scanForDevices, loadDevicesWithSync, fetchDevices } = useDeviceTreeStore();
+export const TreeToolbar: React.FC<TreeToolbarProps> = (_props) => {
+  const { viewMode, setViewMode, scanForDevices, loadDevicesWithSync, fetchDevices } = useDeviceTreeStore();
   const setMessage = useStatusBarStore((state) => state.setMessage);
-  const [isExpanded, setIsExpanded] = React.useState(false);
   const [isRefreshing, setIsRefreshing] = React.useState(false);
 
   const handleRefresh = async () => {
@@ -57,7 +54,7 @@ export const TreeToolbar: React.FC<TreeToolbarProps> = ({ showFilter, onToggleFi
       // Authoritative read once the panel-list writes have landed.
       await fetchDevices();
     } catch (err) {
-      console.error('Failed to refresh devices:', err);
+      LogUtil.Error('Failed to refresh devices:', err);
       setMessage('Failed to refresh device list. Please try again.', 'error');
     } finally {
       setIsRefreshing(false);
@@ -67,16 +64,6 @@ export const TreeToolbar: React.FC<TreeToolbarProps> = ({ showFilter, onToggleFi
   const handleToggleViewMode = () => {
     const newMode = viewMode === 'equipment' ? 'projectPoint' : 'equipment';
     setViewMode(newMode);
-  };
-
-  const handleToggleExpandCollapse = () => {
-    if (isExpanded) {
-      collapseAll();
-      setIsExpanded(false);
-    } else {
-      expandAll();
-      setIsExpanded(true);
-    }
   };
 
   const isProjectMode = viewMode === 'projectPoint';

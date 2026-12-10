@@ -36,7 +36,6 @@ import {
 } from '@fluentui/react-components';
 import {
   ArrowClockwiseRegular,
-  SettingsRegular,
   SearchRegular,
   ErrorCircleRegular,
   InfoRegular,
@@ -59,7 +58,7 @@ interface NetworkItem {
 }
 
 export const NetworkPage: React.FC = () => {
-  const { selectedDevice, treeData, selectDevice, devices: allDevices, deviceStatuses } = useDeviceTreeStore();
+  const { selectedDevice, treeData, selectDevice } = useDeviceTreeStore();
 
   const [networks, setNetworks] = useState<NetworkItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -171,9 +170,6 @@ export const NetworkPage: React.FC = () => {
 
   // Register CSV export/import handlers with global context (Tools menu)
   useRegisterCsvHandlers(handleExport, handleImport);
-
-  const handleSettings = () => {
-  };
 
   // Display networks with empty rows when no data
   const displayNetworks = React.useMemo(() => {

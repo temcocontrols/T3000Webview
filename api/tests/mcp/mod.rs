@@ -24,6 +24,7 @@ pub mod analytics;
 pub mod rules;
 pub mod alarms_and_trends;
 pub mod device_operations;
+pub mod devices_and_registers;
 pub mod diagnostics;
 pub mod fdd;
 pub mod integration_flows;

@@ -32,7 +32,11 @@ import {
   VARIABLE_ANALOG_RANGES,
   DIGITAL_RANGES,
   getRangeLabel,
-} from '../../../../t3-react/features/variables/data/rangeData';
+} from '@t3-shared/data/rangeTables';
+
+// T3000's range dialog shows an analog code at code + 30 (`BacnetRange.cpp:421`).
+// Digital codes and the MSV ids 101-104 are shown as they are.
+const ANALOG_DISPLAY_OFFSET = 30;
 
 /* ────────────────────────────────────────────── Styles ── */
 
@@ -128,8 +132,14 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
     digitalAnalog === 0 ? 'digital' : 'analog'
   );
   const [manualInput, setManualInput] = useState<string>(() =>
-    currentRange.toString()
+    digitalAnalog === 1 && currentRange > 0
+      ? (currentRange + ANALOG_DISPLAY_OFFSET).toString()
+      : currentRange.toString()
   );
+
+  /** Stored code → the number the desktop dialog shows. */
+  const cppToDisplay = (cpp: number, isAnalog: boolean): string =>
+    (isAnalog && cpp > 0 ? cpp + ANALOG_DISPLAY_OFFSET : cpp).toString();
 
   const radioGroupValue = selectedRange === 0
     ? '0'
@@ -137,14 +147,14 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
       ? 'a' + selectedRange
       : selectedRange.toString();
 
-  const currentRangeLabel = getRangeLabel(selectedRange, selectedSection === 'analog' ? 1 : 0);
+  const currentRangeLabel = getRangeLabel('VARIABLE', selectedRange, selectedSection === 'analog' ? 1 : 0);
 
   React.useEffect(() => {
     if (isOpen) {
       setSelectedRange(currentRange);
       const section = digitalAnalog === 0 ? 'digital' : 'analog';
       setSelectedSection(section);
-      setManualInput(currentRange.toString());
+      setManualInput(cppToDisplay(currentRange, section === 'analog'));
     }
   }, [isOpen, currentRange, digitalAnalog]);
 
@@ -154,7 +164,7 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
       const num = parseInt(v.slice(1));
       setSelectedSection('analog');
       setSelectedRange(num);
-      setManualInput(num.toString());
+      setManualInput((num + ANALOG_DISPLAY_OFFSET).toString());
     } else {
       const num = parseInt(v);
       setSelectedSection('digital');
@@ -173,8 +183,8 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
     } else if (num >= 1 && num <= 30) {
       setSelectedRange(num);
       setSelectedSection('digital');
-    } else if (num >= 31 && num <= 68) {
-      setSelectedRange(num);
+    } else if (num >= 31 && num <= 69) {
+      setSelectedRange(num - ANALOG_DISPLAY_OFFSET);
       setSelectedSection('analog');
     } else if (num >= 101 && num <= 104) {
       setSelectedRange(num);
@@ -191,7 +201,7 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
     setSelectedRange(currentRange);
     const section = digitalAnalog === 0 ? 'digital' : 'analog';
     setSelectedSection(section);
-    setManualInput(currentRange.toString());
+    setManualInput(cppToDisplay(currentRange, section === 'analog'));
     onClose();
   };
 
@@ -203,10 +213,11 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
   const digitalCustom = DIGITAL_RANGES.filter(r => r.value >= 23 && r.value <= 30);
   const multiState = DIGITAL_RANGES.filter(r => r.value >= 101 && r.value <= 104);
 
-  // Variable analog sub-groups (matching PC layout: left col = 31–50, right col = 51–68)
-  const analogGroup1 = VARIABLE_ANALOG_RANGES.filter(r => r.value >= 31 && r.value <= 50);
-  const analogGroup2 = VARIABLE_ANALOG_RANGES.filter(r => r.value >= 51 && r.value <= 63);
-  const analogCustom = VARIABLE_ANALOG_RANGES.filter(r => r.value >= 64 && r.value <= 68);
+  // Variable analog sub-groups, keyed by stored code (1–17 = °C … h, 18–33 = d … m³/h).
+  // T3000 shows them as 31–47 and 48–63.
+  const analogGroup1 = VARIABLE_ANALOG_RANGES.filter(r => r.value >= 1 && r.value <= 17);
+  const analogGroup2 = VARIABLE_ANALOG_RANGES.filter(r => r.value >= 18 && r.value <= 33);
+  const analogCustom = VARIABLE_ANALOG_RANGES.filter(r => r.value >= 34 && r.value <= 38);
 
   return (
     <Drawer
@@ -296,38 +307,38 @@ export const MobileRangeDrawer: React.FC<MobileRangeDrawerProps> = ({
 
           {/* ═══════ Variable Analog Units ═══════ */}
           <CollapsibleSection title="Variable Analog Units" defaultOpen={isAnalogCurrent}>
-            {/* Temp / Power / Electrical / Time (31–50) */}
+            {/* Temp / Power / Electrical / Time (codes 1–17, shown 31–47) */}
             <div className={styles.subSectionHeader}>
               <span className={styles.subSectionTitle}>Temp / Power / Electrical / Time</span>
             </div>
             <div className={styles.radioGrid}>
               {analogGroup1.map(r => (
                 <div key={r.value} className={styles.radioItem}>
-                  <Radio value={'a' + r.value} label={<Text size={200}>{r.value}. {r.label}</Text>} />
+                  <Radio value={'a' + r.value} label={<Text size={200}>{r.value + ANALOG_DISPLAY_OFFSET}. {r.label}</Text>} />
                 </div>
               ))}
             </div>
 
-            {/* Measurement / Flow (51–63) */}
+            {/* Measurement / Flow (codes 18–33, shown 48–63) */}
             <div className={styles.subSectionHeader}>
               <span className={styles.subSectionTitle}>Measurement / Flow</span>
             </div>
             <div className={styles.radioGrid}>
               {analogGroup2.map(r => (
                 <div key={r.value} className={styles.radioItem}>
-                  <Radio value={'a' + r.value} label={<Text size={200}>{r.value}. {r.label}</Text>} />
+                  <Radio value={'a' + r.value} label={<Text size={200}>{r.value + ANALOG_DISPLAY_OFFSET}. {r.label}</Text>} />
                 </div>
               ))}
             </div>
 
-            {/* Custom (64–68) */}
+            {/* Custom units (codes 34–38, shown 64–68) — the text lives on the device */}
             <div className={styles.subSectionHeader}>
               <span className={styles.subSectionTitle}>Custom</span>
             </div>
             <div className={styles.radioGrid}>
               {analogCustom.map(r => (
                 <div key={r.value} className={styles.radioItem}>
-                  <Radio value={'a' + r.value} label={<Text size={200}>{r.value}. {r.label}</Text>} />
+                  <Radio value={'a' + r.value} label={<Text size={200}>{r.value + ANALOG_DISPLAY_OFFSET}. {r.label}</Text>} />
                 </div>
               ))}
             </div>

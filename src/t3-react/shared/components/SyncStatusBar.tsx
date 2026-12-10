@@ -25,6 +25,7 @@ import {
 import { useSyncStatus } from '../hooks/useSyncStatus';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { SyncSettingsDrawer } from './SyncSettingsDrawer';
+import LogUtil from '@hvac/Util/LogUtil';
 
 const useStyles = makeStyles({
   container: {
@@ -101,7 +102,7 @@ export const SyncStatusBar: React.FC<SyncStatusBarProps> = ({
       await onRefresh();
       await refreshStatus();
     } catch (err) {
-      console.error('Manual refresh failed:', err);
+      LogUtil.Error('Manual refresh failed:', err);
     } finally {
       setIsManualRefreshing(false);
     }

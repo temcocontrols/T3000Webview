@@ -30,12 +30,12 @@ import {
   TableColumnDefinition,
   createTableColumn,
   Button,
-  Spinner,
   Text,
   Badge,
   Switch,
   Tooltip,
 } from '@fluentui/react-components';
+import { isAutoMode } from '@t3-shared/utils/autoManual';
 import {
   ArrowSyncRegular,
   ArrowClockwiseRegular,
@@ -48,8 +48,6 @@ import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { API_BASE_URL } from '@t3-react/config/constants';
 import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefreshService';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';
-import { SyncStatusBar } from '@t3-react/shared/components/SyncStatusBar';
-import { PageSyncStatus } from '@t3-react/shared/components/PageSyncStatus';
 import { ProgrammingDrawer } from '../components/ProgrammingDrawer';
 import styles from './ProgramsPage.module.css';
 import { useRegisterCsvHandlers } from '@t3-react/shared/context/CsvOperationsContext';
@@ -79,7 +77,6 @@ export const ProgramsPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshingItems, setRefreshingItems] = useState<Set<string>>(new Set());
   const [autoRefreshed, setAutoRefreshed] = useState(false);
   const [dbChecked, setDbChecked] = useState(false);
   const deviceRefreshedRef = useRef<number | null>(null);
@@ -191,12 +188,6 @@ export const ProgramsPage: React.FC = () => {
   }, [dbChecked, loading, selectedDevice, autoRefreshed, fetchPrograms, programs.length]);
 
   // Handlers
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await fetchPrograms();
-    setRefreshing(false);
-  };
-
   // Refresh all programs from device (Trigger #2: Manual "Refresh from Device" button)
   const handleRefreshFromDevice = async () => {
     if (!selectedDevice) return;
@@ -221,33 +212,6 @@ export const ProgramsPage: React.FC = () => {
   };
 
   usePageRefresh(handleRefreshFromDevice);
-
-  // Refresh single program from device (Trigger #3: Per-row refresh icon)
-  const handleRefreshSingleProgram = async (programId: string) => {
-    if (!selectedDevice) return;
-
-    const index = parseInt(programId, 10);
-    if (isNaN(index)) {
-      LogUtil.Error('[ProgramsPage] Invalid program index:', programId);
-      return;
-    }
-
-    setRefreshingItems(prev => new Set(prev).add(programId));
-    try {
-      const refreshResponse = await PanelDataRefreshService.refreshSingleProgram(selectedDevice.serialNumber, index);
-
-      // Reload data from database (data already saved by service)
-      await fetchPrograms();
-    } catch (error) {
-      LogUtil.Error(`[ProgramsPage] Failed to refresh program ${index}:`, error);
-    } finally {
-      setRefreshingItems(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(programId);
-        return newSet;
-      });
-    }
-  };
 
   const handleExport = () => {
     if (programs.length === 0) return;
@@ -434,26 +398,9 @@ export const ProgramsPage: React.FC = () => {
           return <TableCellLayout></TableCellLayout>;
         }
 
-        const programId = item.programId || '';
-        const isRefreshingThis = refreshingItems.has(programId);
-
         return (
           <TableCellLayout>
             <div style={{ display: 'flex', alignItems: 'center' }}>
-              {/* <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleRefreshSingleProgram(programId);
-                }}
-                className={`${styles.refreshIconButton} ${isRefreshingThis ? styles.isRefreshing : ''}`}
-                title="Refresh this program from device"
-                disabled={isRefreshingThis}
-              >
-                <ArrowSyncRegular
-                  style={{ fontSize: '14px' }}
-                  className={isRefreshingThis ? styles.rotating : ''}
-                />
-              </button> */}
               <Text size={200} weight="regular">{item.programId || ''}</Text>
             </div>
           </TableCellLayout>
@@ -554,11 +501,10 @@ export const ProgramsPage: React.FC = () => {
           return <TableCellLayout></TableCellLayout>;
         }
 
-        const value = item.autoManual?.toString().toLowerCase();
-        const isAuto = value === 'auto' || value === '1';
+        const isAuto = isAutoMode(item.autoManual) ?? true;
 
         const handleToggle = () => {
-          const newValue = !isAuto ? 'Auto' : 'Manual';
+          const newValue = isAuto ? 'Manual' : 'Auto';
 
           setPrograms(prevPrograms =>
             prevPrograms.map(program =>
@@ -577,7 +523,7 @@ export const ProgramsPage: React.FC = () => {
               style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}
             >
               <Switch
-                checked={isAuto}
+                checked={!isAuto}
                 style={{ transform: 'scale(0.8)' }}
               />
             </div>
@@ -855,7 +801,7 @@ export const ProgramsPage: React.FC = () => {
                       <Button
                         appearance="subtle"
                         icon={<ArrowSyncRegular />}
-                        onClick={handleRefresh}
+                        onClick={fetchPrograms}
                         style={{ minWidth: '120px', fontWeight: 'normal' }}
                       >
                         Refresh

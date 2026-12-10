@@ -22,6 +22,7 @@
  */
 
 import { API_BASE_URL } from '../config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export interface ConnectionInfo {
   port: string;
@@ -80,7 +81,7 @@ export class ToolsMenuService {
         message: data.message || 'Connected successfully',
       };
     } catch (error) {
-      console.error('Failed to connect:', error);
+      LogUtil.Error('Failed to connect:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Connection failed',
@@ -108,7 +109,7 @@ export class ToolsMenuService {
         message: 'Disconnected successfully',
       };
     } catch (error) {
-      console.error('Failed to disconnect:', error);
+      LogUtil.Error('Failed to disconnect:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Disconnect failed',
@@ -140,7 +141,7 @@ export class ToolsMenuService {
         message: `Modbus ID changed from ${request.oldId} to ${request.newId}`,
       };
     } catch (error) {
-      console.error('Failed to change Modbus ID:', error);
+      LogUtil.Error('Failed to change Modbus ID:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Failed to change Modbus ID',
@@ -161,7 +162,7 @@ export class ToolsMenuService {
         message: 'BACnet Tool opened',
       };
     } catch (error) {
-      console.error('Failed to open BACnet Tool:', error);
+      LogUtil.Error('Failed to open BACnet Tool:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Failed to open BACnet Tool',
@@ -181,7 +182,7 @@ export class ToolsMenuService {
         message: 'Modbus Poll opened',
       };
     } catch (error) {
-      console.error('Failed to open Modbus Poll:', error);
+      LogUtil.Error('Failed to open Modbus Poll:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Failed to open Modbus Poll',
@@ -201,7 +202,7 @@ export class ToolsMenuService {
         message: 'Register Viewer opened',
       };
     } catch (error) {
-      console.error('Failed to open Register Viewer:', error);
+      LogUtil.Error('Failed to open Register Viewer:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Failed to open Register Viewer',
@@ -221,7 +222,7 @@ export class ToolsMenuService {
         message: 'Modbus Register v2 opened',
       };
     } catch (error) {
-      console.error('Failed to open Modbus Register v2:', error);
+      LogUtil.Error('Failed to open Modbus Register v2:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Failed to open Modbus Register v2',
@@ -250,7 +251,7 @@ export class ToolsMenuService {
         message: `Register list folder: ${data.path}`,
       };
     } catch (error) {
-      console.error('Failed to open register list folder:', error);
+      LogUtil.Error('Failed to open register list folder:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Failed to open register list folder',
@@ -285,7 +286,7 @@ export class ToolsMenuService {
         message: data.message || 'Firmware uploaded successfully',
       };
     } catch (error) {
-      console.error('Failed to upload firmware:', error);
+      LogUtil.Error('Failed to upload firmware:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Firmware upload failed',
@@ -320,7 +321,7 @@ export class ToolsMenuService {
         message: data.message || `Firmware uploaded to ${deviceSerialNumbers.length} devices`,
       };
     } catch (error) {
-      console.error('Failed to upload firmware to multiple devices:', error);
+      LogUtil.Error('Failed to upload firmware to multiple devices:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Batch firmware upload failed',
@@ -355,7 +356,7 @@ export class ToolsMenuService {
         message: `Serial number flashed to ${newSerialNumber}`,
       };
     } catch (error) {
-      console.error('Failed to flash serial number:', error);
+      LogUtil.Error('Failed to flash serial number:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Failed to flash serial number',
@@ -375,7 +376,7 @@ export class ToolsMenuService {
         message: 'Psychrometry tool opened',
       };
     } catch (error) {
-      console.error('Failed to open Psychrometry:', error);
+      LogUtil.Error('Failed to open Psychrometry:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Failed to open Psychrometry',
@@ -395,7 +396,7 @@ export class ToolsMenuService {
         message: 'PH Chart opened',
       };
     } catch (error) {
-      console.error('Failed to open PH Chart:', error);
+      LogUtil.Error('Failed to open PH Chart:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Failed to open PH Chart',
@@ -416,7 +417,7 @@ export class ToolsMenuService {
         message: 'Options opened',
       };
     } catch (error) {
-      console.error('Failed to open Options:', error);
+      LogUtil.Error('Failed to open Options:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Failed to open Options',
@@ -430,14 +431,17 @@ export class ToolsMenuService {
    */
   static async loginMyAccount(): Promise<{ success: boolean; message: string }> {
     try {
-      // Navigate to login page or open login dialog
-      window.location.href = '/login';
+      // The cloud sign-in flow lives in the legacy Vue tree at `#/login` (it opens
+      // the account page in the OS browser and receives the token over a
+      // WebSocket). The bare `/login` path used here landed on the SPA root and
+      // ended up back in the classic view without ever reaching the login page.
+      window.location.hash = '#/login';
       return {
         success: true,
         message: 'Login page opened',
       };
     } catch (error) {
-      console.error('Failed to open login:', error);
+      LogUtil.Error('Failed to open login:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Failed to open login',

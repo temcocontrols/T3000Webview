@@ -3,7 +3,8 @@
  * Handles control panel operations matching C++ T3000 Control menu
  */
 
-import { API_BASE_URL } from '../config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
+
 
 /**
  * Open Graphics screen (Alt + G)
@@ -12,7 +13,7 @@ export const openGraphics = async (): Promise<void> => {
   try {
     window.location.hash = '#/t3000/graphics';
   } catch (error) {
-    console.error('Failed to open graphics:', error);
+    LogUtil.Error('Failed to open graphics:', error);
     throw error;
   }
 };
@@ -24,7 +25,7 @@ export const openPrograms = async (): Promise<void> => {
   try {
     window.location.hash = '#/t3000/programs';
   } catch (error) {
-    console.error('Failed to open programs:', error);
+    LogUtil.Error('Failed to open programs:', error);
     throw error;
   }
 };
@@ -36,7 +37,7 @@ export const openInputs = async (): Promise<void> => {
   try {
     window.location.hash = '#/t3000/inputs';
   } catch (error) {
-    console.error('Failed to open inputs:', error);
+    LogUtil.Error('Failed to open inputs:', error);
     throw error;
   }
 };
@@ -48,7 +49,7 @@ export const openOutputs = async (): Promise<void> => {
   try {
     window.location.hash = '#/t3000/outputs';
   } catch (error) {
-    console.error('Failed to open outputs:', error);
+    LogUtil.Error('Failed to open outputs:', error);
     throw error;
   }
 };
@@ -60,7 +61,7 @@ export const openVariables = async (): Promise<void> => {
   try {
     window.location.hash = '#/t3000/variables';
   } catch (error) {
-    console.error('Failed to open variables:', error);
+    LogUtil.Error('Failed to open variables:', error);
     throw error;
   }
 };
@@ -72,7 +73,7 @@ export const openLoops = async (): Promise<void> => {
   try {
     window.location.hash = '#/t3000/pidloops';
   } catch (error) {
-    console.error('Failed to open loops:', error);
+    LogUtil.Error('Failed to open loops:', error);
     throw error;
   }
 };
@@ -84,7 +85,7 @@ export const openSchedules = async (): Promise<void> => {
   try {
     window.location.hash = '#/t3000/schedules';
   } catch (error) {
-    console.error('Failed to open schedules:', error);
+    LogUtil.Error('Failed to open schedules:', error);
     throw error;
   }
 };
@@ -96,7 +97,7 @@ export const openHolidays = async (): Promise<void> => {
   try {
     window.location.hash = '#/t3000/holidays';
   } catch (error) {
-    console.error('Failed to open holidays:', error);
+    LogUtil.Error('Failed to open holidays:', error);
     throw error;
   }
 };
@@ -108,7 +109,7 @@ export const openTrendLogs = async (): Promise<void> => {
   try {
     window.location.hash = '#/t3000/trendlogs';
   } catch (error) {
-    console.error('Failed to open trend logs:', error);
+    LogUtil.Error('Failed to open trend logs:', error);
     throw error;
   }
 };
@@ -120,7 +121,7 @@ export const openAlarms = async (): Promise<void> => {
   try {
     window.location.hash = '#/t3000/alarms';
   } catch (error) {
-    console.error('Failed to open alarms:', error);
+    LogUtil.Error('Failed to open alarms:', error);
     throw error;
   }
 };
@@ -132,7 +133,7 @@ export const openNetworkPanel = async (): Promise<void> => {
   try {
     window.location.hash = '#/t3000/network';
   } catch (error) {
-    console.error('Failed to open network panel:', error);
+    LogUtil.Error('Failed to open network panel:', error);
     throw error;
   }
 };
@@ -144,7 +145,7 @@ export const openRemotePoints = async (): Promise<void> => {
   try {
     window.location.hash = '#/t3000/control/remote-points';
   } catch (error) {
-    console.error('Failed to open remote points:', error);
+    LogUtil.Error('Failed to open remote points:', error);
     throw error;
   }
 };
@@ -156,7 +157,7 @@ export const openConfiguration = async (): Promise<void> => {
   try {
     window.location.hash = '#/t3000/settings';
   } catch (error) {
-    console.error('Failed to open configuration:', error);
+    LogUtil.Error('Failed to open configuration:', error);
     throw error;
   }
 };

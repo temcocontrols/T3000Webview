@@ -6,7 +6,7 @@
 import { Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { t3000Routes } from './routes';
-import { MainLayout } from '@layout/MainLayout';
+import { MainLayout } from '@t3-react/layout/MainLayout';
 import { LoadingSpinner } from '@/t3-react/components';
 
 /**

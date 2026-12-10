@@ -18,6 +18,7 @@ import {
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { API_BASE_URL } from '../../../config/constants';
 import styles from './TrendPolicyPage.module.css';
+import LogUtil from '@hvac/Util/LogUtil';
 
 type PointType = 'input' | 'output' | 'variable';
 type TabType = 'all' | PointType;
@@ -140,7 +141,7 @@ export const TrendPolicyPage: React.FC<TrendPolicyPageProps> = (_props) => {
         setPointTags(parsed.pointTags && typeof parsed.pointTags === 'object' ? parsed.pointTags : {});
       }
     } catch (e) {
-      console.warn('Failed to restore TrendPolicy state:', e);
+      LogUtil.Warn('Failed to restore TrendPolicy state:', e);
     }
   }, []);
 
@@ -158,7 +159,7 @@ export const TrendPolicyPage: React.FC<TrendPolicyPageProps> = (_props) => {
         })
       );
     } catch (e) {
-      console.warn('Failed to persist TrendPolicy state:', e);
+      LogUtil.Warn('Failed to persist TrendPolicy state:', e);
     }
   }, [selectedDeviceSerials, activeTypeTab, tagStateFilter, pointSearch, filterTags, pointTags]);
 
@@ -265,7 +266,7 @@ export const TrendPolicyPage: React.FC<TrendPolicyPageProps> = (_props) => {
             });
           }
         } catch (error) {
-          console.warn('Failed to load backend Haystack tags; using derived tags only:', error);
+          LogUtil.Warn('Failed to load backend Haystack tags; using derived tags only:', error);
         }
 
         // Load brick classes
@@ -291,7 +292,7 @@ export const TrendPolicyPage: React.FC<TrendPolicyPageProps> = (_props) => {
             });
           }
         } catch (error) {
-          console.warn('Failed to load brick classes:', error);
+          LogUtil.Warn('Failed to load brick classes:', error);
         }
 
         if (!cancelled) {
@@ -443,7 +444,7 @@ export const TrendPolicyPage: React.FC<TrendPolicyPageProps> = (_props) => {
       await saveTagsToBackend(snapshot);
       showStatusBar('success', `Tags cleared on ${selectedPointKeys.size} point(s).`);
     } catch (e) {
-      console.warn('Failed to clear selected tags in backend:', e);
+      LogUtil.Warn('Failed to clear selected tags in backend:', e);
       showStatusBar('error', 'Failed to clear tags — check the console for details.');
     }
   };
@@ -461,7 +462,7 @@ export const TrendPolicyPage: React.FC<TrendPolicyPageProps> = (_props) => {
       await saveTagsToBackend(snapshot);
       showStatusBar('success', `All tags cleared (${allPoints.length} point(s)).`);
     } catch (e) {
-      console.warn('Failed to clear all tags in backend:', e);
+      LogUtil.Warn('Failed to clear all tags in backend:', e);
       showStatusBar('error', 'Failed to clear all tags — check the console for details.');
     }
   };
@@ -500,7 +501,7 @@ export const TrendPolicyPage: React.FC<TrendPolicyPageProps> = (_props) => {
       showStatusBar('success', `Auto-Tag complete — rebuilt tags for ${updated} device(s).`);
       setLoadRevision((prev) => prev + 1);
     } catch (error) {
-      console.warn('Failed to rebuild Haystack tags from backend:', error);
+      LogUtil.Warn('Failed to rebuild Haystack tags from backend:', error);
       showStatusBar('error', 'Auto-Tag failed — could not reach the backend. Check that the server is running.');
     } finally {
       setRebuildInProgress(false);
@@ -541,7 +542,7 @@ export const TrendPolicyPage: React.FC<TrendPolicyPageProps> = (_props) => {
       await saveTagsToBackend(pointTags);
       showStatusBar('success', `Tags saved — ${allPoints.length} point(s) updated.`);
     } catch (e) {
-      console.warn('Failed to save tags to backend:', e);
+      LogUtil.Warn('Failed to save tags to backend:', e);
       showStatusBar('error', 'Save failed — could not reach the backend. Check that the server is running.');
     }
   };

@@ -14,6 +14,7 @@ use tracing::{error, info};
 use crate::app_state::T3AppState;
 use crate::entity::t3_device::{devices, input_points};
 use crate::t3_device::t3_ffi_sync_service::WebViewMessageType;
+use crate::t3_device::write_guard;
 use crate::logger::ServiceLogger;
 use sea_orm::*;
 
@@ -37,6 +38,13 @@ pub struct UpdateInputFieldRequest {
 pub struct UpdateInputFullRequest {
     pub full_label: Option<String>,
     pub label: Option<String>,
+    /// Explicit "clear it" for `label`; without it an empty label never
+    /// overwrites a stored one (see `write_guard`).
+    #[serde(default)]
+    pub clear_label: Option<bool>,
+    /// Explicit "clear it" for `full_label`.
+    #[serde(default)]
+    pub clear_full_label: Option<bool>,
     pub value: Option<f32>,
     pub range: Option<i32>,
     pub auto_manual: Option<i32>,
@@ -63,7 +71,7 @@ pub struct ApiResponse {
 pub async fn update_input_full(
     State(state): State<T3AppState>,
     Path((serial, index_str)): Path<(i32, String)>,
-    Json(payload): Json<UpdateInputFullRequest>,
+    Json(mut payload): Json<UpdateInputFullRequest>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
     let index = index_str.parse::<i32>().unwrap_or(0);
 
@@ -153,9 +161,28 @@ pub async fn update_input_full(
         updated_fields.push("control");
     }
 
-    // Clone payload fields before they're moved in json! macro
-    let full_label_clone = payload.full_label.clone();
-    let label_clone = payload.label.clone();
+    // An empty field in a full-record save must never blank a stored value.
+    let (resolved_label, label_kept) = write_guard::resolve_text_field(
+        payload.label.clone(),
+        current_input.label.clone(),
+        payload.clear_label.unwrap_or(false),
+    );
+    let (resolved_full_label, full_label_kept) = write_guard::resolve_text_field(
+        payload.full_label.clone(),
+        current_input.full_label.clone(),
+        payload.clear_full_label.unwrap_or(false),
+    );
+    let mut kept_fields: Vec<&str> = Vec::new();
+    if label_kept {
+        kept_fields.push("label");
+        updated_fields.retain(|f| *f != "label");
+    }
+    if full_label_kept {
+        kept_fields.push("fullLabel");
+        updated_fields.retain(|f| *f != "fullLabel");
+    }
+    payload.label = resolved_label.clone();
+    payload.full_label = resolved_full_label.clone();
 
     // Prepare input JSON for UPDATE_WEBVIEW_LIST action
     // Note: C++ expects ALL fields, so we merge payload with current database values
@@ -167,8 +194,8 @@ pub async fn update_input_full(
         "entryIndex": index,
         "control": payload.control.unwrap_or_else(|| current_input.control.and_then(|v| v.parse::<i32>().ok()).unwrap_or(0)),
         "value": payload.value.unwrap_or_else(|| current_input.f_value.and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0)),
-        "description": full_label_clone.unwrap_or_else(|| current_input.full_label.unwrap_or_default()),
-        "label": label_clone.unwrap_or_else(|| current_input.label.unwrap_or_default()),
+        "description": resolved_full_label.unwrap_or_else(|| current_input.full_label.clone().unwrap_or_default()),
+        "label": resolved_label.unwrap_or_else(|| current_input.label.clone().unwrap_or_default()),
         "range": payload.range.unwrap_or_else(|| current_input.range_field.and_then(|v| v.parse::<i32>().ok()).unwrap_or(0)),
         "auto_manual": payload.auto_manual.unwrap_or_else(|| current_input.auto_manual.and_then(|v| v.parse::<i32>().ok()).unwrap_or(0)),
         "filter": payload.filter.unwrap_or_else(|| current_input.filter_field.and_then(|v| v.parse::<i32>().ok()).unwrap_or(0)),
@@ -181,6 +208,7 @@ pub async fn update_input_full(
 
     // Call FFI function
     let updated_fields_clone = updated_fields.clone();
+    let kept_fields_clone = kept_fields.clone();
     match call_update_ffi(WebViewMessageType::UPDATE_WEBVIEW_LIST as i32, input_json).await {
         Ok(_response) => {
             if let Ok(mut logger) = ServiceLogger::api_inputs() {
@@ -211,6 +239,9 @@ pub async fn update_input_full(
                     "serialNumber": serial,
                     "inputIndex": index,
                     "updatedFields": updated_fields_clone,
+                    // Fields whose incoming value was empty and whose stored value
+                    // was therefore preserved (see `write_guard`).
+                    "keptFields": kept_fields_clone,
                     "timestamp": chrono::Utc::now().to_rfc3339()
                 }
             })))
@@ -303,9 +334,27 @@ pub async fn update_input_device_only(
         }
     };
 
+    // An empty field in a full-record save must never blank a stored value.
+    let (resolved_label, label_kept) = write_guard::resolve_text_field(
+        payload.label.clone(),
+        current_input.label.clone(),
+        payload.clear_label.unwrap_or(false),
+    );
+    let (resolved_full_label, full_label_kept) = write_guard::resolve_text_field(
+        payload.full_label.clone(),
+        current_input.full_label.clone(),
+        payload.clear_full_label.unwrap_or(false),
+    );
+    if label_kept || full_label_kept {
+        info!(
+            "Input {}/{}: stored label kept - request sent an empty value",
+            serial, index
+        );
+    }
+
     // Clone payload fields before they're moved in json! macro
-    let full_label_clone = payload.full_label.clone();
-    let label_clone = payload.label.clone();
+    let full_label_clone = resolved_full_label;
+    let label_clone = resolved_label;
 
     // Prepare input JSON for UPDATE_WEBVIEW_LIST action
     // Note: C++ expects ALL fields, so we merge payload with current database values
@@ -443,12 +492,23 @@ async fn save_input_to_db(
         if let Ok(mut logger) = ServiceLogger::database_inputs() {
             logger.info(&format!("Found existing record, updating fields for serial: {}, index: {}", serial, index));
         }
+        // Same rule as the device payload: an empty value never clears a stored one.
+        let (label, _) = write_guard::resolve_text_field(
+            payload.full_label,
+            input_model.full_label.clone(),
+            payload.clear_full_label.unwrap_or(false),
+        );
+        let (short_label, _) = write_guard::resolve_text_field(
+            payload.label,
+            input_model.label.clone(),
+            payload.clear_label.unwrap_or(false),
+        );
         let mut active_model: input_points::ActiveModel = input_model.into();
 
-        if let Some(val) = payload.full_label {
+        if let Some(val) = label {
             active_model.full_label = Set(Some(val));
         }
-        if let Some(val) = payload.label {
+        if let Some(val) = short_label {
             active_model.label = Set(Some(val));
         }
         if let Some(val) = payload.value {

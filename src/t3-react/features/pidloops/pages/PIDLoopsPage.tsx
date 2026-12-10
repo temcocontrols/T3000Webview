@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DataGrid,
-  DataGridProps,
   DataGridBody,
   DataGridRow,
   DataGridHeader,
@@ -10,19 +9,14 @@ import {
   TableCellLayout,
   TableColumnDefinition,
   createTableColumn,
-  Badge,
-  Button,
   Switch,
   Input,
   Spinner,
   Text,
-  tokens,
   Tooltip,
 } from '@fluentui/react-components';
 import {
-  ArrowSyncRegular,
   ArrowClockwiseRegular,
-  SettingsRegular,
   SearchRegular,
   ErrorCircleRegular,
   Save24Regular,
@@ -79,7 +73,6 @@ const PIDLoopsPage: React.FC = () => {
   const prevSortRef = React.useRef<{ sortColumn: string; sortDirection: string } | undefined>();
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshingItems, setRefreshingItems] = useState<Set<string>>(new Set());
   const [autoRefreshed, setAutoRefreshed] = useState(false);
   const [dbChecked, setDbChecked] = useState(false);
   const deviceRefreshedRef = useRef<number | null>(null);
@@ -92,7 +85,7 @@ const PIDLoopsPage: React.FC = () => {
   const displayPidLoops = useMemo(() => {
     if (pidLoops.length === 0) {
       // Return 18 completely empty rows
-      return Array(18).fill(null).map((_, index) => ({
+      return Array(18).fill(null).map((_, _index) => ({
         loop_field: '',
         input_field: '',
         input_value: '',
@@ -121,14 +114,6 @@ const PIDLoopsPage: React.FC = () => {
   // Check if a row is an empty placeholder row
   const isEmptyRow = (controller: PIDController) => {
     return !controller.loop_field && pidLoops.length === 0;
-  };
-
-  // Wrapper to render empty cells for empty rows
-  const renderCellContent = (controller: PIDController, content: React.ReactNode) => {
-    if (isEmptyRow(controller)) {
-      return <TableCellLayout></TableCellLayout>;
-    }
-    return <TableCellLayout>{content}</TableCellLayout>;
   };
 
   // Auto-select first device on page load if no device is selected
@@ -189,7 +174,7 @@ const PIDLoopsPage: React.FC = () => {
           return;
         }
 
-        const result = await PanelDataRefreshService.refreshAllPidLoops(selectedDevice.serialNumber);
+        await PanelDataRefreshService.refreshAllPidLoops(selectedDevice.serialNumber);
         // Data already saved by service, just reload from database
         await fetchPidLoops();
         setAutoRefreshed(true);
@@ -241,20 +226,13 @@ const PIDLoopsPage: React.FC = () => {
     setHasChanges(false);
   };
 
-  // Handle refresh
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await fetchPidLoops();
-    setRefreshing(false);
-  };
-
   // Refresh all PID loops from device (Trigger #2: Manual "Refresh from Device" button)
   const handleRefreshFromDevice = async () => {
     if (!selectedDevice) return;
 
     setRefreshing(true);
     try {
-      const result = await PanelDataRefreshService.refreshAllPidLoops(selectedDevice.serialNumber);
+      await PanelDataRefreshService.refreshAllPidLoops(selectedDevice.serialNumber);
       // Data already saved by service, just reload from database
       await fetchPidLoops();
     } catch (error) {
@@ -267,32 +245,6 @@ const PIDLoopsPage: React.FC = () => {
   };
 
   usePageRefresh(handleRefreshFromDevice);
-
-  // Refresh single PID loop from device (Trigger #3: Per-row refresh icon)
-  const handleRefreshSinglePidLoop = async (loopField: string) => {
-    if (!selectedDevice) return;
-
-    const index = parseInt(loopField, 10);
-    if (isNaN(index)) {
-      LogUtil.Error('[PIDLoopsPage] Invalid loop field:', loopField);
-      return;
-    }
-
-    setRefreshingItems(prev => new Set(prev).add(loopField));
-    try {
-      const result = await PanelDataRefreshService.refreshSinglePidLoop(selectedDevice.serialNumber, index);
-      // Data already saved by service, just reload from database
-      await fetchPidLoops();
-    } catch (error) {
-      LogUtil.Error(`[PIDLoopsPage] Failed to refresh PID loop ${index}:`, error);
-    } finally {
-      setRefreshingItems(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(loopField);
-        return newSet;
-      });
-    }
-  };
 
   // Handle export
   const handleExport = () => {
@@ -339,11 +291,6 @@ const PIDLoopsPage: React.FC = () => {
 
   // Register CSV export/import handlers with global context (Tools menu)
   useRegisterCsvHandlers(handleExport, handleImport);
-
-  // Handle settings
-  const handleSettings = () => {
-    // TODO: Implement settings dialog
-  };
 
   // Handle search
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -426,26 +373,9 @@ const PIDLoopsPage: React.FC = () => {
         if (isEmptyRow(controller)) {
           return <TableCellLayout></TableCellLayout>;
         }
-        const loopField = controller.loop_field || '';
-        const isRefreshingThis = refreshingItems.has(loopField);
-
         return (
           <TableCellLayout>
             <div style={{ display: 'flex', alignItems: 'center' }}>
-              {/* <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleRefreshSinglePidLoop(loopField);
-                }}
-                className={`${styles.refreshIconButton} ${isRefreshingThis ? styles.isRefreshing : ''}`}
-                title="Refresh this PID loop from device"
-                disabled={isRefreshingThis}
-              >
-                <ArrowSyncRegular
-                  style={{ fontSize: '14px' }}
-                  className={isRefreshingThis ? styles.rotating : ''}
-                />
-              </button> */}
               <Text size={200} weight="regular">{controller.loop_field}</Text>
             </div>
           </TableCellLayout>
@@ -528,7 +458,7 @@ const PIDLoopsPage: React.FC = () => {
           <TableCellLayout>
             <div className={styles.autoManualContainer}>
               <Switch
-                checked={isAuto}
+                checked={!isAuto}
                 onChange={() => handleAutoManualToggle(controller)}
                 className={styles.autoManualSwitch}
               />

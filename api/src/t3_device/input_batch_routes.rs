@@ -8,10 +8,12 @@ use axum::{
     Router,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use tracing::{error, info};
 
 use crate::app_state::T3AppState;
 use crate::entity::t3_device::input_points;
+use crate::t3_device::write_guard;
 use sea_orm::*;
 use sea_orm::sea_query::Expr;
 
@@ -42,6 +44,13 @@ pub struct InputUpdate {
     pub calibration_h: Option<i32>,
     pub calibration_l: Option<i32>,
     pub control: Option<String>,
+    /// Clear the stored Label deliberately. Without this, an empty `label` keeps
+    /// whatever is already stored instead of erasing it.
+    #[serde(default)]
+    pub clear_label: bool,
+    /// Same for the Full Label (the human-readable description).
+    #[serde(default)]
+    pub clear_full_label: bool,
 }
 
 /// Response for batch save operation
@@ -137,17 +146,58 @@ async fn execute_batch_save(
     let txn = db_connection.begin().await
         .map_err(|e| format!("Transaction start error: {}", e))?;
 
-    // Delete all existing rows for this serial to clean up corrupted data
-    // (Refresh from Device always sends ALL points, so replacing all rows is safe)
-    input_points::Entity::delete_many()
+    // A batch payload can be a *subset* of the points, and it can carry empty
+    // text for rows that were only partly loaded. Deleting every row of the
+    // serial and re-inserting the payload therefore wiped the points the caller
+    // never sent. Capture the stored text first and only replace the rows this
+    // payload actually carries.
+    let mut stored_text: HashMap<String, (Option<String>, Option<String>)> = HashMap::new();
+    let indices: Vec<String> = payload
+        .inputs
+        .iter()
+        .map(|update| update.input_index.clone())
+        .collect();
+    if let Ok(rows) = input_points::Entity::find()
         .filter(input_points::Column::SerialNumber.eq(serial))
-        .exec(&txn)
+        .all(&txn)
         .await
-        .map_err(|e| format!("Failed to clean existing input data: {}", e))?;
+    {
+        for row in rows {
+            if let Some(index) = row.input_index.clone() {
+                stored_text.insert(index, (row.label, row.full_label));
+            }
+        }
+    }
+
+    for index in &indices {
+        input_points::Entity::delete_many()
+            .filter(input_points::Column::SerialNumber.eq(serial))
+            .filter(input_points::Column::InputIndex.eq(index))
+            .exec(&txn)
+            .await
+            .map_err(|e| format!("Failed to clean existing input data: {}", e))?;
+    }
 
     // Insert all input points fresh
     for input_update in &payload.inputs {
         let index = &input_update.input_index;
+
+        // An empty label/description never overwrites a stored one unless the
+        // caller asked for a clear; same rule as the single-record routes.
+        let (stored_label, stored_full_label) = stored_text
+            .get(index.as_str())
+            .cloned()
+            .unwrap_or((None, None));
+        let label = write_guard::text_field_for_replace(
+            input_update.label.clone(),
+            stored_label,
+            input_update.clear_label,
+        );
+        let full_label = write_guard::text_field_for_replace(
+            input_update.full_label.clone(),
+            stored_full_label,
+            input_update.clear_full_label,
+        );
 
         // DEBUG: Log what we're processing
         info!("Processing input {}: fullLabel={:?}, label={:?}",
@@ -171,8 +221,8 @@ async fn execute_batch_save(
                     .filter(input_points::Column::InputIndex.eq(index))
                     .col_expr(input_points::Column::InputId, Expr::value(input_update.input_id.clone()))
                     .col_expr(input_points::Column::Panel, Expr::value(input_update.panel.clone()))
-                    .col_expr(input_points::Column::FullLabel, Expr::value(input_update.full_label.clone()))
-                    .col_expr(input_points::Column::Label, Expr::value(input_update.label.clone()))
+                    .col_expr(input_points::Column::FullLabel, Expr::value(full_label.clone()))
+                    .col_expr(input_points::Column::Label, Expr::value(label.clone()))
                     .col_expr(input_points::Column::FValue, Expr::value(input_update.f_value.clone()))
                     .col_expr(input_points::Column::RangeField, Expr::value(input_update.range_field.clone()))
                     .col_expr(input_points::Column::AutoManual, Expr::value(input_update.auto_manual.clone()))
@@ -219,8 +269,8 @@ async fn execute_batch_save(
                     input_index: Set(Some(index.clone())),
                     input_id: Set(input_update.input_id.clone()),
                     panel: Set(input_update.panel.clone()),
-                    full_label: Set(input_update.full_label.clone()),
-                    label: Set(input_update.label.clone()),
+                    full_label: Set(full_label),
+                    label: Set(label),
                     f_value: Set(input_update.f_value.clone()),
                     range_field: Set(input_update.range_field.clone()),
                     auto_manual: Set(input_update.auto_manual.clone()),

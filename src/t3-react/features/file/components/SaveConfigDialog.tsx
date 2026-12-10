@@ -24,7 +24,7 @@ import {
   Spinner,
 } from '@fluentui/react-components';
 import { Save24Regular, DocumentRegular } from '@fluentui/react-icons';
-import { saveAsConfigFile, saveFileDialog, FileType } from '../services/fileOperations';
+import { saveAsConfigFile } from '../services/fileOperations';
 
 interface SaveConfigDialogProps {
   open: boolean;

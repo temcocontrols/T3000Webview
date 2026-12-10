@@ -118,7 +118,7 @@ const initialState = {
 
 export const useBacnetStore = create<BacnetState>()(
   devtools(
-    (set, get) => ({
+    (set, _get) => ({
       ...initialState,
 
       // Inputs

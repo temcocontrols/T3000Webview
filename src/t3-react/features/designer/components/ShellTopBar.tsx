@@ -62,7 +62,7 @@ import {
     ArrowUndoRegular,
     MoreHorizontalRegular
 } from "@fluentui/react-icons";
-import type { HistorySpec, ToolGroupSpec, ToolItemSpec, TopOverflowItem, TopSpec } from "../DocumentAdapter";
+import type { HistorySpec, ToolGroupSpec, ToolItemSpec, TopSpec } from '../DocumentAdapter';
 import { useEnginePoll } from "../hooks/useEnginePoll";
 import { ShellCommandBar } from "./ShellCommandBar";
 import { ToolGroupDivider, ToolGroupInline, ToolGroupSubmenu } from "./ShellToolItems";

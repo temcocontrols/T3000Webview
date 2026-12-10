@@ -37,7 +37,6 @@ import {
   ArrowDownRegular,
   GroupRegular,
   GroupDismissRegular,
-  AlignLeftRegular,
   AlignCenterHorizontalRegular,
   AlignRightRegular,
   AlignTopRegular,

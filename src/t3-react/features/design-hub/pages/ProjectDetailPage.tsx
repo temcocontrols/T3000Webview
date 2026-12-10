@@ -29,7 +29,7 @@ import {
   RocketRegular,
   DismissRegular,
 } from '@fluentui/react-icons';
-import type { DeployLogEntry, HubProject, RevisionSnapshot } from '../types';
+import type { DeployLogEntry, RevisionSnapshot } from '../types';
 import { getDrawingType } from '../drawingTypes';
 import { designHubService } from '../services/designHubService';
 import { useDesignHubStore } from '../store/designHubStore';

@@ -12,8 +12,6 @@ import { useNavigate } from 'react-router-dom';
 import { ChatPanel } from '../components/ChatPanel';
 import { useUIStore } from '../../../store/uiStore';
 import { useChatStore } from '../../../store/chatStore';
-import { PanelRightContractRegular } from '@fluentui/react-icons';
-import styles from '../AiChat.module.css';
 
 export const AiChatPage: React.FC = () => {
   const setChatMode = useUIStore((s) => s.setChatMode);

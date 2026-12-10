@@ -7,10 +7,8 @@
  * We do NOT need to manually handle click events - Hammer.js does this automatically.
  */
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef } from 'react';
 import styles from './HvacDrawingArea.module.css';
-import { useHvacDesignerStore } from '../store/designerStore';
-import Hvac from '@hvac';
 import { isDrawing, selectedTool, continuesObjectTypes, startTransform, appState } from '@hvac';
 import { TEXT_ENTRY_PROXY_ID } from '@hvac/Data/Constant/AreaIds';
 
@@ -67,7 +65,6 @@ const CLIPBOARD_HELPER_STYLE: React.CSSProperties = {
 
 export const HvacDrawingArea: React.FC<{ ids?: HvacDrawingAreaIds }> = ({ ids = DEFAULT_IDS }) => {
   const svgAreaRef = useRef<HTMLDivElement>(null);
-  const { activeTool } = useHvacDesignerStore();
 
   // NOTE: Viewport clicks are handled by Hammer.js via Evt_WorkAreaHammerClick
   // which is bound in UIUtil.InitT3GvOpt() during library initialization.

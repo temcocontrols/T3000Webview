@@ -26,15 +26,14 @@ import {
   TableCellLayout,
   TableColumnDefinition,
   createTableColumn,
-  Button,
   Spinner,
   Text,
   Switch,
   Input,
   Tooltip,
 } from '@fluentui/react-components';
+import { isAutoMode, autoManualCode } from '@t3-shared/utils/autoManual';
 import {
-  ArrowSyncRegular,
   ArrowClockwiseRegular,
   SearchRegular,
   ErrorCircleRegular,
@@ -75,7 +74,6 @@ export const HolidaysPage: React.FC = () => {
   const [sortState, setSortState] = useState<{ sortColumn: string; sortDirection: 'ascending' | 'descending' } | undefined>();
   const [sortKey, setSortKey] = useState(0);
   const prevSortRef = React.useRef<{ sortColumn: string; sortDirection: string } | undefined>();
-  const [refreshingItems, setRefreshingItems] = useState<Set<string>>(new Set());
   const [autoRefreshed, setAutoRefreshed] = useState(false);
   const [dbChecked, setDbChecked] = useState(false);
   const deviceRefreshedRef = useRef<number | null>(null);
@@ -151,7 +149,7 @@ export const HolidaysPage: React.FC = () => {
 
       try {
         const serial = selectedDevice.serialNumber;
-        const result = await PanelDataRefreshService.refreshAllHolidays(serial);
+        await PanelDataRefreshService.refreshAllHolidays(serial);
         // Data already saved by service, just reload from database
         await fetchHolidays();
         setAutoRefreshed(true);
@@ -163,13 +161,6 @@ export const HolidaysPage: React.FC = () => {
     checkAndRefresh();
   }, [dbChecked, loading, selectedDevice, autoRefreshed, fetchHolidays, holidays.length]);
 
-  // Refresh from database
-  const handleRefreshFromDatabase = async () => {
-    setRefreshing(true);
-    await fetchHolidays();
-    setRefreshing(false);
-  };
-
   // Refresh from device (Trigger #2 - Manual button)
   const handleRefreshFromDevice = async () => {
     if (!selectedDevice) return;
@@ -178,7 +169,7 @@ export const HolidaysPage: React.FC = () => {
 
     try {
       const serial = selectedDevice.serialNumber;
-      const result = await PanelDataRefreshService.refreshAllHolidays(serial);
+      await PanelDataRefreshService.refreshAllHolidays(serial);
       // Data already saved by service, just reload from database
       await fetchHolidays();
     } catch (err) {
@@ -190,31 +181,6 @@ export const HolidaysPage: React.FC = () => {
   };
 
   usePageRefresh(handleRefreshFromDevice);
-
-  // Refresh single holiday from device (Trigger #3 - Per-row icon)
-  const handleRefreshSingleHoliday = async (item: HolidayPoint) => {
-    if (!selectedDevice || !item.holidayId) return;
-
-    const holidayKey = item.holidayId;
-    setRefreshingItems(prev => new Set(prev).add(holidayKey));
-
-    try {
-      const serial = selectedDevice.serialNumber;
-      const holidayIndex = parseInt(item.holidayId);
-
-      const result = await PanelDataRefreshService.refreshSingleHoliday(serial, holidayIndex);
-      // Data already saved by service, just reload from database
-      await fetchHolidays();
-    } catch (err) {
-      LogUtil.Error('Single holiday refresh failed:', err);
-    } finally {
-      setRefreshingItems(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(holidayKey);
-        return newSet;
-      });
-    }
-  };
 
   const handleExport = () => {
     if (holidays.length === 0) return;
@@ -375,7 +341,8 @@ export const HolidaysPage: React.FC = () => {
 
   // Auto/Manual toggle
   const handleAutoManualToggle = async (item: HolidayPoint) => {
-    const newValue = item.autoManual === '1' ? '0' : '1';
+    const isAuto = isAutoMode(item.autoManual) ?? true;
+    const newValue = autoManualCode(!isAuto);
 
     setHolidays(prevHolidays =>
       prevHolidays.map(holiday =>
@@ -397,23 +364,10 @@ export const HolidaysPage: React.FC = () => {
         <span>NUM</span>
       ),
       renderCell: (item) => {
-        const isRefreshing = item.holidayId && refreshingItems.has(item.holidayId);
         return (
           <TableCellLayout>
             {!isEmptyRow(item) && (
               <div className={styles.flexCenter8Gap}>
-                {/* <button
-                  className={`${styles.refreshIconButton} ${isRefreshing ? styles.rotating : ''}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleRefreshSingleHoliday(item);
-                  }}
-                  disabled={!!isRefreshing}
-                  title="Refresh this holiday from device"
-                  aria-label="Refresh holiday"
-                >
-                  <ArrowSyncRegular fontSize={16} />
-                </button> */}
                 <span>{item.holidayId || ''}</span>
               </div>
             )}
@@ -470,14 +424,14 @@ export const HolidaysPage: React.FC = () => {
         </div>
       ),
       renderCell: (item) => {
-        const isAuto = item.autoManual === '1' || item.autoManual?.toLowerCase() === 'auto';
+        const isAuto = isAutoMode(item.autoManual) ?? true;
 
         return (
           <TableCellLayout>
             {!isEmptyRow(item) && (
               <div className={styles.headerCellWith8Gap}>
                 <Switch
-                  checked={isAuto}
+                  checked={!isAuto}
                   onChange={() => handleAutoManualToggle(item)}
                 />
                 <Text size={200}>{isAuto ? 'Auto' : 'Manual'}</Text>

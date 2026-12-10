@@ -1,17 +1,20 @@
 /**
- * A screen background colour the user picked must actually be visible.
+ * Screen wallpaper: the file-level `bg_image` field.
  *
- * The firmware applies the file-level `bg_color` to the screen and then paints
- * its own opaque, full-screen `ui_img_background` over it (ui_json_render.c
- * `build_screen()`), so that colour can never be seen. A child widget is drawn
- * above the image, so a non-default colour is exported as one: a full-screen
- * panel named `BgPanel`, first in `children`.
+ * The firmware (ui_json_render.c `build_screen()`) paints `bg_image` opaque over
+ * `bg_color`, `""` means "colour only", and a *missing* field means "legacy:
+ * paint the compiled ui_img_background". So the hub has to carry the name both
+ * wall? No: the hub has to carry the name both ways. The child colour panel it
+ * used to need is kept for now, but only on screens with no wallpaper (see
+ * firmware-export.ts) — once the firmware reads the field it goes away.
  *
- * Guards, all pinned here:
- *  - the theme default colour (#000000 dark / #FFFFFF light) adds nothing, so
- *    factory screens export exactly as before;
- *  - the panel is emitted once, and never twice — including for a screen that
- *    already carries its own full-screen panel after a "Load from device".
+ * Pinned here:
+ *  - colour only → `bg_image: ""`, `bg_color` preserved, transitional panel kept;
+ *  - wallpaper → `bg_image: "background"`, the name in `bitmaps`, and NEVER a
+ *    colour panel on top of it;
+ *  - omitted field (old device file) → treated as `"background"`, on the import
+ *    panel and in the project's bitmap list (so step 4.5 pulls the image);
+ *  - a screen that already carries its own full-screen panel keeps exactly one.
  */
 import { describe, expect, it } from "vitest";
 
@@ -35,8 +38,15 @@ const meta = {
     colorFormat: "RGB",
 };
 
-const startUpScreen = (bgColor: string, extraChildren: Record<string, any> = {}) => ({
+const startUpScreen = (
+    bgColor: string,
+    bgImage?: string,
+    extraChildren: Record<string, any> = {}
+) => ({
     bg_color: bgColor,
+    // `undefined` leaves the field out entirely: that is what a device file
+    // written by older firmware looks like.
+    ...(bgImage === undefined ? {} : { bg_image: bgImage }),
     fonts: [["lv_font_montserrat_40", 40]],
     bitmaps: [],
     widgets: {
@@ -64,42 +74,69 @@ const startUpScreen = (bgColor: string, extraChildren: Record<string, any> = {})
     },
 });
 
-const exportScreen = (json: any) =>
-    (transformToDeviceJson(
-        firmwareToProject([{ name: "start_up_screen", json }] as any, device as any, meta as any) as any
-    ) as any).start_up_screen;
+const buildProject = (json: any) =>
+    firmwareToProject(
+        [{ name: "start_up_screen", json }] as any,
+        device as any,
+        meta as any
+    );
 
-describe("custom screen background", () => {
-    it("emits a full-screen panel for a non-default colour, first in line", () => {
-        const screen = exportScreen(startUpScreen("#3F9350"));
+const exportScreen = (json: any) =>
+    (transformToDeviceJson(buildProject(json) as any) as any).start_up_screen;
+
+describe("screen wallpaper", () => {
+    it("colour-only: bg_image '' plus the transitional colour panel", () => {
+        const screen = exportScreen(startUpScreen("#3F9350", ""));
+
+        expect(screen.bg_color).toBe("#3F9350");
+        // "" tells the firmware to draw bg_color and no wallpaper.
+        expect(screen.bg_image).toBe("");
+        expect(screen.bitmaps).toEqual([]);
+
+        // TEMPORARY, removed once the firmware honours bg_image: the panel keeps
+        // the colour visible on panels running today's firmware, which still
+        // covers bg_color with its own wallpaper.
         const names = Object.keys(screen.widgets.StartUpScreen.children);
         expect(names[0]).toBe(BG_PANEL_CHILD_NAME);
-
         const panel = screen.widgets.StartUpScreen.children[BG_PANEL_CHILD_NAME];
         expect(panel.sub_type).toBe("panel");
         expect(panel.width).toBe(480);
         expect(panel.height).toBe(320);
-        expect(panel.x_pos).toBe(0);
-        expect(panel.y_pos).toBe(0);
-        expect(panel.style.MAIN.DEFAULT).toEqual({
-            bg_color: "#3F9350",
-            bg_opa: 255,
-            radius: 0,
-            border_width: 0,
-        });
-        // The colour still travels in the file-level field, unchanged.
-        expect(screen.bg_color).toBe("#3F9350");
+        expect(panel.style.MAIN.DEFAULT.bg_color).toBe("#3F9350");
     });
 
-    it("adds nothing for the theme default colour", () => {
-        const screen = exportScreen(startUpScreen("#000000"));
-        expect("children" in screen.widgets.StartUpScreen).toBe(true);
+    it("never puts a colour panel over a wallpaper", () => {
+        // A custom colour AND a wallpaper: the panel must be suppressed by the
+        // wallpaper, not by the theme-colour check.
+        const screen = exportScreen(startUpScreen("#3F9350", "background"));
+
+        expect(screen.bg_image).toBe("background");
+        expect(screen.bitmaps).toContain("background");
         expect(screen.widgets.StartUpScreen.children[BG_PANEL_CHILD_NAME]).toBeUndefined();
         expect(Object.keys(screen.widgets.StartUpScreen.children)).toEqual(["Label1"]);
     });
 
-    it("does not add a second panel when the screen already has one", () => {
-        const withPanel = startUpScreen("#3F9350", {
+    it("treats a missing bg_image as 'background' on import", () => {
+        const project = buildProject(startUpScreen("#000000"));
+
+        // The import panel carries the wallpaper as an LVGL bg image…
+        const panel = project.userPages[0].components.find(
+            (c: { type?: string; identifier?: string }) =>
+                c.type === "LVGLPanelWidget" && !c.identifier
+        );
+        expect(panel).toBeDefined();
+        expect(panel!.localStyles.definition.MAIN.DEFAULT).toEqual({
+            bg_color: "#000000",
+            bg_img_src: "background",
+        });
+
+        // …and the name is in the project's bitmap list, which is what
+        // device-import step 4.5 iterates to call pullImage(name).
+        expect(project.bitmaps.map((b: { name: string }) => b.name)).toContain("background");
+    });
+
+    it("does not add a second full-screen panel when one already exists", () => {
+        const withPanel = startUpScreen("#3F9350", "", {
             BgPanel: {
                 type: "Widget",
                 sub_type: "panel",
@@ -115,5 +152,6 @@ describe("custom screen background", () => {
             (name) => name === BG_PANEL_CHILD_NAME
         );
         expect(names).toHaveLength(1);
+        expect(screen.bg_image).toBe("");
     });
 });

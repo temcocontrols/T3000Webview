@@ -73,7 +73,7 @@ export const WINDOW_IDS = {
   REMOTE_POINT: 13,
 } as const;
 
-// Re-export layout dimensions from theme
+// Re-export layout dimensions from the theme layer
 export {
   layoutDimensions,
   spacing,
@@ -82,7 +82,7 @@ export {
   shadows,
   transitions,
   zIndex,
-} from './theme';
+} from '../theme/tokens';
 
 /**
  * Application Routes

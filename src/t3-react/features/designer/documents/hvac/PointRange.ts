@@ -6,7 +6,7 @@
  *   · the **engine's** reader — `IdxUtils.getEntryRange` / `getUnitText`, backed by the legacy
  *     `T3Data.ranges` table: one `off` and one `on` string per digital range plus a `direct` flag that
  *     flips which of the two the raw 0 means, and unit *symbols* (`°C`, `°F`);
- *   · the **point pages'** tables — `features/<kind>/data/rangeData.ts`, which the input/output/variable
+ *   · the **point pages'** table — `shared/data/rangeTables.ts`, which the input/output/variable
  *     grids read: a single `label` per range (`"Normal/Alarm"`, `"MSV 1"`), explicit units
  *     (`"Deg.C"`, `"Amps"`), and the multi-state ids (101-104) listed inside the *digital* table.
  *
@@ -24,21 +24,14 @@
  *     row is `255`; the three grids show it as `Unknown`/no unit rather than as a range).
  */
 import {
-    DIGITAL_RANGES as INPUT_DIGITAL_RANGES,
-    INPUT_ANALOG_RANGES,
+    ANALOG_RANGES,
+    DIGITAL_RANGES,
+    type PointKind,
     type RangeOption
-} from "@/t3-react/features/inputs/data/rangeData";
-import {
-    OUTPUT_DIGITAL_RANGES,
-    OUTPUT_ANALOG_RANGES
-} from "@/t3-react/features/outputs/data/rangeData";
-import {
-    DIGITAL_RANGES as VARIABLE_DIGITAL_RANGES,
-    VARIABLE_ANALOG_RANGES
-} from "@/t3-react/features/variables/data/rangeData";
+} from "@t3-shared/data/rangeTables";
 
 /** The three kinds that carry a range. Programs, schedules and holidays have none. */
-export type PointKind = "INPUT" | "OUTPUT" | "VARIABLE";
+export type { PointKind };
 
 /**
  * The little of an entry this class needs.
@@ -58,11 +51,11 @@ export interface PointRangeStates {
     one: string;
 }
 
-/** The three kinds' tables, as the pages export them. */
+/** The three kinds' tables, from the shared range table. */
 const TABLES: Record<PointKind, { digital: RangeOption[]; analog: RangeOption[] }> = {
-    INPUT: { digital: INPUT_DIGITAL_RANGES, analog: INPUT_ANALOG_RANGES },
-    OUTPUT: { digital: OUTPUT_DIGITAL_RANGES, analog: OUTPUT_ANALOG_RANGES },
-    VARIABLE: { digital: VARIABLE_DIGITAL_RANGES, analog: VARIABLE_ANALOG_RANGES }
+    INPUT: { digital: DIGITAL_RANGES, analog: ANALOG_RANGES.INPUT },
+    OUTPUT: { digital: DIGITAL_RANGES, analog: ANALOG_RANGES.OUTPUT },
+    VARIABLE: { digital: DIGITAL_RANGES, analog: ANALOG_RANGES.VARIABLE }
 };
 
 /** The two names a digital point falls back to when its range names no pair. */

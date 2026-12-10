@@ -267,7 +267,7 @@ export function EezStudioApp() {
                 // `loadTabs()`, and the binding stays live.
                 eezTabsRef.current = await import("home/tabs-store");
             })
-            .catch(err => console.error("[EEZ] Failed to load home/main:", err));
+            .catch(err => LogUtil.Error("[EEZ] Failed to load home/main:", err));
         return () => {
             cancelled = true;
             const host = eezHostRef.current as
@@ -347,7 +347,7 @@ export function EezStudioApp() {
                         try {
                             openProject(openPath, false);
                         } catch (err) {
-                            console.error("[EEZ-Examples] openProject failed:", err);
+                            LogUtil.Error("[EEZ-Examples] openProject failed:", err);
                         }
                         const opened = tabsRef.tabs.some(
                             (t: any) => t.filePath === openPath
@@ -505,7 +505,7 @@ export function EezStudioApp() {
                 for (let attempt = 1; attempt <= 3; attempt++) {
                     if (cancelled) return;
                     const ok = await create().catch(err => {
-                        console.error("[EEZ-Examples] autoCreate error:", err);
+                        LogUtil.Error("[EEZ-Examples] autoCreate error:", err);
                         return false;
                     });
                     if (cancelled) return;
@@ -581,7 +581,7 @@ export function EezStudioApp() {
                             }
                         }
                     } catch (err) {
-                        console.error("[EEZ] Failed to open New Project wizard:", err);
+                        LogUtil.Error("[EEZ] Failed to open New Project wizard:", err);
                     }
                     return;
                 }
@@ -590,7 +590,7 @@ export function EezStudioApp() {
                 if (attempts++ < 150) setTimeout(waitForApp, 300);
             };
             waitForApp();
-        }).catch(err => console.error("[EEZ] Failed to open New Project wizard:", err));
+        }).catch(err => LogUtil.Error("[EEZ] Failed to open New Project wizard:", err));
 
         return () => {
             cancelled = true;

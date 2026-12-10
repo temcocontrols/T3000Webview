@@ -28,6 +28,7 @@ import { designHubService } from '../services/designHubService';
 import { HubIcon } from '../icons';
 import type { ExampleItem } from './EezExamplesDrawer';
 import styles from '../pages/DesignHubPage.module.css';
+import LogUtil from '@hvac/Util/LogUtil';
 
 function typeLabel(t: string): string {
   if (t === 'LVGL with EEZ Flow') return 'LVGL + Flow 9.5';
@@ -106,7 +107,7 @@ export const EezExampleCreateDialog: React.FC<{
       try {
         navigate(target);
       } catch (err) {
-        console.error('[EezExampleCreateDialog] navigate failed:', err, target);
+        LogUtil.Error('[EezExampleCreateDialog] navigate failed:', err, target);
       }
     }, 0);
   };
