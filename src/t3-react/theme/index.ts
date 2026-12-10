@@ -5,6 +5,7 @@
  */
 
 export * from './types';
+export * from './tokens';
 export { azureTheme } from './azureTheme';
 export { darkTheme } from './darkTheme';
 export { lightTheme } from './lightTheme';
