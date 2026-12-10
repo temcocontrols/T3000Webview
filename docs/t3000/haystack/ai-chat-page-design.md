@@ -491,7 +491,7 @@ Step  File                                   Action
 15.   src/.../ai-chat/pages/AiChatPage.tsx       CREATE — page layout
 16.   src/.../ai-chat/index.ts                   CREATE — barrel export
 17.   src/t3-react/app/App.tsx                   MODIFY — add lazy import + route
-18.   src/t3-react/app/config/toolbarConfig.ts   MODIFY — add button
+18.   src/t3-react/config/toolbarConfig.ts   MODIFY — add button
 ```
 
 ### Phase 2 — Tool Calling
@@ -661,7 +661,7 @@ MODIFIED FILES (4)
   api/src/lib.rs                         -- add `pub mod ai;`
   api/src/server.rs                      -- merge ai routes
   src/t3-react/app/App.tsx               -- add lazy import + route
-  src/t3-react/app/config/toolbarConfig.ts  -- add toolbar button
+  src/t3-react/config/toolbarConfig.ts  -- add toolbar button
 
 PHASE 1 SCOPE: 14 new + 4 modified = 18 files
 ```

@@ -208,7 +208,7 @@ Full plan, tables and the scoping list: **[`theme-and-css.md`](./theme-and-css.m
   EEZ's `onThemeSwitched()` (`home/settings.tsx:260-290`) stops mutating `html[data-bs-theme]` /
   `html.theme-dark`.
 - **Known gap, out of scope**: dark mode is not wired anywhere — `App.tsx:204` hardcodes light,
-  `t3000Theme` (`app/config/theme.ts:38`) is never passed to `FluentProvider`, and `ThemeSelector` is
+  `t3000Theme` (defined in the since-retired `app/config/theme.ts`; design tokens now live in `theme/tokens.ts` and theming in `theme/ThemeProvider`) is never passed to `FluentProvider`, and `ThemeSelector` is
   commented out (`Header.tsx:1006`). The bridge is written against Fluent tokens, so it becomes correct
   automatically the day dark mode lands.
 - **The boundary**: Fluent for the chrome; EEZ keeps its internal widgets inside its panels. Rewriting
