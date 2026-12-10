@@ -3,18 +3,22 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
     BITMAP_SIZE_OPTIONS,
     DEFAULT_BITMAP_SIZE_PX,
-    MAX_ORIGINAL_IMAGE_BYTES,
-    bitmapFootprintKb,
+    MAX_BITMAP_FILE_BYTES,
+    MAX_BITMAP_PUSH_BYTES,
+    PANEL_IMAGE_CACHE_KB,
+    decodedImageKb,
+    exceedsPushBudget,
+    fitDataUrlToBox,
     formatBytes,
-    isOriginalAllowed,
     shrinkDataUrlToFit
 } from "../../../src/lib/eez-studio/project-editor/ui-components/image-size";
 
 /**
  * The bitmap size buttons are only safe if the resize itself is predictable: the device has no way to
  * scale an image widget (the firmware always draws a bitmap at its natural size), so whatever the
- * dialog stores is exactly what the panel shows. This pins the aspect-ratio rule, the flash footprint
- * arithmetic behind the "≈ N KB" line, and the limits that switch "Original" off.
+ * dialog stores is exactly what the panel shows. This pins the aspect-ratio rule, the decoded-RAM
+ * arithmetic behind the "≈ N KB" line, the screen-box fit, and the two device ceilings: the 512 KB
+ * upload body (`read_body_dynamic`) and the panel's image cache.
  */
 
 const DATA_URL = "data:image/png;base64,AAAA";
@@ -52,10 +56,13 @@ function stubDom(
 }
 
 describe("bitmap footprint", () => {
-    it("counts ARGB8888 bytes, the way the firmware stores a bitmap", () => {
-        expect(bitmapFootprintKb(16, 16)).toBe(1);
-        expect(bitmapFootprintKb(64, 64)).toBe(16);
-        expect(bitmapFootprintKb(512, 512)).toBe(1024);
+    it("counts decoded ARGB8888 bytes, the way the panel holds a bitmap in RAM", () => {
+        expect(decodedImageKb(16, 16)).toBe(1);
+        expect(decodedImageKb(64, 64)).toBe(16);
+        expect(decodedImageKb(512, 512)).toBe(1024);
+        // 480×320 is the panel screen: 600 KB, i.e. it only fits a cache of that size.
+        expect(decodedImageKb(480, 320)).toBe(600);
+        expect(decodedImageKb(480, 320)).toBeLessThan(PANEL_IMAGE_CACHE_KB);
     });
 
     it("offers 16/32/64 with 64 preselected", () => {
@@ -72,43 +79,50 @@ describe("formatBytes", () => {
     it("keeps one decimal for small KB values and rounds the rest", () => {
         expect(formatBytes(1.5 * 1024)).toBe("1.5 KB");
         expect(formatBytes(12.4 * 1024)).toBe("12 KB");
-        expect(formatBytes(MAX_ORIGINAL_IMAGE_BYTES)).toBe("5 KB");
+        expect(formatBytes(MAX_BITMAP_FILE_BYTES)).toBe("384 KB");
+        expect(formatBytes(2.5 * 1024 * 1024)).toBe("2.5 MB");
     });
 });
 
-describe("isOriginalAllowed", () => {
-    const ok = { width: 32, height: 32, bytes: 900 };
-
-    it("allows an image that is already icon-sized", () => {
-        expect(isOriginalAllowed(ok)).toBe(true);
+describe("the device limits", () => {
+    it("caps one upload body at 512 KB, the way the firmware reads it", () => {
+        expect(MAX_BITMAP_PUSH_BYTES).toBe(512 * 1024);
     });
 
-    it("blocks a big picture", () => {
-        expect(
-            isOriginalAllowed({ width: 512, height: 512, bytes: 12 * 1024 })
-        ).toBe(false);
-    });
-
-    it("blocks on pixels alone, even when the file is tiny", () => {
-        expect(isOriginalAllowed({ width: 200, height: 20, bytes: 700 })).toBe(
-            false
+    it("derives the file ceiling from base64 expansion", () => {
+        // base64 turns n bytes into 4·⌈n/3⌉, so ~384 KB of file fits a 512 KB body.
+        expect(MAX_BITMAP_FILE_BYTES).toBeLessThan(MAX_BITMAP_PUSH_BYTES);
+        expect(Math.ceil((MAX_BITMAP_FILE_BYTES * 4) / 3)).toBeLessThanOrEqual(
+            MAX_BITMAP_PUSH_BYTES
         );
+        expect(formatBytes(MAX_BITMAP_FILE_BYTES)).toBe("384 KB");
     });
 
-    it("blocks on file size alone, even at icon dimensions", () => {
-        expect(
-            isOriginalAllowed({ width: 64, height: 64, bytes: 9 * 1024 })
-        ).toBe(false);
+    it("rejects a data URL whose base64 would not fit the body", () => {
+        expect(exceedsPushBudget(DATA_URL)).toBe(false);
+        const huge = "data:image/png;base64," + "A".repeat(MAX_BITMAP_PUSH_BYTES);
+        expect(exceedsPushBudget(huge)).toBe(true);
+    });
+});
+
+describe("fitDataUrlToBox", () => {
+    it("fits a landscape photo inside the screen box", async () => {
+        stubDom(1000, 667, []);
+        const fitted = await fitDataUrlToBox(DATA_URL, 480, 320);
+        expect(fitted?.to).toEqual({ width: 480, height: 320 });
     });
 
-    it("accepts exactly the limits", () => {
-        expect(
-            isOriginalAllowed({
-                width: 64,
-                height: 64,
-                bytes: MAX_ORIGINAL_IMAGE_BYTES
-            })
-        ).toBe(true);
+    it("fits by height for a portrait image", async () => {
+        stubDom(300, 900, []);
+        const fitted = await fitDataUrlToBox(DATA_URL, 480, 320);
+        expect(fitted?.to).toEqual({ width: 107, height: 320 });
+    });
+
+    it("leaves an image that already fits inside the box alone", async () => {
+        stubDom(320, 240, []);
+        await expect(
+            fitDataUrlToBox(DATA_URL, 480, 320)
+        ).resolves.toBeUndefined();
     });
 });
 

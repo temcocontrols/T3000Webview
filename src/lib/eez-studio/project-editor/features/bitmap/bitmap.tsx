@@ -333,7 +333,14 @@ export class Bitmap extends EezObject {
                                         extensions: ["png", "jpg", "jpeg"]
                                     },
                                     { name: "All Files", extensions: ["*"] }
-                                ]
+                                ],
+                                // The dialog's screen-size preset fits the image to the panel.
+                                displaySize: {
+                                    width: projectStore.project.settings.general
+                                        .displayWidth,
+                                    height: projectStore.project.settings.general
+                                        .displayHeight
+                                }
                             }
                         },
                         ...(projectStore.projectTypeTraits.isLVGL

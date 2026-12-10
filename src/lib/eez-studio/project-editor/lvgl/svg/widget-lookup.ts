@@ -43,6 +43,14 @@ export interface WidgetIndex {
      * four objects unmapped.
      */
     refresh: () => void;
+    /**
+     * Re-read the bitmaps' data URIs.
+     *
+     * The asset map only ever filled gaps, so replacing a bitmap's image (same name, new bytes) kept
+     * resolving to the old data URI until the whole index was recreated — the editor showed the old
+     * picture until the page was reloaded.
+     */
+    refreshAssets: () => void;
 }
 
 /** `getId(object)` — injected so this module does not depend on the project-editor core. */
@@ -257,5 +265,15 @@ export function buildWidgetLookup(
         records = buildPointers();
     };
 
-    return { lookup, flowObjectIds, refresh };
+    /**
+     * Throw away the cached asset URIs and read them again. Names that had been reported as missing are
+     * forgotten too, so a bitmap that has just been added (or fixed) stops being "missing" at once.
+     */
+    const refreshAssets = (): void => {
+        reportedMissing.clear();
+        imageData.clear();
+        fillAssets();
+    };
+
+    return { lookup, flowObjectIds, refresh, refreshAssets };
 }
