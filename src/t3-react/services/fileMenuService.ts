@@ -11,6 +11,7 @@
  */
 
 import { API_BASE_URL } from '../config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export interface ProjectInfo {
   name: string;
@@ -75,7 +76,7 @@ export class FileMenuService {
         project: data.project,
       };
     } catch (error) {
-      console.error('Failed to create new project:', error);
+      LogUtil.Error('Failed to create new project:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Unknown error occurred',
@@ -143,7 +144,7 @@ export class FileMenuService {
         filePath: data.filePath,
       };
     } catch (error) {
-      console.error('Failed to save configuration file:', error);
+      LogUtil.Error('Failed to save configuration file:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Unknown error occurred',
@@ -201,7 +202,7 @@ export class FileMenuService {
         message: data.message || `Configuration loaded from ${file.name}`,
       };
     } catch (error) {
-      console.error('Failed to load configuration file:', error);
+      LogUtil.Error('Failed to load configuration file:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Unknown error occurred',
@@ -249,7 +250,7 @@ export class FileMenuService {
         message: data.message || `Data imported successfully from ${file.name}`,
       };
     } catch (error) {
-      console.error('Failed to import data:', error);
+      LogUtil.Error('Failed to import data:', error);
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Unknown error occurred',
@@ -282,7 +283,7 @@ export class FileMenuService {
       // (Implementation depends on your auth system)
 
     } catch (error) {
-      console.error('Error during exit cleanup:', error);
+      LogUtil.Error('Error during exit cleanup:', error);
     }
   }
 

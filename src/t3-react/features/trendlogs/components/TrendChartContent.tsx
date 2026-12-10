@@ -19,6 +19,7 @@
  */
 
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import LogUtil from '@hvac/Util/LogUtil';
 import {
   Dropdown,
   Option,
@@ -1587,14 +1588,14 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
    */
   const loadHistoricalData = useCallback(async (forceReload = false) => {
     if (!serialNumber || !panelId) {
-      console.warn('鈿狅笍 TrendChartContent: Missing serialNumber or panelId');
+      LogUtil.Warn('鈿狅笍 TrendChartContent: Missing serialNumber or panelId');
       return;
     }
 
     // Use ref to avoid stale closure 鈥?seriesRef is updated synchronously in initializeSeries
     const currentSeries = seriesRef.current;
     if (currentSeries.length === 0) {
-      console.warn('鈿狅笍 TrendChartContent: No series initialized yet');
+      LogUtil.Warn('鈿狅笍 TrendChartContent: No series initialized yet');
       return;
     }
 
@@ -1733,7 +1734,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
       setSeries(updatedSeries);
       setDataSource('api'); // Track that data came from API
     } catch (error) {
-      console.error('TrendChartContent: Failed to load historical data', error);
+      LogUtil.Error('TrendChartContent: Failed to load historical data', error);
       setDataSource('error');
     } finally {
       setLoading(false);
@@ -1800,14 +1801,14 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
                               'variable_points';
               pointsCache[pointTypeStr] = data[pointsKey] || [];
             } else {
-              console.error(`鉂?Failed to fetch ${pointTypeStr} points:`, response.status);
+              LogUtil.Error(`鉂?Failed to fetch ${pointTypeStr} points:`, response.status);
               pointsCache[pointTypeStr] = [];
             }
           });
 
           await Promise.all(fetchPromises);
         } catch (err) {
-          console.error('鉂?Error fetching point data:', err);
+          LogUtil.Error('鉂?Error fetching point data:', err);
         }
 
         // Now create series using the cached data
@@ -1986,7 +1987,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
       setSeries(sampleSeries);
 
     } catch (error) {
-      console.error('TrendChartContent: Failed to initialize series', error);
+      LogUtil.Error('TrendChartContent: Failed to initialize series', error);
     }
   }, [serialNumber, panelId, props.itemData, props.monitorInputs]);
 
@@ -2086,7 +2087,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
       // Fire-and-forget batch save (Vue pattern: non-blocking, chart never waits for it)
       if (batchPoints.length > 0) {
         TrendChartApiService.saveRealtimeBatch(batchPoints).catch(err => {
-          console.warn('TrendChartContent: Background batch save failed (non-critical)', err);
+          LogUtil.Warn('TrendChartContent: Background batch save failed (non-critical)', err);
         });
       }
 
@@ -2096,7 +2097,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
       );
       setDataSource('realtime');
     } catch (error) {
-      console.error('TrendChartContent: Realtime FFI poll failed', error);
+      LogUtil.Error('TrendChartContent: Realtime FFI poll failed', error);
       setDataSource('error');
     }
   }, [serialNumber, panelId]);
@@ -2209,7 +2210,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
       checkFfiSyncWarning(ffiSecs);
       checkRediscoverWarning(rediscoverSecs);
     } catch (error) {
-      console.error('TrendChartContent: Failed to load sync config', error);
+      LogUtil.Error('TrendChartContent: Failed to load sync config', error);
       setDbConfigMessage('Failed to load sync/rediscover intervals.');
     } finally {
       setSyncConfigLoading(false);
@@ -2245,7 +2246,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
       checkRediscoverWarning(rediscoverSecs);
       setDbConfigMessage('Sync and rediscover intervals saved.');
     } catch (error) {
-      console.error('TrendChartContent: Failed to save sync config', error);
+      LogUtil.Error('TrendChartContent: Failed to save sync config', error);
       setDbConfigMessage('Failed to save sync/rediscover intervals.');
     } finally {
       setSyncConfigSaving(false);
@@ -2264,7 +2265,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
         ...json,
       }));
     } catch (error) {
-      console.error('TrendChartContent: Failed to load database config', error);
+      LogUtil.Error('TrendChartContent: Failed to load database config', error);
       setDbConfigMessage('Failed to load database configuration.');
     } finally {
       setDbConfigLoading(false);
@@ -2279,7 +2280,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
       const json = await res.json();
       setDbFiles(Array.isArray(json) ? json : []);
     } catch (error) {
-      console.error('TrendChartContent: Failed to load database files', error);
+      LogUtil.Error('TrendChartContent: Failed to load database files', error);
       setDbConfigMessage('Failed to load database files.');
       setDbFiles([]);
     } finally {
@@ -2310,7 +2311,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
       setDbConfigMessage('Configuration saved and partitioning applied.');
       await loadDatabaseFiles();
     } catch (error) {
-      console.error('TrendChartContent: Failed to save database config', error);
+      LogUtil.Error('TrendChartContent: Failed to save database config', error);
       setDbConfigMessage('Failed to save database configuration.');
     } finally {
       setDbConfigSaving(false);
@@ -2332,7 +2333,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
       setDbConfigMessage(result?.message || 'Old files cleanup completed.');
       await loadDatabaseFiles();
     } catch (error) {
-      console.error('TrendChartContent: Failed to cleanup old files', error);
+      LogUtil.Error('TrendChartContent: Failed to cleanup old files', error);
       setDbConfigMessage('Failed to cleanup old files.');
     } finally {
       setDbActionBusy(null);
@@ -2349,7 +2350,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
       setDbConfigMessage(result?.message || 'All inactive files cleaned up.');
       await loadDatabaseFiles();
     } catch (error) {
-      console.error('TrendChartContent: Failed to cleanup all files', error);
+      LogUtil.Error('TrendChartContent: Failed to cleanup all files', error);
       setDbConfigMessage('Failed to cleanup all files.');
     } finally {
       setDbActionBusy(null);
@@ -2370,7 +2371,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
       }
       await loadDatabaseFiles();
     } catch (error) {
-      console.error('TrendChartContent: Failed to delete file', error);
+      LogUtil.Error('TrendChartContent: Failed to delete file', error);
       setDbConfigMessage('Failed to delete database file.');
     } finally {
       setDbActionBusy(null);
@@ -2387,7 +2388,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
       setDbConfigMessage(json?.message || 'Database optimize request completed.');
       await loadDatabaseFiles();
     } catch (error) {
-      console.error('TrendChartContent: Failed to optimize database', error);
+      LogUtil.Error('TrendChartContent: Failed to optimize database', error);
       setDbConfigMessage('Failed to optimize database.');
     } finally {
       setDbActionBusy(null);
@@ -2560,7 +2561,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
           return;
         }
 
-        console.error('TrendChartContent: Error loading data for new timebase:', error);
+        LogUtil.Error('TrendChartContent: Error loading data for new timebase:', error);
         setDataSource('error');
       }
     }, 300); // 300ms debounce delay
@@ -2849,7 +2850,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
   const exportToPNG = useCallback(() => {
     const chart = chartInstanceRef.current;
     if (!chart) {
-      console.warn('Chart instance not available for PNG export');
+      LogUtil.Warn('Chart instance not available for PNG export');
       return;
     }
 
@@ -2876,7 +2877,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
     }
 
     if (!dataUrl) {
-      console.warn('Chart instance does not support PNG export');
+      LogUtil.Warn('Chart instance does not support PNG export');
       return;
     }
 

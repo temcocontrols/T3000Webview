@@ -315,7 +315,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
     },
     (error) => {
       // Show error notification
-      console.error('❌ File operation error:', error);
+      LogUtil.Error('File operation error:', error);
       // TODO: Show error toast
     }
   );
@@ -382,7 +382,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
             const deviceInfo = convertTreeNodeToDeviceInfo(selectedDevice);
             fileHandlers.handleSaveAs(deviceInfo);
           } else {
-            console.warn('No device selected for Save As operation');
+            LogUtil.Warn('No device selected for Save As operation');
             // TODO: Show notification to select a device
           }
           break;
@@ -391,7 +391,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
             const deviceInfo = convertTreeNodeToDeviceInfo(selectedDevice);
             fileHandlers.handleLoadFile(deviceInfo);
           } else {
-            console.warn('No device selected for Load operation');
+            LogUtil.Warn('No device selected for Load operation');
             // TODO: Show notification to select a device
           }
           break;
@@ -420,7 +420,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
             const deviceInfo = convertTreeNodeToDeviceInfo(selectedDevice);
             toolsHandlers.handleChangeModbusId(deviceInfo);
           } else {
-            console.warn('No device selected for Change Modbus ID');
+            LogUtil.Warn('No device selected for Change Modbus ID');
           }
           break;
         case MenuAction.BacnetTool:
@@ -443,7 +443,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
             const deviceInfo = convertTreeNodeToDeviceInfo(selectedDevice);
             toolsHandlers.handleLoadFirmwareSingle(deviceInfo);
           } else {
-            console.warn('No device selected for firmware upload');
+            LogUtil.Warn('No device selected for firmware upload');
           }
           break;
         case MenuAction.LoadFirmwareMany:
@@ -454,7 +454,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
             const deviceInfo = convertTreeNodeToDeviceInfo(selectedDevice);
             toolsHandlers.handleFlashSN(deviceInfo);
           } else {
-            console.warn('No device selected for Flash SN');
+            LogUtil.Warn('No device selected for Flash SN');
           }
           break;
         case MenuAction.Psychrometry:

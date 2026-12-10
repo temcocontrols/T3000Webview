@@ -7,6 +7,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '../../config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export interface SyncStatus {
   id: number;
@@ -85,7 +86,7 @@ export const useSyncStatus = ({
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
       setError(errorMessage);
-      console.error('Error fetching sync status:', err);
+      LogUtil.Error('Error fetching sync status:', err);
     } finally {
       setLoading(false);
     }

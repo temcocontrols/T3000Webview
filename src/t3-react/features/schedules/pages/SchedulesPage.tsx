@@ -115,7 +115,7 @@ export const SchedulesPage: React.FC = () => {
       if (result.data && Array.isArray(result.data)) {
         setSchedules(result.data);
       } else {
-        console.warn('Unexpected response format:', result);
+        LogUtil.Warn('Unexpected response format:', result);
         setSchedules([]);
       }
     } catch (err) {

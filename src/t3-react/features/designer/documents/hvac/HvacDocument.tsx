@@ -64,6 +64,7 @@ import { captureCurrentDocument, hasLocalDrawing, prepareEngineDocument, recordD
 import type { EngineDocumentSource } from "@t3-react/features/hvac-designer/services/drawingService";
 import type { DrawingLoadResult } from "@t3-react/features/hvac-designer/hooks/useDrawing";
 import { resolveHvacDocumentId, resolveHvacDocumentName, resolveHvacDocumentSerial } from "./hvacDocumentId";
+import LogUtil from '@hvac/Util/LogUtil';
 
 export const HVAC_DOCUMENT_KIND = "hvac-schematic" as const;
 
@@ -339,7 +340,7 @@ function useHvacEngine(
                 }
             }, 500);
         } catch (error) {
-            console.error("[Designer] HVAC engine init failed:", error);
+            LogUtil.Error("[Designer] HVAC engine init failed:", error);
         }
     }, [ready, refreshLayout, ids, prepareDocument]);
 
@@ -459,7 +460,7 @@ export function useHvacDocumentRuntime(ctx: MountContext, ids: HvacAreaIdMap): D
                 recordLookupRef.current = result;
             })
             .catch((loadError) => {
-                console.error("[Designer] Failed to load drawing:", loadError);
+                LogUtil.Error("[Designer] Failed to load drawing:", loadError);
             })
             .finally(() => {
                 window.clearTimeout(recordGraceTimer);

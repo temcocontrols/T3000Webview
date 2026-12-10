@@ -25,6 +25,7 @@ import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
 import { API_BASE_URL } from '@t3-react/config/constants';
 import styles from './CustomUnitsPage.module.css';
+import LogUtil from '@hvac/Util/LogUtil';
 
 // Custom Unit interface matching CUSTOM_UNITS entity
 interface CustomUnitItem {
@@ -92,7 +93,7 @@ const CustomUnitsPage: React.FC = () => {
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to load custom units';
       setError(errorMessage);
-      console.error('Error fetching custom units:', err);
+      LogUtil.Error('Error fetching custom units:', err);
     } finally {
       setLoading(false);
     }

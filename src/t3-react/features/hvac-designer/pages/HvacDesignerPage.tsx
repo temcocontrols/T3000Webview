@@ -24,6 +24,7 @@ import SelectUtil from '@hvac/Opt/Opt/SelectUtil';
 import ObjectUtil from '@hvac/Opt/Data/ObjectUtil';
 import { setStatusPos, setStatusName } from '@hvac/Data/Constant/RefConstant';
 import { AreaIds } from '@hvac/Data/Constant/AreaIds';
+import LogUtil from '@hvac/Util/LogUtil';
 
 const useStyles = makeStyles({
   mainApp: {
@@ -139,7 +140,7 @@ export const HvacDesignerPage: React.FC = () => {
         } catch { /* ignore */ }
       }, 500);
     } catch (err) {
-      console.error('[HvacDesigner] Init failed:', err);
+      LogUtil.Error('[HvacDesigner] Init failed:', err);
     }
 
     return () => {
@@ -167,7 +168,7 @@ export const HvacDesignerPage: React.FC = () => {
   useEffect(() => {
     if (graphicId) {
       loadDrawingFromDB(graphicId).catch((err) => {
-        console.error('Failed to load drawing:', err);
+        LogUtil.Error('Failed to load drawing:', err);
       });
     } else {
       createNew();

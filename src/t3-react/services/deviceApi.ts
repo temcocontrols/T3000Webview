@@ -17,6 +17,7 @@ import type {
   ScanOptions,
 } from '../shared/types/device';
 import { API_BASE_URL } from '../config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
 
 /**
  * Transform backend device response to match frontend DeviceInfo interface
@@ -102,7 +103,7 @@ export class DeviceApiService {
         devices: transformedDevices,
       };
     } catch (error) {
-      console.error('Failed to fetch devices:', error);
+      LogUtil.Error('Failed to fetch devices:', error);
       throw error;
     }
   }
@@ -119,7 +120,7 @@ export class DeviceApiService {
       const data = await response.json();
       return transformDeviceData(data);
     } catch (error) {
-      console.error(`Failed to fetch device ${serialNumber}:`, error);
+      LogUtil.Error(`Failed to fetch device ${serialNumber}:`, error);
       throw error;
     }
   }
@@ -142,7 +143,7 @@ export class DeviceApiService {
       }
       return await response.json();
     } catch (error) {
-      console.error('Failed to create device:', error);
+      LogUtil.Error('Failed to create device:', error);
       throw error;
     }
   }
@@ -171,7 +172,7 @@ export class DeviceApiService {
       const deviceData = data.device ?? data;
       return transformDeviceData(deviceData);
     } catch (error) {
-      console.error(`Failed to update device ${serialNumber}:`, error);
+      LogUtil.Error(`Failed to update device ${serialNumber}:`, error);
       throw error;
     }
   }
@@ -189,7 +190,7 @@ export class DeviceApiService {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
     } catch (error) {
-      console.error(`Failed to delete device ${serialNumber}:`, error);
+      LogUtil.Error(`Failed to delete device ${serialNumber}:`, error);
       throw error;
     }
   }
@@ -259,7 +260,7 @@ export class DeviceApiService {
       }
       return await response.json();
     } catch (error) {
-      console.error('Failed to scan for devices:', error);
+      LogUtil.Error('Failed to scan for devices:', error);
       throw error;
     }
   }
@@ -279,7 +280,7 @@ export class DeviceApiService {
       }
       return await response.json();
     } catch (error) {
-      console.error(`Failed to check device ${serialNumber} status:`, error);
+      LogUtil.Error(`Failed to check device ${serialNumber} status:`, error);
       throw error;
     }
   }
@@ -297,7 +298,7 @@ export class DeviceApiService {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
     } catch (error) {
-      console.error(`Failed to connect to device ${serialNumber}:`, error);
+      LogUtil.Error(`Failed to connect to device ${serialNumber}:`, error);
       throw error;
     }
   }
@@ -315,7 +316,7 @@ export class DeviceApiService {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
     } catch (error) {
-      console.error(`Failed to disconnect from device ${serialNumber}:`, error);
+      LogUtil.Error(`Failed to disconnect from device ${serialNumber}:`, error);
       throw error;
     }
   }

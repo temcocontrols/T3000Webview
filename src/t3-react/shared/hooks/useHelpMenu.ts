@@ -5,6 +5,7 @@
 
 import { useState } from 'react';
 import { HelpMenuService } from '@t3-react/services/helpMenuService';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export function useHelpMenu() {
   const [loading, setLoading] = useState(false);
@@ -17,7 +18,7 @@ export function useHelpMenu() {
       setLoading(true);
       await HelpMenuService.showContents();
     } catch (error) {
-      console.error('Failed to open help contents:', error);
+      LogUtil.Error('Failed to open help contents:', error);
     } finally {
       setLoading(false);
     }
@@ -31,7 +32,7 @@ export function useHelpMenu() {
       setLoading(true);
       await HelpMenuService.showVersionHistory();
     } catch (error) {
-      console.error('Failed to open version history:', error);
+      LogUtil.Error('Failed to open version history:', error);
     } finally {
       setLoading(false);
     }
@@ -45,7 +46,7 @@ export function useHelpMenu() {
       setLoading(true);
       await HelpMenuService.showAboutSoftware();
     } catch (error) {
-      console.error('Failed to open about software:', error);
+      LogUtil.Error('Failed to open about software:', error);
     } finally {
       setLoading(false);
     }
@@ -59,7 +60,7 @@ export function useHelpMenu() {
       setLoading(true);
       await HelpMenuService.checkForUpdates();
     } catch (error) {
-      console.error('Failed to check for updates:', error);
+      LogUtil.Error('Failed to check for updates:', error);
     } finally {
       setLoading(false);
     }
@@ -73,7 +74,7 @@ export function useHelpMenu() {
       setLoading(true);
       await HelpMenuService.showReportIssue();
     } catch (error) {
-      console.error('Failed to open the report page:', error);
+      LogUtil.Error('Failed to open the report page:', error);
     } finally {
       setLoading(false);
     }

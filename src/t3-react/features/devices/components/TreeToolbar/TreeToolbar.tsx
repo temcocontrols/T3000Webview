@@ -20,6 +20,7 @@ import {
 import { useDeviceTreeStore } from '../../store/deviceTreeStore';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';
 import styles from './TreeToolbar.module.css';
+import LogUtil from '@hvac/Util/LogUtil';
 
 /**
  * TreeToolbar Component Props
@@ -53,7 +54,7 @@ export const TreeToolbar: React.FC<TreeToolbarProps> = (_props) => {
       // Authoritative read once the panel-list writes have landed.
       await fetchDevices();
     } catch (err) {
-      console.error('Failed to refresh devices:', err);
+      LogUtil.Error('Failed to refresh devices:', err);
       setMessage('Failed to refresh device list. Please try again.', 'error');
     } finally {
       setIsRefreshing(false);

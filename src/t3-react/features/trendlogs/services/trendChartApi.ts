@@ -5,6 +5,7 @@
  */
 
 import { API_BASE_URL } from '../../../config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export interface TrendDataRequest {
   serial_number: number;
@@ -85,7 +86,7 @@ export class TrendChartApiService {
 
       return await response.json();
     } catch (error) {
-      console.error('❌ Error fetching trend history:', error);
+      LogUtil.Error('❌ Error fetching trend history:', error);
       throw error;
     }
   }
@@ -120,7 +121,7 @@ export class TrendChartApiService {
 
       return await response.json();
     } catch (error) {
-      console.error('❌ Error fetching realtime data:', error);
+      LogUtil.Error('❌ Error fetching realtime data:', error);
       throw error;
     }
   }

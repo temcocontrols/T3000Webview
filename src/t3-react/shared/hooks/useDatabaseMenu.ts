@@ -5,6 +5,7 @@
 
 import { useState, useCallback } from 'react';
 import { DatabaseMenuService } from '../../services/databaseMenuService';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export const useDatabaseMenu = () => {
   const [loading, setLoading] = useState(false);
@@ -14,7 +15,7 @@ export const useDatabaseMenu = () => {
     try {
       await DatabaseMenuService.openBuildingConfigDatabase();
     } catch (error) {
-      console.error('Failed to open building config database:', error);
+      LogUtil.Error('Failed to open building config database:', error);
     } finally {
       setLoading(false);
     }
@@ -25,7 +26,7 @@ export const useDatabaseMenu = () => {
     try {
       await DatabaseMenuService.openAllNodesDatabase();
     } catch (error) {
-      console.error('Failed to open all nodes database:', error);
+      LogUtil.Error('Failed to open all nodes database:', error);
     } finally {
       setLoading(false);
     }
@@ -36,7 +37,7 @@ export const useDatabaseMenu = () => {
     try {
       await DatabaseMenuService.openIONameConfig();
     } catch (error) {
-      console.error('Failed to open IOName config:', error);
+      LogUtil.Error('Failed to open IOName config:', error);
     } finally {
       setLoading(false);
     }
@@ -47,7 +48,7 @@ export const useDatabaseMenu = () => {
     try {
       await DatabaseMenuService.openLogDetail();
     } catch (error) {
-      console.error('Failed to open log detail:', error);
+      LogUtil.Error('Failed to open log detail:', error);
     } finally {
       setLoading(false);
     }

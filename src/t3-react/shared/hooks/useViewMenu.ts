@@ -5,6 +5,7 @@
 
 import { useState, useCallback } from 'react';
 import { ViewMenuService, type ViewState } from '../../services/viewMenuService';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export const useViewMenu = () => {
   const [loading, setLoading] = useState(false);
@@ -17,7 +18,7 @@ export const useViewMenu = () => {
       await ViewMenuService.toggleToolBar(newState);
       setViewState((prev) => ({ ...prev, toolBarVisible: newState }));
     } catch (error) {
-      console.error('Failed to toggle toolbar:', error);
+      LogUtil.Error('Failed to toggle toolbar:', error);
     } finally {
       setLoading(false);
     }
@@ -30,7 +31,7 @@ export const useViewMenu = () => {
       await ViewMenuService.toggleBuildingPane(newState);
       setViewState((prev) => ({ ...prev, buildingPaneVisible: newState }));
     } catch (error) {
-      console.error('Failed to toggle building pane:', error);
+      LogUtil.Error('Failed to toggle building pane:', error);
     } finally {
       setLoading(false);
     }
@@ -43,7 +44,7 @@ export const useViewMenu = () => {
       await ViewMenuService.toggleStatusBar(newState);
       setViewState((prev) => ({ ...prev, statusBarVisible: newState }));
     } catch (error) {
-      console.error('Failed to toggle status bar:', error);
+      LogUtil.Error('Failed to toggle status bar:', error);
     } finally {
       setLoading(false);
     }
@@ -55,7 +56,7 @@ export const useViewMenu = () => {
       await ViewMenuService.setTheme('office-2003');
       setViewState((prev) => ({ ...prev, theme: 'office-2003' }));
     } catch (error) {
-      console.error('Failed to set theme:', error);
+      LogUtil.Error('Failed to set theme:', error);
     } finally {
       setLoading(false);
     }
@@ -67,7 +68,7 @@ export const useViewMenu = () => {
       await ViewMenuService.setTheme('office-2007-blue');
       setViewState((prev) => ({ ...prev, theme: 'office-2007-blue' }));
     } catch (error) {
-      console.error('Failed to set theme:', error);
+      LogUtil.Error('Failed to set theme:', error);
     } finally {
       setLoading(false);
     }
@@ -79,7 +80,7 @@ export const useViewMenu = () => {
       await ViewMenuService.setTheme('office-2007-silver');
       setViewState((prev) => ({ ...prev, theme: 'office-2007-silver' }));
     } catch (error) {
-      console.error('Failed to set theme:', error);
+      LogUtil.Error('Failed to set theme:', error);
     } finally {
       setLoading(false);
     }
@@ -90,7 +91,7 @@ export const useViewMenu = () => {
     try {
       await ViewMenuService.refreshView();
     } catch (error) {
-      console.error('Failed to refresh view:', error);
+      LogUtil.Error('Failed to refresh view:', error);
     } finally {
       setLoading(false);
     }

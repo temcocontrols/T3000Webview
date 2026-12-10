@@ -6,6 +6,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
+import LogUtil from '@hvac/Util/LogUtil';
 
 type SetValue<T> = T | ((val: T) => T);
 
@@ -23,7 +24,7 @@ export function useLocalStorage<T>(
       const item = window.localStorage.getItem(key);
       return item ? (JSON.parse(item) as T) : initialValue;
     } catch (error) {
-      console.warn(`Error reading localStorage key "${key}":`, error);
+      LogUtil.Warn(`Error reading localStorage key "${key}":`, error);
       return initialValue;
     }
   }, [initialValue, key]);
@@ -45,7 +46,7 @@ export function useLocalStorage<T>(
           window.localStorage.setItem(key, JSON.stringify(valueToStore));
         }
       } catch (error) {
-        console.warn(`Error setting localStorage key "${key}":`, error);
+        LogUtil.Warn(`Error setting localStorage key "${key}":`, error);
       }
     },
     [key, storedValue]
@@ -59,7 +60,7 @@ export function useLocalStorage<T>(
       }
       setStoredValue(initialValue);
     } catch (error) {
-      console.warn(`Error removing localStorage key "${key}":`, error);
+      LogUtil.Warn(`Error removing localStorage key "${key}":`, error);
     }
   }, [key, initialValue]);
 
@@ -74,7 +75,7 @@ export function useLocalStorage<T>(
         const newValue = e.newValue ? (JSON.parse(e.newValue) as T) : initialValue;
         setStoredValue(newValue);
       } catch (error) {
-        console.warn(`Error parsing localStorage change for key "${key}":`, error);
+        LogUtil.Warn(`Error parsing localStorage change for key "${key}":`, error);
       }
     };
 
@@ -106,7 +107,7 @@ export function useSessionStorage<T>(
       const item = window.sessionStorage.getItem(key);
       return item ? (JSON.parse(item) as T) : initialValue;
     } catch (error) {
-      console.warn(`Error reading sessionStorage key "${key}":`, error);
+      LogUtil.Warn(`Error reading sessionStorage key "${key}":`, error);
       return initialValue;
     }
   }, [initialValue, key]);
@@ -123,7 +124,7 @@ export function useSessionStorage<T>(
           window.sessionStorage.setItem(key, JSON.stringify(valueToStore));
         }
       } catch (error) {
-        console.warn(`Error setting sessionStorage key "${key}":`, error);
+        LogUtil.Warn(`Error setting sessionStorage key "${key}":`, error);
       }
     },
     [key, storedValue]
@@ -136,7 +137,7 @@ export function useSessionStorage<T>(
       }
       setStoredValue(initialValue);
     } catch (error) {
-      console.warn(`Error removing sessionStorage key "${key}":`, error);
+      LogUtil.Warn(`Error removing sessionStorage key "${key}":`, error);
     }
   }, [key, initialValue]);
 

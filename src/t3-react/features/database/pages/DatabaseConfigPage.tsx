@@ -62,6 +62,7 @@ import {
   getServerDbStatus,
   getRegistry,
 } from '../services/databaseConfigApi';
+import LogUtil from '@hvac/Util/LogUtil';
 
 // ---------------------------------------------------------------------------
 // Styles
@@ -797,7 +798,7 @@ export const DatabaseConfigPage: React.FC = () => {
         setForm(configToForm(existing ?? active, effectiveType));
       }
     } catch (err) {
-      console.error('Failed to load database config:', err);
+      LogUtil.Error('Failed to load database config:', err);
       if (!preserveMessageOnError) {
         setMessage({ text: 'Failed to load database configuration', type: 'error' });
       }

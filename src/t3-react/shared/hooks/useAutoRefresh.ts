@@ -7,6 +7,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '@t3-react/config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export interface AutoRefreshConfig {
   autoRefreshEnabled: boolean;
@@ -78,7 +79,7 @@ export const useAutoRefresh = ({
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
       setError(errorMessage);
-      console.error('Error fetching auto-refresh config:', err);
+      LogUtil.Error('Error fetching auto-refresh config:', err);
       // Fallback to default on error
       setConfig(DEFAULT_CONFIG);
     } finally {
@@ -112,7 +113,7 @@ export const useAutoRefresh = ({
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : 'Unknown error';
         setError(errorMessage);
-        console.error('Error updating auto-refresh config:', err);
+        LogUtil.Error('Error updating auto-refresh config:', err);
         throw err;
       }
     },
@@ -135,7 +136,7 @@ export const useAutoRefresh = ({
       try {
         await onRefresh();
       } catch (err) {
-        console.error('Auto-refresh failed:', err);
+        LogUtil.Error('Auto-refresh failed:', err);
       } finally {
         setIsRefreshing(false);
       }

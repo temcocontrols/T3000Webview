@@ -29,6 +29,7 @@ import {
 } from '@fluentui/react-icons';
 import { API_BASE_URL } from '../../../config/constants';
 import cssStyles from './SyncConfigurationPage.module.css';
+import LogUtil from '@hvac/Util/LogUtil';
 
 const useStyles = makeStyles({
   container: {
@@ -177,7 +178,7 @@ export const SyncConfigurationPage: React.FC = () => {
           });
         }
       } catch (error) {
-        console.error('Failed to load configuration:', error);
+        LogUtil.Error('Failed to load configuration:', error);
         setMessage({ text: 'Failed to load configuration', type: 'error' });
       } finally {
         setLoading(false);
@@ -214,7 +215,7 @@ export const SyncConfigurationPage: React.FC = () => {
 
       setMessage({ text: 'Configuration saved successfully!', type: 'success' });
     } catch (error) {
-      console.error('Failed to save configuration:', error);
+      LogUtil.Error('Failed to save configuration:', error);
       setMessage({ text: 'Failed to save configuration', type: 'error' });
     } finally {
       setSaving(false);

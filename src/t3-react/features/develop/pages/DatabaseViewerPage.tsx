@@ -33,6 +33,7 @@ import {
   ArrowDownRegular,
 } from '@fluentui/react-icons';
 import styles from './DatabaseViewerPage.module.css';
+import LogUtil from '@hvac/Util/LogUtil';
 
 interface TableInfo {
   name: string;
@@ -132,7 +133,7 @@ export const DatabaseViewerPage: React.FC = () => {
         setSelectedDb(dbNames[0]);
       }
     } catch (err) {
-      console.error('Failed to load databases:', err);
+      LogUtil.Error('Failed to load databases:', err);
     }
   };
 
@@ -148,7 +149,7 @@ export const DatabaseViewerPage: React.FC = () => {
             const schema = await databaseApi.getTableSchema(table.name, selectedDb);
             return schema;
           } catch (err) {
-            console.error(`Failed to fetch schema for ${table.name}:`, err);
+            LogUtil.Error(`Failed to fetch schema for ${table.name}:`, err);
             return table;
           }
         })
@@ -163,7 +164,7 @@ export const DatabaseViewerPage: React.FC = () => {
         setSelectedTable(firstTable);
       }
     } catch (err) {
-      console.error('Failed to load tables:', err);
+      LogUtil.Error('Failed to load tables:', err);
       setError(err instanceof Error ? err.message : 'Failed to load tables');
       setMessages([`Error loading tables: ${err instanceof Error ? err.message : 'Unknown error'}`]);
     } finally {

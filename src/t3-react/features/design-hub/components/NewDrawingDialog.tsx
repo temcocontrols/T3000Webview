@@ -28,6 +28,7 @@ import { LvglCreateDialog } from './LvglCreateDialog';
 import styles from '../pages/DesignHubPage.module.css';
 import { designerPath } from '@t3-react/features/designer/kinds';
 import { resolveHvacDocumentId } from '@t3-react/features/designer/documents/hvac/hvacDocumentId';
+import LogUtil from '@hvac/Util/LogUtil';
 
 interface DialogDevice {
   serialNumber: number;
@@ -226,7 +227,7 @@ export const NewDrawingDialog: React.FC<{
       try {
         navigate(target);
       } catch (err) {
-        console.error('[NewDrawingDialog] navigate failed:', err, target);
+        LogUtil.Error('[NewDrawingDialog] navigate failed:', err, target);
       }
     }, 0);
   };
@@ -241,7 +242,7 @@ export const NewDrawingDialog: React.FC<{
       try {
         navigate(target);
       } catch (err) {
-        console.error('[NewDrawingDialog] navigate failed:', err, target);
+        LogUtil.Error('[NewDrawingDialog] navigate failed:', err, target);
       }
     }, 0);
   };

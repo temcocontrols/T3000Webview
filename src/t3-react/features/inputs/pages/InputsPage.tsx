@@ -443,8 +443,8 @@ const InputsPageDesktop: React.FC = () => {
   /*
   const updateFullLabelUsingAction3 = async (serialNumber: number, inputIndex: string, newLabel: string) => {
     try {
-      console.warn('[Action 3] WARNING: fullLabel is NOT supported by Action 3 in C++!');
-      console.warn('[Action 3] C++ only supports: control, value, auto_manual');
+      LogUtil.Warn('[Action 3] WARNING: fullLabel is NOT supported by Action 3 in C++!');
+      LogUtil.Warn('[Action 3] C++ only supports: control, value, auto_manual');
 
       const response = await fetch(
         `/api/t3-device/inputs/${serialNumber}/${inputIndex}/field/fullLabel`,
@@ -461,10 +461,10 @@ const InputsPageDesktop: React.FC = () => {
       }
 
       const result = await response.json();
-      console.warn('[Action 3] The API may return success, but C++ did NOT update the field!');
+      LogUtil.Warn('[Action 3] The API may return success, but C++ did NOT update the field!');
       return result;
     } catch (error) {
-      console.error('[Action 3] Failed (Expected!):', error);
+      LogUtil.Error('[Action 3] Failed (Expected!):', error);
       throw error;
     }
   };

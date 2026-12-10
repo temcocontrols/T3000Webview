@@ -39,6 +39,7 @@ import { FileLogsTab } from '../components/FileLogsTab';
 import { FlowLogTab } from '../components/FlowLogTab';
 import { LogSettingsTab } from '../components/LogSettingsTab';
 import { API_BASE_URL } from '@t3-react/config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
 
 const ACTIVITY_LOG_URL = `${API_BASE_URL}/api/sync/event-log`;
 
@@ -627,7 +628,7 @@ export const LogsPage: React.FC = () => {
         lastUpdated: new Date().toLocaleTimeString(),
       });
     } catch (err) {
-      console.error('Failed to load logs summary:', err);
+      LogUtil.Error('Failed to load logs summary:', err);
     }
   }, []);
 
@@ -738,7 +739,7 @@ export const LogsPage: React.FC = () => {
       setClearKey((k) => k + 1);
       loadTopSummary();
     } catch (e) {
-      console.error('Clear all failed:', e);
+      LogUtil.Error('Clear all failed:', e);
     } finally {
       setClearing(false);
     }

@@ -30,6 +30,7 @@ import ObjectUtil from "@hvac/Opt/Data/ObjectUtil";
 import DrawUtil from "@hvac/Opt/Opt/DrawUtil";
 import OptCMUtil from "@hvac/Opt/Opt/OptCMUtil";
 import DSConstant from "@hvac/Opt/DS/DSConstant";
+import LogUtil from '@hvac/Util/LogUtil';
 
 export interface HvacMutationResult {
     ok: boolean;
@@ -84,7 +85,7 @@ export function applyHvacMutation(
         DrawUtil.CompleteOperation([targetId], false);
         return { ok: true };
     } catch (error) {
-        console.error("[Designer] HVAC mutation failed:", error);
+        LogUtil.Error("[Designer] HVAC mutation failed:", error);
         return { ok: false, reason: error instanceof Error ? error.message : String(error) };
     }
 }

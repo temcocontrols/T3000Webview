@@ -6,6 +6,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import LogUtil from '@hvac/Util/LogUtil';
 
 interface WebSocketOptions {
   url: string;
@@ -53,7 +54,7 @@ export function useWebSocket(options: WebSocketOptions) {
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify(data));
     } else {
-      console.warn('WebSocket is not connected');
+      LogUtil.Warn('WebSocket is not connected');
     }
   }, []);
 
@@ -85,7 +86,7 @@ export function useWebSocket(options: WebSocketOptions) {
           setState((prev) => ({ ...prev, lastMessage: data }));
           onMessage?.(data);
         } catch (error) {
-          console.error('Failed to parse WebSocket message:', error);
+          LogUtil.Error('Failed to parse WebSocket message:', error);
         }
       };
 

@@ -35,6 +35,7 @@ import T3Gv from "@hvac/Data/T3Gv";
 import EvtOpt from "@hvac/Event/EvtOpt";
 import type { Command, ToolItemSpec } from "../../DocumentAdapter";
 import { hvacViewport } from "./hvacViewport";
+import LogUtil from '@hvac/Util/LogUtil';
 
 const toolOpt = EvtOpt.toolOpt;
 
@@ -47,7 +48,7 @@ function guard(action: () => void): () => void {
         try {
             action();
         } catch (error) {
-            console.error("[Designer] HVAC command failed:", error);
+            LogUtil.Error("[Designer] HVAC command failed:", error);
         }
     };
 }

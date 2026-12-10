@@ -31,6 +31,7 @@ import {
 import { SyncStatus } from '../hooks/useSyncStatus';
 import { useAutoRefresh, AutoRefreshConfig } from '../hooks/useAutoRefresh';
 import { API_BASE_URL } from '../../config/constants';
+import LogUtil from '@hvac/Util/LogUtil';
 
 /**
  * Convert UTC timestamp to local time string
@@ -296,7 +297,7 @@ export const SyncSettingsDrawer: React.FC<SyncSettingsDrawerProps> = ({
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : 'Unknown error';
         setHistoryError(errorMessage);
-        console.error('Error fetching sync history:', err);
+        LogUtil.Error('Error fetching sync history:', err);
       } finally {
         setLoadingHistory(false);
       }
@@ -316,7 +317,7 @@ export const SyncSettingsDrawer: React.FC<SyncSettingsDrawerProps> = ({
       setHasChanges(false);
       onClose();
     } catch (err) {
-      console.error('Failed to save config:', err);
+      LogUtil.Error('Failed to save config:', err);
     }
   };
 

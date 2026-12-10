@@ -12,7 +12,7 @@ export const openBuildingConfigDatabase = async (): Promise<void> => {
     // Navigate to building config database view
     window.location.hash = '#/t3000/database/building-config';
   } catch (error) {
-    console.error('Failed to open building config database:', error);
+    LogUtil.Error('Failed to open building config database:', error);
     throw error;
   }
 };
@@ -25,7 +25,7 @@ export const openAllNodesDatabase = async (): Promise<void> => {
     // Navigate to all nodes database view
     window.location.hash = '#/t3000/database/all-nodes';
   } catch (error) {
-    console.error('Failed to open all nodes database:', error);
+    LogUtil.Error('Failed to open all nodes database:', error);
     throw error;
   }
 };
@@ -38,7 +38,7 @@ export const openIONameConfig = async (): Promise<void> => {
     // Navigate to IOName config view
     window.location.hash = '#/t3000/database/ioname-config';
   } catch (error) {
-    console.error('Failed to open IOName config:', error);
+    LogUtil.Error('Failed to open IOName config:', error);
     throw error;
   }
 };
@@ -51,7 +51,7 @@ export const openLogDetail = async (): Promise<void> => {
     // Navigate to log detail view
     window.location.hash = '#/t3000/database/log-detail';
   } catch (error) {
-    console.error('Failed to open log detail:', error);
+    LogUtil.Error('Failed to open log detail:', error);
     throw error;
   }
 };

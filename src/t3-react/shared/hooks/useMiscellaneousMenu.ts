@@ -5,6 +5,7 @@
 
 import { useState } from 'react';
 import { MiscellaneousMenuService } from '@t3-react/services/miscellaneousMenuService';
+import LogUtil from '@hvac/Util/LogUtil';
 
 export function useMiscellaneousMenu() {
   const [loading, setLoading] = useState(false);
@@ -17,7 +18,7 @@ export function useMiscellaneousMenu() {
       setLoading(true);
       await MiscellaneousMenuService.loadDescriptors();
     } catch (error) {
-      console.error('Failed to load descriptors:', error);
+      LogUtil.Error('Failed to load descriptors:', error);
     } finally {
       setLoading(false);
     }
@@ -31,7 +32,7 @@ export function useMiscellaneousMenu() {
       setLoading(true);
       await MiscellaneousMenuService.writeIntoFlash();
     } catch (error) {
-      console.error('Failed to write into flash:', error);
+      LogUtil.Error('Failed to write into flash:', error);
     } finally {
       setLoading(false);
     }
@@ -45,7 +46,7 @@ export function useMiscellaneousMenu() {
       setLoading(true);
       await MiscellaneousMenuService.gsmConnection();
     } catch (error) {
-      console.error('Failed to open GSM connection:', error);
+      LogUtil.Error('Failed to open GSM connection:', error);
     } finally {
       setLoading(false);
     }

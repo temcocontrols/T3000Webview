@@ -26,6 +26,7 @@ import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
 import { API_BASE_URL } from '@t3-react/config/constants';
 import styles from './UsersPage.module.css';
+import LogUtil from '@hvac/Util/LogUtil';
 
 // User interface matching USERS entity
 interface UserItem {
@@ -96,7 +97,7 @@ const UsersPage: React.FC = () => {
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to load users';
       setError(errorMessage);
-      console.error('Error fetching users:', err);
+      LogUtil.Error('Error fetching users:', err);
     } finally {
       setLoading(false);
     }

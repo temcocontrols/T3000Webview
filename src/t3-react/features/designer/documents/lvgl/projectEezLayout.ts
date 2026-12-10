@@ -55,6 +55,7 @@
 import * as FlexLayout from "flexlayout-react";
 
 import type { EezEditorMode } from "project-editor/activeProject";
+import LogUtil from '@hvac/Util/LogUtil';
 
 /** One panel the shell can render in a region. */
 export interface ProjectedPanel {
@@ -573,7 +574,7 @@ export function projectEezLayout(
     // loud warning rather than a React key collision.
     for (const [id, count] of seen) {
         if (count > 1) {
-            console.warn(`[designer] LVGL panel "${id}" is projected ${count} times`);
+            LogUtil.Warn(`[designer] LVGL panel "${id}" is projected ${count} times`);
         }
     }
 

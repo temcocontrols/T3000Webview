@@ -31,6 +31,7 @@ import {
 import { API_BASE_URL } from '../../../config/constants';
 import { SyncEventEntry, EventLevel } from '../services/syncHealthApi';
 import styles from './SyncLogDrawer.module.css';
+import LogUtil from '@hvac/Util/LogUtil';
 
 interface Props {
   open: boolean;
@@ -70,7 +71,7 @@ export const SyncLogDrawer: React.FC<Props> = ({ open, onClose }) => {
       setTotal(data.total);
       setAllCategories(Array.isArray(data.categories) ? data.categories : []);
     } catch (err) {
-      console.error('[SyncLogDrawer] fetch error:', err);
+      LogUtil.Error('[SyncLogDrawer] fetch error:', err);
       setLoadError(err instanceof Error ? err.message : 'Failed to load activity log');
     } finally {
       setLoading(false);
