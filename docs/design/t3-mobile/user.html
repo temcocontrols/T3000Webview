@@ -7,37 +7,49 @@
 <link rel="stylesheet" href="mock.css" />
 <script src="mock.js" defer></script>
 </head>
-<body data-tab="more" data-title="User" data-subtitle="access and password" data-back="users.html" data-alarm="2">
-<main id="page" class="content">
+<body data-tab="more" data-title="User" data-title-from="title" data-subtitle="account and password" data-back="users.html" data-alarm="2">
+<main id="page" class="content" data-lock-field="builtin" data-lock-default>
+
+  <div class="hint lock-note">Built-in account. The panel always keeps T3000 at Admin level, so every field below is read-only.</div>
 
   <section class="card">
-    <div class="form">
-      <label>User name<input data-fill-field="user" type="text" value="operator" autocapitalize="off" /></label>
-      <label>Access level
+    <div class="fields">
+      <label class="field">
+        <span class="k">User name</span>
+        <input data-fill-field="user" type="text" value="T3000" autocapitalize="off" autocorrect="off" spellcheck="false" />
+      </label>
+      <label class="field">
+        <span class="k">Access level</span>
         <select data-fill-field="role">
           <option>Viewer</option>
-          <option selected>Operator</option>
-          <option>Admin</option>
+          <option>Operator</option>
+          <option selected>Admin</option>
         </select>
       </label>
-      <div class="pair">
-        <label>New password<input type="password" placeholder="unchanged" /></label>
-        <label>Repeat<input type="password" placeholder="unchanged" /></label>
-      </div>
+      <div class="field"><span class="k">Last seen</span><span class="v" data-fill-field="seen">never</span></div>
     </div>
   </section>
 
-  <div class="card">
-    <div class="kv"><span class="k">Account active</span><span class="switch" role="switch" aria-checked="true"></span></div>
-    <div class="kv"><span class="k">Must change password</span><span class="switch" role="switch" aria-checked="false"></span></div>
-    <div class="kv"><span class="k">Last seen</span><span class="v" data-fill-field="seen">09:38 today</span></div>
-  </div>
+  <div class="section-head"><h2>Password</h2></div>
+  <section class="card">
+    <div class="fields">
+      <label class="field"><span class="k">New password</span><input type="password" placeholder="unchanged" autocomplete="new-password" /></label>
+      <label class="field"><span class="k">Repeat password</span><input type="password" placeholder="unchanged" autocomplete="new-password" /></label>
+    </div>
+  </section>
 
-  <div class="hint">Access levels are the panel's three states — Viewer (read only), Operator (write points), Admin (everything). The panel keeps a hash, so the phone can write a new password but never read the old one.</div>
+  <div class="section-head"><h2>Account</h2></div>
+  <section class="card">
+    <div class="fields">
+      <div class="field"><span class="k">Account active</span><span class="switch" role="switch" aria-checked="true"></span></div>
+      <div class="field"><span class="k">Must change password</span><span class="switch" role="switch" aria-checked="false"></span></div>
+    </div>
+  </section>
 
-  <div class="form-actions">
-    <a class="btn" href="users.html" style="display:grid;place-items:center">Cancel</a>
-    <a class="btn primary" href="users.html" style="display:grid;place-items:center">Save</a>
+  <div class="hint">The panel keeps a hash of the password, so no page can show it, and T3000 is the only account the device holds.</div>
+
+  <div class="btn-row stack">
+    <a class="btn" href="users.html" style="display:grid;place-items:center">Back</a>
   </div>
 
 </main>

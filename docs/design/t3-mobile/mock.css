@@ -205,6 +205,7 @@ a { color: var(--brand); text-decoration: none; }
 .appbar-unified .badge { top: 1px; right: 1px; }
 .dot.off { background: var(--fg-disabled); }
 .dot.warn { background: var(--warning); }
+.dot.bad { background: var(--danger); }
 
 .badge {
   position: absolute; top: 0; right: 0; min-width: 17px; height: 17px;
@@ -393,6 +394,7 @@ html[data-theme="dark"] .chip[aria-pressed="true"] { color: var(--on-brand); }
 .row .reading { text-align: right; flex: 0 0 auto; }
 .row .reading b { font: 600 17px/21px var(--font); font-variant-numeric: tabular-nums; }
 .row .reading span { display: block; font: var(--caption1); color: var(--fg3); margin-top: 1px; }
+.row .reading span.warn { color: var(--warning); }
 .row .chev { color: var(--fg4); flex: 0 0 auto; }
 .row .trail { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
 
@@ -679,6 +681,27 @@ html[data-theme="dark"] .sim-body { background: #2b333f; }
 }
 .mini .count.bad { color: var(--danger); background: var(--danger-bg); }
 
+/* ── dashboard: one site summary card, zone readings, device fleet ────── */
+.dash-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.dash-head .k { font: var(--caption1); color: var(--fg3); }
+.dash-head .v {
+  margin-top: 2px; font: 600 34px/38px var(--font); letter-spacing: -.8px;
+  color: var(--fg1); font-variant-numeric: tabular-nums;
+}
+.dash-head .v small { margin-left: 3px; font: 500 15px/20px var(--font); color: var(--fg2); }
+.dash-head .s { display: block; margin-top: 3px; font: var(--caption1); color: var(--fg3); }
+.dash-head .pill { flex: 0 0 auto; }
+.dash-stats {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  margin-top: 15px; padding: 13px 0 0; border-top: 1px solid var(--stroke2);
+}
+.dash-stats .v { font: 600 18px/22px var(--font); }
+.dash-stats .v.bad { color: var(--danger); }
+.fleet { display: flex; flex-wrap: wrap; gap: 8px; }
+.fleet .dot { width: 12px; height: 12px; }
+.fleet-note { margin: 13px 0 0; font: var(--caption1); color: var(--fg3); }
+.fleet-note b { font-weight: 500; color: var(--fg1); }
+
 /* ── design surfaces (design hub entry) ──────────────────────────────── */
 .design-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .design-tile {
@@ -814,6 +837,19 @@ html[data-theme="dark"] .composer .send { color: var(--on-brand); }
   box-shadow: 0 0 0 3px var(--brand-tint-2);
 }
 .field > input[readonly] { color: var(--fg3); background: var(--bg4); }
+.field > select {
+  padding-right: 26px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 8.5l4 4 4-4' fill='none' stroke='%23606b7d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  background-size: 14px 14px;
+}
+html[data-theme="dark"] .field > select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 8.5l4 4 4-4' fill='none' stroke='%23cfd8e6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.is-locked .field > select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 8.5l4 4 4-4' fill='none' stroke='%23b8c1d1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
 
 /* removable tag set */
 .tagset { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1064,6 +1100,18 @@ html[data-theme="dark"] .rp-head { background: linear-gradient(165deg, #16283a 0
   background: linear-gradient(to top, var(--bg3) 72%, rgba(0, 0, 0, 0));
 }
 .form-actions .btn:not(.primary) { background: var(--bg1); }
+
+/* records the panel owns (built-in account, fixed range codes): show, never edit */
+.is-locked .field > input,
+.is-locked .field > select,
+.is-locked .field > input:focus,
+.is-locked .field > select:focus {
+  color: var(--fg-disabled); background-color: var(--bg4); border-color: var(--stroke2);
+}
+.is-locked .field > .k { color: var(--fg3); }
+.is-locked .switch { opacity: .5; pointer-events: none; }
+.lock-note { display: none; }
+.is-locked .lock-note { display: block; background: var(--warning-bg); color: var(--warning); }
 
 /* ── empty / loading ──────────────────────────────────────────────────── */
 .empty { text-align: center; padding: 36px 16px; color: var(--fg3); }

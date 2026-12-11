@@ -7,26 +7,14 @@
 <link rel="stylesheet" href="mock.css" />
 <script src="mock.js" defer></script>
 </head>
-<body data-tab="more" data-title="Users" data-subtitle="3 accounts · 1 admin" data-back="settings.html" data-alarm="2">
+<body data-tab="more" data-title="Users" data-subtitle="1 account · read-only" data-back="settings.html" data-alarm="2">
 <main id="page" class="content">
 
   <div class="list">
-    <a class="row" href="user.html#title=operator|user=operator|role=Operator|seen=09:38 today">
-      <span class="lead">ST</span>
-      <span class="text"><b>operator</b><span>Read / write points · last seen 09:38</span></span>
-      <span class="pill info">Operator</span>
-      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    </a>
-    <a class="row" href="user.html#title=admin|user=admin|role=Admin|seen=today 08:02">
-      <span class="lead">ST</span>
-      <span class="text"><b>admin</b><span>Full access · last seen today 08:02</span></span>
-      <span class="pill bad">Admin</span>
-      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    </a>
-    <a class="row" href="user.html#title=viewer|user=viewer|role=Viewer|seen=3 d ago">
-      <span class="lead">ST</span>
-      <span class="text"><b>viewer</b><span>Read only · last seen 3 d ago</span></span>
-      <span class="pill neutral">Viewer</span>
+    <a class="row" href="user.html#title=T3000|user=T3000|role=Admin|seen=never|builtin=1">
+      <span class="lead">US</span>
+      <span class="text"><b>T3000</b><span>Built-in panel account · Admin</span></span>
+      <span class="pill neutral">Built-in</span>
       <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
     </a>
   </div>
@@ -37,10 +25,7 @@
     <div class="kv"><span class="k">Failed attempts</span><span class="v">0</span></div>
   </div>
 
-  <div class="btn-row">
-    <a class="btn" href="settings.html" style="display:grid;place-items:center">Back</a>
-    <a class="btn primary" href="user.html#title=New user|user=|role=Viewer|seen=never" style="display:grid;place-items:center">Add user</a>
-  </div>
+  <div class="hint">The panel ships with one account, T3000, and it owns the device — it cannot be renamed, removed or given a new access level from a phone. Its password is changed on the panel's own login.</div>
 
 </main>
 

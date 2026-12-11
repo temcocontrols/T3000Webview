@@ -7,54 +7,74 @@
 <link rel="stylesheet" href="mock.css" />
 <script src="mock.js" defer></script>
 </head>
-<body data-tab="home" data-title="Dashboard" data-subtitle="TSTAT-11 #1028 · 15 devices" data-back="home.html" data-alarm="2">
+<body data-tab="home" data-title="Dashboard" data-subtitle="Head office · 4 zones" data-back="home.html" data-alarm="2">
 <main id="page" class="content">
 
-  <div class="stats">
-    <div><b>3</b><span>Controllers</span></div>
-    <div><b>11</b><span>Tstats</span></div>
-    <div><b>2</b><span>Alarms</span></div>
-    <div><b>15/16</b><span>Online</span></div>
+  <section class="card">
+    <div class="dash-head">
+      <div>
+        <span class="k">Average space temperature</span>
+        <div class="v">22.4<small>°C</small></div>
+        <span class="s">Setpoint 23.0 °C · inside the comfort band</span>
+      </div>
+      <span class="pill ok">Nominal</span>
+    </div>
+    <div class="stat-row dash-stats">
+      <div><span class="k">Zones</span><span class="v">4</span></div>
+      <div><span class="k">Devices</span><span class="v">16</span></div>
+      <div><span class="k">Points</span><span class="v">148</span></div>
+      <div><span class="k">Alarms</span><span class="v bad">2</span></div>
+    </div>
+  </section>
+
+  <div class="section-head"><h2>Needs attention</h2><a href="alarms.html">All alarms</a></div>
+  <div class="list">
+    <a class="row" href="alarms.html">
+      <span class="lead bad">!</span>
+      <span class="text"><b>Return air above high limit</b><span>AHU-1 · 31.8 °C for 10 min</span></span>
+      <span class="trail"><span class="pill bad">Critical</span></span>
+    </a>
+    <a class="row" href="alarms.html">
+      <span class="lead warn">AL</span>
+      <span class="text"><b>Filter service due</b><span>TSTAT-10 #1029 · 2 180 h of runtime</span></span>
+      <span class="trail"><span class="pill warn">Warning</span></span>
+    </a>
   </div>
 
-  <div class="card">
-    <div class="bar-row">
-      <div class="top"><span>Average space temperature</span><b>22.4 °C</b></div>
-      <div class="meter"><i style="width:62%"></i></div>
-    </div>
-    <div class="bar-row">
-      <div class="top"><span>Average return air</span><b>31.1 °C</b></div>
-      <div class="meter warn"><i style="width:84%"></i></div>
-    </div>
-    <div class="bar-row">
-      <div class="top"><span>Devices reporting</span><b>15 / 16</b></div>
-      <div class="meter ok"><i style="width:94%"></i></div>
-    </div>
+  <div class="section-head"><h2>Zones</h2><a href="hvac.html">Schematic</a></div>
+  <div class="list">
+    <a class="row" href="hvac.html">
+      <span class="lead">Z1</span>
+      <span class="text"><b>Open office</b><span>6 devices · setpoint 23.0 °C</span></span>
+      <span class="reading"><b>22.5 °C</b><span>on target</span></span>
+    </a>
+    <a class="row" href="hvac.html">
+      <span class="lead">Z2</span>
+      <span class="text"><b>Meeting rooms</b><span>3 devices · setpoint 23.0 °C</span></span>
+      <span class="reading"><b>23.4 °C</b><span>0.4 K over</span></span>
+    </a>
+    <a class="row" href="hvac.html">
+      <span class="lead">Z3</span>
+      <span class="text"><b>Server room</b><span>2 devices · setpoint 19.0 °C</span></span>
+      <span class="reading"><b>19.0 °C</b><span>cooling</span></span>
+    </a>
+    <a class="row" href="hvac.html">
+      <span class="lead warn">Z4</span>
+      <span class="text"><b>Lobby</b><span>5 devices · setpoint 23.0 °C</span></span>
+      <span class="reading"><b>25.6 °C</b><span class="warn">2.6 K over</span></span>
+    </a>
   </div>
 
   <div class="section-head"><h2>Devices</h2><a href="devices.html">All</a></div>
-  <div class="grid-cards">
-    <a class="mini" href="inputs.html">
-      <span class="head"><span class="mi">NW</span><span class="count">48 pts</span></span>
-      <b>TSTAT-11 · 1028</b>
-      <small>Online · 22.5 °C</small>
-    </a>
-    <a class="mini" href="inputs.html">
-      <span class="head"><span class="mi">NW</span><span class="count">36 pts</span></span>
-      <b>TSTAT-10 · 1029</b>
-      <small>Online · 21.8 °C</small>
-    </a>
-    <a class="mini" href="outputs.html">
-      <span class="head"><span class="mi">NW</span><span class="count">24 pts</span></span>
-      <b>T3-NC · 1030</b>
-      <small>Online · 12 h</small>
-    </a>
-    <a class="mini" href="devices.html">
-      <span class="head"><span class="mi">NW</span><span class="count">—</span></span>
-      <b>TSTAT-11 · 1044</b>
-      <small>Offline 2 h</small>
-    </a>
-  </div>
+  <section class="card">
+    <div class="fleet" aria-hidden="true">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span class="dot"></span><span class="dot"></span><span class="dot warn"></span><span class="dot off"></span>
+    </div>
+    <p class="fleet-note"><b>15 of 16 reporting</b> · TSTAT-11 #1044 offline for 2 h · last scan 2 min ago</p>
+  </section>
 
   <div class="section-head"><h2>Quick links</h2></div>
   <div class="card fn-card">

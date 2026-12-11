@@ -13,6 +13,7 @@ Nothing here is product code — it is the reference the implementation in
 |---|---|---|
 | `index.html` | — | Gallery of all screens, with a dark/light switch that applies to every frame |
 | `home.html` | `/t3000` | Device chip, gradient hero metric, status tiles, shortcuts, inline trend |
+| `dashboard.html` | `/t3000/dashboard` | Site summary card, zone readings with deviation, device fleet strip |
 | `inputs.html` | `/t3000/inputs` | Search + filter chips, point rows, Auto/Manual switch |
 | `outputs.html` | `/t3000/outputs` | Same row contract as Inputs |
 | `variables.html` | `/t3000/variables` | Custom 1…5 units shown in the subtitle |
@@ -54,16 +55,8 @@ the list row links to it, and the form ends in a sticky `Cancel · Save` bar.
 |---|---|---|
 | `point.html` | any point row | short label, full label, filter, Auto/Manual |
 | `range.html` | point page → **Change** | range/unit code (`10K Type2 · °C · 33`) |
-
-`range.html` mirrors `RangeSelectionDrawer.tsx`: the full `DIGITAL_RANGES` (35 rows) and
-`INPUT_ANALOG_RANGES` (31 rows) tables, split into **Digital / Analog** tabs with sticky
-group headers and the PC's numbering (analog code + 30). The summary card shows the
-selected range with its mode, unit (`°C` / `°F` / `Volts` …), stored code and shown number;
-the number field has − / + steppers that walk the catalog, cross tab boundaries and disable
-at the ends, and the Apply button always carries the chosen number. A number outside the
-tables says so instead of silently doing nothing.
 | `unit.html` | custom units row / **Add unit** | name, symbol, min/max |
-| `user.html` | users row / **Add user** | name, access level, password, active |
+| `user.html` | users row (`T3000`) | name, access level, password, active — always read-only |
 | `holiday.html` | holidays row / **Add holiday** | day, month, year, repeat, setback override |
 | `network-edit.html` | Device & network → **Edit** | IP, mask, gateway, DNS |
 | `time-edit.html` | Device & network → **Edit** / **Sync clock** | NTP server, time zone, DST, phone sync |
@@ -74,6 +67,14 @@ tables says so instead of silently doing nothing.
 | `alarm.html` | alarm card | acknowledge, shelve, notify |
 | `ack-all.html` | alarms → **Ack all** | bulk acknowledge |
 | `export.html` | alarms → **Export** | range, format, contents |
+
+`range.html` mirrors `RangeSelectionDrawer.tsx`: the full `DIGITAL_RANGES` (35 rows) and
+`INPUT_ANALOG_RANGES` (31 rows) tables, split into **Digital / Analog** tabs with sticky
+group headers and the PC's numbering (analog code + 30). The summary card shows the
+selected range with its mode, unit (`°C` / `°F` / `Volts` …), stored code and shown number;
+the number field has − / + steppers that walk the catalog, cross tab boundaries and disable
+at the ends, and the Apply button always carries the chosen number. A number outside the
+tables says so instead of silently doing nothing.
 
 ## Conventions the implementation must keep
 
@@ -89,6 +90,14 @@ tables says so instead of silently doing nothing.
   HVAC schematic, Graphics and the Tstat10 simulator, and the four stay together
   as one "Design" group on More. Nothing else in the mock links into that group,
   so the hub is always one hop back.
+- **Panel-owned records are shown, never edited.** A page states the record it
+  cannot change with `data-lock-field="builtin"` on `<main>` and the row seeds
+  `…|builtin=1` (`user.html#user=T3000|builtin=1`); `mock.js` then adds
+  `.is-locked`, disables every control, and the page shows its `.lock-note`
+  instead of the editing hint. With `data-lock-default` an unseeded open is
+  locked too. The panel ships one account, `T3000`, so `users.html` lists it and
+  nothing else — no Add user, no delete — and `user.html` ends in **Back**. The
+  fixed range codes and the device's own network identity follow the same rule.
 
 ## Visual language
 

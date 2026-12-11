@@ -102,7 +102,8 @@
           ${svg("down", 12)}
         </a>`;
     } else {
-      html += `<div class="titles"><b>${d.title || "T3000"}</b>${
+      const seededTitle = d.titleFrom ? seed[d.titleFrom] : "";
+      html += `<div class="titles"><b>${seededTitle || d.title || "T3000"}</b>${
         d.subtitle ? `<span>${d.subtitle}</span>` : ""
       }</div>`;
     }
@@ -165,6 +166,23 @@
 
     const seed = readSeed();
     if (seed.raw.indexOf("=") > 0) applyFill(document, seed.raw);
+
+    /* a page can be held read-only by the record it opened:
+       <main data-lock-field="builtin"> + #builtin=1 */
+    const lockHost = document.querySelector("[data-lock-field]");
+    const lockValue = lockHost ? seed.map[lockHost.dataset.lockField] : undefined;
+    const lockDefault = lockHost && lockValue === undefined && lockHost.hasAttribute("data-lock-default");
+    if (lockHost && (lockValue === "1" || lockDefault)) {
+      lockHost.classList.add("is-locked");
+      lockHost.querySelectorAll("input, select, textarea").forEach((el) => {
+        el.disabled = true;
+      });
+      lockHost.querySelectorAll(".switch").forEach((el) => el.setAttribute("aria-disabled", "true"));
+      lockHost.querySelectorAll(".btn.primary").forEach((el) => {
+        el.setAttribute("aria-disabled", "true");
+        el.setAttribute("tabindex", "-1");
+      });
+    }
 
     /* the device list marks whichever device the page arrived with */
     const deviceCards = document.querySelectorAll("[data-device]");

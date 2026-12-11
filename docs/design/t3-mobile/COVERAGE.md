@@ -12,7 +12,7 @@ Verdicts:
 | # | Route | PC page | Verdict | Mock file | Note |
 |---|---|---|---|---|---|
 | 1 | `/t3000` | HomePage | native | `home.html` | device chip, hero metric, stat strip, shortcuts |
-| 2 | `/t3000/dashboard` | DashboardPage | adapted | `dashboard.html` | KPI card + device grid instead of widgets |
+| 2 | `/t3000/dashboard` | DashboardPage | adapted | `dashboard.html` | site summary, zone readings, fleet strip instead of widgets |
 | 3 | `/t3000/inputs` | InputsPageResponsive | native | `inputs.html` | already responsive; row → `point.html` → `range.html` |
 | 4 | `/t3000/outputs` | OutputsPageResponsive | native | `outputs.html` | same row contract, same range page |
 | 5 | `/t3000/variables` | VariablesPageResponsive | native | `variables.html` | custom units in the subtitle; same range page |
@@ -33,7 +33,7 @@ Verdicts:
 | 20 | `/t3000/network` | NetworkPage | adapted | `netpoints.html` | remote points, not the device info page; device IP/time live in `network.html` |
 | 21 | `/t3000/array` | ArrayPage | desktop | `desktop-only.html` | spreadsheet |
 | 22 | `/t3000/tables` | TablesPage | read-only | `tables.html` | shape + usage, editing on PC |
-| 23 | `/t3000/users` | UsersPage | adapted | `users.html` | roles, session + `user.html` (name, level, password) |
+| 23 | `/t3000/users` | UsersPage | read-only | `users.html` | one built-in `T3000` account (no add/delete) + session, `user.html` frozen |
 | 24 | `/t3000/custom-units` | CustomUnitsPage | native | `custom-units.html` | codes 34–38 / shown 64–68 + `unit.html` |
 | 25 | `/t3000/discover` | DiscoverPage | adapted | `devices.html` | scan list — the mock doubles as the picker |
 | 26 | `/t3000/buildings` | BuildingsPage | adapted | `buildings.html` | building cards + zone bars |
