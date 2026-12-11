@@ -170,5 +170,51 @@
   document.addEventListener("DOMContentLoaded", () => {
     buildShell();
     wire();
+    paintIcons();
   });
+
+  /* ── plain icon set ──────────────────────────────────────────────────────
+     The pages mark a row with a short token ("IN1", "AL", "TR" …). Those are
+     replaced by a single-colour outline icon, so no list shows a coloured
+     letter tile — one icon family, one stroke weight, currentColor only.      */
+  const GLYPH = {
+    analog: '<path d="M2.5 10.5h3l2-6 3 11 2.5-8 1.5 3h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    sliders: '<path d="M3 6.5h14M3 13.5h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="6.5" r="1.8" fill="currentColor"/><circle cx="13" cy="13.5" r="1.8" fill="currentColor"/>',
+    variable: '<path d="M7.5 4H5v12h2.5M12.5 4H15v12h-2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    bell: '<path d="M10 2.8a5 5 0 00-5 5v3l-1.3 2.3a.6.6 0 00.5.9h11.6a.6.6 0 00.5-.9L15 10.8v-3a5 5 0 00-5-5zM8 16a2 2 0 004 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    chart: '<path d="M3 16.5V3.5M3 16.5h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M6.5 13l3-4 3 2.5 3.5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    code: '<path d="M7.5 6.5L4 10l3.5 3.5M12.5 6.5L16 10l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    calendar: '<rect x="3.5" y="5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 8.5h13M7 3.2v3.2M13 3.2v3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    chip: '<rect x="6" y="6" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.6v2.2M10 15.2v2.2M2.6 10h2.2M15.2 10h2.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    network: '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.2 10h13.6M10 3c2 2 3 4.3 3 7s-1 5-3 7c-2-2-3-4.3-3-7s1-5 3-7z" fill="none" stroke="currentColor" stroke-width="1.4"/>',
+    gear: '<circle cx="10" cy="10" r="2.7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.8v2.1M10 15.1v2.1M2.8 10h2.1M15.1 10h2.1M4.9 4.9l1.5 1.5M13.6 13.6l1.5 1.5M15.1 4.9l-1.5 1.5M6.4 13.6l-1.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    layout: '<rect x="3.5" y="3.5" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="11" y="3.5" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3.5" y="11" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="11" y="11" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+    alert: '<path d="M10 3.2l7 13.2H3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="13.9" r=".95" fill="currentColor"/>',
+    check: '<path d="M4.5 10.5l3.6 3.6 7.4-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  };
+
+  function glyphFor(token) {
+    const t = String(token || "").trim().toUpperCase();
+    if (!t) return null;
+    if (t === "!" || t === "AL") return t === "!" ? "alert" : "bell";
+    if (t === "✓") return "check";
+    if (t.startsWith("IN")) return "analog";
+    if (t.startsWith("OUT")) return "sliders";
+    if (t.startsWith("VAR")) return "variable";
+    if (t.startsWith("HD")) return "calendar";
+    return ({
+      TR: "chart", PR: "code", SC: "calendar", DV: "chip",
+      NW: "network", ST: "gear", MK: "layout",
+    })[t] || null;
+  }
+
+  function paintIcons() {
+    document.querySelectorAll(".lead, .mi, .alarm .ico").forEach((el) => {
+      if (el.querySelector("svg")) return;
+      const key = glyphFor(el.textContent);
+      if (!key) return;
+      el.classList.add("plain");
+      el.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">${GLYPH[key]}</svg>`;
+    });
+  }
 })();

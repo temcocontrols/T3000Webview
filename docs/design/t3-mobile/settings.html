@@ -7,42 +7,130 @@
 <link rel="stylesheet" href="mock.css" />
 <script src="mock.js" defer></script>
 </head>
-<body data-tab="more" data-title="Settings" data-subtitle="Units · theme · refresh" data-back="more.html" data-alarm="2">
+<body data-tab="more" data-title="Settings" data-subtitle="Device, units, appearance" data-back="more.html" data-alarm="2">
 <main id="page" class="content">
 
-  <div class="section-head"><h2>Display</h2></div>
-  <div class="card">
-    <div class="kv">
-      <span class="k">Units</span>
-      <span class="trail" style="display:flex;gap:6px">
+  <!-- profile header, like the reference account screen -->
+  <a class="profile" href="network.html">
+    <span class="avatar">
+      <svg width="26" height="26" viewBox="0 0 20 20" aria-hidden="true">
+        <rect x="6" y="6" width="8" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M10 2.6v2.2M10 15.2v2.2M2.6 10h2.2M15.2 10h2.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </span>
+    <span class="who">
+      <b>TSTAT-11 #1028</b>
+      <span class="tag">
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>
+        Online · 192.168.1.66
+      </span>
+    </span>
+    <span class="chev" style="color:var(--fg4)">
+      <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </span>
+  </a>
+
+  <div class="stats">
+    <div><b>148</b><span>Points</span></div>
+    <div><b>2</b><span>Alarms</span></div>
+    <div><b>3 d</b><span>Uptime</span></div>
+    <div><b>694</b><span>KB free</span></div>
+  </div>
+
+  <!-- preferences as a function row -->
+  <div class="card fn-card">
+    <div class="fn-row">
+      <button class="fn active" type="button">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="14" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 6.5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        Units
+      </button>
+      <button class="fn" type="button">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 12.4A6.2 6.2 0 018 4.6a6.6 6.6 0 107.5 7.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        Theme
+      </button>
+      <button class="fn" type="button">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 10-2 4.5M16 5v5h-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Refresh
+      </button>
+      <a class="fn" href="index.html">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 9v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="6.4" r=".95" fill="currentColor"/></svg>
+        About
+      </a>
+    </div>
+  </div>
+
+  <!-- two compact preference cards, side by side -->
+  <div class="grid-cards">
+    <div class="mini">
+      <span class="head"><span class="mi">°C</span></span>
+      <b>Units</b>
+      <span class="chips" style="padding:0;gap:6px">
         <button class="chip" type="button" aria-pressed="true">°C</button>
         <button class="chip" type="button" aria-pressed="false">°F</button>
       </span>
     </div>
-    <div class="kv">
-      <span class="k">Theme</span>
-      <span class="trail" style="display:flex;gap:6px">
+    <div class="mini">
+      <span class="head">
+        <span class="mi">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 12.4A6.2 6.2 0 018 4.6a6.6 6.6 0 107.5 7.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        </span>
+      </span>
+      <b>Appearance</b>
+      <span class="chips" style="padding:0;gap:6px">
         <button class="chip" type="button" aria-pressed="true">Light</button>
         <button class="chip" type="button" aria-pressed="false">Dark</button>
         <button class="chip" type="button" aria-pressed="false">Auto</button>
       </span>
     </div>
-    <div class="kv"><span class="k">Large readings</span><span class="switch" role="switch" aria-checked="true"></span></div>
-    <div class="kv"><span class="k">Show ranges under names</span><span class="switch" role="switch" aria-checked="true"></span></div>
   </div>
 
-  <div class="section-head"><h2>Data</h2></div>
-  <div class="card">
-    <div class="kv"><span class="k">Refresh interval</span><span class="v">5 s</span></div>
-    <div class="kv"><span class="k">Refresh on pull</span><span class="switch" role="switch" aria-checked="true"></span></div>
-    <div class="kv"><span class="k">Offline cache</span><span class="v">Enabled · 2.4 MB</span></div>
+  <div class="section-head"><h2>Reading</h2></div>
+  <div class="list">
+    <div class="row">
+      <span class="lead">ST</span>
+      <span class="text"><b>Large readings</b><span>Bigger numbers in the point lists</span></span>
+      <span class="switch" role="switch" aria-checked="true"></span>
+    </div>
+    <div class="row">
+      <span class="lead">ST</span>
+      <span class="text"><b>Show range under the name</b><span>“Analog · °C · Temp (−40…120)”</span></span>
+      <span class="switch" role="switch" aria-checked="true"></span>
+    </div>
+    <div class="row">
+      <span class="lead">ST</span>
+      <span class="text"><b>Refresh interval</b><span>Poll the panel every 5 s</span></span>
+      <span class="reading"><b>5 s</b><span>&nbsp;</span></span>
+    </div>
   </div>
 
-  <div class="section-head"><h2>About</h2></div>
+  <div class="section-head"><h2>Device</h2></div>
+  <div class="list">
+    <a class="row" href="network.html">
+      <span class="lead">NW</span>
+      <span class="text"><b>Network &amp; time</b><span>IP, gateway, MAC, clock, time zone</span></span>
+      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    </a>
+    <a class="row" href="devices.html">
+      <span class="lead">DV</span>
+      <span class="text"><b>Devices</b><span>15 online · 1 offline</span></span>
+      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    </a>
+    <a class="row" href="trendlogs.html">
+      <span class="lead">TR</span>
+      <span class="text"><b>Trendlogs</b><span>4 logs · 1 recording</span></span>
+      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    </a>
+    <a class="row" href="alarms.html">
+      <span class="lead">AL</span>
+      <span class="text"><b>Alarm history</b><span>2 active · 0 unacknowledged</span></span>
+      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    </a>
+  </div>
+
   <div class="card">
     <div class="kv"><span class="k">Web build</span><span class="v">26.1210.01</span></div>
+    <div class="kv"><span class="k">Firmware</span><span class="v">26.1210.01</span></div>
     <div class="kv"><span class="k">API</span><span class="v">Connected · 12 ms</span></div>
-    <div class="kv"><span class="k">Layout mock</span><span class="v"><a href="index.html">All screens</a></span></div>
   </div>
 
 </main>

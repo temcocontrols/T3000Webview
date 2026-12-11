@@ -51,12 +51,12 @@ the type ramp scaled up one step for readability on a phone:
 | | Rule |
 |---|---|
 | Colour source | Fluent v9 token values (`colorNeutralBackground1/2/3`, `colorNeutralForeground1..4`, `colorNeutralStroke1/2`, `colorBrandBackground`) — nothing invented |
-| Accent | Azure brand `#0f6cbd` (`#479ef5` in dark). **One** gradient, on the hero only: `#0f6cbd → #2b88d8` |
-| Surfaces | light: page `#f5f5f5`, cards `#ffffff`; dark: page `#1f1f1f`, cards `#292929` |
-| Outlines | 1 px `#e0e0e0` (light) / `#525252` (dark); elevation is Fluent's `0 0 2px + 0 1px 2px`, used sparingly |
-| Radii | 6 px small (buttons, chips of the sheet) · 8 px medium (inputs, sheet actions) · 10 px large (cards, rows) · 14 px extra-large (hero, sheet header) — no pill-shaped cards |
+| Accent | Fluent v9 `colorBrandBackground` `#0f6cbd` (`#479ef5` in dark) on every action; one gradient on the hero only (`#0f6cbd → #2b88d8`) |
+| Surfaces | canvas is **near white** `#f7f9fc` (dark `#161a21`); cards pure white, no stroke, `0 1px 2px + 0 2px 8px rgba(20,42,82,.05)` — separation comes from the shadow, not the canvas colour |
+| Shape | pills `999px` for search, chips, buttons and the dock · cards `16px` · hero `20px` · icon tiles `12px` |
+| Icons | **one outline family, single colour** — brand for the shortcut row, neutral `#414a5a` everywhere else. No tinted squares, no coloured letter badges, no multicolour glyphs |
 | Type | Fluent weights only — 500 for emphasis, 600 for headings, never 700+: title 20/26 600 · section 15/20 600 · row title 15/20 500 · body 14/20 · caption 12.5/17 · reading 17/21 600 tabular · hero 36/40 600 |
-| Lists | one stroked tile per row, 8 px apart, **no dividers** |
+| Lists | one white card per row, 8 px apart, **no dividers, no strokes** |
 | More | small-card grid (2 columns), not a list |
 | Dock | 5 tabs, 1 px stroke, active tab = brand tint + brand label |
 | Sheets | 14 px top radius, drag handle, flat Azure primary button |
