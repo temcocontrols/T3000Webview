@@ -7,43 +7,58 @@
 <link rel="stylesheet" href="mock.css" />
 <script src="mock.js" defer></script>
 </head>
-<body data-tab="more" data-title="Graphics" data-subtitle="2 graphics · read-only" data-back="desktop-only.html" data-alarm="2">
+<body data-tab="more" data-title="Graphics" data-subtitle="read-only · 5 points" data-back="desktop-only.html" data-alarm="2">
 <main id="page" class="content">
 
-  <div class="card" style="padding:10px">
-    <svg viewBox="0 0 340 180" role="img" aria-label="Floor plan preview" style="display:block;width:100%;height:auto">
-      <rect x="8" y="8" width="324" height="164" rx="8" fill="#fbfcfe" stroke="#dbe2ef"/>
-      <g stroke="#c9d6e8" stroke-width="1.4" fill="none">
-        <path d="M8 70h324M120 8v164M240 8v100"/>
-      </g>
-      <circle cx="60" cy="40" r="9" fill="#e7f0fb" stroke="#0f6cbd"/>
-      <text x="60" y="44" text-anchor="middle" font-size="9" font-family="Segoe UI" fill="#0f6cbd">22.5</text>
-      <circle cx="180" cy="40" r="9" fill="#fdeef0" stroke="#c50f1f"/>
-      <text x="180" y="44" text-anchor="middle" font-size="9" font-family="Segoe UI" fill="#c50f1f">31.8</text>
-      <circle cx="290" cy="40" r="9" fill="#e7f0fb" stroke="#0f6cbd"/>
-      <text x="290" y="44" text-anchor="middle" font-size="9" font-family="Segoe UI" fill="#0f6cbd">1.42</text>
-      <circle cx="60" cy="120" r="9" fill="#e7f0fb" stroke="#0f6cbd"/>
-      <text x="60" y="124" text-anchor="middle" font-size="9" font-family="Segoe UI" fill="#0f6cbd">65</text>
-      <circle cx="180" cy="120" r="9" fill="#e7f0fb" stroke="#0f6cbd"/>
-      <text x="180" y="124" text-anchor="middle" font-size="9" font-family="Segoe UI" fill="#0f6cbd">612</text>
-    </svg>
-    <div class="muted" style="padding:10px 4px 0">Floor 1 · 5 bound points, one above its limit.</div>
-  </div>
+  <section class="card">
+    <div class="plan-head">
+      <span class="plan-title">Floor 1</span>
+      <span class="plan-note">5 bound points · <b>1 in alarm</b></span>
+    </div>
+    <div class="plan">
+      <a class="room" href="point.html">
+        <span class="room-name">Open office</span>
+        <span class="pt">IN1 Space temp</span>
+        <span class="val">22.5<small>°C</small></span>
+      </a>
+      <a class="room bad" href="point.html">
+        <span class="room-name">Meeting room</span>
+        <span class="pt">IN2 Return air</span>
+        <span class="val">31.8<small>°C</small></span>
+      </a>
+      <a class="room" href="point.html">
+        <span class="room-name">Lobby</span>
+        <span class="pt">IN4 Fan speed</span>
+        <span class="val">65<small>%</small></span>
+      </a>
+      <a class="room" href="point.html">
+        <span class="room-name">Lab</span>
+        <span class="pt">IN5 CO₂</span>
+        <span class="val">612<small>ppm</small></span>
+      </a>
+    </div>
+  </section>
 
+  <div class="section-head"><h2>Needs attention</h2><a href="alarms.html">All alarms</a></div>
   <div class="list">
-    <a class="row" href="point.html">
-      <span class="lead">IN1</span>
-      <span class="text"><b>Space Temp</b><span>Open office · 22.5 °C</span></span>
-      <span class="reading"><b>22.5</b><span>°C</span></span>
+    <a class="row" href="alarm.html#title=IN2 · Return Air — high limit|sev=Critical|started=09:38 · 3 min ago|cond=31.8 °C > 30.0 °C">
+      <span class="lead bad">!</span>
+      <span class="text"><b>Return air high limit</b><span>Meeting room · 31.8 °C · critical</span></span>
+      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
     </a>
-    <a class="row" href="point.html">
-      <span class="lead">IN2</span>
-      <span class="text"><b>Return Air</b><span>Meeting rooms · high limit</span></span>
-      <span class="reading" style="color:var(--danger)"><b>31.8</b><span>°C</span></span>
+    <a class="row" href="alarm.html#title=Filter Status — service due|sev=Warning|started=07:02 · 2 h 39 min ago|cond=Runtime 2 180 h > 2 000 h">
+      <span class="lead warn">!</span>
+      <span class="text"><b>Filter service due</b><span>Mechanical · 2 180 h · warning</span></span>
+      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
     </a>
   </div>
 
-  <div class="muted" style="padding:0 4px">The graphics editor (placing equipment, binding points) is desktop-only.</div>
+  <div class="btn-row">
+    <a class="btn" href="desktop-only.html" style="display:grid;place-items:center">Edit on desktop</a>
+    <a class="btn primary" href="inputs.html" style="display:grid;place-items:center">Open points</a>
+  </div>
+
+  <div class="muted" style="padding:0 4px">The graphics editor (placing rooms, equipment and point bindings) is desktop-only — the phone shows the live plan.</div>
 
 </main>
 </body>

@@ -54,12 +54,31 @@
   }
 
   /* ── shell ───────────────────────────────────────────────────────────── */
+  /* a link can seed the page it opens: unit.html#name=kW|code=36 */
+  function readSeed() {
+    let raw = "";
+    try {
+      raw = decodeURIComponent(location.hash.replace(/^#/, ""));
+    } catch (_) {
+      raw = location.hash.replace(/^#/, "");
+    }
+    const map = {};
+    if (raw.indexOf("=") > 0) {
+      raw.split("|").forEach((pair) => {
+        const eq = pair.indexOf("=");
+        if (eq > 0) map[pair.slice(0, eq)] = pair.slice(eq + 1);
+      });
+    }
+    return { raw, map };
+  }
+
   function buildShell() {
     const body = document.body;
     const page = document.getElementById("page");
     if (!page) return;
 
     const d = body.dataset;
+    const seed = readSeed().map;
     const alarms = Number(d.alarm || 0);
     const shell = document.createElement("div");
     shell.className = "shell";
@@ -72,10 +91,14 @@
       html += `<a class="icon-btn" href="${d.back}" aria-label="Back">${svg("back", 18)}</a>`;
     }
     if (d.chip === "1") {
+      const chipName = seed.device || "TSTAT-11 #1028";
+      const chipMeta = seed.ip ? `${seed.ip} · online` : "192.168.1.66 · online";
       html += `
-        <a class="device-chip" href="devices.html">
+        <a class="device-chip" href="devices.html#device=${encodeURIComponent(chipName)}|ip=${encodeURIComponent(
+          seed.ip || "192.168.1.66"
+        )}">
           <span class="dot"></span>
-          <span class="names"><b>TSTAT-11 #1028</b><span>192.168.1.66 · online</span></span>
+          <span class="names"><b>${chipName}</b><span>${chipMeta}</span></span>
           ${svg("down", 12)}
         </a>`;
     } else {
@@ -140,13 +163,24 @@
       });
     }
 
-    let seed = "";
-    try {
-      seed = decodeURIComponent(location.hash.replace(/^#/, ""));
-    } catch (_) {
-      seed = location.hash.replace(/^#/, "");
+    const seed = readSeed();
+    if (seed.raw.indexOf("=") > 0) applyFill(document, seed.raw);
+
+    /* the device list marks whichever device the page arrived with */
+    const deviceCards = document.querySelectorAll("[data-device]");
+    if (deviceCards.length) {
+      deviceCards.forEach((card) => {
+        const isSel = seed.map.device
+          ? card.dataset.device === seed.map.device
+          : card.hasAttribute("data-current");
+        card.classList.toggle("current", isSel);
+        const pill = card.querySelector("[data-pill]");
+        if (pill) {
+          pill.textContent = isSel ? "Selected" : card.dataset.type || "";
+          pill.className = isSel ? "pill info" : card.dataset.pill || "pill neutral";
+        }
+      });
     }
-    if (seed.indexOf("=") > 0) applyFill(document, seed);
 
     /* fill the summary from the row the page ships with */
     const initialRow = document.querySelector('.opt[aria-selected="true"]');
@@ -186,6 +220,7 @@
           .querySelectorAll(".chip")
           .forEach((c) => c.setAttribute("aria-pressed", "false"));
         chip.setAttribute("aria-pressed", "true");
+        if (chip.hasAttribute("data-chip-filter")) applyFilters();
         return;
       }
 
@@ -198,6 +233,12 @@
       const step = e.target.closest("[data-range-step]");
       if (step) {
         stepRange(Number(step.getAttribute("data-range-step")));
+        return;
+      }
+
+      const scan = e.target.closest("[data-scan]");
+      if (scan) {
+        runScan(scan);
         return;
       }
 
@@ -376,6 +417,28 @@
       }
     }
 
+    /* scan action: a visible busy state, then the result */
+    function runScan(btn) {
+      if (btn.dataset.busy) return;
+      btn.dataset.busy = "1";
+      const label = btn.textContent;
+      const out = document.querySelector("[data-scan-result]");
+      btn.disabled = true;
+      btn.classList.add("is-busy");
+      btn.textContent = "Scanning…";
+      if (out) {
+        out.hidden = false;
+        out.textContent = "Scanning the LAN for T3 controllers…";
+      }
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.classList.remove("is-busy");
+        btn.textContent = label;
+        delete btn.dataset.busy;
+        if (out) out.textContent = "Scan complete · 16 devices found, 15 online, 1 offline";
+      }, 1400);
+    }
+
     /* the search box filters the rows of the panel on screen */
     function filterPanels(value) {
       const q = value.trim().toLowerCase();
@@ -403,8 +466,25 @@
         return;
       }
       const box = e.target.closest("[data-filter]");
-      if (box) filterPanels(box.value);
+      if (box) {
+        filterPanels(box.value);
+        applyFilters();
+      }
     });
+
+    /* list filters: the pressed chip's scope + the search text, together */
+    function applyFilters() {
+      const box = document.querySelector("[data-filter]");
+      const q = (box ? box.value : "").trim().toLowerCase();
+      const chip = document.querySelector(".chips .chip[aria-pressed='true']");
+      const scope = (chip && chip.getAttribute("data-chip-filter")) || "all";
+      document.querySelectorAll("[data-filter-item]").forEach((el) => {
+        const state = el.getAttribute("data-state") || "";
+        const inScope = scope === "all" || state.split(" ").includes(scope);
+        const matches = q === "" || el.textContent.toLowerCase().includes(q);
+        el.hidden = !(inScope && matches);
+      });
+    }
 
     /* gallery can push the theme into the frames */
     window.addEventListener("message", (ev) => {

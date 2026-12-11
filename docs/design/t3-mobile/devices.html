@@ -12,44 +12,50 @@
 
   <label class="search">
     <svg width="16" height="16" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-    <input type="search" placeholder="Search devices" />
+    <input type="search" placeholder="Search devices" data-filter />
   </label>
 
   <div class="chips">
-    <button class="chip" type="button" aria-pressed="true">All</button>
-    <button class="chip" type="button" aria-pressed="false">Online</button>
-    <button class="chip" type="button" aria-pressed="false">Offline</button>
-    <button class="chip" type="button" aria-pressed="false">Alarm</button>
+    <button class="chip" type="button" aria-pressed="true" data-chip-filter="all">All</button>
+    <button class="chip" type="button" aria-pressed="false" data-chip-filter="online">Online</button>
+    <button class="chip" type="button" aria-pressed="false" data-chip-filter="offline">Offline</button>
+    <button class="chip" type="button" aria-pressed="false" data-chip-filter="alarm">Alarm</button>
   </div>
 
-  <button class="device-card current" type="button">
+  <a class="device-card current" data-filter-item data-device="TSTAT-11 #1028" data-type="Panel" data-state="online alarm" data-current
+     href="home.html#device=TSTAT-11 %231028|ip=192.168.1.66">
     <span class="dot"></span>
     <span class="t"><b>TSTAT-11 #1028</b><span>192.168.1.66 · 3 d uptime</span></span>
-    <span class="pill info">Selected</span>
-  </button>
+    <span class="pill info" data-pill>Selected</span>
+  </a>
 
-  <button class="device-card" type="button">
+  <a class="device-card" data-filter-item data-device="TSTAT-10 #1029" data-type="Panel" data-state="online"
+     href="home.html#device=TSTAT-10 %231029|ip=192.168.1.67">
     <span class="dot"></span>
     <span class="t"><b>TSTAT-10 #1029</b><span>192.168.1.67 · 1 d uptime</span></span>
-    <span class="pill neutral">TSTAT-10</span>
-  </button>
+    <span class="pill neutral" data-pill>Panel</span>
+  </a>
 
-  <button class="device-card" type="button">
+  <a class="device-card" data-filter-item data-device="T3-NC #1030" data-type="Controller" data-state="online"
+     href="home.html#device=T3-NC %231030|ip=192.168.1.68">
     <span class="dot"></span>
     <span class="t"><b>T3-NC #1030</b><span>192.168.1.68 · 12 h uptime</span></span>
-    <span class="pill neutral">Controller</span>
-  </button>
+    <span class="pill neutral" data-pill>Controller</span>
+  </a>
 
-  <button class="device-card" type="button">
+  <a class="device-card" data-filter-item data-device="TSTAT-11 #1044" data-type="Offline" data-state="offline" data-pill="pill bad"
+     href="home.html#device=TSTAT-11 %231044|ip=192.168.1.82">
     <span class="dot off"></span>
     <span class="t"><b>TSTAT-11 #1044</b><span>192.168.1.82 · offline 2 h</span></span>
-    <span class="pill bad">Offline</span>
-  </button>
+    <span class="pill bad" data-pill>Offline</span>
+  </a>
 
-  <div class="btn-row" style="margin-top:4px">
-    <button class="btn" type="button">Scan network</button>
-    <button class="btn primary" type="button">Add device</button>
+  <div class="btn-row stack" style="margin-top:4px">
+    <button class="btn primary" type="button" data-scan>Scan network</button>
   </div>
+  <p class="muted" data-scan-result hidden style="padding:0 4px"></p>
+
+  <div class="muted" style="padding:0 4px">Devices are discovered on the LAN — there is nothing to add by hand. Tap a device to make it current; the app bar shows it on every page.</div>
 
 </main>
 </body>
