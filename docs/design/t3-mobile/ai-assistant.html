@@ -7,52 +7,125 @@
 <link rel="stylesheet" href="mock.css" />
 <script src="mock.js" defer></script>
 </head>
-<body data-tab="more" data-title="AI assistant" data-subtitle="MCP server · 24 tools" data-back="more.html" data-alarm="2">
+<body data-layout="chat" data-tab="more" data-title="AI assistant" data-subtitle="24 tools · localhost:9103" data-back="more.html" data-alarm="2">
 <main id="page" class="content">
 
-  <section class="hero">
-    <div class="hero-row">
-      <div>
-        <div class="label">MCP server</div>
-        <div class="value" style="font-size:22px;line-height:28px">Running</div>
-        <div class="sub">stdio · 24 tools · 5 resources</div>
+  <div class="chat-scroll">
+
+    <div class="msg ai">
+      <span class="who">Assistant · 09:38</span>
+      <div class="bubble">
+        <p>Good morning. AHU-1 is running in <b>Occupied</b> mode and one point is over its limit. What would you like to check?</p>
       </div>
-      <span class="pill-on-brand">Live</span>
     </div>
-  </section>
 
-  <div class="stats">
-    <div><b>24</b><span>Tools</span></div>
-    <div><b>5</b><span>Resources</span></div>
-    <div><b>148</b><span>Points</span></div>
-    <div><b>12</b><span>ms</span></div>
+    <div class="msg me">
+      <div class="bubble">Why is the return air so high?</div>
+      <span class="who">09:39</span>
+    </div>
+
+    <div class="msg ai">
+      <span class="who">Assistant · 09:39</span>
+      <div class="bubble">
+        <p>Return air has been above 30 °C since 09:38 while the cooling valve sits at 0 % and the heating valve at 45 %. That combination points at a stuck heating valve or a reversed control action.</p>
+      </div>
+      <div class="tool-row">
+        <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <span><b>read_point</b> · IN2</span>
+        <span class="ok">31.8 °C</span>
+      </div>
+      <div class="tool-row">
+        <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.5h14M3 13.5h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="6.5" r="1.8" fill="currentColor"/><circle cx="13" cy="13.5" r="1.8" fill="currentColor"/></svg>
+        <span><b>list_points</b> · OUT1–OUT4</span>
+        <span class="ok">4 rows</span>
+      </div>
+    </div>
+
+    <div class="msg me">
+      <div class="bubble">Put the heating valve in manual and close it.</div>
+      <span class="who">09:40</span>
+    </div>
+
+    <div class="msg ai">
+      <span class="who">Assistant · 09:40</span>
+      <div class="bubble">
+        <p>The write was rejected: OUT2 is currently in <b>Auto</b>, and the guard only allows a write once the point is manual. Shall I switch it to manual first?</p>
+      </div>
+      <div class="tool-row">
+        <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.2l7 13.2H3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="13.9" r=".95" fill="currentColor"/></svg>
+        <span><b>write_point</b> · OUT2 = 0</span>
+        <span class="bad">denied</span>
+      </div>
+      <div class="btn-row" style="margin-top:4px">
+        <button class="btn" type="button">Cancel</button>
+        <a class="btn primary" href="outputs.html" style="display:grid;place-items:center">Set manual</a>
+      </div>
+    </div>
+
+    <div class="msg ai">
+      <span class="who">Assistant · now</span>
+      <div class="bubble"><p>Typing…</p></div>
+    </div>
+
   </div>
 
-  <div class="section-head"><h2>Recent calls</h2></div>
-  <div class="list">
-    <div class="row">
-      <span class="lead">ST</span>
-      <span class="text"><b>read_point · IN1</b><span>09:41:02 · 4 ms · 22.5 °C</span></span>
-      <span class="pill ok">OK</span>
-    </div>
-    <div class="row">
-      <span class="lead">ST</span>
-      <span class="text"><b>list_devices</b><span>09:40:55 · 8 ms · 16 rows</span></span>
-      <span class="pill ok">OK</span>
-    </div>
-    <div class="row">
-      <span class="lead">ST</span>
-      <span class="text"><b>write_point · OUT2</b><span>09:40:31 · rejected: manual mode</span></span>
-      <span class="pill bad">Denied</span>
-    </div>
+  <div class="suggestions">
+    <button class="chip" type="button">Show open alarms</button>
+    <button class="chip" type="button">Today's energy</button>
+    <button class="chip" type="button">Compare zones</button>
+    <button class="chip" type="button" data-sheet-open>Tools</button>
   </div>
 
-  <div class="card">
-    <div class="kv"><span class="k">Endpoint</span><span class="v">localhost:9103/mcp</span></div>
-    <div class="kv"><span class="k">Auth</span><span class="v">Local token</span></div>
-    <div class="kv"><span class="k">Write tools</span><span class="switch" role="switch" aria-checked="false"></span></div>
-  </div>
+  <form class="composer" onsubmit="return false">
+    <span class="field">
+      <input type="text" placeholder="Ask about the panel…" />
+      <button class="icon-btn" type="button" data-sheet-open aria-label="Tools" style="width:28px;height:28px;background:transparent;box-shadow:none">
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+    </span>
+    <button class="send" type="submit" aria-label="Send">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10h11M10.5 5.5L15 10l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </form>
 
 </main>
+
+<div class="scrim"></div>
+<section class="sheet" role="dialog" aria-label="MCP tools">
+  <div class="grabber"></div>
+  <h3>MCP server</h3>
+  <div class="kv"><span class="k">Endpoint</span><span class="v">localhost:9103/mcp</span></div>
+  <div class="kv"><span class="k">Tools</span><span class="v">24 available</span></div>
+  <div class="kv"><span class="k">Server details</span><span class="v"><a href="mcp.html">Status &amp; recent calls</a></span></div>
+  <div class="kv"><span class="k">Write tools</span><span class="switch" role="switch" aria-checked="false"></span></div>
+  <div class="list" style="margin-top:4px">
+    <a class="row" href="inputs.html">
+      <span class="lead">ST</span>
+      <span class="text"><b>read_point / list_points</b><span>Read any input, output or variable</span></span>
+      <span class="pill ok">On</span>
+    </a>
+    <a class="row" href="outputs.html">
+      <span class="lead">ST</span>
+      <span class="text"><b>write_point</b><span>Guarded: manual mode only</span></span>
+      <span class="pill warn">Ask</span>
+    </a>
+    <a class="row" href="trendlogs.html">
+      <span class="lead">TR</span>
+      <span class="text"><b>query_trendlog</b><span>Read a log window</span></span>
+      <span class="pill ok">On</span>
+    </a>
+    <a class="row" href="alarms.html">
+      <span class="lead">AL</span>
+      <span class="text"><b>list_alarms / ack_alarm</b><span>Active alarms and acknowledge</span></span>
+      <span class="pill warn">Ask</span>
+    </a>
+  </div>
+  <div class="hint">Tool calls run on the panel through the local API — the phone only sends the request.</div>
+  <div class="btn-row">
+    <button class="btn" type="button" data-sheet-close>Close</button>
+    <button class="btn primary" type="button" data-sheet-close>Done</button>
+  </div>
+</section>
+
 </body>
 </html>

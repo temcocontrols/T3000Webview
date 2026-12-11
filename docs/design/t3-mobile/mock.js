@@ -66,7 +66,7 @@
 
     /* app bar */
     const bar = document.createElement("header");
-    bar.className = "appbar";
+    bar.className = d.chip === "1" ? "appbar appbar-unified" : "appbar";
     let html = "";
     if (d.back) {
       html += `<a class="icon-btn" href="${d.back}" aria-label="Back">${svg("back", 18)}</a>`;
@@ -83,11 +83,12 @@
         d.subtitle ? `<span>${d.subtitle}</span>` : ""
       }</div>`;
     }
-    html += `<a class="icon-btn" href="alarms.html" aria-label="Alarms"${
+    const actions = `<a class="icon-btn" href="alarms.html" aria-label="Alarms"${
       alarms ? ` style="position:relative"` : ""
-    }>${svg("bell")}${alarms ? `<span class="badge">${alarms}</span>` : ""}</a>`;
-    html += `<button class="icon-btn" type="button" data-theme-toggle aria-label="Theme"></button>`;
-    html += `<a class="icon-btn" href="more.html" aria-label="More">${svg("kebab")}</a>`;
+    }>${svg("bell")}${alarms ? `<span class="badge">${alarms}</span>` : ""}</a>` +
+      `<button class="icon-btn" type="button" data-theme-toggle aria-label="Theme"></button>` +
+      `<a class="icon-btn" href="more.html" aria-label="More">${svg("kebab")}</a>`;
+    html += d.chip === "1" ? `<div class="appbar-actions">${actions}</div>` : actions;
     bar.innerHTML = html;
 
     /* tab bar */

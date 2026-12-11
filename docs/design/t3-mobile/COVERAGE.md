@@ -24,7 +24,7 @@ Verdicts:
 | 11 | `/t3000/haystack-tags` | HaystackTagsPage | adapted | `haystack-tags.html` | search, chips, tag rows |
 | 12 | `/t3000/auto-tagging` | AutoTaggingMcpPage | adapted | `auto-tagging.html` | preview run, progress |
 | 13 | `/t3000/fdd` | FddPage | adapted | `fdd.html` | open faults + ack |
-| 14 | `/t3000/ai-assistant/mcp` | McpServerPage | read-only | `ai-assistant.html` | status, recent calls |
+| 14 | `/t3000/ai-assistant/mcp` | McpServerPage | adapted | `ai-assistant.html` | **chat screen**: bubbles, tool-call rows, suggestions, composer; MCP status/tools in a sheet |
 | 15 | `/t3000/trendlogs` | TrendLogsPage | native | `trendlogs.html` | log list |
 | 16 | `/t3000/trend-policy` | TrendPolicyRouteAdapterPage | desktop | `desktop-only.html` | policy matrix needs width |
 | 17 | `/t3000/trends/chart` | TrendChartPage | adapted | `trend-chart.html` | gradient chart, range chips |
@@ -66,9 +66,12 @@ Plus the EEZ side, which is not in `routes.ts` but lives behind the design hub:
   rows (`inputs`, `outputs`, `variables`, `haystack-tags`, `netpoints`, `tables`,
   `users`, `programs`, `pidloops`, `fdd`, `holidays`). One `MobileList` + row
   component covers them.
-- **8 screens are read-only on the phone** and need a "open on desktop" affordance
+- **7 screens are read-only on the phone** and need a "open on desktop" affordance
   rather than a full editor: programs, schedules, pidloops, graphics, tables,
-  hvac, eez hub, ai-assistant.
+  hvac, eez hub. The AI assistant is different — it is a **chat** on the phone
+  (`ai-assistant.html`): the panel-side MCP tools are the same ones the desktop
+  exposes, so the phone only needs the message list, the tool-call rows and a
+  composer.
 - **13 routes should not be ported**: they are wide by nature (array, tables
   editor, develop tools, database config, sync config, documentation, trend
   policy, EEZ editor). `desktop-only.html` is the honest landing page for them.

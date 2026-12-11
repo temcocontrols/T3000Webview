@@ -10,22 +10,34 @@
 <body data-tab="home" data-chip="1" data-alarm="2">
 <main id="page" class="content">
 
-  <section class="hero">
+  <section class="hero hero-single">
     <div class="hero-row">
-      <div>
-        <div class="label">Space temperature</div>
-        <div class="value">22.5<small>°C</small></div>
-        <div class="sub">Setpoint 23.0 °C · heating idle</div>
+      <div class="hv">
+        <span class="value">22.5<small>°C</small></span>
+        <span class="sub">Space temp · setpoint 23.0 °C</span>
       </div>
       <span class="pill-on-brand">Auto</span>
     </div>
+    <div class="hero-stats">
+      <div><b>2</b><span>Alarms</span></div>
+      <div><b>148</b><span>Points</span></div>
+      <div><b>15/16</b><span>Devices</span></div>
+      <div><b>3 d</b><span>Uptime</span></div>
+    </div>
   </section>
 
-  <div class="stats">
-    <div><b>2</b><span>Alarms</span></div>
-    <div><b>148</b><span>Points</span></div>
-    <div><b>15/16</b><span>Devices</span></div>
-    <div><b>3 d</b><span>Uptime</span></div>
+  <div class="card">
+    <div class="tags">
+      <span class="tag ok">Occupied</span>
+      <span class="tag">Auto</span>
+      <span class="tag mute">Cooling</span>
+    </div>
+    <div class="snap">
+      <div><span class="k">Fan</span><span class="v">65 %</span></div>
+      <div><span class="k">Cool valve</span><span class="v dim">0 %</span></div>
+      <div><span class="k">Heat valve</span><span class="v dim">0 %</span></div>
+      <div><span class="k">Damper</span><span class="v">35 %</span></div>
+    </div>
   </div>
 
   <div class="section-head"><h2>Shortcuts</h2><a href="more.html">All pages</a></div>
@@ -48,6 +60,25 @@
         Alarms
       </a>
     </div>
+  </div>
+
+  <div class="section-head"><h2>Next up</h2><a href="schedules.html">Schedules</a></div>
+  <a class="row" href="schedules.html">
+    <span class="lead">SC</span>
+    <span class="text"><b>Occupied period</b><span>Weekday schedule · AHU-1</span></span>
+    <span class="reading"><b>17:30</b><span>2 h 12 m left</span></span>
+  </a>
+
+  <div class="section-head"><h2>Needs attention</h2><a href="alarms.html">All alarms</a></div>
+  <div class="alarm">
+    <span class="ico">!</span>
+    <span class="t"><b>Return air above high limit<span class="sev">Critical</span></b><p>31.8 °C &gt; 30.0 °C for 10 min · AHU-1</p></span>
+    <button class="ack" type="button">Ack</button>
+  </div>
+  <div class="alarm warn">
+    <span class="ico">AL</span>
+    <span class="t"><b>Valve hunting<span class="sev">Warning</span></b><p>Cooling valve cycling 6× / h · AHU-1</p></span>
+    <button class="ack" type="button">Ack</button>
   </div>
 
   <div class="section-head"><h2>Trending now</h2><a href="trendlogs.html">Trendlogs</a></div>
@@ -74,6 +105,15 @@
       <path d="M0,72 C40,60 60,40 90,42 C120,44 140,66 170,62 C200,58 215,30 245,34 C275,38 300,54 330,44 L360,38" fill="none" stroke="url(#hbLine)" stroke-width="2.6" stroke-linecap="round" />
     </svg>
     <div class="chart-legend"><span><i style="background:#0f6cbd"></i>6 h · 5 min sample</span><span>Tap to open the chart</span></div>
+  </div>
+
+  <div class="section-head"><h2>Device health</h2><a href="network.html">Details</a></div>
+  <div class="card">
+    <div class="kv"><span class="k">Wi-Fi signal</span><span class="v">−58 dBm · good</span></div>
+    <div class="kv"><span class="k">Panel link</span><span class="v">12 ms · no retries</span></div>
+    <div class="kv"><span class="k">Uptime</span><span class="v">3 d 04 h</span></div>
+    <div class="kv"><span class="k">Screen revision</span><span class="v">rev 1 · 18 bitmaps</span></div>
+    <div class="kv"><span class="k">Last deploy</span><span class="v">10:12 · this phone</span></div>
   </div>
 
   <div class="section-head"><h2>Recent</h2><a href="alarms.html">History</a></div>
