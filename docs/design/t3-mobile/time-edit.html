@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Time</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Time" data-subtitle="SNTP · UTC+08:00" data-back="network.html" data-alarm="2">
+<main id="page" class="content">
+
+  <section class="card">
+    <div class="kv"><span class="k">Panel clock</span><span class="v">09:41 · 11 Dec 2026</span></div>
+    <div class="kv"><span class="k">Sync from this phone</span><span class="switch" role="switch" aria-checked="false"></span></div>
+    <div class="kv"><span class="k">SNTP</span><span class="switch" role="switch" aria-checked="true"></span></div>
+  </section>
+
+  <div class="section-head"><h2>Server</h2></div>
+  <section class="card">
+    <div class="form">
+      <label>NTP server<input type="text" value="pool.ntp.org" autocapitalize="off" /></label>
+      <label>Time zone
+        <select>
+          <option>UTC+08:00 · China Standard Time</option>
+          <option>UTC+01:00 · Central European Time</option>
+          <option>UTC−05:00 · Eastern Time</option>
+          <option>UTC+00:00 · UTC</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <div class="card">
+    <div class="kv"><span class="k">Daylight saving</span><span class="switch" role="switch" aria-checked="false"></span></div>
+  </div>
+
+  <div class="hint">Sync from this phone writes the phone's clock once; SNTP keeps it right afterwards. DST shifts the displayed time without touching the stored clock.</div>
+
+  <div class="form-actions">
+    <a class="btn" href="network.html" style="display:grid;place-items:center">Cancel</a>
+    <a class="btn primary" href="network.html" style="display:grid;place-items:center">Save</a>
+  </div>
+
+</main>
+</body>
+</html>

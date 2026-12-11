@@ -121,6 +121,46 @@
 
   /* ── interactions ────────────────────────────────────────────────────── */
   function wire() {
+    /* A link carries the row's values into the page it opens:
+       href="unit.html#title=Custom 3 · kW|name=kW" → [data-fill-field="name"] */
+    function applyFill(root, spec) {
+      if (!root || !spec) return;
+      spec.split("|").forEach((pair) => {
+        const eq = pair.indexOf("=");
+        if (eq < 0) return;
+        const key = pair.slice(0, eq);
+        const value = pair.slice(eq + 1);
+        root.querySelectorAll(`[data-fill-field="${key}"]`).forEach((el) => {
+          if (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT") {
+            el.value = value;
+          } else {
+            el.textContent = value;
+          }
+        });
+      });
+    }
+
+    let seed = "";
+    try {
+      seed = decodeURIComponent(location.hash.replace(/^#/, ""));
+    } catch (_) {
+      seed = location.hash.replace(/^#/, "");
+    }
+    if (seed.indexOf("=") > 0) applyFill(document, seed);
+
+    /* fill the summary from the row the page ships with */
+    const initialRow = document.querySelector('.opt[aria-selected="true"]');
+    const initialPicker = document.querySelector("[data-range-picker]");
+    if (initialRow && initialPicker) {
+      paintRange(initialPicker, {
+        row: initialRow,
+        mode: initialRow.closest("[data-tab-panel]").getAttribute("data-tab-panel"),
+        code: Number(initialRow.getAttribute("data-code")),
+        name: initialRow.getAttribute("data-name"),
+        ok: true,
+      });
+    }
+
     document.addEventListener("click", (e) => {
       const themeBtn = e.target.closest("[data-theme-toggle]");
       if (themeBtn) {
@@ -149,13 +189,221 @@
         return;
       }
 
-      if (e.target.closest("[data-sheet-open]")) {
-        document.body.classList.add("sheet-open");
+      const tab = e.target.closest(".tabstrip .tab-btn");
+      if (tab) {
+        showTab(tab.getAttribute("data-tab-for"));
         return;
       }
-      if (e.target.closest("[data-sheet-close]") || e.target.classList.contains("scrim")) {
-        document.body.classList.remove("sheet-open");
+
+      const step = e.target.closest("[data-range-step]");
+      if (step) {
+        stepRange(Number(step.getAttribute("data-range-step")));
+        return;
       }
+
+      const opt = e.target.closest(".opt-list .opt");
+      if (opt) {
+        const list = opt.closest(".opt-list");
+        list.querySelectorAll(".opt").forEach((o) => o.setAttribute("aria-selected", "false"));
+        opt.setAttribute("aria-selected", "true");
+        const picker = opt.closest("[data-range-picker]");
+        if (picker) {
+          const mode = opt.closest("[data-tab-panel]").getAttribute("data-tab-panel");
+          paintRange(picker, {
+            row: opt,
+            mode,
+            code: Number(opt.getAttribute("data-code")),
+            name: opt.getAttribute("data-name"),
+            ok: true,
+          });
+        }
+      }
+    });
+
+    /* ── range picker: the number box, the tabs and the rows are one state ── */
+    function showTab(name) {
+      document.querySelectorAll("[data-tab-panel]").forEach((p) => {
+        p.hidden = p.getAttribute("data-tab-panel") !== name;
+      });
+      document.querySelectorAll(".tabstrip .tab-btn").forEach((t) => {
+        t.setAttribute("aria-selected", String(t.getAttribute("data-tab-for") === name));
+      });
+      const box = document.querySelector("[data-filter]");
+      if (box && box.value.trim()) filterPanels(box.value);
+    }
+
+    /* analog codes are shown as code + 30, same as the PC */
+    function shownCode(mode, code) {
+      return mode === "analog" && code > 0 ? code + 30 : code;
+    }
+
+    function paintRange(picker, state) {
+      const { row, mode, code, name, ok, fromInput } = state;
+      const shown = state.shown !== undefined ? state.shown : shownCode(mode, code);
+      const num = picker.querySelector("[data-range-number]");
+      if (num && !fromInput) {
+        num.value = String(shown);
+        num.classList.remove("bump");
+        void num.offsetWidth;
+        num.classList.add("bump");
+      }
+
+      const nameEl = picker.querySelector("[data-range-name]");
+      const catEl = picker.querySelector("[data-range-cat]");
+      const modeEl = picker.querySelector("[data-range-mode]");
+      const unitEl = picker.querySelector("[data-range-unit]");
+      const storedEl = picker.querySelector("[data-range-stored]");
+      const shownEl = picker.querySelector("[data-range-shown]");
+      const applyEl = picker.querySelector("[data-range-apply]");
+
+      let cat = "";
+      let unit = "";
+      if (ok && row) {
+        let g = row.previousElementSibling;
+        while (g && !g.classList.contains("opt-group")) g = g.previousElementSibling;
+        if (g) cat = (g.firstChild.textContent || "").trim();
+        unit = row.getAttribute("data-unit") || "";
+        if (mode === "analog" && code >= 1 && code <= 10) unit = code % 2 === 0 ? "°F" : "°C";
+      }
+
+      if (nameEl) {
+        nameEl.textContent = ok && name ? name : `No range for ${shown}`;
+        nameEl.classList.toggle("bad", !ok);
+      }
+      if (catEl) catEl.textContent = ok ? cat : "Pick a row below, or type a valid number";
+      if (modeEl) {
+        modeEl.textContent = ok ? (mode === "analog" ? "Analog" : "Digital") : "—";
+        modeEl.className = ok ? "pill info" : "pill bad";
+      }
+      if (unitEl) {
+        unitEl.textContent = unit;
+        unitEl.hidden = !unit;
+      }
+      if (storedEl) storedEl.textContent = ok ? String(code) : "—";
+      if (shownEl) shownEl.textContent = String(shown);
+      if (applyEl) applyEl.textContent = ok ? `Apply · ${shown}` : "Apply";
+
+      const all = rangeNumbers();
+      const at = all.indexOf(shown);
+      const prev = picker.querySelector('[data-range-step="-1"]');
+      const next = picker.querySelector('[data-range-step="1"]');
+      if (prev) prev.disabled = at === 0;
+      if (next) next.disabled = at === all.length - 1;
+
+      picker.dataset.mode = mode;
+      picker.dataset.code = String(code);
+    }
+
+    /* every display number the tables define, in order — used by the stepper */
+    function rangeNumbers() {
+      const list = [];
+      document.querySelectorAll("[data-tab-panel]").forEach((panel) => {
+        const mode = panel.getAttribute("data-tab-panel");
+        panel.querySelectorAll(".opt").forEach((o) => {
+          list.push(shownCode(mode, Number(o.getAttribute("data-code"))));
+          const alt = o.getAttribute("data-alt-code");
+          if (alt) list.push(shownCode(mode, Number(alt)));
+        });
+      });
+      return [...new Set(list)].sort((a, b) => a - b);
+    }
+
+    function stepRange(delta) {
+      const num = document.querySelector("[data-range-number]");
+      if (!num) return;
+      const all = rangeNumbers();
+      const current = parseInt(num.value, 10);
+      let next;
+      if (isNaN(current)) {
+        next = delta > 0 ? all[0] : all[all.length - 1];
+      } else {
+        const i = all.indexOf(current);
+        if (i === -1) {
+          next = delta > 0 ? all.find((n) => n > current) : [...all].reverse().find((n) => n < current);
+        } else {
+          next = all[Math.min(all.length - 1, Math.max(0, i + delta))];
+        }
+      }
+      if (next === undefined) return;
+      num.value = String(next);
+      selectByNumber(String(next));
+    }
+
+    function clearSelection(picker) {
+      picker.querySelectorAll(".opt").forEach((o) => o.setAttribute("aria-selected", "false"));
+    }
+
+    function selectByNumber(value) {
+      const picker = document.querySelector("[data-range-picker]");
+      if (!picker) return;
+      const text = String(value).trim();
+      if (text === "") return;
+      const n = parseInt(text, 10);
+      if (isNaN(n) || n < 0) return;
+
+      let mode = null;
+      let code = null;
+      if (n === 0 || (n >= 1 && n <= 30) || (n >= 101 && n <= 104)) [mode, code] = ["digital", n];
+      else if (n >= 31 && n <= 69) [mode, code] = ["analog", n - 30];
+
+      if (!mode) {
+        clearSelection(picker);
+        paintRange(picker, { mode: "digital", code: n, name: "", ok: false, shown: n, fromInput: true });
+        return;
+      }
+
+      showTab(mode);
+      const row = picker.querySelector(
+        `[data-tab-panel="${mode}"] .opt[data-code="${code}"],` +
+          `[data-tab-panel="${mode}"] .opt[data-alt-code="${code}"]`
+      );
+      picker.querySelectorAll(".opt").forEach((o) => o.setAttribute("aria-selected", String(o === row)));
+      paintRange(picker, {
+        row,
+        mode,
+        code,
+        name: row ? row.getAttribute("data-name") : "",
+        ok: !!row,
+        shown: n,
+        fromInput: true,
+      });
+      if (row && typeof row.scrollIntoView === "function") {
+        const view = picker.getBoundingClientRect();
+        const box = row.getBoundingClientRect();
+        if (box.top < view.top + 110 || box.bottom > view.bottom - 90) {
+          row.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+      }
+    }
+
+    /* the search box filters the rows of the panel on screen */
+    function filterPanels(value) {
+      const q = value.trim().toLowerCase();
+      document.querySelectorAll("[data-tab-panel]").forEach((panel) => {
+        if (panel.hidden && q !== "") return;
+        panel.querySelectorAll(".opt").forEach((o) => {
+          o.hidden = q !== "" && !o.textContent.toLowerCase().includes(q);
+        });
+        panel.querySelectorAll(".opt-group").forEach((g) => {
+          let el = g.nextElementSibling;
+          let any = false;
+          while (el && !el.classList.contains("opt-group")) {
+            if (el.classList.contains("opt") && !el.hidden) any = true;
+            el = el.nextElementSibling;
+          }
+          g.hidden = q !== "" && !any;
+        });
+      });
+    }
+
+    document.addEventListener("input", (e) => {
+      const rangeBox = e.target.closest("[data-range-number]");
+      if (rangeBox) {
+        selectByNumber(rangeBox.value);
+        return;
+      }
+      const box = e.target.closest("[data-filter]");
+      if (box) filterPanels(box.value);
     });
 
     /* gallery can push the theme into the frames */

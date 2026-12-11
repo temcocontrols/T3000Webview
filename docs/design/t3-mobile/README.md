@@ -16,7 +16,7 @@ Nothing here is product code — it is the reference the implementation in
 | `inputs.html` | `/t3000/inputs` | Search + filter chips, point rows, Auto/Manual switch |
 | `outputs.html` | `/t3000/outputs` | Same row contract as Inputs |
 | `variables.html` | `/t3000/variables` | Custom 1…5 units shown in the subtitle |
-| `point.html` | — | Point detail as a bottom sheet over the list |
+| `point.html` | — | Point detail as a full page; **Change** opens the shared range page |
 | `alarms.html` | `/t3000/alarms` | Severity cards with Ack, history below |
 | `trendlogs.html` | `/t3000/trendlogs` | Log list with recording state |
 | `trend-chart.html` | `/t3000/trends/chart` | Gradient area chart, range chips |
@@ -41,13 +41,48 @@ internal links are verified to resolve.
   gradient and glass surfaces used by every page.
 - `mock.js` — builds the app bar and the bottom tab bar on each page (so the shell
   is defined once), keeps the theme across pages, and wires switches, chips and
-  the bottom sheet.
+  the range picker. A row can carry its values into the page it opens through the
+  link fragment (`unit.html#name=kW|code=36` → `[data-fill-field="name"]`), so one
+  editor page serves every row.
+
+## Editor pages (the edit half of each screen)
+
+Every edit is a **route**, not a sheet: the app bar gets a back arrow (`data-back`),
+the list row links to it, and the form ends in a sticky `Cancel · Save` bar.
+
+| Page | Opened from | Writes |
+|---|---|---|
+| `point.html` | any point row | short label, full label, filter, Auto/Manual |
+| `range.html` | point page → **Change** | range/unit code (`10K Type2 · °C · 33`) |
+
+`range.html` mirrors `RangeSelectionDrawer.tsx`: the full `DIGITAL_RANGES` (35 rows) and
+`INPUT_ANALOG_RANGES` (31 rows) tables, split into **Digital / Analog** tabs with sticky
+group headers and the PC's numbering (analog code + 30). The summary card shows the
+selected range with its mode, unit (`°C` / `°F` / `Volts` …), stored code and shown number;
+the number field has − / + steppers that walk the catalog, cross tab boundaries and disable
+at the ends, and the Apply button always carries the chosen number. A number outside the
+tables says so instead of silently doing nothing.
+| `unit.html` | custom units row / **Add unit** | name, symbol, min/max |
+| `user.html` | users row / **Add user** | name, access level, password, active |
+| `holiday.html` | holidays row / **Add holiday** | day, month, year, repeat, setback override |
+| `network-edit.html` | Device & network → **Edit** | IP, mask, gateway, DNS |
+| `time-edit.html` | Device & network → **Edit** / **Sync clock** | NTP server, time zone, DST, phone sync |
+| `reboot.html` | Device & network → **Reboot** | confirms, then restarts the panel |
+| `rule.html` | FDD rule row | enabled, severity, threshold, confirm time |
+| `trendlog.html` | trendlogs row | interval, ring size, recording |
+| `tags.html` | haystack-tags row | tag set, apply-to-matching |
+| `alarm.html` | alarm card | acknowledge, shelve, notify |
+| `ack-all.html` | alarms → **Ack all** | bulk acknowledge |
+| `export.html` | alarms → **Export** | range, format, contents |
 
 ## Conventions the implementation must keep
 
 - **Five bottom tabs** in a floating dock: Home · Inputs · Outputs · Variables ·
   More. The device switcher lives in the app bar, not in a drawer.
-- **Sheets, not pages**, for transient choices (range, device picker, point detail).
+- **Pages, not sheets**, for anything that edits data. A row links to the editor
+  route, the app bar's back arrow returns to the list, and the form ends in the
+  sticky `Cancel · Save` bar. Nothing that changes a value pops up over the list;
+  `point.html` → `range.html` is the reference pair.
 - **Auto/Manual**: on = manual (`1`), grey = auto (`0`) — same polarity as the
   device (`BAC_AUTO=0`, `BAC_MANUAL=1`).
 

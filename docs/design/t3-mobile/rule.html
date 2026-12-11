@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Fault rule</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Fault rule" data-subtitle="evaluated on the panel" data-back="fdd.html" data-alarm="2">
+<main id="page" class="content">
+
+  <section class="card">
+    <div class="point-head">
+      <div class="n">
+        <span class="k" data-fill-field="id">RA-HIGH</span>
+        <span class="v" style="font:var(--title3)" data-fill-field="title">Return air above high limit</span>
+        <span class="s" data-fill-field="points">IN2 Return Air · every 5 min</span>
+      </div>
+      <span class="pill ok">On</span>
+    </div>
+  </section>
+
+  <div class="card">
+    <div class="kv"><span class="k">Enabled</span><span class="switch" role="switch" aria-checked="true"></span></div>
+  </div>
+
+  <div class="section-head"><h2>Threshold</h2></div>
+  <section class="card">
+    <div class="form">
+      <label>Severity
+        <select data-fill-field="sev">
+          <option>Info</option>
+          <option>Warning</option>
+          <option selected>Critical</option>
+        </select>
+      </label>
+      <div class="pair">
+        <label>Limit<input data-fill-field="threshold" type="text" value="30.0" inputmode="decimal" /></label>
+        <label>Unit<input type="text" value="°C" readonly /></label>
+      </div>
+      <label>Confirm for<input data-fill-field="delay" type="text" value="10 min" /></label>
+    </div>
+  </section>
+
+  <div class="card">
+    <div class="kv"><span class="k">Finding notifies</span><span class="v">This phone <span class="pill info">on</span></span></div>
+    <div class="kv"><span class="k">Open findings</span><span class="v">1 since 09:38</span></div>
+  </div>
+
+  <div class="hint">Thresholds live in the panel's rule table and are evaluated there. Turning a rule off keeps its findings in history — it only stops new ones.</div>
+
+  <div class="form-actions">
+    <a class="btn" href="fdd.html" style="display:grid;place-items:center">Cancel</a>
+    <a class="btn primary" href="fdd.html" style="display:grid;place-items:center">Save</a>
+  </div>
+
+</main>
+</body>
+</html>

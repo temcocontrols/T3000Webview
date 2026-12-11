@@ -13,7 +13,7 @@
   <div class="chips">
     <button class="chip" type="button" aria-pressed="true">Open</button>
     <button class="chip" type="button" aria-pressed="false">Cleared</button>
-    <button class="chip" type="button" aria-pressed="false">Rules</button>
+    <button class="chip" type="button" aria-pressed="false">Critical</button>
   </div>
 
   <div class="alarm">
@@ -41,8 +41,37 @@
     <div><b>1</b><span>Critical</span></div>
   </div>
 
-  <div class="muted" style="padding:0 4px">Rules run on the panel; the phone view is read + acknowledge.</div>
+  <div class="section-head"><h2>Fault rules</h2><a href="haystack-tags.html">Tags</a></div>
+  <div class="list">
+    <a class="row" href="rule.html#title=Return air above high limit|id=RA-HIGH|sev=Critical|threshold=30.0|delay=10 min">
+      <span class="lead bad">RH</span>
+      <span class="text"><b>Return air above high limit</b><span>RA-HIGH · 30.0 °C for 10 min · IN2</span></span>
+      <span class="trail"><span class="pill ok">On</span></span>
+      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    </a>
+    <a class="row" href="rule.html#title=Valve hunting|id=VALVE-HUNT|sev=Warning|threshold=6|delay=1 h">
+      <span class="lead warn">VH</span>
+      <span class="text"><b>Valve hunting</b><span>VALVE-HUNT · 6 cycles / h · OUT1</span></span>
+      <span class="trail"><span class="pill ok">On</span></span>
+      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    </a>
+    <a class="row" href="rule.html#title=Simultaneous heating and cooling|id=SIMUL-HC|sev=Warning|threshold=15|delay=15 min">
+      <span class="lead warn">SH</span>
+      <span class="text"><b>Simultaneous heating and cooling</b><span>SIMUL-HC · 15 min · OUT1 + OUT2</span></span>
+      <span class="trail"><span class="pill ok">On</span></span>
+      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    </a>
+    <a class="row" href="rule.html#title=Supply air deviation|id=SAT-DEV|sev=Info|threshold=3.0|delay=20 min">
+      <span class="lead">SD</span>
+      <span class="text"><b>Supply air deviation</b><span>SAT-DEV · 3.0 °C for 20 min · IN6</span></span>
+      <span class="trail"><span class="pill neutral">Off</span></span>
+      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    </a>
+  </div>
+
+  <div class="muted" style="padding:0 4px">Rules run on the panel every 5 min; the phone edits the rule table and acknowledges the findings.</div>
 
 </main>
+
 </body>
 </html>

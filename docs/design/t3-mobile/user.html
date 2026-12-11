@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · User account</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="User" data-subtitle="access and password" data-back="users.html" data-alarm="2">
+<main id="page" class="content">
+
+  <section class="card">
+    <div class="form">
+      <label>User name<input data-fill-field="user" type="text" value="operator" autocapitalize="off" /></label>
+      <label>Access level
+        <select data-fill-field="role">
+          <option>Viewer</option>
+          <option selected>Operator</option>
+          <option>Admin</option>
+        </select>
+      </label>
+      <div class="pair">
+        <label>New password<input type="password" placeholder="unchanged" /></label>
+        <label>Repeat<input type="password" placeholder="unchanged" /></label>
+      </div>
+    </div>
+  </section>
+
+  <div class="card">
+    <div class="kv"><span class="k">Account active</span><span class="switch" role="switch" aria-checked="true"></span></div>
+    <div class="kv"><span class="k">Must change password</span><span class="switch" role="switch" aria-checked="false"></span></div>
+    <div class="kv"><span class="k">Last seen</span><span class="v" data-fill-field="seen">09:38 today</span></div>
+  </div>
+
+  <div class="hint">Access levels are the panel's three states — Viewer (read only), Operator (write points), Admin (everything). The panel keeps a hash, so the phone can write a new password but never read the old one.</div>
+
+  <div class="form-actions">
+    <a class="btn" href="users.html" style="display:grid;place-items:center">Cancel</a>
+    <a class="btn primary" href="users.html" style="display:grid;place-items:center">Save</a>
+  </div>
+
+</main>
+</body>
+</html>

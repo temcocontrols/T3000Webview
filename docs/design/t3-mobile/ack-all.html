@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Acknowledge all</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Acknowledge all" data-subtitle="2 active alarms" data-back="alarms.html" data-alarm="2">
+<main id="page" class="content">
+
+  <div class="list">
+    <a class="row" href="alarm.html">
+      <span class="lead bad">!</span>
+      <span class="text"><b>IN2 · Return Air — high limit</b><span>critical · 31.8 °C · 09:38</span></span>
+      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    </a>
+    <a class="row" href="alarm.html">
+      <span class="lead warn">!</span>
+      <span class="text"><b>Filter Status — service due</b><span>warning · 2 180 h · 07:02</span></span>
+      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    </a>
+  </div>
+
+  <div class="card">
+    <div class="kv"><span class="k">Shelve too</span><span class="switch" role="switch" aria-checked="false"></span></div>
+    <div class="kv"><span class="k">Scope</span><span class="v">This device</span></div>
+  </div>
+
+  <div class="hint">Ack-all clears the bell badge and the banner. Both conditions stay active until they clear, so they come back here if they re-trigger.</div>
+
+  <div class="form-actions">
+    <a class="btn" href="alarms.html" style="display:grid;place-items:center">Cancel</a>
+    <a class="btn primary" href="alarms.html" style="display:grid;place-items:center">Ack all</a>
+  </div>
+
+</main>
+</body>
+</html>

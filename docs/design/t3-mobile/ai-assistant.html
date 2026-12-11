@@ -73,15 +73,15 @@
     <button class="chip" type="button">Show open alarms</button>
     <button class="chip" type="button">Today's energy</button>
     <button class="chip" type="button">Compare zones</button>
-    <button class="chip" type="button" data-sheet-open>Tools</button>
+    <a class="chip" href="mcp.html" style="text-decoration:none">Tools</a>
   </div>
 
   <form class="composer" onsubmit="return false">
     <span class="field">
       <input type="text" placeholder="Ask about the panel…" />
-      <button class="icon-btn" type="button" data-sheet-open aria-label="Tools" style="width:28px;height:28px;background:transparent;box-shadow:none">
+      <a class="icon-btn" href="mcp.html" aria-label="MCP tools" style="width:28px;height:28px;background:transparent;box-shadow:none">
         <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-      </button>
+      </a>
     </span>
     <button class="send" type="submit" aria-label="Send">
       <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10h11M10.5 5.5L15 10l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -89,43 +89,5 @@
   </form>
 
 </main>
-
-<div class="scrim"></div>
-<section class="sheet" role="dialog" aria-label="MCP tools">
-  <div class="grabber"></div>
-  <h3>MCP server</h3>
-  <div class="kv"><span class="k">Endpoint</span><span class="v">localhost:9103/mcp</span></div>
-  <div class="kv"><span class="k">Tools</span><span class="v">24 available</span></div>
-  <div class="kv"><span class="k">Server details</span><span class="v"><a href="mcp.html">Status &amp; recent calls</a></span></div>
-  <div class="kv"><span class="k">Write tools</span><span class="switch" role="switch" aria-checked="false"></span></div>
-  <div class="list" style="margin-top:4px">
-    <a class="row" href="inputs.html">
-      <span class="lead">ST</span>
-      <span class="text"><b>read_point / list_points</b><span>Read any input, output or variable</span></span>
-      <span class="pill ok">On</span>
-    </a>
-    <a class="row" href="outputs.html">
-      <span class="lead">ST</span>
-      <span class="text"><b>write_point</b><span>Guarded: manual mode only</span></span>
-      <span class="pill warn">Ask</span>
-    </a>
-    <a class="row" href="trendlogs.html">
-      <span class="lead">TR</span>
-      <span class="text"><b>query_trendlog</b><span>Read a log window</span></span>
-      <span class="pill ok">On</span>
-    </a>
-    <a class="row" href="alarms.html">
-      <span class="lead">AL</span>
-      <span class="text"><b>list_alarms / ack_alarm</b><span>Active alarms and acknowledge</span></span>
-      <span class="pill warn">Ask</span>
-    </a>
-  </div>
-  <div class="hint">Tool calls run on the panel through the local API — the phone only sends the request.</div>
-  <div class="btn-row">
-    <button class="btn" type="button" data-sheet-close>Close</button>
-    <button class="btn primary" type="button" data-sheet-close>Done</button>
-  </div>
-</section>
-
 </body>
 </html>

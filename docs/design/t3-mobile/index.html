@@ -13,7 +13,8 @@
   <p>
     Every screen of the proposed phone layout, live: each frame is the real page in an <code>iframe</code>, and the
     app bar / bottom tab bar on it are the ones the implementation will use. Click inside a frame to navigate —
-    the five tabs are wired to the same pages, and a point row opens the detail sheet.
+    the five tabs are wired to the same pages, a point row opens the point page, and every editor is its own
+    route with Cancel / Save in the app bar's back path.
   </p>
   <div class="gallery-bar">
     <label class="chip" style="display:inline-flex;gap:8px;align-items:center;cursor:pointer">
@@ -26,7 +27,7 @@
     <span class="chip" style="pointer-events:none">Fluent v9 tokens</span>
     <span class="chip" style="pointer-events:none">Gradient surfaces</span>
     <span class="chip" style="pointer-events:none">Glass app bar / tab bar</span>
-    <span class="chip" style="pointer-events:none">Bottom sheets</span>
+    <span class="chip" style="pointer-events:none">Editor pages</span>
     <span class="chip" style="pointer-events:none">View Transitions</span>
   </div>
 </div>
@@ -42,13 +43,14 @@
   <figure class="gallery-item">
     <div class="device"><iframe src="inputs.html" title="Inputs" loading="lazy"></iframe></div>
     <figcaption class="cap"><b>2 · Inputs</b>Search + filter chips, 64 px rows, tabular readings, Auto/Manual
-      switch. <a href="inputs.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+      switch — tap a row for the point page. <a href="inputs.html" target="_blank" rel="noopener">open ↗</a></figcaption>
   </figure>
 
   <figure class="gallery-item">
     <div class="device"><iframe src="point.html" title="Point detail" loading="lazy"></iframe></div>
-    <figcaption class="cap"><b>3 · Point detail (sheet)</b>Reads as a card over the list — range, signal,
-      Auto/Manual with the polarity hint. <a href="point.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+    <figcaption class="cap"><b>3 · Point detail</b>A page of its own — reading card, units, labels,
+      Auto/Manual with the polarity hint. <b>Change</b> opens the shared range page.
+      <a href="point.html" target="_blank" rel="noopener">open ↗</a></figcaption>
   </figure>
 
   <figure class="gallery-item">
@@ -65,13 +67,15 @@
 
   <figure class="gallery-item">
     <div class="device"><iframe src="alarms.html" title="Alarms" loading="lazy"></iframe></div>
-    <figcaption class="cap"><b>6 · Alarms</b>Severity-striped cards with one-tap Ack, history reusing the row
-      component. <a href="alarms.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+    <figcaption class="cap"><b>6 · Alarms</b>Severity-striped cards with one-tap Ack, an <b>Ack all</b> page that
+      names what it silences, alarm detail, and history with a real Export page.
+      <a href="alarms.html" target="_blank" rel="noopener">open ↗</a></figcaption>
   </figure>
 
   <figure class="gallery-item">
     <div class="device"><iframe src="trendlogs.html" title="Trendlogs" loading="lazy"></iframe></div>
-    <figcaption class="cap"><b>7 · Trendlogs</b>Log list with recording state pills. <a href="trendlogs.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+    <figcaption class="cap"><b>7 · Trendlogs</b>Log list with recording state pills — tap a log to set the
+      interval, ring size and recording state. <a href="trendlogs.html" target="_blank" rel="noopener">open ↗</a></figcaption>
   </figure>
 
   <figure class="gallery-item">
@@ -95,7 +99,7 @@
   <figure class="gallery-item">
     <div class="device"><iframe src="network.html" title="Device &amp; network" loading="lazy"></iframe></div>
     <figcaption class="cap"><b>11 · Device &amp; network</b>Firmware hero, RAM/PSRAM/space meters, network and
-      time. <a href="network.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+      time — <b>Edit</b> opens the address and clock pages. <a href="network.html" target="_blank" rel="noopener">open ↗</a></figcaption>
   </figure>
 
   <figure class="gallery-item">
@@ -114,6 +118,98 @@
     <div class="device"><iframe src="more.html" title="More" loading="lazy"></iframe></div>
     <figcaption class="cap"><b>14 · More</b>The long tail: alarms, trendlogs, programs, schedules, device,
       settings. <a href="more.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+</div>
+
+<div class="gallery-head" style="margin-top:4px">
+  <h1 style="font-size:20px">Editor pages</h1>
+  <p>
+    Every edit is a route, not a sheet: the app bar's back arrow returns to the list it came from, the row's
+    values follow the link (<code>unit.html#name=kW</code>), and Cancel / Save sit in a sticky bar under the form.
+  </p>
+</div>
+
+<div class="gallery-grid">
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="range.html" title="Range &amp; units" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>Range &amp; units</b>The complete firmware tables in two tabs — Digital (35 codes) and
+      Analog (31) — with a summary card (stored code vs shown number), a − / + stepper that walks
+      the whole catalog, search and the PC's code + 30 numbering.
+      <a href="range.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="unit.html#name=kW|unit=kW|min=0|max=50|code=36|shown=66" title="Custom unit" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>Custom unit</b>Name, symbol and range; codes 34–38 stay fixed and show as 64–68.
+      <a href="unit.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="user.html#user=operator|role=Operator|seen=09:38 today" title="User account" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>User account</b>Access level, password reset, active flags.
+      <a href="user.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="holiday.html#name=Christmas Day|day=25|month=12|year=2026" title="Holiday" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>Holiday</b>Day / month / year with the repeat and setback override.
+      <a href="holiday.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="network-edit.html" title="Network" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>Network</b>Static address fields, with the reboot that applies them one tap away.
+      <a href="network-edit.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="time-edit.html" title="Time" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>Time</b>Phone sync, SNTP server, zone and DST.
+      <a href="time-edit.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="reboot.html" title="Reboot" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>Reboot</b>What is kept, what drops for 20 s.
+      <a href="reboot.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="rule.html#title=Valve hunting|id=VALVE-HUNT|sev=Warning|threshold=6|delay=1 h" title="Fault rule" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>Fault rule</b>Enable, severity, limit and confirm time — evaluated on the panel.
+      <a href="rule.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="trendlog.html#title=Space temperatures|points=IN1 · IN2 · IN6|interval=5 min|ring=24 h ring" title="Trendlog" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>Trendlog</b>Interval, ring size and recording, with the chart one tap away.
+      <a href="trendlog.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="tags.html#point=IN1 · Space Temp" title="Tags" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>Tags</b>Removable tag set, suggestions, apply-to-matching.
+      <a href="tags.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="alarm.html#title=IN2 · Return Air — high limit|sev=Critical|started=09:38 · 3 min ago|cond=31.8 °C > 30.0 °C" title="Alarm" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>Alarm detail</b>Condition, point, notify and shelve, with acknowledge as the primary action.
+      <a href="alarm.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="ack-all.html" title="Acknowledge all" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>Ack all</b>Shows exactly what is being silenced before it happens.
+      <a href="ack-all.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="export.html" title="Export alarms" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>Export</b>Range, format, and the row count before downloading.
+      <a href="export.html" target="_blank" rel="noopener">open ↗</a></figcaption>
   </figure>
 
 </div>

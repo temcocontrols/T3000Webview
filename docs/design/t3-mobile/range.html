@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Range &amp; units</title>
+<link rel="stylesheet" href="mock.css?v=3" />
+<script src="mock.js?v=3" defer></script>
+</head>
+<body data-tab="inputs" data-title="Range &amp; units" data-subtitle="IN2 · Return Air" data-back="point.html" data-alarm="2">
+<main id="page" class="content" data-range-picker data-mode="analog" data-code="3">
+
+  <section class="card rp-head">
+    <div class="rp-top">
+      <span class="rp-label">Selected range</span>
+      <span class="rp-flags">
+        <span class="pill neutral" data-range-unit hidden>°C</span>
+        <span class="pill info" data-range-mode>Analog</span>
+      </span>
+    </div>
+    <b class="rp-name" data-range-name>10K Type2</b>
+    <span class="rp-cat" data-range-cat>Temperature sensors</span>
+
+    <div class="rp-stats">
+      <div><span class="k">Stored code</span><span class="v" data-range-stored>3</span></div>
+      <div><span class="k">Shown number</span><span class="v" data-range-shown>33</span></div>
+    </div>
+
+    <div class="rp-num">
+      <span>Range number</span>
+      <div class="stepper">
+        <button type="button" data-range-step="-1" aria-label="Previous range">−</button>
+        <input type="number" inputmode="numeric" min="0" max="104" value="33" data-range-number aria-label="Range number" />
+        <button type="button" data-range-step="1" aria-label="Next range">+</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="tabstrip sticky" role="tablist" aria-label="Range type">
+    <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab-for="digital">Digital · 35</button>
+    <button class="tab-btn" type="button" role="tab" aria-selected="true" data-tab-for="analog">Analog · 31</button>
+  </div>
+
+  <label class="search">
+    <svg width="16" height="16" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M13 13l4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    <input type="search" placeholder="Search name or number" data-filter />
+  </label>
+
+  <section class="tabpanel" data-tab-panel="digital" role="tabpanel" aria-label="Digital ranges" hidden>
+    <div class="card card-list">
+      <div class="opt-list">
+        <div class="opt-group">Default <span class="n">1</span></div>
+        <button class="opt" type="button" data-code="0" data-name="Unused"><span class="mark"></span><span class="nm">Unused</span><span class="cd">0</span></button>
+
+        <div class="opt-group">Digital units <span class="n">22</span></div>
+        <button class="opt" type="button" data-code="1" data-name="Off/On"><span class="mark"></span><span class="nm">Off/On</span><span class="cd">1</span></button>
+        <button class="opt" type="button" data-code="2" data-name="Close/Open"><span class="mark"></span><span class="nm">Close/Open</span><span class="cd">2</span></button>
+        <button class="opt" type="button" data-code="3" data-name="Stop/Start"><span class="mark"></span><span class="nm">Stop/Start</span><span class="cd">3</span></button>
+        <button class="opt" type="button" data-code="4" data-name="Disable/Enable"><span class="mark"></span><span class="nm">Disable/Enable</span><span class="cd">4</span></button>
+        <button class="opt" type="button" data-code="5" data-name="Normal/Alarm"><span class="mark"></span><span class="nm">Normal/Alarm</span><span class="cd">5</span></button>
+        <button class="opt" type="button" data-code="6" data-name="Normal/High"><span class="mark"></span><span class="nm">Normal/High</span><span class="cd">6</span></button>
+        <button class="opt" type="button" data-code="7" data-name="Normal/Low"><span class="mark"></span><span class="nm">Normal/Low</span><span class="cd">7</span></button>
+        <button class="opt" type="button" data-code="8" data-name="No/Yes"><span class="mark"></span><span class="nm">No/Yes</span><span class="cd">8</span></button>
+        <button class="opt" type="button" data-code="9" data-name="Cool/Heat"><span class="mark"></span><span class="nm">Cool/Heat</span><span class="cd">9</span></button>
+        <button class="opt" type="button" data-code="10" data-name="Unoccupy/Occupy"><span class="mark"></span><span class="nm">Unoccupy/Occupy</span><span class="cd">10</span></button>
+        <button class="opt" type="button" data-code="11" data-name="Low/High"><span class="mark"></span><span class="nm">Low/High</span><span class="cd">11</span></button>
+        <button class="opt" type="button" data-code="12" data-name="On/Off"><span class="mark"></span><span class="nm">On/Off</span><span class="cd">12</span></button>
+        <button class="opt" type="button" data-code="13" data-name="Open/Close"><span class="mark"></span><span class="nm">Open/Close</span><span class="cd">13</span></button>
+        <button class="opt" type="button" data-code="14" data-name="Start/Stop"><span class="mark"></span><span class="nm">Start/Stop</span><span class="cd">14</span></button>
+        <button class="opt" type="button" data-code="15" data-name="Enable/Disable"><span class="mark"></span><span class="nm">Enable/Disable</span><span class="cd">15</span></button>
+        <button class="opt" type="button" data-code="16" data-name="Alarm/Normal"><span class="mark"></span><span class="nm">Alarm/Normal</span><span class="cd">16</span></button>
+        <button class="opt" type="button" data-code="17" data-name="High/Normal"><span class="mark"></span><span class="nm">High/Normal</span><span class="cd">17</span></button>
+        <button class="opt" type="button" data-code="18" data-name="Low/Normal"><span class="mark"></span><span class="nm">Low/Normal</span><span class="cd">18</span></button>
+        <button class="opt" type="button" data-code="19" data-name="Yes/No"><span class="mark"></span><span class="nm">Yes/No</span><span class="cd">19</span></button>
+        <button class="opt" type="button" data-code="20" data-name="Heat/Cool"><span class="mark"></span><span class="nm">Heat/Cool</span><span class="cd">20</span></button>
+        <button class="opt" type="button" data-code="21" data-name="Occupy/Unoccupy"><span class="mark"></span><span class="nm">Occupy/Unoccupy</span><span class="cd">21</span></button>
+        <button class="opt" type="button" data-code="22" data-name="High/Low"><span class="mark"></span><span class="nm">High/Low</span><span class="cd">22</span></button>
+
+        <div class="opt-group">Custom digital <span class="n">8</span></div>
+        <button class="opt" type="button" data-code="23" data-name="Custom Digital 1"><span class="mark"></span><span class="nm">Custom Digital 1</span><span class="cd">23</span></button>
+        <button class="opt" type="button" data-code="24" data-name="Custom Digital 2"><span class="mark"></span><span class="nm">Custom Digital 2</span><span class="cd">24</span></button>
+        <button class="opt" type="button" data-code="25" data-name="Custom Digital 3"><span class="mark"></span><span class="nm">Custom Digital 3</span><span class="cd">25</span></button>
+        <button class="opt" type="button" data-code="26" data-name="Custom Digital 4"><span class="mark"></span><span class="nm">Custom Digital 4</span><span class="cd">26</span></button>
+        <button class="opt" type="button" data-code="27" data-name="Custom Digital 5"><span class="mark"></span><span class="nm">Custom Digital 5</span><span class="cd">27</span></button>
+        <button class="opt" type="button" data-code="28" data-name="Custom Digital 6"><span class="mark"></span><span class="nm">Custom Digital 6</span><span class="cd">28</span></button>
+        <button class="opt" type="button" data-code="29" data-name="Custom Digital 7"><span class="mark"></span><span class="nm">Custom Digital 7</span><span class="cd">29</span></button>
+        <button class="opt" type="button" data-code="30" data-name="Custom Digital 8"><span class="mark"></span><span class="nm">Custom Digital 8</span><span class="cd">30</span></button>
+
+        <div class="opt-group">Multi-state <span class="n">4</span></div>
+        <button class="opt" type="button" data-code="101" data-name="MSV 1"><span class="mark"></span><span class="nm">MSV 1</span><span class="cd">101</span></button>
+        <button class="opt" type="button" data-code="102" data-name="MSV 2"><span class="mark"></span><span class="nm">MSV 2</span><span class="cd">102</span></button>
+        <button class="opt" type="button" data-code="103" data-name="MSV 3"><span class="mark"></span><span class="nm">MSV 3</span><span class="cd">103</span></button>
+        <button class="opt" type="button" data-code="104" data-name="MSV 4"><span class="mark"></span><span class="nm">MSV 4</span><span class="cd">104</span></button>
+      </div>
+    </div>
+    <div class="hint">Digital codes 1–30 also exist in the analog table, so the number alone never decides the mode — picking a row here sets the digital/analog flag too.</div>
+  </section>
+
+  <section class="tabpanel" data-tab-panel="analog" role="tabpanel" aria-label="Analog ranges">
+    <div class="card card-list">
+      <div class="opt-list">
+        <div class="opt-group">Temperature sensors <span class="n">5</span></div>
+        <button class="opt" type="button" data-code="1" data-alt-code="2" data-name="3K YSI 44005"><span class="mark"></span><span class="nm">3K YSI 44005</span><span class="cd">31 · 32</span></button>
+        <button class="opt" type="button" data-code="3" data-alt-code="4" data-name="10K Type2" aria-selected="true"><span class="mark"></span><span class="nm">10K Type2</span><span class="cd">33 · 34</span></button>
+        <button class="opt" type="button" data-code="5" data-alt-code="6" data-name="3K Allerton/ASI"><span class="mark"></span><span class="nm">3K Allerton/ASI</span><span class="cd">35 · 36</span></button>
+        <button class="opt" type="button" data-code="7" data-alt-code="8" data-name="10K Type3"><span class="mark"></span><span class="nm">10K Type3</span><span class="cd">37 · 38</span></button>
+        <button class="opt" type="button" data-code="9" data-alt-code="10" data-name="PT 1K"><span class="mark"></span><span class="nm">PT 1K</span><span class="cd">39 · 40</span></button>
+
+        <div class="opt-group">Other options <span class="n">21</span></div>
+        <button class="opt" type="button" data-code="11" data-name="0.0 to 5.0 Volts" data-unit="Volts"><span class="mark"></span><span class="nm">0.0 – 5.0 Volts</span><span class="cd">41</span></button>
+        <button class="opt" type="button" data-code="12" data-name="0.0 to 100 Amps" data-unit="A"><span class="mark"></span><span class="nm">0.0 – 100 Amps</span><span class="cd">42</span></button>
+        <button class="opt" type="button" data-code="13" data-name="4.0 to 20 mA" data-unit="mA"><span class="mark"></span><span class="nm">4.0 – 20 mA</span><span class="cd">43</span></button>
+        <button class="opt" type="button" data-code="14" data-name="0.0 to 20 psi" data-unit="psi"><span class="mark"></span><span class="nm">0.0 – 20 psi</span><span class="cd">44</span></button>
+        <button class="opt" type="button" data-code="15" data-name="Pulse count (slow 1 Hz)" data-unit="count"><span class="mark"></span><span class="nm">Pulse count (slow 1 Hz)</span><span class="cd">45</span></button>
+        <button class="opt" type="button" data-code="16" data-name="0 to 100 % (0-10V)" data-unit="%"><span class="mark"></span><span class="nm">0 – 100 % (0–10 V)</span><span class="cd">46</span></button>
+        <button class="opt" type="button" data-code="17" data-name="0 to 100 % (0-5V)" data-unit="%"><span class="mark"></span><span class="nm">0 – 100 % (0–5 V)</span><span class="cd">47</span></button>
+        <button class="opt" type="button" data-code="18" data-name="0 to 100 % (4-20mA)" data-unit="%"><span class="mark"></span><span class="nm">0 – 100 % (4–20 mA)</span><span class="cd">48</span></button>
+        <button class="opt" type="button" data-code="19" data-name="0.0 to 10.0 Volts" data-unit="Volts"><span class="mark"></span><span class="nm">0.0 – 10.0 Volts</span><span class="cd">49</span></button>
+        <button class="opt" type="button" data-code="25" data-name="Pulse count (fast 100 Hz)" data-unit="count"><span class="mark"></span><span class="nm">Pulse count (fast 100 Hz)</span><span class="cd">55</span></button>
+        <button class="opt" type="button" data-code="26" data-name="Frequency" data-unit="Hz"><span class="mark"></span><span class="nm">Frequency</span><span class="cd">56</span></button>
+        <button class="opt" type="button" data-code="27" data-name="Humidity %" data-unit="%"><span class="mark"></span><span class="nm">Humidity %</span><span class="cd">57</span></button>
+        <button class="opt" type="button" data-code="28" data-name="CO2 PPM" data-unit="PPM"><span class="mark"></span><span class="nm">CO₂ PPM</span><span class="cd">58</span></button>
+        <button class="opt" type="button" data-code="29" data-name="Revolutions per minute" data-unit="RPM"><span class="mark"></span><span class="nm">RPM</span><span class="cd">59</span></button>
+        <button class="opt" type="button" data-code="30" data-name="TVOC PPB" data-unit="PPB"><span class="mark"></span><span class="nm">TVOC PPB</span><span class="cd">60</span></button>
+        <button class="opt" type="button" data-code="31" data-name="ug/m3" data-unit="µg/m³"><span class="mark"></span><span class="nm">µg/m³</span><span class="cd">61</span></button>
+        <button class="opt" type="button" data-code="32" data-name="#/cm3" data-unit="#/cm³"><span class="mark"></span><span class="nm">#/cm³</span><span class="cd">62</span></button>
+        <button class="opt" type="button" data-code="33" data-name="dB" data-unit="dB"><span class="mark"></span><span class="nm">dB</span><span class="cd">63</span></button>
+        <button class="opt" type="button" data-code="34" data-name="Lux" data-unit="Lux"><span class="mark"></span><span class="nm">Lux</span><span class="cd">64</span></button>
+        <button class="opt" type="button" data-code="35" data-name="Reserved (empty)"><span class="mark"></span><span class="nm">Reserved (empty)</span><span class="cd">65</span></button>
+        <button class="opt" type="button" data-code="36" data-name="-200A to 200A" data-unit="A"><span class="mark"></span><span class="nm">−200 A … 200 A</span><span class="cd">66</span></button>
+
+        <div class="opt-group">Custom range · tables <span class="n">5</span></div>
+        <button class="opt" type="button" data-code="20" data-name="Table 1"><span class="mark"></span><span class="nm">Table 1</span><span class="cd">50</span></button>
+        <button class="opt" type="button" data-code="21" data-name="Table 2"><span class="mark"></span><span class="nm">Table 2</span><span class="cd">51</span></button>
+        <button class="opt" type="button" data-code="22" data-name="Table 3"><span class="mark"></span><span class="nm">Table 3</span><span class="cd">52</span></button>
+        <button class="opt" type="button" data-code="23" data-name="Table 4"><span class="mark"></span><span class="nm">Table 4</span><span class="cd">53</span></button>
+        <button class="opt" type="button" data-code="24" data-name="Table 5"><span class="mark"></span><span class="nm">Table 5</span><span class="cd">54</span></button>
+      </div>
+    </div>
+    <div class="hint">Each temperature row shows the °C code first, then °F. Analog numbers are the stored code + 30, exactly what the PC shows (3 → 33). Outputs use a 9-entry table and variables the engineering units 1–38.</div>
+  </section>
+
+  <div class="form-actions">
+    <a class="btn" href="point.html" style="display:grid;place-items:center">Cancel</a>
+    <a class="btn primary" href="point.html" style="display:grid;place-items:center" data-range-apply>Apply · 33</a>
+  </div>
+
+</main>
+</body>
+</html>
