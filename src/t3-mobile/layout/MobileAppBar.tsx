@@ -1,177 +1,91 @@
 /**
- * Mobile App Bar Component
- * Top navigation bar for mobile views.
+ * MobileAppBar — the phone's only top chrome.
  *
- * Layout (Option A):
- *   LEFT:  back button (when not home) + page title + device name subtitle
- *   RIGHT: [device icon] [refresh] [nav/menu icon]
- *
- * [device icon] → opens DevicePickerSheet (bottom sheet)
- * [nav icon]    → calls onMenu → opens MobileNavDrawer (pure nav list)
+ * Two shapes, both from the review artifact:
+ *  - `appbar`: back · title + subtitle · bell · theme · kebab (list pages);
+ *  - `appbar-unified`: one surface holding the device chip and the three actions
+ *    behind a divider (mock home.html).
  */
 
 import React from 'react';
-import {
-  Button,
-  Text,
-  Spinner,
-  makeStyles,
-  tokens,
-} from '@fluentui/react-components';
-import {
-  ArrowLeftRegular,
-  ArrowSyncRegular,
-  NavigationRegular,
-  Desktop20Regular,
-} from '@fluentui/react-icons';
-import { useDeviceTreeStore } from '@t3-react/features/devices/store/deviceTreeStore';
-
-const useStyles = makeStyles({
-  appBar: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    height: '56px',
-    padding: '0 4px',
-    backgroundColor: tokens.colorNeutralBackground1,
-    color: tokens.colorNeutralForeground1,
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-    flexShrink: 0,
-    zIndex: 100,
-  },
-  leftSection: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '2px',
-    flex: 1,
-    overflow: 'hidden',
-    minWidth: 0,
-  },
-  titleArea: {
-    display: 'flex',
-    flexDirection: 'column',
-    overflow: 'hidden',
-    minWidth: 0,
-  },
-  title: {
-    fontSize: tokens.fontSizeBase400,
-    fontWeight: tokens.fontWeightSemibold,
-    color: tokens.colorBrandForeground1,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-  },
-  deviceSubtitle: {
-    fontSize: '11px',
-    color: tokens.colorNeutralForeground3,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    fontWeight: 400,
-  },
-  iconBtn: {
-    color: tokens.colorNeutralForeground2,
-    flexShrink: 0,
-  },
-  deviceBtnWrap: {
-    position: 'relative',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  rightSection: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0px',
-    flexShrink: 0,
-  },
-});
+import { MobileIcon } from '../components/MobileIcon/MobileIcon';
 
 export interface MobileAppBarProps {
   title: string;
-  onBack?: () => void;
-  onRefresh?: () => void;
-  onMenu?: () => void;
-  onDevice?: () => void;
-  showBack?: boolean;
-  showRefresh?: boolean;
-  showMenu?: boolean;
+  subtitle?: string;
+  /** Replaces the titles when a page wants the device chip in the bar (mock Home). */
+  chip?: React.ReactNode;
+  showBack: boolean;
+  onBack: () => void;
+  alarmCount: number;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
+  onOpenAlarms: () => void;
+  onOpenMore: () => void;
 }
 
 export const MobileAppBar: React.FC<MobileAppBarProps> = ({
   title,
+  subtitle,
+  chip,
+  showBack,
   onBack,
-  onRefresh,
-  onMenu,
-  onDevice,
-  showBack = false,
-  showRefresh = true,
-  showMenu = false,
+  alarmCount,
+  theme,
+  onToggleTheme,
+  onOpenAlarms,
+  onOpenMore,
 }) => {
-  const styles = useStyles();
-  const selectedDevice = useDeviceTreeStore((s) => s.selectedDevice);
-  const isDeviceLoading = useDeviceTreeStore((s) => s.isLoading);
-
-  return (
+  const actions = (
     <>
-      <div className={styles.appBar}>
-        {/* LEFT — back + title */}
-        <div className={styles.leftSection}>
-          {showBack && onBack && (
-            <Button
-              appearance="transparent"
-              icon={<ArrowLeftRegular />}
-              onClick={onBack}
-              className={styles.iconBtn}
-              aria-label="Go back"
-            />
-          )}
-          <div className={styles.titleArea}>
-            <Text className={styles.title}>{title}</Text>
-            <span className={styles.deviceSubtitle}>
-              {selectedDevice ? selectedDevice.nameShowOnTree : 'No device selected'}
-            </span>
-          </div>
-        </div>
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={onOpenAlarms}
+        aria-label={alarmCount ? `Alarms, ${alarmCount} unacknowledged` : 'Alarms'}
+      >
+        <MobileIcon name="bell" size={18} />
+        {alarmCount > 0 && <span className="badge">{alarmCount > 99 ? '99+' : alarmCount}</span>}
+      </button>
 
-        {/* RIGHT — device picker, refresh, nav menu */}
-        <div className={styles.rightSection}>
-          <div className={styles.deviceBtnWrap}>
-            {isDeviceLoading ? (
-              <Spinner size="tiny" style={{ padding: '0 8px' }} />
-            ) : (
-              <Button
-                appearance="transparent"
-                icon={<Desktop20Regular />}
-                onClick={onDevice}
-                className={styles.iconBtn}
-                aria-label="Select device"
-              />
-            )}
-          </div>
-          {showRefresh && onRefresh && (
-            <Button
-              appearance="transparent"
-              icon={<ArrowSyncRegular />}
-              onClick={onRefresh}
-              className={styles.iconBtn}
-              aria-label="Refresh"
-            />
-          )}
-          {showMenu && onMenu && (
-            <Button
-              appearance="transparent"
-              icon={<NavigationRegular />}
-              onClick={onMenu}
-              className={styles.iconBtn}
-              aria-label="Open navigation"
-            />
-          )}
-        </div>
-      </div>
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={onToggleTheme}
+        aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+      >
+        <MobileIcon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
+      </button>
 
+      <button type="button" className="icon-btn" onClick={onOpenMore} aria-label="More pages">
+        <MobileIcon name="kebab" size={18} />
+      </button>
     </>
   );
-};
 
+  if (chip) {
+    return (
+      <header className="appbar appbar-unified">
+        {chip}
+        <div className="appbar-actions">{actions}</div>
+      </header>
+    );
+  }
+
+  return (
+    <header className="appbar">
+      {showBack && (
+        <button type="button" className="icon-btn" onClick={onBack} aria-label="Back">
+          <MobileIcon name="back" size={18} />
+        </button>
+      )}
+
+      <div className="titles">
+        <b>{title}</b>
+        {subtitle ? <span>{subtitle}</span> : null}
+      </div>
+
+      {actions}
+    </header>
+  );
+};

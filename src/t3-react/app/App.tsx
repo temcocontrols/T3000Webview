@@ -17,6 +17,8 @@ import { ReportLayout } from '../layout/ReportLayout';
 import { DesignerLayout } from '../layout/DesignerLayout';
 import { DesignerRouteFallback } from '../features/designer/pages/DesignerRouteFallback';
 import { useDeviceTreeStore } from '../features/devices/store/deviceTreeStore';
+import { createResponsiveRoute } from '@t3-shared/core/router/ViewRouter';
+import { MobileOnlyRoute } from '../../t3-mobile/layout/MobileOnlyRoute';
 import styles from './App.module.css';
 
 // Lazy load pages from features
@@ -91,6 +93,36 @@ const SettingsPageResponsive = React.lazy(() =>
 );
 const DiscoverPage = React.lazy(() =>
   import('../features/discover/pages/DiscoverPage').then((m) => ({ default: m.DiscoverPage }))
+);
+
+// Phone-only routes: the dock's Home and More, and the point/range pair the
+// mobile lists open. They render inside the mobile shell (MainLayout branch).
+const MobileHomePage = React.lazy(() =>
+  import('../../t3-mobile/pages/HomePageMobile').then((m) => ({ default: m.HomePageMobile }))
+);
+const MobileMorePage = React.lazy(() =>
+  import('../../t3-mobile/pages/MorePageMobile').then((m) => ({ default: m.MorePageMobile }))
+);
+const MobilePointPage = React.lazy(() =>
+  import('../../t3-mobile/features/points/pages/PointPageMobile').then((m) => ({ default: m.PointPageMobile }))
+);
+const MobileRangePage = React.lazy(() =>
+  import('../../t3-mobile/features/points/pages/RangePageMobile').then((m) => ({ default: m.RangePageMobile }))
+);
+
+/**
+ * `/t3000` and `/t3000/dashboard` are the phone's Home: the same route renders
+ * the dashboard on a wide screen and the phone page below the mobile breakpoint.
+ */
+const DashboardResponsive = createResponsiveRoute(DashboardPage, MobileHomePage);
+
+const loading = <div>Loading...</div>;
+
+/** Phone-only pages: on a wide screen they send the user back to the list. */
+const mobileOnly = (node: React.ReactNode, to: string) => (
+  <MobileOnlyRoute to={to}>
+    <React.Suspense fallback={loading}>{node}</React.Suspense>
+  </MobileOnlyRoute>
 );
 const BuildingsPage = React.lazy(() =>
   import('../features/buildings/pages/BuildingsPage').then((m) => ({ default: m.BuildingsPage }))
@@ -258,7 +290,7 @@ export const App: React.FC = () => {
                         index
                         element={
                           <React.Suspense fallback={<div>Loading...</div>}>
-                            <DashboardPage />
+                            <DashboardResponsive />
                           </React.Suspense>
                         }
                       />
@@ -266,7 +298,7 @@ export const App: React.FC = () => {
                         path="dashboard"
                         element={
                           <React.Suspense fallback={<div>Loading...</div>}>
-                            <DashboardPage />
+                            <DashboardResponsive />
                           </React.Suspense>
                         }
                       />
@@ -487,6 +519,17 @@ export const App: React.FC = () => {
                           </React.Suspense>
                         }
                       />
+
+                      {/* Phone-only pages. Each one stays inside the route family it
+                          belongs to (/t3000/inputs/3 is the point page), and a wide
+                          screen is sent back to the list it came from. */}
+                      <Route path="more" element={mobileOnly(<MobileMorePage />, '/t3000')} />
+                      <Route path="inputs/:index" element={mobileOnly(<MobilePointPage kind="input" />, '/t3000/inputs')} />
+                      <Route path="inputs/:index/range" element={mobileOnly(<MobileRangePage kind="input" />, '/t3000/inputs')} />
+                      <Route path="outputs/:index" element={mobileOnly(<MobilePointPage kind="output" />, '/t3000/outputs')} />
+                      <Route path="outputs/:index/range" element={mobileOnly(<MobileRangePage kind="output" />, '/t3000/outputs')} />
+                      <Route path="variables/:index" element={mobileOnly(<MobilePointPage kind="variable" />, '/t3000/variables')} />
+                      <Route path="variables/:index/range" element={mobileOnly(<MobileRangePage kind="variable" />, '/t3000/variables')} />
 
                       {/* Develop Routes - Special layout with left navigation */}
                     </Route>

@@ -119,7 +119,43 @@ the type ramp scaled up one step for readability on a phone:
 
 ## Status
 
-Mock only. The plan is to rebuild the shell with `@fluentui/react-components`
-(`TabList`, `Card`, `Switch`, `Drawer`/`Dialog`) and reuse the existing
-`PointListRow`, folding the three per-feature `MobileRangeDrawer`s into one
-shared sheet.
+**Shell and point flow are implemented** in `src/t3-mobile/`, and the phone
+stylesheet is **generated from this mock** — `node scripts/gen-mobile-css.cjs`
+reads `mock.css`, scopes every rule under `.t3m`, converts the theme blocks to
+`data-theme` on that root, and writes `src/t3-mobile/styles/mobile.css`. Change
+the mock, re-run the generator, and the phone cannot drift from the design.
+
+The components use the mock's own class names (`.appbar`, `.content`, `.card`,
+`.row`, `.chip`, `.kv`, `.form`, `.point-head`, `.tabstrip`, `.opt`, `.rp-*`,
+`.tabbar`) and the mock's markup, screen by screen:
+
+| Mock | Real code |
+|---|---|
+| app bar + device chip + dock | `layout/MobileShell.tsx`, `MobileAppBar.tsx`, `MobileDeviceChip.tsx`, `MobileDock.tsx` — the chip replaces the titles on Home, exactly like the mock's `data-chip` page |
+| `home.html` | `pages/HomePageMobile.tsx` — `/t3000` and `/t3000/dashboard` render the desktop dashboard on a wide screen and this page below the mobile breakpoint |
+| `inputs.html` (`outputs`, `variables`) | `features/points/components/PointList.tsx` + `PointRow.tsx` — search pill, All/Analog/Digital/Manual chips, rows with reading + unit + switch, muted note |
+| `point.html` | `features/points/pages/PointPageMobile.tsx` — `/t3000/inputs/3`: point-head, Units card of kv rows (Range with **Change**, Type, Filter, Auto/Manual), Labels card, hint, sticky Cancel/Save. The reading is not editable, as the mock states |
+| `range.html` | `features/points/pages/RangePageMobile.tsx` — `/t3000/inputs/3/range`: gradient summary (name, category, stored code, shown number, stepper), sticky tabs, search, grouped option list showing panel numbers (`33 · 34` for a °C/°F pair), sticky `Cancel` / `Apply · 33` |
+| `more.html` | `pages/MorePageMobile.tsx` — `/t3000/more` |
+| `alarms.html` | `features/alarms/pages/AlarmsPageMobile.tsx` — scope chips, **Active** section of `.alarm` cards (severity tile, title + severity badge, condition line, state pill), **History** section of plain `.row`s. No Ack button: the app has no acknowledge endpoint yet, so the card shows the state instead of a dead control |
+| `settings.html` | not ported — see below |
+
+Phone-only pages are wrapped in `MobileOnlyRoute`: a screen wider than the mobile
+breakpoint is sent back to the list it came from instead of being shown a phone
+layout inside the desktop chrome.
+
+## Still on the old presentation
+
+- `SettingsPageMobile` (1,700+ lines, Fluent `makeStyles`) is the **device**
+  settings editor — seven tabs of network / COM / time / DynDNS / email / users /
+  expansion, with a Identify / Clear / Reboot / Done footer. `settings.html` in
+  this mock is a different screen (a phone preferences hub: units, appearance,
+  reading toggles, device summary). Porting one to the other therefore needs the
+  hub to be *added* rather than the editor rewritten, so the editor keeps its
+  Fluent chrome until that screen is designed.
+- Every other mock page (`devices.html`, `network.html`, `trendlogs.html`,
+  `programs.html`, `schedules.html`, `tables.html`, `graphics.html`, …) has no
+  React counterpart yet: those `/t3000/*` routes still render the desktop page.
+- The device picker is still the `DeviceDrawer` overlay rather than a routed
+  list.
+

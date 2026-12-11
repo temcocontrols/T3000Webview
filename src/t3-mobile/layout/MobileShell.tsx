@@ -1,60 +1,54 @@
 /**
- * MobileShell — React Router layout shell for phones (< 768px).
+ * MobileShell - the phone layout for every route below `/t3000`.
  *
- * Structure:
- *   MobileAppBar (top, 56px) with hamburger
- *   MobileNavDrawer (left overlay, opens on hamburger tap)
- *   Content (full width, scrollable — no bottom nav padding)
+ *   app bar      back / title + subtitle / alarms / theme / more
+ *   device chip  the selected device, one tap from any page
+ *   content      the routed page (the only scroller)
+ *   dock         Home / Inputs / Outputs / Variables / More
  *
- * Bottom nav bar removed in favour of left side drawer.
- * PC layout is NOT affected.
- * Pages register their title + refresh via useMobilePage() hook.
+ * Pages describe their app bar with useMobilePage(); the shell owns the chrome,
+ * the theme and the device picker. The desktop layout never renders this.
  */
 
-import React, { useState, useEffect } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
-import { makeStyles } from '@fluentui/react-components';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { MobileAppBar } from './MobileAppBar';
-import { MobileNavDrawer } from './MobileNavDrawer';
+import { MobileDeviceChip } from './MobileDeviceChip';
+import { MobileDock } from './MobileDock';
 import { DeviceDrawer } from '../components/DeviceDrawer/DeviceDrawer';
 import { MobilePageProvider, useMobilePageMeta } from './MobilePageContext';
+import { MobileThemeProvider, useMobileTheme } from '../theme/MobileTheme';
 import { GlobalMessageBar } from '@t3-react/shared/components/GlobalMessageBar';
 import { useUIStore } from '@t3-shared/store/uiStore';
+import { useAlarmStore } from '@t3-react/features/alarms/store/alarmStore';
 import { useDeviceTreeStore } from '@t3-react/features/devices/store/deviceTreeStore';
+import '../styles/mobile.css';
 
-const useStyles = makeStyles({
-  container: {
-    display: 'flex',
-    flexDirection: 'column',
-    height: '100vh',
-    width: '100%',
-    overflow: 'hidden',
-    fontFamily: 'var(--t3-font-family)',
-    backgroundColor: '#f5f5f5',
-  },
-  content: {
-    flex: 1,
-    overflow: 'auto',
-    padding: '8px',
-    WebkitOverflowScrolling: 'touch',
-  },
-});
+/** Tab roots: reached from the dock, so they never show a back arrow. */
+const TAB_ROOTS = ['/t3000', '/t3000/more', '/t3000/inputs', '/t3000/outputs', '/t3000/variables'];
 
-/** Inner shell — reads page meta from context */
 const MobileShellInner: React.FC = () => {
-  const styles = useStyles();
+  const navigate = useNavigate();
   const { pathname } = useLocation();
-  const [isNavOpen, setIsNavOpen] = useState(false);
+  const meta = useMobilePageMeta();
+  const { theme, toggleTheme } = useMobileTheme();
   const [isDeviceOpen, setIsDeviceOpen] = useState(false);
-  const { title } = useMobilePageMeta();
 
   const globalMessage = useUIStore((s) => s.globalMessage);
   const dismissGlobalMessage = useUIStore((s) => s.dismissGlobalMessage);
 
+  const activeAlarms = useAlarmStore((s) => s.activeAlarms);
+  const getUnacknowledgedCount = useAlarmStore((s) => s.getUnacknowledgedCount);
+  const alarmCount = useMemo(
+    () => (activeAlarms.length ? getUnacknowledgedCount() : 0),
+    [activeAlarms, getUnacknowledgedCount],
+  );
+
+  const selectedDevice = useDeviceTreeStore((s) => s.selectedDevice);
   const fetchDevices = useDeviceTreeStore((s) => s.fetchDevices);
   const loadDevicesWithSync = useDeviceTreeStore((s) => s.loadDevicesWithSync);
 
-  // Load devices on shell mount (once per session)
+  // Load devices once per session so the chip and every list have something to show.
   useEffect(() => {
     const init = async () => {
       await fetchDevices();
@@ -63,42 +57,69 @@ const MobileShellInner: React.FC = () => {
       }
     };
     init();
-  }, []);
+  }, [fetchDevices, loadDevicesWithSync]);
 
   useEffect(() => {
-    document.title = 'T3000';
-  }, []);
+    document.title = meta.title ? `${meta.title} - T3000` : 'T3000';
+  }, [meta.title]);
+
+  const showBack = !TAB_ROOTS.includes(pathname.replace(/\/+$/, '') || '/');
+  const handleBack = () => {
+    if (meta.backTo) navigate(meta.backTo);
+    else navigate(-1);
+  };
+
+  const deviceName = selectedDevice
+    ? selectedDevice.nameShowOnTree || `Device ${selectedDevice.serialNumber}`
+    : 'No device selected';
+  const deviceMeta = selectedDevice
+    ? [selectedDevice.ipAddress, selectedDevice.status === 'online' ? 'online' : 'offline']
+        .filter(Boolean)
+        .join(' - ')
+    : 'Tap to pick a device';
 
   return (
-    <div className={styles.container}>
+    <div className="t3m shell" data-theme={theme}>
       <GlobalMessageBar message={globalMessage} onDismiss={dismissGlobalMessage} />
 
       <MobileAppBar
-        title={title}
-        showMenu
-        onMenu={() => setIsNavOpen(true)}
-        onDevice={() => setIsDeviceOpen(true)}
-        showBack={pathname !== '/t3000'}
-        onBack={() => window.history.back()}
-        showRefresh={false}
+        title={meta.title}
+        subtitle={meta.subtitle}
+        chip={
+          meta.deviceChip ? (
+            <MobileDeviceChip
+              name={deviceName}
+              meta={deviceMeta}
+              online={selectedDevice?.status === 'online'}
+              onOpen={() => setIsDeviceOpen(true)}
+              flat
+            />
+          ) : undefined
+        }
+        showBack={showBack}
+        onBack={handleBack}
+        alarmCount={alarmCount}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onOpenAlarms={() => navigate('/t3000/alarms')}
+        onOpenMore={() => navigate('/t3000/more')}
       />
 
-      {/* Left-side overlay: device list */}
-      <DeviceDrawer isOpen={isDeviceOpen} onClose={() => setIsDeviceOpen(false)} />
-
-      {/* Left-side overlay: navigation links */}
-      <MobileNavDrawer isOpen={isNavOpen} onClose={() => setIsNavOpen(false)} />
-
-      <div className={styles.content}>
+      <main className="content">
         <Outlet />
-      </div>
+      </main>
+
+      <MobileDock alarmCount={alarmCount} />
+
+      <DeviceDrawer isOpen={isDeviceOpen} onClose={() => setIsDeviceOpen(false)} />
     </div>
   );
 };
 
-/** Outer shell — provides context */
 export const MobileShell: React.FC = () => (
-  <MobilePageProvider>
-    <MobileShellInner />
-  </MobilePageProvider>
+  <MobileThemeProvider>
+    <MobilePageProvider>
+      <MobileShellInner />
+    </MobilePageProvider>
+  </MobileThemeProvider>
 );
