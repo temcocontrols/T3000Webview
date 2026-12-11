@@ -10,56 +10,62 @@
 <body data-tab="more" data-title="More" data-subtitle="TSTAT-11 #1028" data-alarm="2">
 <main id="page" class="content">
 
-  <div class="list">
-    <a class="row" href="alarms.html">
-      <span class="lead bad">AL</span>
-      <span class="text"><b>Alarms</b><span>2 active · 0 unacknowledged</span></span>
-      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+  <div class="section-head"><h2>Monitoring</h2></div>
+  <div class="grid-cards">
+    <a class="mini" href="alarms.html">
+      <span class="head"><span class="mi bad">AL</span><span class="count bad">2</span></span>
+      <b>Alarms</b>
+      <small>2 active · critical</small>
     </a>
-    <a class="row" href="trendlogs.html">
-      <span class="lead">TR</span>
-      <span class="text"><b>Trendlogs</b><span>4 logs · 1 recording</span></span>
-      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    </a>
-    <a class="row" href="programs.html">
-      <span class="lead ok">PR</span>
-      <span class="text"><b>Programs</b><span>3 programs · 3 running</span></span>
-      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-    </a>
-    <a class="row" href="schedules.html">
-      <span class="lead">SC</span>
-      <span class="text"><b>Schedules</b><span>Occupied 08:00–18:00</span></span>
-      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <a class="mini" href="trendlogs.html">
+      <span class="head"><span class="mi">TR</span><span class="count">4</span></span>
+      <b>Trendlogs</b>
+      <small>1 recording</small>
     </a>
   </div>
 
-  <div class="list">
-    <a class="row" href="devices.html">
-      <span class="lead">DV</span>
-      <span class="text"><b>Devices</b><span>15 online · 1 offline</span></span>
-      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+  <div class="section-head"><h2>Control</h2></div>
+  <div class="grid-cards">
+    <a class="mini" href="programs.html">
+      <span class="head"><span class="mi ok">PR</span><span class="count">3</span></span>
+      <b>Programs</b>
+      <small>3 running</small>
     </a>
-    <a class="row" href="network.html">
-      <span class="lead">NW</span>
-      <span class="text"><b>Device &amp; network</b><span>IP, time, firmware, memory</span></span>
-      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <a class="mini" href="schedules.html">
+      <span class="head"><span class="mi">SC</span><span class="count">2</span></span>
+      <b>Schedules</b>
+      <small>Occupied 08–18</small>
     </a>
-    <a class="row" href="settings.html">
-      <span class="lead">ST</span>
-      <span class="text"><b>Settings</b><span>Units, theme, refresh rate</span></span>
-      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+  </div>
+
+  <div class="section-head"><h2>System</h2></div>
+  <div class="grid-cards">
+    <a class="mini" href="devices.html">
+      <span class="head"><span class="mi">DV</span><span class="count">15/16</span></span>
+      <b>Devices</b>
+      <small>1 offline</small>
     </a>
-    <a class="row" href="index.html">
-      <span class="lead">MK</span>
-      <span class="text"><b>Layout mock</b><span>All screens in one gallery</span></span>
-      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    <a class="mini" href="network.html">
+      <span class="head"><span class="mi">NW</span><span class="count">26.1210</span></span>
+      <b>Device &amp; network</b>
+      <small>IP, time, memory</small>
+    </a>
+    <a class="mini" href="settings.html">
+      <span class="head"><span class="mi">ST</span><span class="count">°C</span></span>
+      <b>Settings</b>
+      <small>Units, theme</small>
+    </a>
+    <a class="mini" href="index.html">
+      <span class="head"><span class="mi warn">MK</span><span class="count">14</span></span>
+      <b>Layout mock</b>
+      <small>All screens</small>
     </a>
   </div>
 
   <div class="card" style="display:flex;align-items:center;gap:12px">
-    <span class="lead" style="width:40px;height:40px;line-height:1;border-radius:12px;font:600 13px var(--font)">T3</span>
+    <span style="width:40px;height:40px;border-radius:6px;display:grid;place-items:center;background:var(--brand);color:#fff;font:600 13px/1 var(--font)">T3</span>
     <span style="flex:1;min-width:0">
-      <b style="display:block;font:var(--body1-strong)">T3000 Web</b>
+      <b style="display:block;font:500 15px/20px var(--font)">T3000 Web</b>
       <span class="muted">Build 26.1210.01 · API connected</span>
     </span>
     <span class="pill ok">Live</span>
