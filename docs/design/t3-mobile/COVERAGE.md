@@ -87,9 +87,17 @@ Home ─┬─ Dashboard ─┬─ Inputs ─ Point page ─ Range page
       │             └─ Devices ─ Discover
       ├─ Inputs / Outputs / Variables        (bottom tabs)
       ├─ Alarms ─ History
-      └─ More ─┬─ Monitoring  Alarms · Trendlogs · Trend chart · FDD
-               ├─ Control     Programs · Schedules · Holidays · PID loops
-               ├─ Data        Tags · Auto-tagging · Tables · Units · Netpoints · Buildings
-               ├─ Design      Design hub · Simulator · HVAC · Graphics · Desktop-only · AI
-               └─ System      Dashboard · Devices · Network · Settings · Users
+      └─ More ─┬─ Monitoring    Alarms · FDD · Trendlogs · Trend chart
+               ├─ Control       Programs · Schedules · Holidays · PID loops
+               ├─ Points/data   Tables · Units · Tags · Auto-tagging · Buildings · Netpoints
+               ├─ Design        Design hub (entry) · HVAC schematic · Graphics · Simulator
+               ├─ Tooling       AI assistant · MCP server
+               ├─ System        Dashboard · Devices · Device & network · Settings · Users
+               └─ footer        Desktop-only screens (a note row, not a section)
+
+Design hub ─┬─ HVAC schematic
+            ├─ Graphics
+            ├─ Tstat10 simulator
+            ├─ Projects (2) ─ Simulator
+            └─ Deploy state · edit on desktop ─ Desktop-only list
 ```

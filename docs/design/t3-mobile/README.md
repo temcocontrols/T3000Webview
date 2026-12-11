@@ -25,7 +25,7 @@ Nothing here is product code — it is the reference the implementation in
 | `devices.html` | `/t3000/discover` | Device switcher, scan and add |
 | `network.html` | `/t3000/network` | Firmware, RAM/PSRAM space meters, network and time |
 | `settings.html` | `/t3000/settings` | Units, theme, refresh |
-| `more.html` | — | The long tail: alarms, trendlogs, programs, schedules, device, settings |
+| `more.html` | — | Six grouped sections (Monitoring · Control · Points & data · Design · Tooling · System) as a 2-column card grid |
 
 Every other route in `src/t3-react/app/router/routes.ts` has a screen here as well —
 `dashboard`, `holidays`, `pidloops`, `fdd`, `haystack-tags`, `auto-tagging`,
@@ -85,6 +85,10 @@ tables says so instead of silently doing nothing.
   `point.html` → `range.html` is the reference pair.
 - **Auto/Manual**: on = manual (`1`), grey = auto (`0`) — same polarity as the
   device (`BAC_AUTO=0`, `BAC_MANUAL=1`).
+- **Design hub is the entry point** for the preview surfaces: `eez.html` opens
+  HVAC schematic, Graphics and the Tstat10 simulator, and the four stay together
+  as one "Design" group on More. Nothing else in the mock links into that group,
+  so the hub is always one hop back.
 
 ## Visual language
 
@@ -100,7 +104,7 @@ the type ramp scaled up one step for readability on a phone:
 | Icons | **one outline family, single colour** — brand for the shortcut row, neutral `#414a5a` everywhere else. No tinted squares, no coloured letter badges, no multicolour glyphs |
 | Type | Fluent weights only — 500 for emphasis, 600 for headings, never 700+: title 20/26 600 · section 15/20 600 · row title 15/20 500 · body 14/20 · caption 12.5/17 · reading 17/21 600 tabular · hero 36/40 600 |
 | Lists | one white card per row, 8 px apart, **no dividers, no strokes** |
-| More | small-card grid (2 columns), not a list |
+| More | grouped 2-column card grid — one section per domain, count/status pill on the card head; the desktop-only note is a footer row, not a card |
 | Dock | 5 tabs, 1 px stroke, active tab = brand tint + brand label |
 | Sheets | 14 px top radius, drag handle, flat Azure primary button |
 

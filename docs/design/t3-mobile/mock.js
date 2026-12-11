@@ -236,9 +236,20 @@
         return;
       }
 
-      const scan = e.target.closest("[data-scan]");
-      if (scan) {
-        runScan(scan);
+      const action = e.target.closest("[data-action]");
+      if (action) {
+        runAction(action);
+        return;
+      }
+
+      const simStep = e.target.closest("[data-sim-step]");
+      if (simStep) {
+        adjustSim(Number(simStep.getAttribute("data-sim-step")));
+        return;
+      }
+      const simMode = e.target.closest("[data-sim-mode]");
+      if (simMode) {
+        cycleSimMode();
         return;
       }
 
@@ -417,27 +428,56 @@
       }
     }
 
-    /* scan action: a visible busy state, then the result */
-    function runScan(btn) {
+    /* generic button action: busy label, then a result line */
+    function runAction(btn) {
       if (btn.dataset.busy) return;
+      const done = btn.getAttribute("data-action-done") || "";
+      const during = btn.getAttribute("data-action-message") || "";
+      const result = document.querySelector("[data-action-result]");
       btn.dataset.busy = "1";
-      const label = btn.textContent;
-      const out = document.querySelector("[data-scan-result]");
+      btn.dataset.label = btn.textContent;
       btn.disabled = true;
       btn.classList.add("is-busy");
-      btn.textContent = "Scanning…";
-      if (out) {
-        out.hidden = false;
-        out.textContent = "Scanning the LAN for T3 controllers…";
+      btn.textContent = btn.getAttribute("data-action") || "Working…";
+      if (result && during) {
+        result.hidden = false;
+        result.textContent = during;
       }
       setTimeout(() => {
         btn.disabled = false;
         btn.classList.remove("is-busy");
-        btn.textContent = label;
+        btn.textContent = btn.dataset.label;
         delete btn.dataset.busy;
-        if (out) out.textContent = "Scan complete · 16 devices found, 15 online, 1 offline";
+        if (result) {
+          result.hidden = false;
+          result.textContent = done;
+        }
       }, 1400);
     }
+
+    /* ── Tstat10 panel preview ─────────────────────────────────────────── */
+    const simModes = ["Auto", "Heat", "Cool"];
+    let simSetpoint = 23;
+    let simMode = 0;
+
+    function paintSim() {
+      const sp = document.querySelector("[data-sim-setpoint]");
+      const mode = document.querySelector("[data-sim-mode-label]");
+      if (sp) sp.textContent = simSetpoint.toFixed(1);
+      if (mode) mode.textContent = simModes[simMode];
+    }
+
+    function adjustSim(delta) {
+      simSetpoint = Math.min(30, Math.max(16, Math.round((simSetpoint + delta * 0.5) * 10) / 10));
+      paintSim();
+    }
+
+    function cycleSimMode() {
+      simMode = (simMode + 1) % simModes.length;
+      paintSim();
+    }
+
+    paintSim();
 
     /* the search box filters the rows of the panel on screen */
     function filterPanels(value) {
@@ -520,6 +560,18 @@
     layout: '<rect x="3.5" y="3.5" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="11" y="3.5" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3.5" y="11" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="11" y="11" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
     alert: '<path d="M10 3.2l7 13.2H3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="13.9" r=".95" fill="currentColor"/>',
     check: '<path d="M4.5 10.5l3.6 3.6 7.4-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    list: '<path d="M4 6.5h12M4 10h12M4 13.5h8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    flag: '<path d="M5 3.5v13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M5 4.6h9l-2.1 3 2.1 3H5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+    tag: '<path d="M4 4h7l5 5-7 7-5-5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor"/>',
+    user: '<circle cx="10" cy="7.2" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4.6 16.4c.7-3.1 2.9-4.7 5.4-4.7s4.7 1.6 5.4 4.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    pin: '<path d="M10 3.4c2.8 0 5 2.2 5 4.9 0 3.3-5 8.1-5 8.1s-5-4.8-5-8.1c0-2.7 2.2-4.9 5-4.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="10" cy="8.3" r="1.7" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+    gauge: '<path d="M3.6 14.4a7.2 7.2 0 1112.8 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M10 13.2l3-4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="13.4" r="1.1" fill="currentColor"/>',
+    screen: '<rect x="3.2" y="4.6" width="13.6" height="10.8" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.4 8h4.2M6.4 11h7.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    spark: '<path d="M10 3.6l1.5 3.9 3.9 1.5-3.9 1.5L10 14.4l-1.5-3.9L4.6 9l3.9-1.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M15.2 13.4l.7 1.7 1.7.7-1.7.7-.7 1.7-.7-1.7-1.7-.7 1.7-.7z" fill="currentColor"/>',
+    server: '<rect x="3.4" y="4.2" width="13.2" height="4.9" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3.4" y="10.9" width="13.2" height="4.9" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="6.4" cy="6.6" r=".9" fill="currentColor"/><circle cx="6.4" cy="13.3" r=".9" fill="currentColor"/>',
+    frame: '<rect x="3.4" y="3.6" width="13.2" height="12.8" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.4 8.3h13.2M8.4 8.3v8.1" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+    image: '<rect x="3.2" y="4.4" width="13.6" height="11.2" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7.2" cy="8.2" r="1.3" fill="currentColor"/><path d="M4.2 14.2l3.9-3.9 2.8 2.5 2.3-1.9 2.6 2.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+    table: '<rect x="3.4" y="4.4" width="13.2" height="11.2" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.4 8h13.2M3.4 12.2h13.2M8.6 8v7.6" fill="none" stroke="currentColor" stroke-width="1.5"/>',
   };
 
   function glyphFor(token) {
@@ -534,6 +586,10 @@
     return ({
       TR: "chart", PR: "code", SC: "calendar", DV: "chip",
       NW: "network", ST: "gear", MK: "layout",
+      TL: "list", HF: "flag", TG: "tag", US: "user",
+      PL: "sliders", BP: "pin", TB: "table", CU: "analog", AT: "check",
+      HV: "gauge", SM: "screen", AI: "spark", MC: "server",
+      DH: "frame", GR: "image",
     })[t] || null;
   }
 
