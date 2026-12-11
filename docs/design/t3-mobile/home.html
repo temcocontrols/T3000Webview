@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Home</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="home" data-chip="1" data-alarm="2">
+<main id="page" class="content">
+
+  <section class="hero">
+    <div class="hero-row">
+      <div>
+        <div class="label">Space temperature</div>
+        <div class="value">22.5<small>°C</small></div>
+        <div class="sub">Setpoint 23.0 °C · heating idle</div>
+      </div>
+      <span class="pill-on-brand">Auto</span>
+    </div>
+  </section>
+
+  <div class="tiles">
+    <div class="tile bad"><div class="n">2</div><div class="k">Active alarms</div></div>
+    <div class="tile"><div class="n">148</div><div class="k">Points</div></div>
+    <div class="tile ok"><div class="n">15/16</div><div class="k">Devices online</div></div>
+  </div>
+
+  <div class="section-head"><h2>Go to</h2><a href="more.html">All pages</a></div>
+  <div class="actions">
+    <a class="action" href="inputs.html">
+      <span class="ico"><svg width="17" height="17" viewBox="0 0 20 20"><path d="M4 5h12M4 10h12M4 15h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+      Inputs
+    </a>
+    <a class="action" href="outputs.html">
+      <span class="ico g2"><svg width="17" height="17" viewBox="0 0 20 20"><path d="M10 3v14M6 7h8M6 13h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+      Outputs
+    </a>
+    <a class="action" href="variables.html">
+      <span class="ico g3"><svg width="17" height="17" viewBox="0 0 20 20"><path d="M5 15V7m5 8V4m5 11v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+      Variables
+    </a>
+    <a class="action" href="alarms.html">
+      <span class="ico g4"><svg width="17" height="17" viewBox="0 0 20 20"><path d="M10 3l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 8.3l5-.7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+      Alarms
+    </a>
+  </div>
+
+  <div class="section-head"><h2>Trending now</h2><a href="trendlogs.html">Trendlogs</a></div>
+  <div class="card chart-card hoverable">
+    <div class="stat-row">
+      <div><span class="k">Space temp</span><span class="v">22.5 °C</span></div>
+      <div><span class="k">Return air</span><span class="v">31.8 °C</span></div>
+      <div><span class="k">Fan</span><span class="v">65 %</span></div>
+    </div>
+    <svg viewBox="0 0 360 96" role="img" aria-label="Last 6 hours">
+      <defs>
+        <linearGradient id="hbFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0f6cbd" stop-opacity=".32" />
+          <stop offset="100%" stop-color="#0f6cbd" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="hbLine" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#0f6cbd" /><stop offset="100%" stop-color="#57a9ef" />
+        </linearGradient>
+      </defs>
+      <g stroke="currentColor" stroke-opacity=".12">
+        <line x1="0" y1="16" x2="360" y2="16" /><line x1="0" y1="48" x2="360" y2="48" /><line x1="0" y1="80" x2="360" y2="80" />
+      </g>
+      <path d="M0,72 C40,60 60,40 90,42 C120,44 140,66 170,62 C200,58 215,30 245,34 C275,38 300,54 330,44 L360,38 L360,96 L0,96 Z" fill="url(#hbFill)" />
+      <path d="M0,72 C40,60 60,40 90,42 C120,44 140,66 170,62 C200,58 215,30 245,34 C275,38 300,54 330,44 L360,38" fill="none" stroke="url(#hbLine)" stroke-width="2.6" stroke-linecap="round" />
+    </svg>
+    <div class="chart-legend"><span><i style="background:#0f6cbd"></i>6 h · 5 min sample</span><span>Tap to open the chart</span></div>
+  </div>
+
+  <div class="section-head"><h2>Recent</h2><a href="alarms.html">History</a></div>
+  <div class="list">
+    <div class="row">
+      <span class="lead bad">!</span>
+      <span class="text"><b>IN2 high limit acknowledged</b><span>09:38 · operator</span></span>
+    </div>
+    <div class="row">
+      <span class="lead">SC</span>
+      <span class="text"><b>Schedule “Occupied” ended</b><span>09:12 · automation</span></span>
+    </div>
+    <div class="row">
+      <span class="lead ok">✓</span>
+      <span class="text"><b>Device TSTAT-11 reconnected</b><span>08:55 · 42 s offline</span></span>
+    </div>
+  </div>
+
+</main>
+</body>
+</html>

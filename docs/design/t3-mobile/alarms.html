@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Alarms</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Alarms" data-subtitle="2 active · 0 unacknowledged" data-back="home.html" data-alarm="2">
+<main id="page" class="content">
+
+  <div class="chips">
+    <button class="chip" type="button" aria-pressed="true">Active</button>
+    <button class="chip" type="button" aria-pressed="false">Today</button>
+    <button class="chip" type="button" aria-pressed="false">All</button>
+  </div>
+
+  <div class="alarm">
+    <span class="ico"><svg width="17" height="17" viewBox="0 0 20 20"><path d="M10 3l7 13H3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 8v3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10" cy="13.8" r=".9" fill="currentColor"/></svg></span>
+    <span class="t">
+      <b>IN2 · Return Air — high limit</b>
+      <p>31.8 °C &gt; 30.0 °C · started 09:38 · critical</p>
+    </span>
+    <button class="ack" type="button">Ack</button>
+  </div>
+
+  <div class="alarm warn">
+    <span class="ico"><svg width="17" height="17" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 6.2v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10" cy="13.7" r=".9" fill="currentColor"/></svg></span>
+    <span class="t">
+      <b>Filter Status — service due</b>
+      <p>Runtime 2 180 h &gt; 2 000 h · started 07:02 · warning</p>
+    </span>
+    <button class="ack" type="button">Ack</button>
+  </div>
+
+  <div class="section-head"><h2>History</h2><a href="#">Export</a></div>
+  <div class="list">
+    <div class="row">
+      <span class="lead ok">✓</span>
+      <span class="text"><b>IN2 high limit · cleared</b><span>09:52 · acknowledged by operator</span></span>
+    </div>
+    <div class="row">
+      <span class="lead ok">✓</span>
+      <span class="text"><b>Device offline</b><span>08:55 · 42 s</span></span>
+    </div>
+    <div class="row">
+      <span class="lead ok">✓</span>
+      <span class="text"><b>Setpoint changed 22.0 → 23.0 °C</b><span>08:31 · schedule</span></span>
+    </div>
+    <div class="row">
+      <span class="lead warn">!</span>
+      <span class="text"><b>Fan proof of flow missing</b><span>07:44 · cleared after 90 s</span></span>
+    </div>
+  </div>
+
+</main>
+</body>
+</html>

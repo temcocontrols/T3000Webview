@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Device</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Device" data-subtitle="TSTAT-11 #1028 · online" data-back="more.html" data-alarm="2">
+<main id="page" class="content">
+
+  <section class="hero">
+    <div class="hero-row">
+      <div>
+        <div class="label">Firmware</div>
+        <div class="value" style="font:var(--title3)">26.1210.01</div>
+        <div class="sub">TSTAT-11 · serial 1028 · panel name T3-ESP32</div>
+      </div>
+      <span class="pill-on-brand">Online</span>
+    </div>
+  </section>
+
+  <div class="card">
+    <div class="bar-row">
+      <div class="top"><span>Internal RAM</span><b>21 KB free</b></div>
+      <div class="meter warn"><i style="width:82%"></i></div>
+    </div>
+    <div class="bar-row">
+      <div class="top"><span>PSRAM</span><b>15.7 MB free</b></div>
+      <div class="meter ok"><i style="width:12%"></i></div>
+    </div>
+    <div class="bar-row">
+      <div class="top"><span>Flash storage</span><b>694 KB free of 1.8 MB</b></div>
+      <div class="meter"><i style="width:63%"></i></div>
+    </div>
+  </div>
+
+  <div class="section-head"><h2>Network</h2><a href="#">Edit</a></div>
+  <div class="card">
+    <div class="kv"><span class="k">IP address</span><span class="v">192.168.1.66</span></div>
+    <div class="kv"><span class="k">Gateway</span><span class="v">192.168.1.1</span></div>
+    <div class="kv"><span class="k">MAC</span><span class="v">8C:4F:00:1A:2B:3C</span></div>
+    <div class="kv"><span class="k">Wi-Fi signal</span><span class="v">−54 dBm <span class="pill ok">Good</span></span></div>
+    <div class="kv"><span class="k">Uptime</span><span class="v">3 d 04 h</span></div>
+  </div>
+
+  <div class="section-head"><h2>Time</h2></div>
+  <div class="card">
+    <div class="kv"><span class="k">Clock</span><span class="v">09:41 · 11 Dec 2026</span></div>
+    <div class="kv"><span class="k">Time zone</span><span class="v">UTC+08:00</span></div>
+    <div class="kv"><span class="k">DST</span><span class="v">Disabled</span></div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn" type="button">Reboot</button>
+    <button class="btn primary" type="button">Sync clock</button>
+  </div>
+
+</main>
+</body>
+</html>

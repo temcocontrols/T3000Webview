@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T3 Mobile — layout mock (all screens)</title>
+<link rel="stylesheet" href="mock.css" />
+</head>
+<body class="gallery">
+
+<div class="gallery-head">
+  <h1>T3 Mobile — layout mock</h1>
+  <p>
+    Every screen of the proposed phone layout, live: each frame is the real page in an <code>iframe</code>, and the
+    app bar / bottom tab bar on it are the ones the implementation will use. Click inside a frame to navigate —
+    the five tabs are wired to the same pages, and a point row opens the detail sheet.
+  </p>
+  <div class="gallery-bar">
+    <label class="chip" style="display:inline-flex;gap:8px;align-items:center;cursor:pointer">
+      <input type="checkbox" id="theme" style="accent-color:#0f6cbd" /> Dark theme (applies to every frame)
+    </label>
+    <a class="chip" href="home.html" target="_blank" rel="noopener">Open Home standalone ↗</a>
+    <a class="chip" href="more.html" target="_blank" rel="noopener">Open More standalone ↗</a>
+  </div>
+  <div class="gallery-bar">
+    <span class="chip" style="pointer-events:none">Fluent v9 tokens</span>
+    <span class="chip" style="pointer-events:none">Gradient surfaces</span>
+    <span class="chip" style="pointer-events:none">Glass app bar / tab bar</span>
+    <span class="chip" style="pointer-events:none">Bottom sheets</span>
+    <span class="chip" style="pointer-events:none">View Transitions</span>
+  </div>
+</div>
+
+<div class="gallery-grid">
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="home.html" title="Home" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>1 · Home</b>Device chip in the app bar, gradient hero metric, tinted stat tiles,
+      gradient shortcut icons, inline trend card. <a href="home.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="inputs.html" title="Inputs" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>2 · Inputs</b>Search + filter chips, 64 px rows, tabular readings, Auto/Manual
+      switch. <a href="inputs.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="point.html" title="Point detail" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>3 · Point detail (sheet)</b>Reads as a card over the list — range, signal,
+      Auto/Manual with the polarity hint. <a href="point.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="outputs.html" title="Outputs" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>4 · Outputs</b>Same row contract as Inputs, so the three lists feel like one
+      component. <a href="outputs.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="variables.html" title="Variables" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>5 · Variables</b>Custom 1…5 units surface in the subtitle instead of a separate
+      column. <a href="variables.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="alarms.html" title="Alarms" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>6 · Alarms</b>Severity-striped cards with one-tap Ack, history reusing the row
+      component. <a href="alarms.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="trendlogs.html" title="Trendlogs" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>7 · Trendlogs</b>Log list with recording state pills. <a href="trendlogs.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="trend-chart.html" title="Trend chart" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>8 · Trend chart</b>Gradient area chart, range chips, per-point rows.
+      <a href="trend-chart.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="programs.html" title="Programs" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>9 · Programs</b>Status-first view; editing stays on the desktop.
+      <a href="programs.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="schedules.html" title="Schedules" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>10 · Schedules</b>Weekly timeline bars make “when is it on” readable at a glance.
+      <a href="schedules.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="network.html" title="Device &amp; network" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>11 · Device &amp; network</b>Firmware hero, RAM/PSRAM/space meters, network and
+      time. <a href="network.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="devices.html" title="Devices" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>12 · Devices</b>The device switcher as a page for scanning and adding.
+      <a href="devices.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="settings.html" title="Settings" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>13 · Settings</b>Units, theme, refresh — the knobs a phone user actually
+      needs. <a href="settings.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+  <figure class="gallery-item">
+    <div class="device"><iframe src="more.html" title="More" loading="lazy"></iframe></div>
+    <figcaption class="cap"><b>14 · More</b>The long tail: alarms, trendlogs, programs, schedules, device,
+      settings. <a href="more.html" target="_blank" rel="noopener">open ↗</a></figcaption>
+  </figure>
+
+</div>
+
+<script>
+  const box = document.getElementById("theme");
+  const frames = Array.from(document.querySelectorAll("iframe"));
+
+  function broadcast(value) {
+    document.documentElement.dataset.theme = value;
+    box.checked = value === "dark";
+    frames.forEach((f) => {
+      try { f.contentWindow.postMessage({ type: "t3mock-theme", value }, "*"); } catch (_) {}
+    });
+  }
+
+  box.addEventListener("change", () => broadcast(box.checked ? "dark" : "light"));
+  /* a frame that finishes loading later must pick up the current choice */
+  frames.forEach((f) => f.addEventListener("load", () => broadcast(box.checked ? "dark" : "light")));
+</script>
+
+</body>
+</html>

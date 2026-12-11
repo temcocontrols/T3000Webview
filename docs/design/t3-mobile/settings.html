@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Settings</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Settings" data-subtitle="Units · theme · refresh" data-back="more.html" data-alarm="2">
+<main id="page" class="content">
+
+  <div class="section-head"><h2>Display</h2></div>
+  <div class="card">
+    <div class="kv">
+      <span class="k">Units</span>
+      <span class="trail" style="display:flex;gap:6px">
+        <button class="chip" type="button" aria-pressed="true">°C</button>
+        <button class="chip" type="button" aria-pressed="false">°F</button>
+      </span>
+    </div>
+    <div class="kv">
+      <span class="k">Theme</span>
+      <span class="trail" style="display:flex;gap:6px">
+        <button class="chip" type="button" aria-pressed="true">Light</button>
+        <button class="chip" type="button" aria-pressed="false">Dark</button>
+        <button class="chip" type="button" aria-pressed="false">Auto</button>
+      </span>
+    </div>
+    <div class="kv"><span class="k">Large readings</span><span class="switch" role="switch" aria-checked="true"></span></div>
+    <div class="kv"><span class="k">Show ranges under names</span><span class="switch" role="switch" aria-checked="true"></span></div>
+  </div>
+
+  <div class="section-head"><h2>Data</h2></div>
+  <div class="card">
+    <div class="kv"><span class="k">Refresh interval</span><span class="v">5 s</span></div>
+    <div class="kv"><span class="k">Refresh on pull</span><span class="switch" role="switch" aria-checked="true"></span></div>
+    <div class="kv"><span class="k">Offline cache</span><span class="v">Enabled · 2.4 MB</span></div>
+  </div>
+
+  <div class="section-head"><h2>About</h2></div>
+  <div class="card">
+    <div class="kv"><span class="k">Web build</span><span class="v">26.1210.01</span></div>
+    <div class="kv"><span class="k">API</span><span class="v">Connected · 12 ms</span></div>
+    <div class="kv"><span class="k">Layout mock</span><span class="v"><a href="index.html">All screens</a></span></div>
+  </div>
+
+</main>
+</body>
+</html>

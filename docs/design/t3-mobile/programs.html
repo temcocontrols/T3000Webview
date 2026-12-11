@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Programs</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Programs" data-subtitle="3 programs · 3 running" data-back="more.html" data-alarm="2">
+<main id="page" class="content">
+
+  <div class="chips">
+    <button class="chip" type="button" aria-pressed="true">All</button>
+    <button class="chip" type="button" aria-pressed="false">Running</button>
+    <button class="chip" type="button" aria-pressed="false">Stopped</button>
+  </div>
+
+  <div class="list">
+    <div class="row">
+      <span class="lead ok">P1</span>
+      <span class="text"><b>AHU-1 control</b><span>42 lines · runs every 5 s</span></span>
+      <span class="trail"><span class="pill ok">Running</span></span>
+      <span class="switch" role="switch" aria-checked="false" aria-label="Manual mode"></span>
+    </div>
+    <div class="row">
+      <span class="lead ok">P2</span>
+      <span class="text"><b>Occupancy logic</b><span>28 lines · on schedule change</span></span>
+      <span class="trail"><span class="pill ok">Running</span></span>
+      <span class="switch" role="switch" aria-checked="false" aria-label="Manual mode"></span>
+    </div>
+    <div class="row">
+      <span class="lead ok">P3</span>
+      <span class="text"><b>Alarm handling</b><span>15 lines · every minute</span></span>
+      <span class="trail"><span class="pill ok">Running</span></span>
+      <span class="switch" role="switch" aria-checked="false" aria-label="Manual mode"></span>
+    </div>
+  </div>
+
+  <div class="section-head"><h2>Last run</h2></div>
+  <div class="card">
+    <div class="kv"><span class="k">AHU-1 control</span><span class="v">4 ms · 09:41:05</span></div>
+    <div class="kv"><span class="k">Occupancy logic</span><span class="v">2 ms · 09:12:00</span></div>
+    <div class="kv"><span class="k">Alarm handling</span><span class="v">1 ms · 09:41:00</span></div>
+  </div>
+
+  <div class="muted" style="padding:0 4px">Editing a program is desktop-only — the phone view is for status and start/stop.</div>
+
+</main>
+</body>
+</html>

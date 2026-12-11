@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Devices</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="home" data-title="Devices" data-subtitle="15 online · 1 offline" data-back="home.html" data-alarm="2">
+<main id="page" class="content">
+
+  <label class="search">
+    <svg width="16" height="16" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    <input type="search" placeholder="Search devices" />
+  </label>
+
+  <div class="chips">
+    <button class="chip" type="button" aria-pressed="true">All</button>
+    <button class="chip" type="button" aria-pressed="false">Online</button>
+    <button class="chip" type="button" aria-pressed="false">Offline</button>
+    <button class="chip" type="button" aria-pressed="false">Alarm</button>
+  </div>
+
+  <button class="device-card current" type="button">
+    <span class="dot"></span>
+    <span class="t"><b>TSTAT-11 #1028</b><span>192.168.1.66 · 3 d uptime</span></span>
+    <span class="pill info">Selected</span>
+  </button>
+
+  <button class="device-card" type="button">
+    <span class="dot"></span>
+    <span class="t"><b>TSTAT-10 #1029</b><span>192.168.1.67 · 1 d uptime</span></span>
+    <span class="pill neutral">TSTAT-10</span>
+  </button>
+
+  <button class="device-card" type="button">
+    <span class="dot"></span>
+    <span class="t"><b>T3-NC #1030</b><span>192.168.1.68 · 12 h uptime</span></span>
+    <span class="pill neutral">Controller</span>
+  </button>
+
+  <button class="device-card" type="button">
+    <span class="dot off"></span>
+    <span class="t"><b>TSTAT-11 #1044</b><span>192.168.1.82 · offline 2 h</span></span>
+    <span class="pill bad">Offline</span>
+  </button>
+
+  <div class="btn-row" style="margin-top:4px">
+    <button class="btn" type="button">Scan network</button>
+    <button class="btn primary" type="button">Add device</button>
+  </div>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Inputs</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="inputs" data-title="Inputs" data-subtitle="12 points · 1 in alarm" data-alarm="2">
+<main id="page" class="content">
+
+  <label class="search">
+    <svg width="16" height="16" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    <input type="search" placeholder="Search points" />
+  </label>
+
+  <div class="chips">
+    <button class="chip" type="button" aria-pressed="true">All</button>
+    <button class="chip" type="button" aria-pressed="false">Analog</button>
+    <button class="chip" type="button" aria-pressed="false">Digital</button>
+    <button class="chip" type="button" aria-pressed="false">Manual</button>
+    <button class="chip" type="button" aria-pressed="false">Alarm</button>
+  </div>
+
+  <div class="list">
+    <a class="row" href="point.html">
+      <span class="lead">IN1</span>
+      <span class="text"><b>Space Temp</b><span>Analog · °C · Temp (−40…120)</span></span>
+      <span class="reading"><b>22.5</b><span>°C</span></span>
+      <span class="switch" role="switch" aria-checked="false" aria-label="Manual mode"></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead bad">IN2</span>
+      <span class="text"><b>Return Air</b><span>Analog · °C · high limit</span></span>
+      <span class="reading" style="color:var(--danger)"><b>31.8</b><span>°C</span></span>
+      <span class="switch" role="switch" aria-checked="true" aria-label="Manual mode"></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead">IN3</span>
+      <span class="text"><b>Filter Status</b><span>Digital · off</span></span>
+      <span class="reading"><b>Off</b><span>&nbsp;</span></span>
+      <span class="switch" role="switch" aria-checked="false" aria-label="Manual mode"></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead">IN4</span>
+      <span class="text"><b>Fan Speed</b><span>Analog · % · 0…100</span></span>
+      <span class="reading"><b>65</b><span>%</span></span>
+      <span class="switch" role="switch" aria-checked="true" aria-label="Manual mode"></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead">IN5</span>
+      <span class="text"><b>CO₂</b><span>Analog · ppm · Table 3</span></span>
+      <span class="reading"><b>612</b><span>ppm</span></span>
+      <span class="switch" role="switch" aria-checked="false" aria-label="Manual mode"></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead warn">IN6</span>
+      <span class="text"><b>Discharge Air</b><span>Analog · °C · Temp (−40…120)</span></span>
+      <span class="reading"><b>14.2</b><span>°C</span></span>
+      <span class="switch" role="switch" aria-checked="false" aria-label="Manual mode"></span>
+    </a>
+  </div>
+
+  <div class="muted" style="padding:0 4px">
+    Switch: <b>on = manual (1)</b>, grey = auto (0). Tap a row for range and units.
+  </div>
+
+</main>
+</body>
+</html>
