@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Custom units</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Custom Units" data-subtitle="3 units · codes 34–38" data-back="settings.html" data-alarm="2">
+<main id="page" class="content">
+
+  <div class="list">
+    <div class="row">
+      <span class="lead">ST</span>
+      <span class="text"><b>Custom 1 · CFM</b><span>Range 0…2000 · code 34 (shown 64)</span></span>
+      <span class="reading"><b>CFM</b><span>unit</span></span>
+    </div>
+    <div class="row">
+      <span class="lead">ST</span>
+      <span class="text"><b>Custom 2 · inWC</b><span>Range 0…5 · code 35 (shown 65)</span></span>
+      <span class="reading"><b>inWC</b><span>unit</span></span>
+    </div>
+    <div class="row">
+      <span class="lead">ST</span>
+      <span class="text"><b>Custom 3 · kW</b><span>Range 0…50 · code 36 (shown 66)</span></span>
+      <span class="reading"><b>kW</b><span>unit</span></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="kv"><span class="k">Storage</span><span class="v">Variables 34…38</span></div>
+    <div class="kv"><span class="k">Display numbering</span><span class="v">+30 (64…68)</span></div>
+    <div class="kv"><span class="k">Used by</span><span class="v">2 variables · 1 input</span></div>
+  </div>
+
+  <div class="muted" style="padding:0 4px">The device stores codes 34–38; T3000 shows them as 64–68, same as the C++ client.</div>
+
+</main>
+</body>
+</html>

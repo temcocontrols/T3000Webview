@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Tables</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Tables" data-subtitle="5 tables · 3 in use" data-back="more.html" data-alarm="2">
+<main id="page" class="content">
+
+  <div class="chips">
+    <button class="chip" type="button" aria-pressed="true">All</button>
+    <button class="chip" type="button" aria-pressed="false">Analog</button>
+    <button class="chip" type="button" aria-pressed="false">Digital</button>
+  </div>
+
+  <div class="list">
+    <a class="row" href="point.html">
+      <span class="lead">ST</span>
+      <span class="text"><b>Table 1 · Temperature</b><span>32 rows · 0…120 °C · used by 6 points</span></span>
+      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead">ST</span>
+      <span class="text"><b>Table 2 · Humidity</b><span>16 rows · 0…100 %RH · used by 2 points</span></span>
+      <span class="chev"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead">ST</span>
+      <span class="text"><b>Table 3 · CO₂</b><span>8 rows · 400…2000 ppm · used by 1 point</span></span>
+      <span class="pill info">In use</span>
+    </a>
+    <div class="row">
+      <span class="lead">ST</span>
+      <span class="text"><b>Table 4 · Spare</b><span>empty</span></span>
+      <span class="pill neutral">Empty</span>
+    </div>
+  </div>
+
+  <div class="muted" style="padding:0 4px">Editing table values stays on the desktop — the phone view shows the shape of each table.</div>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · PID Loops</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="PID Loops" data-subtitle="2 loops · 1 in manual" data-back="more.html" data-alarm="2">
+<main id="page" class="content">
+
+  <div class="list">
+    <div class="row">
+      <span class="lead">ST</span>
+      <span class="text"><b>Loop 1 · Space temperature</b><span>PV 22.5 °C · SP 23.0 °C · output 45 %</span></span>
+      <span class="pill ok">Auto</span>
+    </div>
+    <div class="row">
+      <span class="lead">ST</span>
+      <span class="text"><b>Loop 2 · Static pressure</b><span>PV 1.42 inWC · SP 1.50 inWC · output 62 %</span></span>
+      <span class="pill warn">Manual</span>
+    </div>
+  </div>
+
+  <div class="section-head"><h2>Loop 1 · tuning</h2></div>
+  <div class="card">
+    <div class="kv"><span class="k">Proportional (P)</span><span class="v">8.0</span></div>
+    <div class="kv"><span class="k">Integral (I)</span><span class="v">120 s</span></div>
+    <div class="kv"><span class="k">Derivative (D)</span><span class="v">0 s</span></div>
+    <div class="kv"><span class="k">Output range</span><span class="v">0 – 100 %</span></div>
+    <div class="kv"><span class="k">Action</span><span class="v">Direct</span></div>
+  </div>
+
+  <div class="card">
+    <div class="bar-row">
+      <div class="top"><span>Output</span><b>45 %</b></div>
+      <div class="meter"><i style="width:45%"></i></div>
+    </div>
+    <div class="bar-row">
+      <div class="top"><span>Error</span><b>−0.5 °C</b></div>
+      <div class="meter warn"><i style="width:18%"></i></div>
+    </div>
+  </div>
+
+  <div class="muted" style="padding:0 4px">Writing P/I/D or the output switches the loop to manual until it is released.</div>
+
+</main>
+</body>
+</html>

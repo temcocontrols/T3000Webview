@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · AI assistant</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="AI assistant" data-subtitle="MCP server · 24 tools" data-back="more.html" data-alarm="2">
+<main id="page" class="content">
+
+  <section class="hero">
+    <div class="hero-row">
+      <div>
+        <div class="label">MCP server</div>
+        <div class="value" style="font-size:22px;line-height:28px">Running</div>
+        <div class="sub">stdio · 24 tools · 5 resources</div>
+      </div>
+      <span class="pill-on-brand">Live</span>
+    </div>
+  </section>
+
+  <div class="stats">
+    <div><b>24</b><span>Tools</span></div>
+    <div><b>5</b><span>Resources</span></div>
+    <div><b>148</b><span>Points</span></div>
+    <div><b>12</b><span>ms</span></div>
+  </div>
+
+  <div class="section-head"><h2>Recent calls</h2></div>
+  <div class="list">
+    <div class="row">
+      <span class="lead">ST</span>
+      <span class="text"><b>read_point · IN1</b><span>09:41:02 · 4 ms · 22.5 °C</span></span>
+      <span class="pill ok">OK</span>
+    </div>
+    <div class="row">
+      <span class="lead">ST</span>
+      <span class="text"><b>list_devices</b><span>09:40:55 · 8 ms · 16 rows</span></span>
+      <span class="pill ok">OK</span>
+    </div>
+    <div class="row">
+      <span class="lead">ST</span>
+      <span class="text"><b>write_point · OUT2</b><span>09:40:31 · rejected: manual mode</span></span>
+      <span class="pill bad">Denied</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="kv"><span class="k">Endpoint</span><span class="v">localhost:9103/mcp</span></div>
+    <div class="kv"><span class="k">Auth</span><span class="v">Local token</span></div>
+    <div class="kv"><span class="k">Write tools</span><span class="switch" role="switch" aria-checked="false"></span></div>
+  </div>
+
+</main>
+</body>
+</html>

@@ -27,6 +27,14 @@ Nothing here is product code — it is the reference the implementation in
 | `settings.html` | `/t3000/settings` | Units, theme, refresh |
 | `more.html` | — | The long tail: alarms, trendlogs, programs, schedules, device, settings |
 
+Every other route in `src/t3-react/app/router/routes.ts` has a screen here as well —
+`dashboard`, `holidays`, `pidloops`, `fdd`, `haystack-tags`, `auto-tagging`,
+`tables`, `custom-units`, `netpoints`, `buildings`, `users`, `eez` (design hub),
+`simulator`, `hvac`, `graphics`, `ai-assistant`, plus `desktop-only.html` for the
+routes that must stay on a wide screen. **`COVERAGE.md`** holds the route-by-route
+verdict (native / adapted / read-only / desktop) and the navigation graph; all
+internal links are verified to resolve.
+
 ## Shared files
 
 - `mock.css` — Fluent UI v9 tokens (`webLightTheme` / `webDarkTheme`) plus the

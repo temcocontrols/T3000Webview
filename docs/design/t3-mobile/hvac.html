@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · HVAC schematic</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="HVAC schematic" data-subtitle="AHU-1 · read-only preview" data-back="eez.html" data-alarm="2">
+<main id="page" class="content">
+
+  <div class="card" style="padding:10px">
+    <svg viewBox="0 0 340 200" role="img" aria-label="AHU schematic preview" style="display:block;width:100%;height:auto">
+      <defs>
+        <linearGradient id="duct" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#dbe7f7"/><stop offset="100%" stop-color="#eef4fc"/>
+        </linearGradient>
+      </defs>
+      <rect x="10" y="70" width="320" height="34" rx="6" fill="url(#duct)" stroke="#c3d4ea"/>
+      <rect x="60" y="52" width="52" height="70" rx="6" fill="#ffffff" stroke="#c3d4ea"/>
+      <text x="86" y="90" text-anchor="middle" font-size="11" font-family="Segoe UI" fill="#414a5a">filter</text>
+      <rect x="130" y="52" width="52" height="70" rx="6" fill="#ffffff" stroke="#c3d4ea"/>
+      <text x="156" y="90" text-anchor="middle" font-size="11" font-family="Segoe UI" fill="#414a5a">coil</text>
+      <circle cx="215" cy="87" r="18" fill="#ffffff" stroke="#0f6cbd" stroke-width="1.6"/>
+      <text x="215" y="91" text-anchor="middle" font-size="11" font-family="Segoe UI" fill="#0f6cbd">fan</text>
+      <path d="M330 87h-16" stroke="#0f6cbd" stroke-width="1.6" stroke-linecap="round"/>
+      <text x="10" y="140" font-size="10" font-family="Segoe UI" fill="#606b7d">outside air 12.4 °C</text>
+      <text x="250" y="140" font-size="10" font-family="Segoe UI" fill="#606b7d">supply 14.2 °C</text>
+      <text x="10" y="30" font-size="12" font-family="Segoe UI" font-weight="600" fill="#1b1f27">AHU-1 · supply fan</text>
+    </svg>
+  </div>
+
+  <div class="card">
+    <div class="kv"><span class="k">Bound points</span><span class="v">18 · 4 in alarm</span></div>
+    <div class="kv"><span class="k">Status</span><span class="v"><span class="pill ok">Running</span></span></div>
+    <div class="kv"><span class="k">Mode</span><span class="v">Occupied · auto</span></div>
+  </div>
+
+  <div class="btn-row">
+    <a class="btn" href="desktop-only.html" style="display:grid;place-items:center">Edit on desktop</a>
+    <a class="btn primary" href="point.html" style="display:grid;place-items:center">Open points</a>
+  </div>
+
+  <div class="muted" style="padding:0 4px">Editing the schematic (equipment, ducting, links) is a desktop task — the phone shows the live state.</div>
+
+</main>
+</body>
+</html>

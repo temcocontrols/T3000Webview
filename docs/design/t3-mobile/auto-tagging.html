@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Auto-tagging</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Auto-Tagging" data-subtitle="Last run 09:30 · 91 / 148 tagged" data-back="haystack-tags.html" data-alarm="2">
+<main id="page" class="content">
+
+  <div class="stats">
+    <div><b>91</b><span>Tagged</span></div>
+    <div><b>57</b><span>Left</span></div>
+    <div><b>6</b><span>Rules</span></div>
+    <div><b>2</b><span>Conflicts</span></div>
+  </div>
+
+  <div class="card">
+    <div class="bar-row">
+      <div class="top"><span>Progress</span><b>61 %</b></div>
+      <div class="meter"><i style="width:61%"></i></div>
+    </div>
+    <div class="kv" style="border:0;padding-bottom:0"><span class="k">Model</span><span class="v">MCP · ai-assistant</span></div>
+    <div class="kv" style="border:0"><span class="k">Last run</span><span class="v">09:30 · 42 s</span></div>
+  </div>
+
+  <div class="section-head"><h2>Preview a run</h2></div>
+  <div class="list">
+    <div class="row">
+      <span class="lead">IN1</span>
+      <span class="text"><b>Space Temp</b><span>→ sensor, temp, zone, point</span></span>
+      <span class="pill ok">High</span>
+    </div>
+    <div class="row">
+      <span class="lead">IN4</span>
+      <span class="text"><b>Fan Speed</b><span>→ sensor, speed, fan, point</span></span>
+      <span class="pill ok">High</span>
+    </div>
+    <div class="row">
+      <span class="lead">IN5</span>
+      <span class="text"><b>CO₂</b><span>→ sensor, co2 · conflicts with “air”</span></span>
+      <span class="pill warn">Review</span>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <a class="btn" href="haystack-tags.html" style="display:grid;place-items:center">Tags</a>
+    <button class="btn primary" type="button">Run preview</button>
+  </div>
+
+</main>
+</body>
+</html>

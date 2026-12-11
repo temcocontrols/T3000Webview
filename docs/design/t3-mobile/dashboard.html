@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Dashboard</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="home" data-title="Dashboard" data-subtitle="TSTAT-11 #1028 · 15 devices" data-back="home.html" data-alarm="2">
+<main id="page" class="content">
+
+  <div class="stats">
+    <div><b>3</b><span>Controllers</span></div>
+    <div><b>11</b><span>Tstats</span></div>
+    <div><b>2</b><span>Alarms</span></div>
+    <div><b>15/16</b><span>Online</span></div>
+  </div>
+
+  <div class="card">
+    <div class="bar-row">
+      <div class="top"><span>Average space temperature</span><b>22.4 °C</b></div>
+      <div class="meter"><i style="width:62%"></i></div>
+    </div>
+    <div class="bar-row">
+      <div class="top"><span>Average return air</span><b>31.1 °C</b></div>
+      <div class="meter warn"><i style="width:84%"></i></div>
+    </div>
+    <div class="bar-row">
+      <div class="top"><span>Devices reporting</span><b>15 / 16</b></div>
+      <div class="meter ok"><i style="width:94%"></i></div>
+    </div>
+  </div>
+
+  <div class="section-head"><h2>Devices</h2><a href="devices.html">All</a></div>
+  <div class="grid-cards">
+    <a class="mini" href="inputs.html">
+      <span class="head"><span class="mi">NW</span><span class="count">48 pts</span></span>
+      <b>TSTAT-11 · 1028</b>
+      <small>Online · 22.5 °C</small>
+    </a>
+    <a class="mini" href="inputs.html">
+      <span class="head"><span class="mi">NW</span><span class="count">36 pts</span></span>
+      <b>TSTAT-10 · 1029</b>
+      <small>Online · 21.8 °C</small>
+    </a>
+    <a class="mini" href="outputs.html">
+      <span class="head"><span class="mi">NW</span><span class="count">24 pts</span></span>
+      <b>T3-NC · 1030</b>
+      <small>Online · 12 h</small>
+    </a>
+    <a class="mini" href="devices.html">
+      <span class="head"><span class="mi">NW</span><span class="count">—</span></span>
+      <b>TSTAT-11 · 1044</b>
+      <small>Offline 2 h</small>
+    </a>
+  </div>
+
+  <div class="section-head"><h2>Quick links</h2></div>
+  <div class="card fn-card">
+    <div class="fn-row">
+      <a class="fn" href="alarms.html"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8a5 5 0 00-5 5v3l-1.3 2.3a.6.6 0 00.5.9h11.6a.6.6 0 00.5-.9L15 10.8v-3a5 5 0 00-5-5zM8 16a2 2 0 004 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Alarms</a>
+      <a class="fn" href="trendlogs.html"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16.5V3.5M3 16.5h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M6.5 13l3-4 3 2.5 3.5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Trends</a>
+      <a class="fn" href="programs.html"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 6.5L4 10l3.5 3.5M12.5 6.5L16 10l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Programs</a>
+      <a class="fn" href="schedules.html"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 8.5h13M7 3.2v3.2M13 3.2v3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Schedules</a>
+    </div>
+  </div>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Graphics</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Graphics" data-subtitle="2 graphics · read-only" data-back="desktop-only.html" data-alarm="2">
+<main id="page" class="content">
+
+  <div class="card" style="padding:10px">
+    <svg viewBox="0 0 340 180" role="img" aria-label="Floor plan preview" style="display:block;width:100%;height:auto">
+      <rect x="8" y="8" width="324" height="164" rx="8" fill="#fbfcfe" stroke="#dbe2ef"/>
+      <g stroke="#c9d6e8" stroke-width="1.4" fill="none">
+        <path d="M8 70h324M120 8v164M240 8v100"/>
+      </g>
+      <circle cx="60" cy="40" r="9" fill="#e7f0fb" stroke="#0f6cbd"/>
+      <text x="60" y="44" text-anchor="middle" font-size="9" font-family="Segoe UI" fill="#0f6cbd">22.5</text>
+      <circle cx="180" cy="40" r="9" fill="#fdeef0" stroke="#c50f1f"/>
+      <text x="180" y="44" text-anchor="middle" font-size="9" font-family="Segoe UI" fill="#c50f1f">31.8</text>
+      <circle cx="290" cy="40" r="9" fill="#e7f0fb" stroke="#0f6cbd"/>
+      <text x="290" y="44" text-anchor="middle" font-size="9" font-family="Segoe UI" fill="#0f6cbd">1.42</text>
+      <circle cx="60" cy="120" r="9" fill="#e7f0fb" stroke="#0f6cbd"/>
+      <text x="60" y="124" text-anchor="middle" font-size="9" font-family="Segoe UI" fill="#0f6cbd">65</text>
+      <circle cx="180" cy="120" r="9" fill="#e7f0fb" stroke="#0f6cbd"/>
+      <text x="180" y="124" text-anchor="middle" font-size="9" font-family="Segoe UI" fill="#0f6cbd">612</text>
+    </svg>
+    <div class="muted" style="padding:10px 4px 0">Floor 1 · 5 bound points, one above its limit.</div>
+  </div>
+
+  <div class="list">
+    <a class="row" href="point.html">
+      <span class="lead">IN1</span>
+      <span class="text"><b>Space Temp</b><span>Open office · 22.5 °C</span></span>
+      <span class="reading"><b>22.5</b><span>°C</span></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead">IN2</span>
+      <span class="text"><b>Return Air</b><span>Meeting rooms · high limit</span></span>
+      <span class="reading" style="color:var(--danger)"><b>31.8</b><span>°C</span></span>
+    </a>
+  </div>
+
+  <div class="muted" style="padding:0 4px">The graphics editor (placing equipment, binding points) is desktop-only.</div>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · FDD</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Fault detection" data-subtitle="3 open · 1 critical" data-back="more.html" data-alarm="2">
+<main id="page" class="content">
+
+  <div class="chips">
+    <button class="chip" type="button" aria-pressed="true">Open</button>
+    <button class="chip" type="button" aria-pressed="false">Cleared</button>
+    <button class="chip" type="button" aria-pressed="false">Rules</button>
+  </div>
+
+  <div class="alarm">
+    <span class="ico"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.2l7 13.2H3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 8v3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10" cy="13.9" r=".95" fill="currentColor"/></svg></span>
+    <span class="t"><b>Return air above high limit</b><p>31.8 °C &gt; 30.0 °C for 10 min · AHU-1</p></span>
+    <button class="ack" type="button">Ack</button>
+  </div>
+
+  <div class="alarm warn">
+    <span class="ico"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 6.2v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10" cy="13.7" r=".95" fill="currentColor"/></svg></span>
+    <span class="t"><b>Valve hunting</b><p>Cooling valve cycling 6× / h · AHU-1</p></span>
+    <button class="ack" type="button">Ack</button>
+  </div>
+
+  <div class="alarm warn">
+    <span class="ico"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 6.2v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10" cy="13.7" r=".95" fill="currentColor"/></svg></span>
+    <span class="t"><b>Simultaneous heating and cooling</b><p>15 min · zone 2</p></span>
+    <button class="ack" type="button">Ack</button>
+  </div>
+
+  <div class="stats">
+    <div><b>12</b><span>Rules</span></div>
+    <div><b>9</b><span>Passing</span></div>
+    <div><b>3</b><span>Failing</span></div>
+    <div><b>1</b><span>Critical</span></div>
+  </div>
+
+  <div class="muted" style="padding:0 4px">Rules run on the panel; the phone view is read + acknowledge.</div>
+
+</main>
+</body>
+</html>
