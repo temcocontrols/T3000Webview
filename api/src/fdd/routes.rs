@@ -7,6 +7,7 @@
 use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
+    middleware,
     response::Json,
     routing::{get, post, put},
     Router,
@@ -15,6 +16,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::app_state::T3AppState;
+use crate::auth::require_auth;
 use crate::fdd::{self, rules};
 
 /// Get a usable DB connection for FDD operations.
@@ -95,6 +97,7 @@ pub fn create_fdd_routes() -> Router<T3AppState> {
         .route("/api/fdd/rules/:rule_id/toggle", post(toggle_rule))
         .route("/api/fdd/analyze", post(run_analyze))
         .route("/api/fdd/faults", get(list_findings).delete(clear_findings))
+        .route_layer(middleware::from_fn(require_auth))
 }
 
 // ── Rules CRUD ──

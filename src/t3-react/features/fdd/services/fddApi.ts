@@ -63,7 +63,9 @@ export interface FddFinding {
 // ── HTTP helper ──
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}${path}`, init);
+  const headers = new Headers(init?.headers);
+  headers.set('Authorization', process.env.LOCAL_API_SECRET_KEY ?? '');
+  const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
     try {
