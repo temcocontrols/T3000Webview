@@ -126,15 +126,191 @@ pub struct SaveBackendConfigRequest {
 // Password Encryption (AES-256-GCM)
 // ============================================================================
 
-/// Derive an AES-256 key from machine identity.
-/// Uses hostname as the seed, padded/truncated to 32 bytes.
-fn derive_encryption_key() -> [u8; 32] {
+const CREDENTIAL_KEY_DIR_NAME: &str = "T3000";
+
+#[cfg(windows)]
+const CREDENTIAL_KEY_FILE_NAME: &str = "db_credential_key.dpapi";
+#[cfg(not(windows))]
+const CREDENTIAL_KEY_FILE_NAME: &str = "db_credential_key.bin";
+
+static CREDENTIAL_KEY: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
+static CREDENTIAL_KEY_INIT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Random 32-byte key used to encrypt stored database credentials.
+///
+/// The key is generated once per user account and kept outside the T3000
+/// runtime folder (which the file browser and database viewer routes expose).
+/// On Windows it is wrapped with DPAPI, so the stored blob is only usable by
+/// the same user on the same machine. Elsewhere it is an owner-only file.
+fn credential_key() -> Result<[u8; 32], String> {
+    if let Some(key) = CREDENTIAL_KEY.get() {
+        return Ok(*key);
+    }
+    let _guard = CREDENTIAL_KEY_INIT
+        .lock()
+        .map_err(|_| "Credential key lock poisoned".to_string())?;
+    if let Some(key) = CREDENTIAL_KEY.get() {
+        return Ok(*key);
+    }
+    let key = load_or_create_credential_key()?;
+    let _ = CREDENTIAL_KEY.set(key);
+    Ok(key)
+}
+
+fn credential_key_path() -> Result<std::path::PathBuf, String> {
+    #[cfg(windows)]
+    let base = std::env::var_os("LOCALAPPDATA")
+        .or_else(|| std::env::var_os("APPDATA"))
+        .map(std::path::PathBuf::from);
+    #[cfg(not(windows))]
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|v| !v.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")));
+
+    let base = base.ok_or_else(|| "No per-user directory available for the credential key".to_string())?;
+    Ok(base.join(CREDENTIAL_KEY_DIR_NAME).join(CREDENTIAL_KEY_FILE_NAME))
+}
+
+fn load_or_create_credential_key() -> Result<[u8; 32], String> {
+    use std::io::Write;
+
+    let path = credential_key_path()?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)
+            .map_err(|e| format!("Failed to create credential key directory: {}", e))?;
+    }
+
+    match std::fs::read(&path) {
+        Ok(stored) => return unwrap_credential_key(&stored),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(format!("Failed to read credential key: {}", e)),
+    }
+
+    let mut key = [0u8; 32];
+    {
+        use aes_gcm::aead::rand_core::RngCore;
+        OsRng.fill_bytes(&mut key);
+    }
+    let wrapped = wrap_credential_key(&key)?;
+
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    match options.open(&path) {
+        Ok(mut file) => {
+            file.write_all(&wrapped)
+                .and_then(|_| file.sync_all())
+                .map_err(|e| format!("Failed to write credential key: {}", e))?;
+            Ok(key)
+        }
+        // Another process created the key first; use that one.
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            let stored = std::fs::read(&path)
+                .map_err(|e| format!("Failed to read credential key: {}", e))?;
+            unwrap_credential_key(&stored)
+        }
+        Err(e) => Err(format!("Failed to create credential key: {}", e)),
+    }
+}
+
+#[cfg(not(windows))]
+fn wrap_credential_key(key: &[u8; 32]) -> Result<Vec<u8>, String> {
+    Ok(key.to_vec())
+}
+
+#[cfg(not(windows))]
+fn unwrap_credential_key(stored: &[u8]) -> Result<[u8; 32], String> {
+    stored
+        .try_into()
+        .map_err(|_| "Stored credential key has an invalid length".to_string())
+}
+
+#[cfg(windows)]
+fn wrap_credential_key(key: &[u8; 32]) -> Result<Vec<u8>, String> {
+    dpapi::protect(key)
+}
+
+#[cfg(windows)]
+fn unwrap_credential_key(stored: &[u8]) -> Result<[u8; 32], String> {
+    let plain = dpapi::unprotect(stored)?;
+    plain
+        .as_slice()
+        .try_into()
+        .map_err(|_| "Stored credential key has an invalid length".to_string())
+}
+
+#[cfg(windows)]
+mod dpapi {
+    use std::ptr;
+    use winapi::um::dpapi::{CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN};
+    use winapi::um::winbase::LocalFree;
+    use winapi::um::wincrypt::DATA_BLOB;
+
+    fn take_blob(blob: DATA_BLOB) -> Vec<u8> {
+        let out = unsafe { std::slice::from_raw_parts(blob.pbData, blob.cbData as usize) }.to_vec();
+        unsafe { LocalFree(blob.pbData as _) };
+        out
+    }
+
+    pub fn protect(data: &[u8]) -> Result<Vec<u8>, String> {
+        let mut input = DATA_BLOB { cbData: data.len() as u32, pbData: data.as_ptr() as *mut u8 };
+        let mut output = DATA_BLOB { cbData: 0, pbData: ptr::null_mut() };
+        let ok = unsafe {
+            CryptProtectData(
+                &mut input,
+                ptr::null(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+                CRYPTPROTECT_UI_FORBIDDEN,
+                &mut output,
+            )
+        };
+        if ok == 0 {
+            return Err(format!("CryptProtectData failed: {}", std::io::Error::last_os_error()));
+        }
+        Ok(take_blob(output))
+    }
+
+    pub fn unprotect(data: &[u8]) -> Result<Vec<u8>, String> {
+        let mut input = DATA_BLOB { cbData: data.len() as u32, pbData: data.as_ptr() as *mut u8 };
+        let mut output = DATA_BLOB { cbData: 0, pbData: ptr::null_mut() };
+        let ok = unsafe {
+            CryptUnprotectData(
+                &mut input,
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+                CRYPTPROTECT_UI_FORBIDDEN,
+                &mut output,
+            )
+        };
+        if ok == 0 {
+            return Err(format!("CryptUnprotectData failed: {}", std::io::Error::last_os_error()));
+        }
+        Ok(take_blob(output))
+    }
+}
+
+/// Key used by earlier versions (hostname repeated to 32 bytes). Only used to
+/// read values written before the random key existed, so they can be
+/// re-encrypted; never used to encrypt.
+fn legacy_hostname_key() -> [u8; 32] {
     let machine_id = hostname::get()
         .map(|h| h.to_string_lossy().to_string())
         .unwrap_or_else(|_| "T3000-default-host".to_string());
 
     let mut key = [0u8; 32];
     let bytes = machine_id.as_bytes();
+    if bytes.is_empty() {
+        return key;
+    }
     for (i, byte) in key.iter_mut().enumerate() {
         *byte = bytes[i % bytes.len()];
     }
@@ -143,7 +319,7 @@ fn derive_encryption_key() -> [u8; 32] {
 
 /// Encrypt a plaintext password. Returns base64(nonce || ciphertext).
 pub fn encrypt_password(plaintext: &str) -> Result<String, String> {
-    let key = derive_encryption_key();
+    let key = credential_key()?;
     let cipher = Aes256Gcm::new_from_slice(&key)
         .map_err(|e| format!("Failed to create cipher: {}", e))?;
 
@@ -169,8 +345,24 @@ pub fn encrypt_password(plaintext: &str) -> Result<String, String> {
 
 /// Decrypt a base64(nonce || ciphertext) string back to plaintext.
 pub fn decrypt_password(encrypted: &str) -> Result<String, String> {
-    let key = derive_encryption_key();
-    let cipher = Aes256Gcm::new_from_slice(&key)
+    decrypt_with_legacy_flag(encrypted).map(|(plain, _)| plain)
+}
+
+/// Decrypt a stored value; the flag is true when it was still encrypted with
+/// the legacy hostname-derived key and should be re-encrypted.
+fn decrypt_with_legacy_flag(encrypted: &str) -> Result<(String, bool), String> {
+    let key = credential_key()?;
+    match decrypt_with_key(&key, encrypted) {
+        Ok(plain) => Ok((plain, false)),
+        Err(e) => match decrypt_with_key(&legacy_hostname_key(), encrypted) {
+            Ok(plain) => Ok((plain, true)),
+            Err(_) => Err(e),
+        },
+    }
+}
+
+fn decrypt_with_key(key: &[u8; 32], encrypted: &str) -> Result<String, String> {
+    let cipher = Aes256Gcm::new_from_slice(key)
         .map_err(|e| format!("Failed to create cipher: {}", e))?;
 
     let combined = BASE64
@@ -191,6 +383,49 @@ pub fn decrypt_password(encrypted: &str) -> Result<String, String> {
     String::from_utf8(plaintext).map_err(|e| format!("UTF-8 decode failed: {}", e))
 }
 
+/// Re-encrypt any stored password or connection URL that is still encrypted
+/// with the legacy hostname-derived key, so the local database no longer holds
+/// ciphertext that can be decrypted from the machine hostname.
+pub async fn migrate_legacy_encrypted_secrets(local_conn: &DatabaseConnection) -> Result<(), DbErr> {
+    let rows = db_backend_config::Entity::find().all(local_conn).await?;
+    for row in rows {
+        let reencrypt = |value: &Option<String>| -> Result<Option<String>, DbErr> {
+            match value.as_deref() {
+                Some(stored) if !stored.is_empty() => match decrypt_with_legacy_flag(stored) {
+                    Ok((plain, true)) => Ok(Some(encrypt_password(&plain).map_err(DbErr::Custom)?)),
+                    _ => Ok(None),
+                },
+                _ => Ok(None),
+            }
+        };
+        let new_password = reencrypt(&row.password)?;
+        let new_url = reencrypt(&row.connection_url)?;
+        if new_password.is_none() && new_url.is_none() {
+            continue;
+        }
+        let backend_type = row.backend_type.clone();
+        let mut active: db_backend_config::ActiveModel = row.into();
+        if let Some(pw) = new_password {
+            active.password = Set(Some(pw));
+        }
+        if let Some(url) = new_url {
+            active.connection_url = Set(Some(url));
+        }
+        active.update(local_conn).await?;
+        tracing::info!(
+            "Re-encrypted stored credentials for backend '{}' with the per-user credential key",
+            backend_type
+        );
+    }
+    Ok(())
+}
+
+pub async fn migrate_legacy_secrets_logged(local_conn: &DatabaseConnection) {
+    if let Err(e) = migrate_legacy_encrypted_secrets(local_conn).await {
+        tracing::warn!("Failed to re-encrypt legacy stored credentials: {}", e);
+    }
+}
+
 // ============================================================================
 // Config Load / Save
 // ============================================================================
@@ -200,6 +435,7 @@ pub fn decrypt_password(encrypted: &str) -> Result<String, String> {
 pub async fn load_active_config(
     local_conn: &DatabaseConnection,
 ) -> Result<BackendConfig, DbErr> {
+    migrate_legacy_secrets_logged(local_conn).await;
     let row = db_backend_config::Entity::find()
         .filter(db_backend_config::Column::IsActive.eq(1))
         .one(local_conn)
@@ -213,6 +449,7 @@ pub async fn load_active_config(
 pub async fn load_all_configs(
     local_conn: &DatabaseConnection,
 ) -> Result<Vec<BackendConfigResponse>, DbErr> {
+    migrate_legacy_secrets_logged(local_conn).await;
     let rows = db_backend_config::Entity::find()
         .all(local_conn)
         .await?;
@@ -625,7 +862,7 @@ fn model_to_config(row: db_backend_config::Model) -> BackendConfig {
             Err(e) => {
                 tracing::warn!(
                     "Failed to decrypt password for backend '{}': {}. \
-                     Password may need to be re-entered (hostname change?).",
+                     Password may need to be re-entered (credential key changed?).",
                     row.backend_type, e
                 );
                 None
