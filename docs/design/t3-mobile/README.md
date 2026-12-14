@@ -138,6 +138,7 @@ The components use the mock's own class names (`.appbar`, `.content`, `.card`,
 | `range.html` | `features/points/pages/RangePageMobile.tsx` — `/t3000/inputs/3/range`: gradient summary (name, category, stored code, shown number, stepper), sticky tabs, search, grouped option list showing panel numbers (`33 · 34` for a °C/°F pair), sticky `Cancel` / `Apply · 33` |
 | `more.html` | `pages/MorePageMobile.tsx` — `/t3000/more` |
 | `alarms.html` | `features/alarms/pages/AlarmsPageMobile.tsx` — scope chips, **Active** section of `.alarm` cards (severity tile, title + severity badge, condition line, state pill), **History** section of plain `.row`s. No Ack button: the app has no acknowledge endpoint yet, so the card shows the state instead of a dead control |
+| `devices.html` | `pages/DevicesPageMobile.tsx` — `/t3000/devices`, the phone's device picker: search, All/Online/Offline chips, `.device-card` rows with status dot, ip + state and a Selected/Online/Offline pill, and **Scan network**. The app bar's device chip is a link to this page (as in the mock), not an overlay drawer; tapping a card makes it current and returns to the page it was opened from |
 | `settings.html` | not ported — see below |
 
 Phone-only pages are wrapped in `MobileOnlyRoute`: a screen wider than the mobile
@@ -153,9 +154,7 @@ layout inside the desktop chrome.
   reading toggles, device summary). Porting one to the other therefore needs the
   hub to be *added* rather than the editor rewritten, so the editor keeps its
   Fluent chrome until that screen is designed.
-- Every other mock page (`devices.html`, `network.html`, `trendlogs.html`,
-  `programs.html`, `schedules.html`, `tables.html`, `graphics.html`, …) has no
-  React counterpart yet: those `/t3000/*` routes still render the desktop page.
-- The device picker is still the `DeviceDrawer` overlay rather than a routed
-  list.
+- Every other mock page (`network.html`, `trendlogs.html`, `programs.html`,
+  `schedules.html`, `tables.html`, `graphics.html`, …) has no React counterpart
+  yet: those `/t3000/*` routes still render the desktop page.
 

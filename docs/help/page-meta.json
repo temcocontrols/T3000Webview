@@ -1365,8 +1365,8 @@
     "t": "Designer — full change map"
   },
   "t3000/architecture/designer/design": {
-    "updated": "2026-09-30",
-    "sha": "3d1cb217",
+    "updated": "2026-12-10",
+    "sha": "941a82e8",
     "owner": "docs",
     "stale": false,
     "t": "Unified Designer — one editor, per-document-type content"
@@ -1470,15 +1470,15 @@
     "t": "P5 — optional unification"
   },
   "t3000/architecture/designer/risks": {
-    "updated": "2026-09-30",
-    "sha": "3d1cb217",
+    "updated": "2026-12-10",
+    "sha": "941a82e8",
     "owner": "docs",
     "stale": false,
     "t": "Designer — risks, open questions, rollback"
   },
   "t3000/architecture/designer/theme-and-css": {
-    "updated": "2026-12-03",
-    "sha": "b8731989",
+    "updated": "2026-12-10",
+    "sha": "941a82e8",
     "owner": "docs",
     "stale": false,
     "t": "Designer — theme and CSS"
@@ -1953,8 +1953,8 @@
     "t": "T3000 Haystack & Semantic Layer Documentation"
   },
   "t3000/haystack/ai-chat-page-design": {
-    "updated": "2026-11-23",
-    "sha": "c37726f3",
+    "updated": "2026-12-10",
+    "sha": "941a82e8",
     "owner": "docs",
     "stale": false,
     "t": "AI Chat Page — Integration Design"
@@ -2140,6 +2140,13 @@
     "owner": "docs",
     "stale": false,
     "t": ".EEZ-Project JSON Format — Design Document"
+  },
+  "t3000/t3-eez-studio/manual-test-plan": {
+    "updated": null,
+    "sha": null,
+    "owner": "docs",
+    "stale": false,
+    "t": "Manual test plan — LVGL design → device deploy"
   },
   "t3000/t3-eez-studio/manual/01-overview": {
     "updated": "2026-10-08",
