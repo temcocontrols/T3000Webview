@@ -3,9 +3,9 @@
 **Device** — `T3-TSTAT11-ESP`, serial 1028, `192.168.1.66`, panel 1025, 480×320, LVGL 9.1.0, RGB565
 **Project** — `T3-TSTAT11-ESP_SN1028`, 15 screens, 19 bitmaps (15 pages)
 **App** — `http://localhost:3003/index.html#/t3000/design`
-**Storage** — `max_file` 262,144 B · total 1,920,401 B · used 686,987 B · free 1,233,414 B · slot_free 1,431,480 B · reserved 65,536 B
+**Storage** — `max_file` 262,144 B · total 1,920,401 B · used 373,488 B · free 1,546,913 B · slot_free 1,546,913 B · reserved 65,536 B
 **Capabilities** — fonts `montserrat_10/16/18/30/36/40`, `Arial80` · 512 KB body limit · `ui-mode` auto | json | compiled · `device/info.images` is a **compiled** list (23), never the deployed assets
-**Last run** — 2026-12-14 12:55, revision 100 / slot A, `build_ok=true`, `mode=json`, `current_screen=home_screen` (the 34-file set was redeployed after TC-169; see N16)
+**Last run** — 2026-12-14 14:30, revision 1 / slot A, `build_ok=true`, `mode=json`, `current_screen=home_screen` — the 34-file set was redeployed twice today: after TC-169 (N16) and again after the stale-transaction probe (N17), which is the only thing that clears one
 
 **How to re-run a row.** Paste the script from the row itself (the `hit` helper is at the top of §1); §11 is offline and
 names its suites. The capture under a row is the console transcript of that run — click it for full size. Rows with no
@@ -28,9 +28,11 @@ function hit($method, $path, $body = '{}') {
 }
 
 # open one transaction, replay the row with <id>, then always close it
-hit POST "deploy/begin" (@{ schema = 1; revision = 200; start_screen = "home_screen"; files = 1; bytes = 10 } | ConvertTo-Json)
-hit POST "deploy/<id>/abort"
+$id = (hit POST "deploy/begin" (@{ schema = 1; revision = 200; start_screen = "home_screen"; files = 1; bytes = 10 } | ConvertTo-Json)) -replace '.*"deploy_id":"([^"]+)".*', '$1'
+hit POST "deploy/$id/abort"
 ```
+
+**Keep that `$id`.** `abort` with an id the device never opened answers `200 {"ok":true}` and clears nothing, so a `begin` whose id is lost leaves the device refusing every later deploy with `409 deploy_in_progress` — across a reboot, until `reset-defaults` (N17, TC-170).
 
 <table>
 <thead>
@@ -39,19 +41,19 @@ hit POST "deploy/<id>/abort"
 <tbody>
 <tr><td>TC-001</td><td>Second <code>begin</code> while one is open</td><td><code>hit POST "deploy/begin"</code> ×2</td><td><code>409 deploy_in_progress</code></td><td><strong>PASS</strong> — 200, then <code>409</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-001-begin-twice.png"><img src="shots/tc-001-begin-twice.png" width="820" alt="TC-001"></a></td></tr>
-<tr><td>TC-002</td><td>Malformed screen JSON</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=screens%2Fx" -Body '{'</code></td><td>4xx, nothing written</td><td><strong>PASS</strong> — <code>422 invalid_json</code></td></tr>
+<tr><td>TC-002</td><td>Malformed screen JSON</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=screens%2Fx" -Body '{'</code></td><td>4xx, nothing written</td><td><strong>PASS</strong> — <code>422 {"error":"invalid_json","path":"screens/x"}</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-002-malformed-json.png"><img src="shots/tc-002-malformed-json.png" width="820" alt="TC-002"></a></td></tr>
 <tr><td>TC-003</td><td>Wrong area</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=foo%2Fbar"</code></td><td>400</td><td><strong>PASS</strong> — <code>400 bad_area</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-003-wrong-area.png"><img src="shots/tc-003-wrong-area.png" width="820" alt="TC-003"></a></td></tr>
 <tr><td>TC-004</td><td>Path traversal</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=images%2F..%2F..%2Fevil"</code></td><td>400</td><td><strong>PASS</strong> — <code>400 bad_name</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-004-traversal.png"><img src="shots/tc-004-traversal.png" width="820" alt="TC-004"></a></td></tr>
-<tr><td>TC-005</td><td>Illegal characters in a name</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=screens%2Fbad%20name%231"</code></td><td>400</td><td><strong>PASS</strong> — <code>400</code></td></tr>
+<tr><td>TC-005</td><td>Illegal characters in a name</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=screens%2Fbad%20name%231"</code></td><td>400</td><td><strong>PASS</strong> — <code>400 bad_name</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-005-illegal-chars.png"><img src="shots/tc-005-illegal-chars.png" width="820" alt="TC-005"></a></td></tr>
-<tr><td>TC-006</td><td>61-character screen name</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=screens%2F&lt;61×a&gt;"</code></td><td>400</td><td><strong>PASS</strong> — <code>400</code></td></tr>
+<tr><td>TC-006</td><td>61-character screen name</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=screens%2F&lt;61×a&gt;"</code></td><td>400</td><td><strong>PASS</strong> — <code>400 bad_name</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-006-name-61.png"><img src="shots/tc-006-name-61.png" width="820" alt="TC-006"></a></td></tr>
 <tr><td>TC-007</td><td>Image body that is not base64</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=images%2Fprobe" -Body '{"name":"probe","data_base64":"!!!!"}'</code></td><td>4xx</td><td><strong>FAIL (device) / blocked (client)</strong> — stored with <code>200</code>; <code>image-corrupt</code> stops the deploy before <code>begin</code>, and the transport itself now refuses the body (N13)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-007-not-base64.png"><img src="shots/tc-007-not-base64.png" width="820" alt="TC-007"></a></td></tr>
-<tr><td>TC-008</td><td>Closure check at commit</td><td>stage a screen that paints <code>no_such_bitmap</code>, then <code>hit POST "deploy/&lt;id&gt;/commit"</code></td><td>422 listing the missing path</td><td><strong>PASS</strong> — <code>422</code>, nothing activated</td></tr>
+<tr><td>TC-008</td><td>Closure check at commit</td><td>stage <code>home_screen</code> alone, then <code>hit POST "deploy/&lt;id&gt;/commit"</code></td><td>422 listing every referenced bitmap the transaction did not stage</td><td><strong>PASS</strong> — <code>422 validation_failed</code> with 10 entries in <code>problems[]</code> (<code>images/rightarrow: missing</code> …), nothing activated. But a name that exists <em>nowhere</em> is not reported: with <code>no_such_bitmap</code> in <code>bitmaps[]</code> and painted by a widget the same commit lists the same 10 and ignores it (N18)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-008-closure.png"><img src="shots/tc-008-closure.png" width="820" alt="TC-008"></a></td></tr>
 <tr><td>TC-009</td><td>Double commit</td><td><code>hit POST "deploy/&lt;id&gt;/commit"</code> ×2</td><td>2nd rejected, revision unchanged</td><td><strong>PASS</strong> — 2nd <code>422</code>, rev unchanged</td></tr>
 <tr><td>TC-010</td><td>Abort after commit</td><td><code>hit POST "deploy/&lt;id&gt;/abort"</code> on a committed txn</td><td>no effect</td><td><strong>PASS</strong> — <code>200 {ok:true}</code>, rev unchanged</td></tr>
@@ -61,22 +63,23 @@ hit POST "deploy/<id>/abort"
 <tr><td colspan="5"><a href="shots/tc-012-empty-name.png"><img src="shots/tc-012-empty-name.png" width="820" alt="TC-012"></a></td></tr>
 <tr><td>TC-013</td><td>Body over the 512 KB read cap</td><td><code>images/push</code> with a 614,400-char base64 body</td><td>4xx</td><td><strong>PASS</strong> — <code>400 Failed to read body</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-013-body-600kb.png"><img src="shots/tc-013-body-600kb.png" width="820" alt="TC-013"></a></td></tr>
-<tr><td>TC-014</td><td>61-character image name</td><td><code>hit POST "images/push"</code> with a 61-char name</td><td>4xx name error</td><td><strong>FAIL (device) / blocked (client)</strong> — <code>500</code>; <code>assertStorableName()</code> refuses it first (N6)</td></tr>
+<tr><td>TC-014</td><td>61-character image name</td><td><code>hit POST "images/push"</code> with a 61-char name</td><td>4xx name error</td><td><strong>FAIL (device) / blocked (client)</strong> — <code>500 Failed to store image in flash</code>: the name is never validated, so the write is attempted and the filesystem refuses it; <code>assertStorableName()</code> stops it first (N6)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-014-image-name-61.png"><img src="shots/tc-014-image-name-61.png" width="820" alt="TC-014"></a></td></tr>
-<tr><td>TC-015</td><td>Unknown deploy id</td><td><code>hit GET "deploy/does-not-exist"</code></td><td>404</td><td><strong>FAIL</strong> — <code>200</code> with a fabricated record (N7)</td></tr>
+<tr><td>TC-015</td><td>Unknown deploy id</td><td><code>hit GET "deploy/does-not-exist"</code></td><td>404</td><td><strong>FAIL</strong> — <code>200 {"deploy_id":"does-not-exist","active_slot":"A","revision":1}</code>: the id is echoed back with the <em>active</em> slot and revision, so any client asking “is my transaction still open?” is always told yes (N7)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-015-unknown-deploy.png"><img src="shots/tc-015-unknown-deploy.png" width="820" alt="TC-015"></a></td></tr>
 <tr><td>TC-016</td><td>Commit an empty transaction</td><td><code>begin</code>, then <code>hit POST "deploy/&lt;id&gt;/commit"</code></td><td>422, revision unchanged</td><td><strong>PASS</strong> — <code>422 validation_failed</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-016-commit-empty.png"><img src="shots/tc-016-commit-empty.png" width="820" alt="TC-016"></a></td></tr>
-<tr><td>TC-017</td><td>Abort restores the slot</td><td><code>GET storage/capacity</code> → <code>begin</code> → <code>abort</code> → <code>GET storage/capacity</code></td><td>rev + free unchanged</td><td><strong>PASS</strong> — identical before and after</td></tr>
+<tr><td>TC-017</td><td>Abort restores the slot</td><td><code>GET storage/capacity</code> → <code>begin</code> → <code>abort</code> → <code>GET storage/capacity</code></td><td>rev + free unchanged</td><td><strong>PASS</strong> — <code>free</code> 1,546,913 → 1,546,913, <code>used</code> 373,488 → 373,488, rev 1 → 1</td></tr>
 <tr><td colspan="5"><a href="shots/tc-017-abort-slot.png"><img src="shots/tc-017-abort-slot.png" width="820" alt="TC-017"></a></td></tr>
 <tr><td>TC-018</td><td><code>begin</code> with <code>bytes</code> &gt; free slot</td><td><code>hit POST "deploy/begin"</code> with <code>bytes = 2097152</code></td><td>507</td><td><strong>FAIL</strong> — <code>200</code> (N14)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-018-begin-too-big.png"><img src="shots/tc-018-begin-too-big.png" width="820" alt="TC-018"></a></td></tr>
-<tr><td>TC-019</td><td>Resume after a dropped client</td><td>stage 2 files, then <code>hit GET "deploy/&lt;id&gt;"</code></td><td>lists the 2 staged files</td><td><strong>PARTIAL</strong> — no file list in the answer (N9); the client keeps its own record (TC-168)</td></tr>
+<tr><td>TC-019</td><td>Resume after a dropped client</td><td>stage 2 files, then <code>hit GET "deploy/&lt;id&gt;"</code></td><td>lists the 2 staged files</td><td><strong>PARTIAL</strong> — the answer is <code>{"deploy_id":"…","active_slot":"A","revision":1}</code>: no file list (N9) and the <em>active</em> slot, not the <code>B</code> it is staging into (N7); the client keeps its own record (TC-168)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-019-resume-view.png"><img src="shots/tc-019-resume-view.png" width="820" alt="TC-019"></a></td></tr>
 <tr><td>TC-020</td><td>Two deploys at once (two tabs)</td><td><code>hit POST "deploy/begin"</code> from a second client</td><td>409 in the second</td><td><strong>PASS</strong> — same guard</td></tr>
 <tr><td colspan="5"><a href="shots/tc-020-two-tabs.png"><img src="shots/tc-020-two-tabs.png" width="820" alt="TC-020"></a></td></tr>
-<tr><td>TC-021</td><td>Duplicate deploy (no changes)</td><td>deploy the same project twice from the drawer</td><td>2nd is a no-op</td><td><strong>PARTIAL</strong> — no no-op in the protocol; the skip is client-side (manifest)</td></tr>
-<tr><td>TC-169</td><td>Commit a partial but self-consistent set</td><td>stage <strong>one</strong> screen with no image references, then <code>commit</code></td><td>refused: a deploy must replace the whole set</td><td><strong>FAIL</strong> — accepted: the device activated a 1-screen set (<code>build_ok=false</code>, every asset gone). Recovered by redeploying the 34-file set (rev 100). See N16</td></tr>
+<tr><td>TC-021</td><td>Duplicate deploy (no changes)</td><td>deploy the same project twice from the drawer</td><td>2nd is a no-op</td><td><strong>PARTIAL</strong> — the protocol has no “nothing changed” notion: a second identical set would be accepted and commit a new revision. The skip is the studio’s manifest/signature comparison, so it only protects the app (TC-029 verifies it end to end, still NOT RUN)</td></tr>
+<tr><td>TC-169</td><td>Commit a partial but self-consistent set</td><td>stage <strong>one</strong> screen with no image references, then <code>commit</code></td><td>refused: a deploy must replace the whole set</td><td><strong>FAIL</strong> — accepted: the device activated a 1-screen set (<code>build_ok=false</code>, every asset gone). Recovered by redeploying the 34-file set. See N16</td></tr>
+<tr><td>TC-170</td><td>Abort with an id that was never opened</td><td><code>begin</code>, lose the id, <code>hit POST "deploy/never-existed/abort"</code>, then <code>begin</code> again</td><td>404, and the open transaction either cleared or reported</td><td><strong>FAIL (device)</strong> — the abort answers <code>200 {"ok":true}</code> and clears nothing, so every later <code>begin</code> is <code>409 deploy_in_progress</code>. It survives <code>POST reboot</code>; only <code>reset-defaults</code> clears it, which wipes the UI to factory and needs a full redeploy (N17)</td></tr>
 </tbody>
 </table>
 
@@ -387,28 +390,32 @@ npx vitest run test/vitest/__tests__/device-compat.test.ts `
 | N3 | Missing screen fonts (`montserrat_12`, `montserrat_20`, `montserrat_14`) not reported by compat | TC-053, TC-123, TC-165 | **fixed** — `font-missing` warning from `device/info.fonts` (the drawer reads it when a device is picked) |
 | N4 | Revision had reverted to 0 — proven to be a reset, not a reboot | TC-055, TC-057 | closed |
 | N5 | No per-file size rule in compat (only the 512 KB per-screen rule) | TC-156, TC-163 | **fixed** — `checkDeviceCompatibility(screens, { stagedImages, maxFile })` (`device-compat.ts`) |
-| N6 | 61-char image name → **500** instead of 4xx | TC-014, TC-167 | **fixed client-side** — `assertStorableName()` refuses the name before the request |
-| N7 | `GET deploy/<unknown>` → **200** instead of 404 | TC-015 | P2 |
+| N6 | 61-char image name → **500 `Failed to store image in flash`** instead of 4xx: `images/push` never validates the name, so it attempts a write the filesystem refuses. `screens/<name>` already answers `400 bad_name` for the same name (TC-006) | TC-014, TC-167 | **fixed client-side** — `assertStorableName()` refuses the name before the request. Device side is **P3**: reuse the screens name check in `images/push` |
+| N7 | `GET deploy/<unknown>` → **200**: the id is echoed back with the active slot/revision, so the route cannot be used to verify that a transaction still exists (the studio keeps its own record instead, N9) | TC-015 | **P3** — no client-side dependency: the studio only calls `deploy/<id>/file`, `/commit` and `/abort`. Device fix: 404 `no_such_deploy` for an unknown/expired id, best done together with N9 |
 | N8 | ~2.4–4 s per file (162 s for the real set) | TC-025 | P1 |
 | N9 | `GET deploy/<id>` has no staged-file list → resume impossible | TC-019, TC-168 | **fixed client-side** — the client records what it staged, keeps the transaction open on a transport failure, and continues it (honours `resume_from` when the firmware fills it) |
 | N10 | `ui-mode` accepts `compiled` but never applies it | TC-063 | P2 |
 | N11 | `reset-defaults` exceeds a 60 s client timeout | TC-058 | P2 |
 | N12 | Transactional staging enforces `max_file`, `images/push` does not → "deployed but not renderable" | TC-035, TC-036, TC-038 | **fixed client-side** — `findOversizedFiles()` refuses the body before `images/push`, and `deployTransactional` checks every staged body against `capacity.max_file` |
 | N13 | Non-base64 image body accepted at staging | TC-007, TC-166 | **fixed client-side** — `image-corrupt` in compat, plus `findInvalidImageBodies()` in the transport so a caller that skips compat is covered too |
-| N14 | `begin` accepts `bytes` > free slot | TC-018 | P2 |
+| N14 | `begin` accepts `bytes` > free slot and opens the transaction anyway, so a client that does not check would upload until the slot fills (that path is TC-051, not yet measured) | TC-018 | **P3** — no client-side dependency: the studio fits-checks `totalBytes` against `slot_free − reserved` before `begin` (TC-049). Device fix: answer `507` and do not open the slot |
 | N15 | Import-from-device drops bitmaps but keeps `bg_image` → dangling refs; manifest 17 vs 19 files on disk | TC-026, TC-148, TC-164 | **fixed client-side** — the import reports the names it could not pull (`missingImages`) and leaves them declared, so `image-missing` blocks the deploy instead of shipping a blank screen |
-| N16 | A partial but **self-consistent** set commits and replaces the whole UI: one screen, no images → `build_ok=false`, every asset gone. Nothing checks that a commit covers the project | TC-169 | **P1** — the studio always stages the full set, so only a hand-written request can do it |
+| N16 | A partial but **self-consistent** set commits and replaces the whole UI: one screen, no images → `build_ok=false`, every asset gone. `commit` checks only that the staged files reference each other, never that the set still covers the project, and it then **activates a build that failed** | TC-169 | **P1 — must fix device-side.** Two rules: (1) `commit` must verify the staged screen set replaces the active revision — either every screen of the current revision is present (or explicitly deleted) or the declared `files` at `begin` equals the staged count *and* the screen list; (2) a commit whose build fails (`build_ok=false`) must be refused (`422`) and the previous slot kept. The studio always stages the full set, so only a hand-written request reaches it — but the failure mode is a blank panel with no way back except a full redeploy |
+
+| N18 | Closure validates the bitmaps the device already knows: a screen that names an image existing **nowhere** (`bitmaps[]` entry + a widget painting it) commits and activates, and the panel draws nothing. The same defect as N13 from the other side — the device accepts what it cannot render | TC-008 | **P3** — no client-side dependency: compat reports `image-missing` for a widget image the project does not declare, so the deploy stops first. Device fix: resolve every `bitmaps[]` entry and widget `src` against staged + existing files, not only against the known set |
+| N17 | A transaction whose id is lost blocks every later deploy: `abort` with an unopened id answers `200 {"ok":true}` and clears nothing, `GET deploy/<id>` cannot report the open id (N7), and the marker survives `POST reboot`. Only `reset-defaults` clears it — which restores the factory UI, so recovery is reset + a full 34-file redeploy | TC-170 | **P2** — device fix: `404 no_such_deploy` for an unknown id, and expose the open transaction in `device/status` (or accept `abort` without an id). Client mitigation available: the studio keeps `openDeploy` in memory only, so a page reload mid-deploy loses the id — persisting it per device would restore the escape route |
 
 ## Summary
 
 - **PASS:** 49 — all protocol/validation, deploy, image round-trip, reboot, reset, capacity preflight, the new-bitmap scenario (TC-039 / TC-040), and the client rules added for N1/N3/N5/N6/N9/N12/N13/N15 (TC-045, TC-155, TC-156, TC-163…TC-168).
-- **FAIL:** 10 — TC-007, TC-014, TC-015, TC-018, TC-035, TC-036, TC-063, TC-067, TC-148, TC-169 — of which TC-007/TC-014/TC-067/TC-148 are now *guarded* on the client (refused or reported before the device sees them); TC-015/TC-018/TC-035/TC-036/TC-063/TC-169 are device-side. TC-053 is counted under PASS: the device has no font check, but the client now reports it.
+- **FAIL:** 11 — TC-007, TC-014, TC-015, TC-018, TC-035, TC-036, TC-063, TC-067, TC-148, TC-169, TC-170 — of which TC-007/TC-014/TC-067/TC-148 are now *guarded* on the client (refused or reported before the device sees them); the rest are device-side. Two of them matter: **TC-169** (a partial set can wipe the UI) and **TC-170** (a lost id makes the device undeployable until a factory reset). TC-053 is counted under PASS: the device has no font check, but the client now reports it.
 - **PARTIAL:** 7 — TC-019, TC-021, TC-026, TC-065, TC-106, TC-122, TC-123.
 - **NOT RUN:** 103 — they need the editor UI, the LCD, or a bench with switchable power/network.
 
 **Verified end-to-end (2026-12-14):** the real project (15 screens, 19 images, both backgrounds re-encoded under
-262,144 B) deploys transactionally (rev 1 → 2 / slot A at the time; rev 100 after the TC-169 recovery), every asset is
-byte-identical on the device, both backgrounds render on the panel, and the set survives a reboot.
+262,144 B) deploys transactionally — 34 files, 353,643 B, `{"ok":true,"revision":1,"slot":"A","applied":true}` — and every
+screen and bitmap reads back byte-identical afterwards (0 differences over 15 screens + 19 images). Both backgrounds render
+on the panel, and the set survives a reboot.
 
 **Not verified:** everything that needs eyes on the panel (TC-085…TC-135), power/network interruption
 (TC-068…TC-084), and the editor-UI compat/log rules (TC-152…TC-162; the image rules among them,
