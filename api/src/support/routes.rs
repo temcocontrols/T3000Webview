@@ -1,9 +1,10 @@
 //! `/api/report/*` and `/api/docs/*` — the REST surface behind Help → Report an Issue.
 //!
 //! Nothing here needs a GitHub account. The token route is an operator convenience: when
-//! `T3000_REPORT_GITHUB_TOKEN` is set the issue is filed server-side, otherwise `send` returns
-//! a prefilled URL that the C++ host opens in the default browser, where the user's own
-//! GitHub session (or the forum) does the rest.
+//! `T3000_REPORT_GITHUB_TOKEN` is set and the caller presents `T3000_REPORT_SEND_KEY` as a bearer
+//! credential, the issue is filed server-side. Otherwise `send` returns a prefilled URL that the
+//! C++ host opens in the default browser, where the user's own GitHub session (or the forum)
+//! does the rest.
 //!
 //! Bundles are written to `T3000_REPORT_DIR` (default
 //! `<exe dir>\ResourceFile\webview\t3web\reports`) so the screenshot and the runtime log survive a
@@ -17,7 +18,7 @@ use std::path::{Path, PathBuf};
 use axum::{
     body::Body,
     extract::Query,
-    http::{header, HeaderValue, StatusCode},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{Json, Response},
     routing::{get, post},
     Router,
@@ -415,7 +416,36 @@ pub async fn bundle_handler(Json(input): Json<ReportInput>) -> Result<Json<Bundl
     }))
 }
 
-pub async fn send_handler(Json(req): Json<SendRequest>) -> Result<Json<SendResult>, ApiError> {
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// Whether the caller presented `T3000_REPORT_SEND_KEY` as `Authorization: Bearer <key>`.
+///
+/// The service listens on every interface and allows any CORS origin, so the GitHub token must
+/// never be spent on behalf of an anonymous request. With no key configured, nobody qualifies.
+fn is_report_operator(headers: &HeaderMap) -> bool {
+    let expected = std::env::var("T3000_REPORT_SEND_KEY").unwrap_or_default();
+    let expected = expected.trim();
+    if expected.is_empty() {
+        return false;
+    }
+    let presented = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .map(str::trim)
+        .unwrap_or("");
+    !presented.is_empty() && constant_time_eq(presented.as_bytes(), expected.as_bytes())
+}
+
+pub async fn send_handler(
+    headers: HeaderMap,
+    Json(req): Json<SendRequest>,
+) -> Result<Json<SendResult>, ApiError> {
     let repo = github_repo();
     let bundle_id = req.bundle_id.clone();
     let body = if let Some(bundle) = req.bundle_id.as_deref() {
@@ -425,7 +455,11 @@ pub async fn send_handler(Json(req): Json<SendRequest>) -> Result<Json<SendResul
     };
 
     let token = std::env::var("T3000_REPORT_GITHUB_TOKEN").unwrap_or_default();
-    if !token.trim().is_empty() {
+    let operator = is_report_operator(&headers);
+    if !token.trim().is_empty() && !operator {
+        tracing::warn!("report send without the operator key; returning a browser URL instead of filing");
+    }
+    if operator && !token.trim().is_empty() {
         let client = reqwest::Client::new();
         let response = client
             .post(format!("https://api.github.com/repos/{}/issues", repo))

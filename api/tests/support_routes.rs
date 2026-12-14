@@ -2,7 +2,7 @@
 //! send, docs and screenshot preview.
 
 use axum::extract::Query;
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::Json;
 use serde_json::Value;
 use std::path::Path;
@@ -103,7 +103,7 @@ static REPORT_DIR_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
         assert!(entry["send"].is_null(), "nothing has been sent yet");
 
         // Sending with no token must produce a browser URL and never reach GitHub.
-        let Json(send) = send_handler(Json(SendRequest {
+        let Json(send) = send_handler(HeaderMap::new(), Json(SendRequest {
             kind: "bug".to_string(),
             title: "[Bug] trend log shows no history".to_string(),
             body: "### What happened\n\nnothing".to_string(),
@@ -134,7 +134,7 @@ static REPORT_DIR_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     #[tokio::test]
     async fn send_without_a_token_hands_back_a_browser_url() {
         std::env::remove_var("T3000_REPORT_GITHUB_TOKEN");
-        let Json(result) = send_handler(Json(SendRequest {
+        let Json(result) = send_handler(HeaderMap::new(), Json(SendRequest {
             kind: "bug".to_string(),
             title: "[Bug] something".to_string(),
             body: "### What happened\n\nnothing".to_string(),
