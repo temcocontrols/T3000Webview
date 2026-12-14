@@ -2021,6 +2021,8 @@ pub fn t3_device_routes() -> Router<T3AppState> {
         .merge(create_conversion_tables_refresh_routes())  // ENABLED (renamed from tables)
         .merge(create_users_refresh_routes())  // ENABLED
         .merge(create_custom_units_refresh_routes())  // ENABLED
+
+        .layer(axum::middleware::from_fn(crate::t3_device::secret_route_guard::secret_route_guard))
 }
 
 // ============================================================================

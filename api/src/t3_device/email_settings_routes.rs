@@ -134,7 +134,8 @@ async fn update_email_settings(
         if let Some(v) = payload.smtp_port          { m.smtp_port               = Set(Some(v)); }
         if let Some(v) = payload.email_address      { m.email_address           = Set(Some(v)); }
         if let Some(v) = payload.user_name          { m.user_name               = Set(Some(v)); }
-        if let Some(v) = payload.password           { m.password                = Set(Some(v)); }
+        // Clients never receive the stored password, so a blank one means "unchanged".
+        if let Some(v) = payload.password.filter(|p| !p.is_empty()) { m.password = Set(Some(v)); }
         if let Some(v) = payload.secure_connection_type { m.secure_connection_type = Set(Some(v)); }
         if let Some(v) = payload.to1_addr           { m.to1_addr                = Set(Some(v)); }
         if let Some(v) = payload.to2_addr           { m.to2_addr                = Set(Some(v)); }
