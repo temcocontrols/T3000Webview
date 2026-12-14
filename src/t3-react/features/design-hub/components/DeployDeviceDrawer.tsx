@@ -45,7 +45,6 @@ import {
     DeployTarget,
     deployEezProject,
     fetchDeployDevices,
-    readPanelFonts,
     readPanelUiMode,
 } from "../services/deployService";
 import type { UiModeState } from "../services/deployService";
@@ -284,9 +283,6 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
     const [uiMode, setUiMode] = useState<UiModeState | null>(null);
     const [uiModeBusy, setUiModeBusy] = useState(false);
     const [uiModeError, setUiModeError] = useState<string | null>(null);
-    /** Fonts the picked device ships — null until read, so no false "missing". */
-    const [deviceFonts, setDeviceFonts] = useState<string[] | null>(null);
-
     const reloadLogs = () => {
         setLogs(designHubService.listDeployLogs(project.id));
         setExpandedLog(null);
@@ -346,7 +342,6 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
     useEffect(() => {
         setUiMode(null);
         setUiModeError(null);
-        setDeviceFonts(null);
         if (!open || !selectedDevice?.ip || !selectedDevice.online) return;
         let cancelled = false;
         setUiModeBusy(true);
@@ -363,19 +358,6 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
             })
             .finally(() => {
                 if (!cancelled) setUiModeBusy(false);
-            });
-        // Same round trip answers `device/info`: its font list tells the compat
-        // check which faces this panel can actually draw.
-        readPanelFonts({
-            serialNumber: selectedDevice.serialNumber,
-            ip: selectedDevice.ip,
-            panelId: selectedDevice.panelId,
-        })
-            .then((fonts) => {
-                if (!cancelled) setDeviceFonts(fonts);
-            })
-            .catch(() => {
-                /* no font list = no font findings, never a blocked deploy */
             });
         return () => {
             cancelled = true;
@@ -414,9 +396,6 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
                         filePath: path,
                         device: target,
                         save: onSaveProject,
-                        // Fonts the panel ships, so a screen asking for a face it
-                        // does not have is reported instead of silently falling back.
-                        availableFonts: deviceFonts ?? undefined,
                         onStep: (s) => setSteps((prev) => [...prev, s]),
                     });
                 }

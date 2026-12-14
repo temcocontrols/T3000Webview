@@ -312,11 +312,15 @@ describe("checkDeviceCompatibility �?image closure", () => {
     });
 });
 
-// ── Fonts the panel ships (N3) ─────────────────────────────────────────────
+// ── Fonts are not checked (N3, withdrawn) ────────────────────────────
 //
-// The device reports its font list in `device/info`; a screen asking for a face
-// it does not have still draws — LVGL falls back — but the label measures
-// differently and can clip. Warning, never a block.
+// This suite used to assert a `font-missing` warning built from `device/info.fonts`.
+// Measured on SN 1028 it was wrong in both directions: the renderer accepts any
+// name (22 labels set to `lv_font_montserrat_99` still report `build_ok=true`,
+// `last_error=""`) and the reported list omits faces the panel does draw
+// (`montserrat_12/14/20`). A font list therefore cannot tell "missing" from
+// "unreported", so the rule was removed rather than left crying wolf; the panel
+// itself is the only witness (TC-053 / TC-123).
 
 const withFonts = (fonts: [string, number][]) => ({
     ...screen({ L1: label() }),
@@ -324,30 +328,16 @@ const withFonts = (fonts: [string, number][]) => ({
 });
 
 describe("checkDeviceCompatibility — fonts", () => {
-    it("says nothing when the font list is unknown", () => {
+    it("reports nothing for a screen whose fonts the panel may not have", () => {
         const r = checkDeviceCompatibility({
-            home_screen: withFonts([["lv_font_montserrat_20", 20]]),
+            home_screen: withFonts([
+                ["lv_font_montserrat_12", 12],
+                ["lv_font_montserrat_20", 20],
+                ["lv_font_montserrat_99", 99],
+            ]),
         });
         expect(r.findings).toEqual([]);
-    });
-
-    it("warns about a face the panel does not ship, and names the alternatives", () => {
-        const r = checkDeviceCompatibility(
-            { home_screen: withFonts([["lv_font_montserrat_20", 20]]) },
-            { availableFonts: ["lv_font_montserrat_16", "Arial80"] }
-        );
-        expect(r.ok).toBe(true); // a warning: the text still renders
-        expect(r.findings.map((f) => f.code)).toEqual(["font-missing"]);
-        expect(r.findings[0].message).toContain("lv_font_montserrat_20");
-        expect(r.findings[0].message).toContain("Arial80");
-    });
-
-    it("accepts a font the panel ships", () => {
-        const r = checkDeviceCompatibility(
-            { home_screen: withFonts([["lv_font_montserrat_16", 16]]) },
-            { availableFonts: ["lv_font_montserrat_16"] }
-        );
-        expect(r.findings).toEqual([]);
+        expect(r.ok).toBe(true);
     });
 });
 

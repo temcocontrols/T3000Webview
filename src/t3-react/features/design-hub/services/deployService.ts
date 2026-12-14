@@ -86,9 +86,6 @@ export interface DeployEezOptions {
     /** Per-file limit the device reported (`storage/capacity.max_file`), when the
      *  caller already knows it. Defaults to the measured device constant. */
     maxFileBytes?: number;
-    /** Fonts the panel ships (`device/info.fonts`). When given, a screen asking
-     *  for a missing face is reported as a warning. */
-    availableFonts?: string[];
 }
 
 export interface DeployEezResult {
@@ -165,25 +162,6 @@ export async function readPanelUiMode(device: DeployTarget): Promise<UiModeState
     );
     if (conn.error) throw new Error(conn.error);
     return deviceClient.getUiMode();
-}
-
-/**
- * Fonts the panel actually ships. Handed to the compatibility check so a screen
- * asking for a face the firmware does not have is reported before the deploy
- * (LVGL falls back to the default font, so the text renders — just wrong).
- */
-export async function readPanelFonts(device: DeployTarget): Promise<string[]> {
-    if (!device.ip) {
-        throw new Error("This device reports no IP address, so the REST API is unreachable.");
-    }
-    const conn = await deviceClient.connect(
-        device.ip,
-        device.panelId ?? device.serialNumber,
-        device.serialNumber
-    );
-    if (conn.error) throw new Error(conn.error);
-    const info = await deviceClient.getDeviceInfo();
-    return Array.isArray(info?.fonts) ? info.fonts.map(String) : [];
 }
 
 async function loadProjectFromDisk(filePath: string): Promise<any> {
@@ -524,7 +502,6 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
         bitmaps: project.bitmaps,
         stagedImages: images,
         maxFile: opts.maxFileBytes,
-        availableFonts: opts.availableFonts,
     });
     if (compat.findings.length > 0) {
         const errors = compat.findings.filter((f) => f.level === "error");

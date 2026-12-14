@@ -2143,7 +2143,7 @@
   },
   "t3000/t3-eez-studio/manual-testcase/manual-test-plan": {
     "updated": "2026-12-14",
-    "sha": "a4869dcf",
+    "sha": "9ad1de57",
     "owner": "docs",
     "stale": false,
     "t": "Dynamic ui test cases"

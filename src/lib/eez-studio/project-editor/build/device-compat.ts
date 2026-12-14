@@ -94,10 +94,6 @@ export interface CompatContext {
     stagedImages?: { name?: unknown; data_base64?: string }[];
     /** Per-file cap in bytes; pass `storage/capacity.max_file` when known. */
     maxFile?: number;
-    /** Fonts the panel ships (`device/info.fonts`). When given, a screen that asks
-     *  for anything else is reported — LVGL falls back to a default face, so the
-     *  text still appears, only in the wrong font. */
-    availableFonts?: string[];
 }
 
 const SIZE_FIELDS = ["src", "img_released", "img_pressed", "img_disabled"];
@@ -225,11 +221,6 @@ export function checkDeviceCompatibility(
           )
         : null;
 
-    /** Fonts the panel actually ships; null = unknown, so nothing is reported. */
-    const deviceFonts = Array.isArray(context?.availableFonts)
-        ? new Set(context.availableFonts.map((f) => String(f).trim()).filter(Boolean))
-        : null;
-
     for (const [screen, body] of Object.entries(screens || {})) {
         if (!body || typeof body !== "object") continue;
 
@@ -290,22 +281,12 @@ export function checkDeviceCompatibility(
             });
         }
 
-        // Fonts: a missing face is not fatal (LVGL falls back to the default), but
-        // the label then measures differently and can clip — worth saying before
-        // someone stares at the panel wondering why the text looks wrong.
-        if (deviceFonts) {
-            for (const entry of Array.isArray(body.fonts) ? body.fonts : []) {
-                const name = String(Array.isArray(entry) ? entry[0] ?? "" : entry ?? "").trim();
-                if (!name || deviceFonts.has(name)) continue;
-                findings.push({
-                    level: "warning", screen, code: "font-missing",
-                    message:
-                        `Screen "${screen}" asks for "${name}", which this device does not ship — ` +
-                        `the label falls back to the default font and may clip. Pick one of: ` +
-                        `${[...deviceFonts].join(", ")}.`,
-                });
-            }
-        }
+        // Fonts are deliberately not checked. Measured on SN 1028: the renderer
+        // accepts any name (`lv_font_montserrat_99` on 22 labels still reports
+        // `build_ok=true`, `last_error=""`) and `device/info.fonts` lists only 7
+        // faces while the panel renders `montserrat_12/14/20` correctly — so a
+        // font list cannot separate "missing" from "unreported". The panel is the
+        // only witness; see TC-053 / TC-123.
     }
 
     // Per-file cap, checked once per image rather than per referencing screen.
