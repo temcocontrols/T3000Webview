@@ -405,6 +405,10 @@ pub async fn get_tag_tree(db: &impl ConnectionTrait) -> Result<Vec<TagTreeNode>,
 
 // ── Point Tag Operations ──
 
+fn placeholders(count: usize) -> String {
+    vec!["?"; count].join(",")
+}
+
 pub async fn get_point_tags(
     db: &impl ConnectionTrait,
     serial_numbers: &[i32],
@@ -413,24 +417,24 @@ pub async fn get_point_tags(
     if serial_numbers.is_empty() {
         return Ok(Vec::new());
     }
-    let sn_list = serial_numbers
-        .iter()
-        .map(|s| s.to_string())
-        .collect::<Vec<_>>()
-        .join(",");
-
+    let mut values: Vec<sea_orm::Value> = serial_numbers.iter().map(|&s| s.into()).collect();
     let mut sql = format!(
         "SELECT serial_number, point_type, point_index, point_id, tag_name
          FROM haystack_point_tags WHERE serial_number IN ({})",
-        sn_list
+        placeholders(serial_numbers.len())
     );
     if let Some(pt) = point_type {
-        sql.push_str(&format!(" AND point_type = '{}'", pt));
+        sql.push_str(" AND point_type = ?");
+        values.push(pt.into());
     }
     sql.push_str(" ORDER BY serial_number, point_type, point_index, tag_name");
 
     let rows = db
-        .query_all(Statement::from_string(sea_orm::DatabaseBackend::Sqlite, &sql))
+        .query_all(Statement::from_sql_and_values(
+            sea_orm::DatabaseBackend::Sqlite,
+            &sql,
+            values,
+        ))
         .await?;
 
     Ok(rows
@@ -566,36 +570,36 @@ pub async fn search_points(
     db: &impl ConnectionTrait,
     req: &SearchPointsRequest,
 ) -> Result<Vec<PointTagEntry>, DbErr> {
-    let mut conditions: Vec<String> = Vec::new();
+    let mut sql = "SELECT DISTINCT pt.serial_number, pt.point_type, pt.point_index, pt.point_id, pt.tag_name
+         FROM haystack_point_tags pt WHERE 1=1".to_string();
+    let mut values: Vec<sea_orm::Value> = Vec::new();
 
     if let Some(serials) = &req.device_serials {
         if !serials.is_empty() {
-            let list = serials.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(",");
-            conditions.push(format!("pt.serial_number IN ({})", list));
+            sql.push_str(&format!(" AND pt.serial_number IN ({})", placeholders(serials.len())));
+            values.extend(serials.iter().map(|&s| sea_orm::Value::from(s)));
         }
     }
     if let Some(types) = &req.point_types {
         if !types.is_empty() {
-            let list = types.iter().map(|t| format!("'{}'", t)).collect::<Vec<_>>().join(",");
-            conditions.push(format!("pt.point_type IN ({})", list));
+            sql.push_str(&format!(" AND pt.point_type IN ({})", placeholders(types.len())));
+            values.extend(types.iter().map(|t| sea_orm::Value::from(t.clone())));
         }
     }
     if let Some(tags) = &req.tag_filter {
         if !tags.is_empty() {
-            let list = tags.iter().map(|t| format!("'{}'", t)).collect::<Vec<_>>().join(",");
-            conditions.push(format!("pt.tag_name IN ({})", list));
+            sql.push_str(&format!(" AND pt.tag_name IN ({})", placeholders(tags.len())));
+            values.extend(tags.iter().map(|t| sea_orm::Value::from(t.clone())));
         }
-    }
-
-    let mut sql = "SELECT DISTINCT pt.serial_number, pt.point_type, pt.point_index, pt.point_id, pt.tag_name
-         FROM haystack_point_tags pt WHERE 1=1".to_string();
-    for c in &conditions {
-        sql.push_str(&format!(" AND {}", c));
     }
     sql.push_str(" ORDER BY pt.serial_number, pt.point_type, pt.point_index");
 
     let rows = db
-        .query_all(Statement::from_string(sea_orm::DatabaseBackend::Sqlite, &sql))
+        .query_all(Statement::from_sql_and_values(
+            sea_orm::DatabaseBackend::Sqlite,
+            &sql,
+            values,
+        ))
         .await?;
 
     Ok(rows
