@@ -3,9 +3,9 @@
 **Device** — `T3-TSTAT11-ESP`, serial 1028, `192.168.1.66`, panel 1025, 480×320, LVGL 9.1.0, RGB565
 **Project** — `T3-TSTAT11-ESP_SN1028`, 15 screens, 19 bitmaps (15 pages)
 **App** — `http://localhost:3003/index.html#/t3000/design`
-**Storage** — `max_file` 262,144 B · total 1,920,401 B · used 373,488 B · free 1,546,913 B · slot_free 1,546,913 B · reserved 65,536 B
+**Storage** — `max_file` 262,144 B · total 1,920,401 B · used 781,614 B · free 1,138,787 B · slot_free 1,496,915 B · reserved 65,536 B
 **Capabilities** — fonts `montserrat_10/16/18/30/36/40`, `Arial80` · 512 KB body limit · `ui-mode` auto | json | compiled · `device/info.images` is a **compiled** list (23), never the deployed assets
-**Last run** — 2026-12-14 14:30, revision 1 / slot A, `build_ok=true`, `mode=json`, `current_screen=home_screen` — the 34-file set was redeployed twice today: after TC-169 (N16) and again after the stale-transaction probe (N17), which is the only thing that clears one
+**Last run** — 2026-12-14 15:05, revision 2 / slot B, `build_ok=true`, `mode=json`, `current_screen=home_screen` — the 34-file set was redeployed twice today: after TC-169 (N16) and again after the stale-transaction probe (N17), which is the only thing that clears one
 
 **How to re-run a row.** Paste the script from the row itself (the `hit` helper is at the top of §1); §11 is offline and
 names its suites. The capture under a row is the console transcript of that run — click it for full size. Rows with no
@@ -90,13 +90,13 @@ hit POST "deploy/$id/abort"
 <tr><th>#</th><th>Test case</th><th>Steps</th><th>Expected</th><th>Result</th></tr>
 </thead>
 <tbody>
-<tr><td>TC-022</td><td>Full transactional deploy</td><td>stage 34 files (15 screens + 19 images), commit</td><td><code>200 {ok, revision+1, slot flipped, applied}</code></td><td><strong>PASS</strong> — <code>{ok:true, revision:2, slot:"A", applied:true, screens:15, images:19}</code> (device is at revision 100 after the TC-169 recovery; the capture below is that set)</td></tr>
+<tr><td>TC-022</td><td>Full transactional deploy</td><td>stage 34 files (15 screens + 19 images), commit</td><td><code>200 {ok, revision+1, slot flipped, applied}</code></td><td><strong>PASS</strong> — <code>{"ok":true,"revision":2,"slot":"B","active_slot":"B","applied":true,"screens":15,"images":19}</code> for 34 files / 353,643 B (measured 2026-12-14 14:52)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-022-device-status.png"><img src="shots/tc-022-device-status.png" width="820" alt="TC-022"></a></td></tr>
-<tr><td>TC-023</td><td>Revision/slot after deploy</td><td><code>GET device/status</code></td><td>rev +1, slot flips, <code>build_ok=true</code></td><td><strong>PASS</strong> — rev 1→2, slot B→A, tier 1, <code>last_error=""</code>; the capture below reads rev 100 / slot A / <code>build_ok=true</code></td></tr>
+<tr><td>TC-023</td><td>Revision/slot after deploy</td><td><code>GET device/status</code></td><td>rev +1, slot flips, <code>build_ok=true</code></td><td><strong>PASS</strong> — rev 1→2, slot A→B, tier 1, <code>build_ok=true</code>, <code>last_error=""</code>, <code>current_screen=home_screen</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-023-device-info.png"><img src="shots/tc-023-device-info.png" width="820" alt="TC-023"></a></td></tr>
 <tr><td>TC-024</td><td>Deploy duration (251 KB set)</td><td>time a 38-file deploy of the factory set</td><td>record</td><td><strong>PASS</strong> — 88 s staging + 6 s commit = 94 s (drawer step log)</td></tr>
-<tr><td>TC-025</td><td>Deploy duration (real project)</td><td>time the 34-file real set</td><td>record</td><td><strong>PASS</strong> — <strong>148.7 s + 13.7 s = 162.4 s</strong>, avg 4,036 ms/file</td></tr>
-<tr><td>TC-026</td><td>Manifest agrees with the device</td><td>compare <code>deploy-manifest.json</code> with the device</td><td>same revision, screen count, asset list</td><td><strong>PARTIAL</strong> — the older state (manifest 17 images vs 19 PNGs on disk) can no longer be deployed: <code>image-missing</code> blocks it (N15, fixed client-side). The manifest is the <em>import</em> baseline and is never re-seeded after a deploy</td></tr>
+<tr><td>TC-025</td><td>Deploy duration (real project)</td><td>time the 34-file real set</td><td>record</td><td><strong>PASS</strong> — <strong>2.9 s begin + 115.9 s staging (3,408 ms/file) + 9.2 s commit = 128.0 s</strong> for 34 files / 353,643 B</td></tr>
+<tr><td>TC-026</td><td>Manifest agrees with the device</td><td>compare <code>deploy-manifest.json</code> with the device</td><td>same revision, screen count, asset list</td><td><strong>PARTIAL</strong> — the manifest still says <code>revision 0</code>, <code>screenCount 15</code>, <code>imageCount 17</code> against 15 screens + 19 PNGs on disk, so it can no longer be deployed as-is: <code>image-missing</code> blocks it (N15, fixed client-side). It is the <em>import</em> baseline and is never re-seeded after a deploy</td></tr>
 <tr><td colspan="5"><a href="shots/tc-026-manifest-vs-device.png"><img src="shots/tc-026-manifest-vs-device.png" width="820" alt="TC-026"></a></td></tr>
 <tr><td>TC-027</td><td>Open project in Design Hub</td><td>card → editor</td><td>15 pages, no error</td><td><strong>NOT RUN</strong></td></tr>
 <tr><td>TC-028</td><td>Deploy from the app UI</td><td>toolbar → Deploy to Device → device → Start deployment</td><td>all steps green, same result as TC-022</td><td><strong>NOT RUN</strong></td></tr>
@@ -111,18 +111,18 @@ hit POST "deploy/$id/abort"
 <tr><th>#</th><th>Test case</th><th>Steps</th><th>Expected</th><th>Result</th></tr>
 </thead>
 <tbody>
-<tr><td>TC-030</td><td>Push / pull / delete one asset</td><td><code>images/push</code> → <code>pull</code> → <code>DELETE</code></td><td>round-trip identical, then 404</td><td><strong>PASS</strong> — 3,721 B, md5 <code>a8d3493f…</code> identical; delete → 404</td></tr>
+<tr><td>TC-030</td><td>Push / pull / delete one asset</td><td><code>images/push</code> → <code>pull</code> → <code>DELETE</code></td><td>round-trip identical, then 404</td><td><strong>PASS</strong> — push <code>200</code>, pull byte-identical (70 B probe, md5 <code>2cd8bde4…</code>), delete <code>200</code>, next pull <code>404 Image not found</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-030-round-trip.png"><img src="shots/tc-030-round-trip.png" width="820" alt="TC-030"></a></td></tr>
-<tr><td>TC-031</td><td>41-char asset name</td><td>push <code>ScreenShot_2026-12-10_183808_765</code></td><td>accepted</td><td><strong>PASS</strong> — push 200, pull byte-identical (the name is <strong>not</strong> the problem)</td></tr>
+<tr><td>TC-031</td><td>41-char asset name</td><td>push <code>ScreenShot_2026-12-10_183808_765</code></td><td>accepted</td><td><strong>PASS</strong> — push 200, pull byte-identical: the name is <strong>not</strong> the problem. (Careful when done on a live asset: <code>DELETE</code> removes the shared wallpaper even though <code>home_screen</code> still paints it — TC-047)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-031-name-41.png"><img src="shots/tc-031-name-41.png" width="820" alt="TC-031"></a></td></tr>
 <tr><td>TC-032</td><td>Replace an existing background</td><td>swap <code>background</code> bytes, deploy</td><td>new image on the panel, other screens untouched</td><td><strong>PASS</strong> — 14 screens share it, one deploy</td></tr>
 <tr><td>TC-033</td><td>Add a new image and use it as a background</td><td><code>ScreenShot_2026-12-13_135509_959</code> as <code>main_menu</code> bg</td><td>renders</td><td><strong>PASS</strong> — deployed, <code>main_menu.bg_image</code> correct, <strong>user confirmed on panel</strong></td></tr>
 <tr><td colspan="5"><a href="shots/tc-034-wallpapers.png"><img src="shots/tc-034-wallpapers.png" width="820" alt="TC-033"></a></td></tr>
 <tr><td>TC-034</td><td>One image used by two screens</td><td>change <code>background</code> once</td><td>both screens update</td><td><strong>PASS</strong></td></tr>
 <tr><td colspan="5"><a href="shots/tc-034-wallpapers.png"><img src="shots/tc-034-wallpapers.png" width="820" alt="TC-034"></a></td></tr>
-<tr><td>TC-035</td><td>Image bigger than <code>max_file</code> (transactional)</td><td>stage the 480 KB <code>background</code></td><td>413</td><td><strong>FAIL (expected)</strong> — <code>413 file_too_large</code>; cap is 262,144 B (N12)</td></tr>
-<tr><td>TC-036</td><td>Image bigger than <code>max_file</code> (legacy push)</td><td><code>images/push</code> 348 KB</td><td>should also refuse</td><td><strong>FAIL</strong> — accepted with 200 (N12)</td></tr>
-<tr><td>TC-037</td><td>Boundary of the per-file cap</td><td>stage 262,144 B then 263,168 B</td><td>1st ok, 2nd 413</td><td><strong>PASS</strong> — exactly as expected</td></tr>
+<tr><td>TC-035</td><td>Image bigger than <code>max_file</code> (transactional)</td><td>stage the 480 KB <code>background</code></td><td>413</td><td><strong>FAIL (device)</strong> — a 480 KB PNG uploads as a 655 KB body, so the <strong>512 KB read cap</strong> answers first: <code>400 missing_body</code> and the per-file rule is never consulted. Refused, for the wrong reason (N12)</td></tr>
+<tr><td>TC-036</td><td>Image bigger than <code>max_file</code> (legacy push)</td><td><code>images/push</code> 348 KB</td><td>should also refuse</td><td><strong>FAIL</strong> — accepted: <code>200 {"name":"bigprobe","status":"ok"}</code>, and <code>images/pull</code> hands the 348 KB payload straight back (N12)</td></tr>
+<tr><td>TC-037</td><td>Boundary of the per-file cap</td><td>stage 262,144 B then 263,168 B</td><td>1st ok, 2nd 413</td><td><strong>PASS</strong> — body of 262,136 B → <code>200 staged</code>; 263,168 B → <code>413 file_too_large</code>. Everything from 262,145 B up to 524,288 B answers 413, above that <code>400 missing_body</code> (TC-035)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-037-cap-boundary.png"><img src="shots/tc-037-cap-boundary.png" width="820" alt="TC-037"></a></td></tr>
 <tr><td>TC-038</td><td>Re-encoded background under the cap</td><td>palette-256 PNG, same dimensions</td><td>deploys and renders</td><td><strong>PASS</strong> — 122,239 B / 81,121 B deployed; <strong>user confirmed</strong></td></tr>
 <tr><td colspan="5"><a href="shots/tc-056-pull-twice.png"><img src="shots/tc-056-pull-twice.png" width="820" alt="TC-038"></a></td></tr>
@@ -138,7 +138,7 @@ hit POST "deploy/$id/abort"
 <tr><td>TC-045</td><td>4000×3000 PNG</td><td>deploy</td><td>rejected by a size rule</td><td><strong>PASS (client rule)</strong> — blocked as <code>image-too-large</code> before <code>begin</code> (N1/N5)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-client-rules.png"><img src="shots/tc-client-rules.png" width="820" alt="TC-045"></a></td></tr>
 <tr><td>TC-046</td><td>Rename an asset + fix references</td><td>rename + deploy</td><td>old file GC'd, new renders</td><td><strong>NOT RUN</strong></td></tr>
-<tr><td>TC-047</td><td>Delete an asset a screen still uses</td><td>deploy</td><td>blocked by closure</td><td><strong>NOT RUN</strong> (client compat)</td></tr>
+<tr><td>TC-047</td><td>Delete an asset a screen still uses</td><td>deploy</td><td>blocked by closure</td><td><strong>FAIL (device)</strong> — no reference check on delete: removing <code>ScreenShot_2026-12-10_183808_765</code> was accepted while <code>home_screen.bg_image</code> still named it, and the panel lost its wallpaper until the file was pushed again. Client compat only refuses the resulting “data absent” state on the next deploy (N15)</td></tr>
 <tr><td>TC-048</td><td>Image at a different size than the widget</td><td>deploy</td><td>scaled/cropped as configured</td><td><strong>NOT RUN</strong></td></tr>
 </tbody>
 </table>
@@ -150,12 +150,12 @@ hit POST "deploy/$id/abort"
 <tr><th>#</th><th>Test case</th><th>Steps</th><th>Expected</th><th>Result</th></tr>
 </thead>
 <tbody>
-<tr><td>TC-049</td><td>Client preflight fits-check</td><td>compare set size to <code>slot_free − reserved</code></td><td>allow when it fits</td><td><strong>PASS</strong> — 454,807 B ≤ usable (1,431,480 − 65,536 = 1,365,944 B live; 1,623,649 B on the recorded run)</td></tr>
+<tr><td>TC-049</td><td>Client preflight fits-check</td><td>compare set size to <code>slot_free − reserved</code></td><td>allow when it fits</td><td><strong>PASS</strong> — 353,643 B ≤ <code>slot_free − reserved</code> = 1,496,915 − 65,536 = <strong>1,431,379 B</strong>; the same sum is what the client checks before <code>begin</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-049-capacity.png"><img src="shots/tc-049-capacity.png" width="820" alt="TC-049"></a></td></tr>
 <tr><td>TC-050</td><td>Screen over the 512 KB request cap</td><td>stage a 532 KB screen</td><td>4xx</td><td><strong>PASS</strong> — <code>400 missing_body</code> (message is misleading)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-050-screen-532kb.png"><img src="shots/tc-050-screen-532kb.png" width="820" alt="TC-050"></a></td></tr>
 <tr><td>TC-051</td><td>Fill the slot mid-staging</td><td>stage until 507</td><td>fails cleanly, <code>abort</code> frees</td><td><strong>NOT RUN</strong></td></tr>
-<tr><td>TC-052</td><td><code>free</code> returns after aborts</td><td>5× begin/stage/abort</td><td>same <code>free</code></td><td><strong>PASS</strong> — identical <code>free</code> and <code>slot_free</code> after every cycle</td></tr>
+<tr><td>TC-052</td><td><code>free</code> returns after aborts</td><td>5× begin/stage/abort</td><td>same <code>free</code></td><td><strong>PASS</strong> — <code>free</code> 1,656,349 → 1,656,349 and <code>slot_free</code> unchanged after all 5 cycles</td></tr>
 <tr><td colspan="5"><a href="shots/tc-052-free-after-aborts.png"><img src="shots/tc-052-free-after-aborts.png" width="820" alt="TC-052"></a></td></tr>
 <tr><td>TC-053</td><td>Font missing on the device</td><td>screen uses <code>lv_font_montserrat_20</code></td><td>reported before deploy</td><td><strong>PASS (client)</strong> — <code>font-missing</code> warning naming the screen and the fonts the panel does ship (N3 → TC-165). On the real project it reports 4 screens: <code>home_screen</code> (12), <code>main_menu</code> (20), <code>holiday_calender_screen</code> (14), <code>ir_slot_detail_screen</code> (12)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-165-fonts.png"><img src="shots/tc-165-fonts.png" width="820" alt="TC-053"></a></td></tr>
@@ -170,19 +170,19 @@ hit POST "deploy/$id/abort"
 <tr><th>#</th><th>Test case</th><th>Steps</th><th>Expected</th><th>Result</th></tr>
 </thead>
 <tbody>
-<tr><td>TC-055</td><td>Reboot keeps the deploy</td><td>reboot, <code>GET device/status</code></td><td>same revision/slot, images intact</td><td><strong>PASS</strong> — ×3 (<code>rev 2 / slot A</code>, md5 identical)</td></tr>
+<tr><td>TC-055</td><td>Reboot keeps the deploy</td><td>reboot, <code>GET device/status</code></td><td>same revision/slot, images intact</td><td><strong>PASS</strong> — <code>POST reboot</code>, wait 30 s, then rev 2 / slot B unchanged, <code>build_ok=true</code>, <code>current_screen=home_screen</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-056-pull-twice.png"><img src="shots/tc-056-pull-twice.png" width="820" alt="TC-055"></a></td></tr>
-<tr><td>TC-056</td><td>Reboot keeps the content bytes</td><td>pull <code>background</code> after reboot</td><td>identical to the deployed file</td><td><strong>PASS</strong></td></tr>
+<tr><td>TC-056</td><td>Reboot keeps the content bytes</td><td>pull <code>background</code> after reboot</td><td>identical to the deployed file</td><td><strong>PASS</strong> — after the reboot <code>background</code> is 46,368 B md5 <code>686f7736…</code> and the wallpaper 81,121 B md5 <code>1b4f2444…</code>, both identical to what was deployed</td></tr>
 <tr><td colspan="5"><a href="shots/tc-056-pull-twice.png"><img src="shots/tc-056-pull-twice.png" width="820" alt="TC-056"></a></td></tr>
-<tr><td>TC-057</td><td>Factory reset</td><td><code>POST reset-defaults</code></td><td>rev 0, slot A, 15 screens, custom images 404</td><td><strong>PASS</strong></td></tr>
-<tr><td>TC-058</td><td>Reset with an open transaction</td><td><code>begin</code> + stage, then reset</td><td>transaction gone, rev 0</td><td><strong>PASS</strong> — later stage → <code>409</code>; the POST itself exceeds a 60 s client timeout (N11)</td></tr>
-<tr><td>TC-059</td><td>First deploy after a reset</td><td>deploy</td><td>rev 1, clean</td><td><strong>PASS</strong></td></tr>
+<tr><td>TC-057</td><td>Factory reset</td><td><code>POST reset-defaults</code></td><td>rev 0, slot A, 15 screens, custom images 404</td><td><strong>PASS</strong> — <code>200 {"status":"ok","screens_restored":15}</code>, rev 0, 15 factory screens; measured twice today (2026-12-14)</td></tr>
+<tr><td>TC-058</td><td>Reset with an open transaction</td><td><code>begin</code> + stage, then reset</td><td>transaction gone, rev 0</td><td><strong>PASS</strong> — the reset dropped it (the only thing that does: N17); the POST itself exceeds a 60 s client timeout (N11)</td></tr>
+<tr><td>TC-059</td><td>First deploy after a reset</td><td>deploy</td><td>rev 1, clean</td><td><strong>PASS</strong> — the 34-file set committed at rev 1, <code>build_ok=true</code>, every screen and bitmap byte-identical afterwards</td></tr>
 <tr><td>TC-060</td><td>Corrupt a screen file, reboot</td><td>truncate <code>home_screen.json</code> on the bench</td><td>repaired from the seed</td><td><strong>NOT RUN</strong> (bench)</td></tr>
 <tr><td>TC-061</td><td>Delete <code>commit.json</code>, reboot</td><td>bench</td><td>boots the seed tier</td><td><strong>NOT RUN</strong> (bench)</td></tr>
 <tr><td>TC-062</td><td>Firmware downgrade</td><td>flash an older renderer</td><td>refuses incompatible sets</td><td><strong>NOT RUN</strong></td></tr>
-<tr><td>TC-063</td><td>UI mode switch</td><td><code>POST ui-mode compiled</code>, then <code>json</code></td><td>mode changes</td><td><strong>FAIL</strong> — 200 but status stays <code>json</code>, <code>forced_compiled=false</code>, also after reboot (N10)</td></tr>
+<tr><td>TC-063</td><td>UI mode switch</td><td><code>POST ui-mode compiled</code>, then <code>json</code></td><td>mode changes</td><td><strong>FAIL</strong> — <code>200 {"ok":true,"ui_mode":"json","mode":"compiled"}</code> but <code>device/status</code> still reports <code>mode:"json"</code>, <code>forced_compiled=false</code>, also after a reboot (N10)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-063-ui-mode.png"><img src="shots/tc-063-ui-mode.png" width="820" alt="TC-063"></a></td></tr>
-<tr><td>TC-064</td><td><code>ui-screen</code> navigation</td><td><code>POST ui-screen {main_menu}</code></td><td>panel switches</td><td><strong>PASS</strong> — <code>current_screen=main_menu</code></td></tr>
+<tr><td>TC-064</td><td><code>ui-screen</code> navigation</td><td><code>POST ui-screen {main_menu}</code></td><td>panel switches</td><td><strong>PASS</strong> — <code>200 {"ok":true,"navigating":"main_menu"}</code>, then <code>current_screen=main_menu</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-064-ui-screen.png"><img src="shots/tc-064-ui-screen.png" width="820" alt="TC-064"></a></td></tr>
 <tr><td>TC-065</td><td>LVGL version mismatch</td><td>project 9.5 vs device 9.1.0</td><td>renders or refuses</td><td><strong>PARTIAL</strong> — renders; no gate (record only)</td></tr>
 <tr><td>TC-066</td><td>Roll back to an older export</td><td>deploy a previous <code>device-export</code></td><td>revision still increments</td><td><strong>NOT RUN</strong></td></tr>
@@ -320,7 +320,7 @@ The widget counts in *Expected* are checkable without eyes — `GET screens/<nam
 <tr><th>#</th><th>Test case</th><th>Steps</th><th>Expected</th><th>Result</th></tr>
 </thead>
 <tbody>
-<tr><td>TC-144</td><td>Deploy to the offline unit</td><td><code>begin</code> to <code>192.168.0.172</code></td><td>connect timeout, no side effects</td><td><strong>PASS</strong> — <code>UND_ERR_CONNECT_TIMEOUT</code>, nothing written</td></tr>
+<tr><td>TC-144</td><td>Deploy to the offline unit</td><td><code>begin</code> to <code>192.168.0.172</code></td><td>connect timeout, no side effects</td><td><strong>PASS</strong> — nothing answers at 192.168.0.172 and the request dies at the client timeout (8 s here); no request reaches <code>deploy/begin</code></td></tr>
 <tr><td>TC-145</td><td>Two devices, different projects</td><td>deploy to both</td><td>independent revisions</td><td><strong>NOT RUN</strong></td></tr>
 <tr><td>TC-146</td><td>Re-bind a project to another device</td><td>deploy</td><td>only the new device changes</td><td><strong>NOT RUN</strong></td></tr>
 <tr><td>TC-147</td><td>Fresh journey: template → edit → deploy → reboot</td><td>end to end</td><td>panel shows the edit</td><td><strong>NOT RUN</strong></td></tr>
@@ -408,14 +408,14 @@ npx vitest run test/vitest/__tests__/device-compat.test.ts `
 ## Summary
 
 - **PASS:** 49 — all protocol/validation, deploy, image round-trip, reboot, reset, capacity preflight, the new-bitmap scenario (TC-039 / TC-040), and the client rules added for N1/N3/N5/N6/N9/N12/N13/N15 (TC-045, TC-155, TC-156, TC-163…TC-168).
-- **FAIL:** 11 — TC-007, TC-014, TC-015, TC-018, TC-035, TC-036, TC-063, TC-067, TC-148, TC-169, TC-170 — of which TC-007/TC-014/TC-067/TC-148 are now *guarded* on the client (refused or reported before the device sees them); the rest are device-side. Two of them matter: **TC-169** (a partial set can wipe the UI) and **TC-170** (a lost id makes the device undeployable until a factory reset). TC-053 is counted under PASS: the device has no font check, but the client now reports it.
+- **FAIL:** 12 — TC-007, TC-014, TC-015, TC-018, TC-035, TC-036, TC-047, TC-063, TC-067, TC-148, TC-169, TC-170 — of which TC-007/TC-014/TC-067/TC-148 are now *guarded* on the client (refused or reported before the device sees them); the rest are device-side. Two of them matter: **TC-169** (a partial set can wipe the UI) and **TC-170** (a lost id makes the device undeployable until a factory reset). TC-047 is the milder version of N16: deleting an asset a screen still paints is accepted. TC-053 is counted under PASS: the device has no font check, but the client now reports it.
 - **PARTIAL:** 7 — TC-019, TC-021, TC-026, TC-065, TC-106, TC-122, TC-123.
-- **NOT RUN:** 103 — they need the editor UI, the LCD, or a bench with switchable power/network.
+- **NOT RUN:** 102 — they need the editor UI, the LCD, or a bench with switchable power/network.
 
-**Verified end-to-end (2026-12-14):** the real project (15 screens, 19 images, both backgrounds re-encoded under
-262,144 B) deploys transactionally — 34 files, 353,643 B, `{"ok":true,"revision":1,"slot":"A","applied":true}` — and every
-screen and bitmap reads back byte-identical afterwards (0 differences over 15 screens + 19 images). Both backgrounds render
-on the panel, and the set survives a reboot.
+**Verified end-to-end (2026-12-14):** the real project (15 screens, 19 images) deploys transactionally — 34 files,
+353,643 B, 128 s — and every screen and bitmap reads back byte-identical afterwards (0 differences over 15 screens +
+19 images). The set survives a reboot, a second `commit` is refused, `abort` after a commit changes nothing, and
+`reset-defaults` restores the factory UI in place.
 
 **Not verified:** everything that needs eyes on the panel (TC-085…TC-135), power/network interruption
 (TC-068…TC-084), and the editor-UI compat/log rules (TC-152…TC-162; the image rules among them,
