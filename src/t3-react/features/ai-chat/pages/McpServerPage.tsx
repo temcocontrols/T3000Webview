@@ -53,7 +53,9 @@ const MCP_CONFIG_CLAUDE = `{
         "-y",
         "mcp-remote",
         "http://<host>:9103/api/mcp",
-        "--allow-http"
+        "--allow-http",
+        "--header",
+        "Authorization:Bearer <token from ai-assistant/mcp_access_token>"
       ]
     }
   }
@@ -63,7 +65,8 @@ const MCP_CONFIG_VSCODE = `{
   "servers": {
     "T3000": {
       "type": "http",
-      "url": "http://<host>:9103/api/mcp"
+      "url": "http://<host>:9103/api/mcp",
+      "headers": { "Authorization": "Bearer <token from ai-assistant/mcp_access_token>" }
     }
   }
 }`;

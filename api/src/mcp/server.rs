@@ -92,13 +92,122 @@ pub(crate) async fn track_current_device(args: &Value) {
     }
 }
 
+// ═══ Access token ═══
+
+/// Overrides the generated token (e.g. for managed deployments).
+const MCP_TOKEN_ENV: &str = "T3000_MCP_TOKEN";
+const MIN_TOKEN_LEN: usize = 32;
+
+/// `<runtime>\ResourceFile\webview\t3web\ai-assistant\mcp_access_token`.
+pub fn mcp_token_file() -> std::path::PathBuf {
+    crate::mcp::storage::data_dir().join("mcp_access_token")
+}
+
+fn load_or_create_token() -> Option<String> {
+    if let Ok(value) = std::env::var(MCP_TOKEN_ENV) {
+        let value = value.trim().to_string();
+        if value.len() >= MIN_TOKEN_LEN {
+            return Some(value);
+        }
+        error!("[MCP] {} is shorter than {} characters; ignoring it", MCP_TOKEN_ENV, MIN_TOKEN_LEN);
+    }
+
+    let path = mcp_token_file();
+    if let Ok(existing) = std::fs::read_to_string(&path) {
+        let existing = existing.trim().to_string();
+        if existing.len() >= MIN_TOKEN_LEN {
+            return Some(existing);
+        }
+    }
+
+    let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+    let written = (|| -> std::io::Result<()> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        use std::io::Write;
+        options.open(&path)?.write_all(token.as_bytes())
+    })();
+    match written {
+        Ok(()) => {
+            info!("[MCP] Generated MCP access token at {}", path.display());
+            Some(token)
+        }
+        Err(e) => {
+            // Fail closed: without a stored token no client can authenticate.
+            error!("[MCP] Cannot store MCP access token at {}: {}", path.display(), e);
+            None
+        }
+    }
+}
+
+/// Bearer token every `/api/mcp` request must present. `None` refuses all calls.
+pub fn mcp_access_token() -> Option<&'static str> {
+    use std::sync::OnceLock;
+    static TOKEN: OnceLock<Option<String>> = OnceLock::new();
+    TOKEN.get_or_init(load_or_create_token).as_deref()
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+fn presents_valid_token(headers: &HeaderMap) -> bool {
+    let Some(expected) = mcp_access_token() else { return false };
+    let presented = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer ").or_else(|| v.strip_prefix("bearer ")))
+        .map(str::trim);
+    match presented {
+        Some(token) => constant_time_eq(token.as_bytes(), expected.as_bytes()),
+        None => false,
+    }
+}
+
+/// Every MCP tool can write to controllers or the site database, so the
+/// JSON-RPC endpoint is refused before any session or tool work happens.
+async fn require_mcp_token(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    if presents_valid_token(req.headers()) {
+        return next.run(req).await;
+    }
+    (
+        StatusCode::UNAUTHORIZED,
+        [(axum::http::header::WWW_AUTHENTICATE, "Bearer")],
+        Json(json!({
+            "jsonrpc": "2.0",
+            "id": null,
+            "error": {
+                "code": -32001,
+                "message": "Unauthorized: send 'Authorization: Bearer <token>' with the MCP access token"
+            }
+        })),
+    )
+        .into_response()
+}
+
 /// Create MCP routes for the Axum router
 pub fn create_mcp_routes() -> Router<T3AppState> {
     STARTED_AT.get_or_init(std::time::Instant::now);
+    let _ = mcp_access_token();
     Router::new()
         .route("/api/mcp", post(mcp_post_handler))
         .route("/api/mcp", get(mcp_sse_handler))
         .route("/api/mcp", delete(mcp_delete_handler))
+        .route_layer(axum::middleware::from_fn(require_mcp_token))
         .route("/api/mcp/current-device", post(set_current_device_handler))
         .route("/api/mcp/current-device", get(get_current_device_handler))
 }

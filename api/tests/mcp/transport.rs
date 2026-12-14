@@ -23,6 +23,7 @@ use tower::ServiceExt;
 
 use t3_webview_api::app_state::T3AppState;
 use t3_webview_api::mcp::{create_mcp_routes, TOOLS};
+use t3_webview_api::mcp::server::mcp_access_token;
 
 // ═══ Harness ═══
 
@@ -54,6 +55,11 @@ async fn mcp_router() -> Option<Router> {
     Some(create_mcp_routes().with_state(state))
 }
 
+/// `Authorization` header value accepted by `/api/mcp`.
+fn bearer() -> String {
+    format!("Bearer {}", mcp_access_token().expect("MCP access token"))
+}
+
 /// Run one request through the router.
 async fn send(app: &Router, request: Request<Body>) -> Response {
     app.clone().oneshot(request).await.expect("router must respond")
@@ -71,6 +77,7 @@ async fn post_rpc(app: &Router, body: &Value, session: Option<&str>) -> (StatusC
     let mut builder = Request::builder()
         .method("POST")
         .uri("/api/mcp")
+        .header(header::AUTHORIZATION, bearer())
         .header(header::CONTENT_TYPE, "application/json")
         .header(header::ACCEPT, "application/json, text/event-stream");
     if let Some(id) = session {
@@ -329,13 +336,39 @@ async fn tools_call_unknown_tool_returns_is_error_content() {
     );
 }
 
+#[tokio::test]
+async fn post_without_a_valid_token_is_refused() {
+    let Some(app) = mcp_router().await else { return };
+    let call = request(
+        "tools/call",
+        Some(1),
+        Some(json!({ "name": "t3000_device_delete", "arguments": { "serial_number": 1, "confirm": true } })),
+    );
+    for auth in [None, Some("Bearer not-the-token".to_string()), Some(mcp_access_token().unwrap().to_string())] {
+        let mut builder = Request::builder()
+            .method("POST")
+            .uri("/api/mcp")
+            .header(header::CONTENT_TYPE, "application/json");
+        if let Some(auth) = auth {
+            builder = builder.header(header::AUTHORIZATION, auth);
+        }
+        let response = send(&app, builder.body(Body::from(call.to_string())).unwrap()).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(session_id_of(response.headers()).is_none(), "no session may be created before auth");
+    }
+    for method in ["GET", "DELETE"] {
+        let response = send(&app, Request::builder().method(method).uri("/api/mcp").body(Body::empty()).unwrap()).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{method} /api/mcp");
+    }
+}
+
 // ═══ GET /api/mcp — SSE ═══
 
 #[tokio::test]
 async fn get_streams_the_endpoint_event() {
     let Some(app) = mcp_router().await else { return };
 
-    let response = send(&app, Request::builder().method("GET").uri("/api/mcp").body(Body::empty()).unwrap()).await;
+    let response = send(&app, Request::builder().method("GET").uri("/api/mcp").header(header::AUTHORIZATION, bearer()).body(Body::empty()).unwrap()).await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(
         response.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()),
@@ -357,6 +390,7 @@ async fn get_with_unknown_session_is_404() {
         Request::builder()
             .method("GET")
             .uri("/api/mcp")
+            .header(header::AUTHORIZATION, bearer())
             .header("mcp-session-id", "does-not-exist")
             .body(Body::empty())
             .unwrap(),
@@ -379,6 +413,7 @@ async fn delete_ends_the_session_and_the_next_call_gets_a_new_one() {
         Request::builder()
             .method("DELETE")
             .uri("/api/mcp")
+            .header(header::AUTHORIZATION, bearer())
             .header("mcp-session-id", &session)
             .body(Body::empty())
             .unwrap(),
