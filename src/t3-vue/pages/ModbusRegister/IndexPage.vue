@@ -624,7 +624,7 @@ import {
 import { AgGridVue } from "ag-grid-vue3";
 import { ServerSideRowModelModule, ModuleRegistry } from "ag-grid-enterprise";
 import { useQuasar, debounce } from "quasar";
-import { liveApi, localApi } from "@legacy/api.js";
+import { liveApi, localApi, getLocalApiKey } from "@legacy/api.js";
 import {
   globalNav,
   modbusRegColumns,
@@ -773,9 +773,8 @@ const fileUploadHeaders = computed(() => {
   if (liveMode.value) {
     return undefined;
   } else {
-    return {
-      Authorization: process.env.LOCAL_API_SECRET_KEY || "secret",
-    };
+    const key = getLocalApiKey();
+    return key ? { Authorization: key } : undefined;
   }
 });
 
