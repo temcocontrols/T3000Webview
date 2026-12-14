@@ -547,6 +547,8 @@ impl T3000FfiApiService {
 pub fn create_ffi_api_routes() -> Router<T3AppState> {
     Router::new()
         .route("/api/t3000/ffi/call", post(handle_ffi_call))
+        // Every native action, reads included, goes to the controller.
+        .route_layer(axum::middleware::from_fn(crate::auth::require_auth))
 }
 
 /// Simple HTTP endpoint - receives JSON message, calls FFI, returns response

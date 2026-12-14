@@ -41,3 +41,17 @@ pub async fn require_auth(req: Request<Body>, next: Next) -> Result<Response> {
     // If the `Authorization` header is correct, call the next middleware in the chain
     Ok(next.run(req).await)
 }
+
+/// Like [`require_auth`], but lets read-only methods (GET, HEAD, OPTIONS) through.
+///
+/// Every other method can change stored points or reach the controller, so it
+/// must carry the API secret key.
+pub async fn require_auth_for_writes(req: Request<Body>, next: Next) -> Result<Response> {
+    if matches!(
+        *req.method(),
+        http::Method::GET | http::Method::HEAD | http::Method::OPTIONS
+    ) {
+        return Ok(next.run(req).await);
+    }
+    require_auth(req, next).await
+}

@@ -29,6 +29,7 @@ module.exports = configure(function (/* ctx */) {
     // https://v2.quasar.dev/quasar-cli/boot-files
     boot: [
       'eez-polyfill', // MUST be first: defines process/Buffer globals before any EEZ code runs
+      'api-auth', // Adds the local API secret to device-write and native-call requests
       '../t3-vue/boot/antd', // Load Ant Design Vue
       'react.tsx' // Initialize React app conditionally based on route
     ],

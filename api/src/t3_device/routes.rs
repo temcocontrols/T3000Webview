@@ -2021,6 +2021,9 @@ pub fn t3_device_routes() -> Router<T3AppState> {
         .merge(create_conversion_tables_refresh_routes())  // ENABLED (renamed from tables)
         .merge(create_users_refresh_routes())  // ENABLED
         .merge(create_custom_units_refresh_routes())  // ENABLED
+
+        // Must stay last: it only covers the routes registered above it.
+        .route_layer(axum::middleware::from_fn(crate::auth::require_auth_for_writes))
 }
 
 // ============================================================================
