@@ -1,0 +1,281 @@
+/**
+ * The single-file routes and the transactional deploy, from the client's side.
+ *
+ * Three behaviours are guarded here, all of them reported from the field:
+ *
+ *  - N6  a name the device cannot store must be refused before the request, not
+ *        answered with a 500 that reads like a device fault.
+ *  - N9  a deploy interrupted in transit keeps its staged files, so the next run
+ *        continues instead of re-uploading the whole set (38 files, ~2–4 s each).
+ *  - N12 an oversized body is refused before it is uploaded, because
+ *        `images/push` stores whatever it is given and the picture then never
+ *        renders.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import {
+    DeviceHttpError,
+    DeviceRestClient,
+    assertStorableName,
+} from "../../../src/lib/eez-studio/project-editor/build/device-rest-client";
+import { firmwareToProject } from "../../../src/lib/eez-studio/project-editor/build/firmware-loader";
+
+const png = (bytes: number) => `data:image/png;base64,${"A".repeat(bytes)}`;
+
+/**
+ * Two real screens (the firmware's own JSON fixtures) plus two bitmaps. Only two
+ * screens keep the fake device's log readable; the idempotence and resume rules
+ * do not depend on the count.
+ */
+function sampleProject(extraBitmaps: any[] = []) {
+    const dir = path.resolve(process.cwd(), "test/vitest/fixtures/defaultScreens");
+    const screens = ["start_up_screen", "time"].map((name) => ({
+        name,
+        json: JSON.parse(readFileSync(path.join(dir, `${name}.json`), "utf8")),
+    }));
+    const project = firmwareToProject(screens, { panel_name: "Resume fixture", serial_number: 1 });
+    project.bitmaps = [
+        { name: "background", image: png(2048) },
+        { name: "icon", image: png(1024) },
+        ...extraBitmaps,
+    ] as any;
+    return project;
+}
+
+interface FakeDevice {
+    /** revision the device reports at status/capacity, and what it receives. */
+    revision: number;
+    files: { path: string; body: string }[];
+    /** number of stage requests to accept before the connection drops (Infinity = never). */
+    dropAfter: number;
+    /** names the device rejects with 413. */
+    tooLarge: Set<string>;
+    /** paths already staged when `begin` is called. */
+    resumeFrom: string[];
+    begins: number;
+    staged: string[];
+}
+
+const json = (body: any, status = 200) =>
+    new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+    });
+
+function install(device: FakeDevice) {
+    let stagedCount = 0;
+    const fetchMock = vi.fn(async (input: any, init?: any) => {
+        const url = String(input);
+        const method = (init?.method || "GET").toUpperCase();
+
+        if (url.includes("/api/eez-device/device/status")) {
+            return json({ revision: device.revision, slot: "A", revision_note: "" });
+        }
+        if (url.includes("/api/eez-device/storage/capacity")) {
+            return json({
+                partition: "screen_data",
+                total: 1_920_401,
+                used: 0,
+                free: 900_000,
+                slot_free: 900_000,
+                reserved: 65536,
+                max_file: 256 * 1024,
+                active_slot: "A",
+                revision: device.revision,
+            });
+        }
+        if (url.includes("/api/eez-device/deploy/begin")) {
+            device.begins++;
+            return json({
+                deploy_id: `d${device.begins}`,
+                slot: "B",
+                revision: device.revision + 1,
+                resume_from: device.resumeFrom,
+            });
+        }
+        if (/\/deploy\/[^/]+\/file\?path=/.test(url)) {
+            const path = decodeURIComponent(url.split("path=")[1]);
+            if (device.tooLarge.has(path)) {
+                return json({ error: "file_too_large" }, 413);
+            }
+            stagedCount++;
+            if (stagedCount > device.dropAfter) {
+                // What a timeout or a dropped Wi-Fi link looks like to fetch.
+                throw new TypeError("Failed to fetch");
+            }
+            device.files.push({ path, body: init.body });
+            device.staged.push(path);
+            return json({ path, staged: true });
+        }
+        if (/\/deploy\/[^/]+\/commit$/.test(url)) {
+            device.revision += 1;
+            return json({ ok: true, revision: device.revision, active_slot: "B", applied: false });
+        }
+        if (/\/deploy\/[^/]+\/abort$/.test(url)) {
+            return json({ ok: true });
+        }
+        if (url.includes("/api/eez-device/images/push")) {
+            const body = JSON.parse(init.body);
+            if (body.data_base64.length > 256 * 1024) return json({ error: "too big" }, 413);
+            return json({ ok: true });
+        }
+        if (method === "PUT" && url.includes("/api/eez-device/screens/")) {
+            return json({ ok: true });
+        }
+        return json({ error: `unexpected ${method} ${url}` }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+}
+
+const fakeDevice = (over: Partial<FakeDevice> = {}): FakeDevice => ({
+    revision: 2,
+    files: [],
+    dropAfter: Infinity,
+    tooLarge: new Set(),
+    resumeFrom: [],
+    begins: 0,
+    staged: [],
+    ...over,
+});
+
+/** Two bitmaps and two screens — enough to interrupt a deploy half way. */
+
+describe("assertStorableName (N6)", () => {
+    it("accepts letters, digits, underscore and dash up to 60 characters", () => {
+        expect(() => assertStorableName("a".repeat(60))).not.toThrow();
+        expect(() => assertStorableName("ScreenShot_2026-12-13-135509_959")).not.toThrow();
+    });
+
+    it("refuses a 61-character name and says what to do", () => {
+        expect(() => assertStorableName("a".repeat(61), "image")).toThrow(
+            /cannot be stored on the device/
+        );
+        expect(() => assertStorableName("has space", "screen")).toThrow(/screen name/);
+    });
+});
+
+describe("DeviceRestClient.deployTransactional", () => {
+    let client: DeviceRestClient;
+
+    beforeEach(() => {
+        client = new DeviceRestClient();
+        client.connect("192.168.1.66", 1028, 1028);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it("stages every file and commits one revision", async () => {
+        const device = fakeDevice();
+        install(device);
+        const commit = await client.deployTransactional(sampleProject(), 3, "home_screen");
+        expect(commit.revision).toBe(3);
+        expect(device.begins).toBe(1);
+        expect(device.staged.length).toBe(4);
+        expect(client.getResumeableDeploy()).toBeNull();
+    });
+
+    it("keeps the staged files when the connection drops mid-deploy (N9)", async () => {
+        const device = fakeDevice({ dropAfter: 2 });
+        install(device);
+        await expect(client.deployTransactional(sampleProject(), 3, "home_screen")).rejects.toThrow(
+            /Deploy again to continue/
+        );
+
+        const resume = client.getResumeableDeploy();
+        expect(resume).not.toBeNull();
+        expect(resume!.staged.length).toBe(2);
+        expect(resume!.totalFiles).toBe(4);
+        expect(resume!.revision).toBe(3);
+    });
+
+    it("continues the interrupted transaction instead of opening a second one", async () => {
+        const drop = fakeDevice({ dropAfter: 2 });
+        install(drop);
+        await expect(client.deployTransactional(sampleProject(), 3, "home_screen")).rejects.toThrow();
+
+        const resumed = fakeDevice();
+        install(resumed);
+        const commit = await client.deployTransactional(sampleProject(), 3, "home_screen");
+
+        expect(commit.revision).toBe(3);
+        // No second `begin`: the same transaction was continued.
+        expect(resumed.begins).toBe(0);
+        // Only the two files that were still missing went over the wire.
+        expect(resumed.staged.length).toBe(2);
+        expect(client.getResumeableDeploy()).toBeNull();
+    });
+
+    it("starts over when the project changed since the interruption", async () => {
+        const drop = fakeDevice({ dropAfter: 2 });
+        install(drop);
+        await expect(client.deployTransactional(sampleProject(), 3, "home_screen")).rejects.toThrow();
+
+        // One more bitmap: the staged files no longer describe the set.
+        const fresh = fakeDevice();
+        install(fresh);
+        const edited = sampleProject([{ name: "extra", image: png(512) }]);
+        const commit = await client.deployTransactional(edited, 3, "home_screen");
+        expect(commit.revision).toBe(3);
+        expect(fresh.begins).toBe(1);
+        expect(fresh.staged.length).toBe(5);
+    });
+
+    it("honours a resume_from list the device returns", async () => {
+        const device = fakeDevice({ resumeFrom: ["images/background", "images/icon"] });
+        install(device);
+        await client.deployTransactional(sampleProject(), 3, "home_screen");
+        expect(device.staged).toEqual(["screens/start_up_screen", "screens/time"]);
+    });
+
+    it("discards the transaction when the device rejects a file", async () => {
+        const device = fakeDevice({ tooLarge: new Set(["images/icon"]) });
+        install(device);
+        const err = await client.deployTransactional(sampleProject(), 3, "home_screen").catch((e) => e);
+        expect(err).toBeInstanceOf(DeviceHttpError);
+        expect((err as DeviceHttpError).status).toBe(413);
+        // A rejected file is a bad set, not a broken wire: nothing is kept.
+        expect(client.getResumeableDeploy()).toBeNull();
+    });
+});
+
+describe("DeviceRestClient single-file paths", () => {
+    let client: DeviceRestClient;
+
+    beforeEach(() => {
+        client = new DeviceRestClient();
+        client.connect("192.168.1.66", 1028, 1028);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it("refuses a screen name the device cannot store (N6)", async () => {
+        install(fakeDevice());
+        await expect(
+            client.deployScreen("s".repeat(61), { name: "x", json: {} } as any)
+        ).rejects.toThrow(/cannot be stored/);
+    });
+
+    it("refuses an image body over the reported per-file cap (N12)", async () => {
+        const device = fakeDevice();
+        install(device);
+        await client.getCapacity(); // caches max_file = 256 KB
+        const result = await client.pushImages([
+            {
+                name: "big",
+                width: 1,
+                height: 1,
+                data_base64: "A".repeat(300 * 1024),
+                image: png(300 * 1024),
+            } as any,
+        ]);
+        expect(result.deployed).toBe(0);
+        expect(result.failures[0].reason).toMatch(/per-file limit/);
+    });
+});

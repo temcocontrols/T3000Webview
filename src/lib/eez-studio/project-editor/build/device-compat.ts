@@ -58,6 +58,48 @@ const ACTIONS = new Set(["screen_change", "flag_modify", "call"]);
 /** 512 KB is the device's hard request limit (400 for anything larger). */
 const SCREEN_SIZE_WARN_BYTES = 400 * 1024;
 
+/**
+ * Per-file limit for one staged JSON body.
+ *
+ * Measured on a T3-TSTAT11-ESP (SN 1028): a 262,144 B body is accepted and
+ * 263,168 B is refused with 413 `file_too_large`; the device reports the same
+ * number as `storage/capacity.max_file`. An image is staged as
+ * `{name, data_base64}`, and base64 costs 4/3 of the PNG, so a PNG over
+ * ~192 KB never fits.
+ *
+ * `images/push` does NOT enforce this — it stores whatever it is given and the
+ * picture then never renders — so the size has to be rejected here, before the
+ * deploy starts.
+ */
+export const DEVICE_MAX_FILE_BYTES = 256 * 1024;
+
+/** Approximate framing of `{"name":"<name>","data_base64":"<data>"}`. */
+const IMAGE_BODY_OVERHEAD = 32;
+
+/** What a base64 payload may contain; the device decodes it before rendering. */
+const BASE64_BODY = /^[A-Za-z0-9+/]*={0,2}$/;
+
+/** Longest slice of a payload worth regex-testing; the rest only needs the length check. */
+const BASE64_SAMPLE = 4096;
+
+/**
+ * What the project can hand the device. Optional: without it the checks below
+ * cannot know whether an image will actually be staged, so they are skipped.
+ */
+export interface CompatContext {
+    /** `project.bitmaps` — every bitmap the project declares. */
+    bitmaps?: { name?: unknown; image?: unknown }[];
+    /** Images that will be staged (`extractDeviceImages`).
+     *  When omitted, every declared bitmap is assumed to be stageable. */
+    stagedImages?: { name?: unknown; data_base64?: string }[];
+    /** Per-file cap in bytes; pass `storage/capacity.max_file` when known. */
+    maxFile?: number;
+    /** Fonts the panel ships (`device/info.fonts`). When given, a screen that asks
+     *  for anything else is reported — LVGL falls back to a default face, so the
+     *  text still appears, only in the wrong font. */
+    availableFonts?: string[];
+}
+
 const SIZE_FIELDS = ["src", "img_released", "img_pressed", "img_disabled"];
 
 function walkWidgets(
@@ -161,9 +203,32 @@ function collectImages(widgets: Record<string, any>, into: Set<string>): void {
  * Defensive: malformed input yields no findings rather than throwing.
  */
 export function checkDeviceCompatibility(
-    screens: Record<string, any>
+    screens: Record<string, any>,
+    context?: CompatContext
 ): CompatReport {
     const findings: CompatFinding[] = [];
+
+    // The set of images the deploy can actually deliver. A name the panel
+    // cannot resolve renders as nothing — no placeholder, no error, just an
+    // empty area — so a reference the deploy cannot satisfy must not ship.
+    const declaredBitmaps = new Set<string>();
+    for (const bmp of context?.bitmaps || []) {
+        const name = typeof bmp?.name === "string" ? bmp.name.trim() : "";
+        if (name) declaredBitmaps.add(name);
+    }
+    const stagedImages = context?.stagedImages
+        ? new Set(
+              context.stagedImages
+                  .filter((img) => typeof img?.data_base64 === "string" && img.data_base64)
+                  .map((img) => String(img?.name ?? "").trim())
+                  .filter(Boolean)
+          )
+        : null;
+
+    /** Fonts the panel actually ships; null = unknown, so nothing is reported. */
+    const deviceFonts = Array.isArray(context?.availableFonts)
+        ? new Set(context.availableFonts.map((f) => String(f).trim()).filter(Boolean))
+        : null;
 
     for (const [screen, body] of Object.entries(screens || {})) {
         if (!body || typeof body !== "object") continue;
@@ -187,6 +252,36 @@ export function checkDeviceCompatibility(
             }
         }
 
+        // The wallpaper is referenced by name only (`bg_image`) and the widget
+        // walk cannot see it, yet it is the most visible image on the screen.
+        const wallpaper = typeof body.bg_image === "string" ? body.bg_image.trim() : "";
+        if (wallpaper) referenced.add(wallpaper);
+
+        if (context?.bitmaps) {
+            for (const image of referenced) {
+                if (!declaredBitmaps.has(image)) {
+                    findings.push({
+                        level: "error", screen, code: "image-missing",
+                        message:
+                            `Screen "${screen}" references image "${image}", but the project has no ` +
+                            `bitmap with that name — the deploy would leave it blank. Re-import the ` +
+                            `device UI (Load from Device) or add the PNG under Bitmaps.`,
+                    });
+                } else if (stagedImages && !stagedImages.has(image)) {
+                    // The name is declared but carries no data (imported while the
+                    // device did not have the file, or added without a PNG), so
+                    // nothing is uploaded and the device draws an empty area.
+                    findings.push({
+                        level: "error", screen, code: "image-missing",
+                        message:
+                            `Image "${image}" has no image data, so it will not be deployed and ` +
+                            `"${screen}" would show a blank area. Re-add the PNG to that bitmap ` +
+                            `(Bitmaps → "${image}") or re-import the device UI.`,
+                    });
+                }
+            }
+        }
+
         const bytes = JSON.stringify(body).length;
         if (bytes > SCREEN_SIZE_WARN_BYTES) {
             findings.push({
@@ -194,6 +289,65 @@ export function checkDeviceCompatibility(
                 message: `Screen "${screen}" is ${Math.round(bytes / 1024)} KB; the device limit is 512 KB per request.`,
             });
         }
+
+        // Fonts: a missing face is not fatal (LVGL falls back to the default), but
+        // the label then measures differently and can clip — worth saying before
+        // someone stares at the panel wondering why the text looks wrong.
+        if (deviceFonts) {
+            for (const entry of Array.isArray(body.fonts) ? body.fonts : []) {
+                const name = String(Array.isArray(entry) ? entry[0] ?? "" : entry ?? "").trim();
+                if (!name || deviceFonts.has(name)) continue;
+                findings.push({
+                    level: "warning", screen, code: "font-missing",
+                    message:
+                        `Screen "${screen}" asks for "${name}", which this device does not ship — ` +
+                        `the label falls back to the default font and may clip. Pick one of: ` +
+                        `${[...deviceFonts].join(", ")}.`,
+                });
+            }
+        }
+    }
+
+    // Per-file cap, checked once per image rather than per referencing screen.
+    const maxFile = context?.maxFile ?? DEVICE_MAX_FILE_BYTES;
+    if (maxFile > 0) {
+        for (const img of context?.stagedImages || []) {
+            const name = String(img?.name ?? "").trim();
+            const data = typeof img?.data_base64 === "string" ? img.data_base64 : "";
+            if (!name || !data) continue;
+            // Cheap lower bound first: only measure exactly when it is close.
+            if (data.length + name.length + IMAGE_BODY_OVERHEAD <= maxFile) continue;
+            const bodyBytes = JSON.stringify({ name, data_base64: data }).length;
+            if (bodyBytes > maxFile) {
+                findings.push({
+                    level: "error", screen: "(project)", code: "image-too-large",
+                    message:
+                        `Image "${name}" uploads as ${Math.round(bodyBytes / 1024)} KB, over the ` +
+                        `device's ${Math.round(maxFile / 1024)} KB per-file limit — the deploy would ` +
+                        `fail on that file. Re-encode the PNG (palette, 256 colours) so the base64 ` +
+                        `body fits.`,
+                });
+            }
+        }
+    }
+
+    // Payload shape: the device stores the body and only fails when the renderer
+    // tries to decode it (N13), so a bitmap whose data is not base64 — an import
+    // that copied a text placeholder, a truncated data URL — would deploy
+    // "successfully" and draw nothing. Independent of the size cap.
+    for (const img of context?.stagedImages || []) {
+        const name = String(img?.name ?? "").trim();
+        const data = typeof img?.data_base64 === "string" ? img.data_base64 : "";
+        if (!name || !data) continue;
+        const badPadding = data.length % 4 !== 0;
+        if (!badPadding && BASE64_BODY.test(data.slice(0, BASE64_SAMPLE))) continue;
+        findings.push({
+            level: "error", screen: "(project)", code: "image-corrupt",
+            message:
+                `Image "${name}" is not valid base64 ` +
+                `(${badPadding ? "its length is not a multiple of 4" : "it contains characters base64 cannot hold"})` +
+                ` — the device would store it and draw nothing. Re-add the PNG to that bitmap.`,
+        });
     }
 
     const errors = findings.filter((f) => f.level === "error").length;

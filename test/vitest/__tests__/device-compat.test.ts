@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { checkDeviceCompatibility } from "../../../src/lib/eez-studio/project-editor/build/device-compat";
+import {
+    checkDeviceCompatibility,
+    DEVICE_MAX_FILE_BYTES,
+} from "../../../src/lib/eez-studio/project-editor/build/device-compat";
 
 const label = (extra: Record<string, any> = {}) => ({
     type: "Widget", sub_type: "label", x_pos: 0, y_pos: 0,
@@ -186,5 +189,202 @@ describe("checkDeviceCompatibility", () => {
         expect(
             checkDeviceCompatibility({ a: { widgets: { W: { sub_type: null } } } } as any).ok
         ).toBe(true);
+    });
+});
+
+// ── Deployment closure: what the device will actually receive ──────────────
+//
+// `checkDeviceCompatibility(screens)` alone cannot tell whether a referenced
+// image exists; the deploy passes the project's bitmaps and the images that will
+// be staged (`extractDeviceImages`). A reference the deploy cannot satisfy used
+// to ship and then paint nothing (a blank wallpaper on the panel).
+
+const wallpaper = (name: string, children: Record<string, any> = {}, bitmaps: string[] = []) => ({
+    ...screen(children, bitmaps),
+    bg_image: name,
+});
+
+describe("checkDeviceCompatibility �?image closure", () => {
+    it("ignores images entirely when no context is passed", () => {
+        const r = checkDeviceCompatibility({ home_screen: wallpaper("shot") });
+        expect(r.ok).toBe(true);
+        expect(r.findings).toEqual([]);
+    });
+
+    it("errors when a wallpaper names a bitmap the project does not have", () => {
+        const r = checkDeviceCompatibility(
+            { home_screen: wallpaper("shot") },
+            { bitmaps: [{ name: "background", image: "data:image/png;base64,AAAA" }], stagedImages: [] }
+        );
+        expect(r.ok).toBe(false);
+        expect(r.findings.map((f) => f.code)).toEqual(["image-missing"]);
+        expect(r.findings[0].message).toContain("shot");
+        expect(r.findings[0].screen).toBe("home_screen");
+    });
+
+    it("errors when a declared bitmap has no image data to deploy", () => {
+        const r = checkDeviceCompatibility(
+            { home_screen: wallpaper("shot") },
+            {
+                bitmaps: [{ name: "shot", image: "" }],
+                stagedImages: [{ name: "background", data_base64: "AAAA" }],
+            }
+        );
+        expect(r.ok).toBe(false);
+        expect(r.findings.map((f) => f.code)).toEqual(["image-missing"]);
+        expect(r.findings[0].message).toContain("no image data");
+    });
+
+    it("errors for a widget image that will not be staged", () => {
+        const r = checkDeviceCompatibility(
+            { home_screen: screen({ I: { type: "Widget", sub_type: "image", src: "snowflake_30" } }, ["snowflake_30"]) },
+            { bitmaps: [{ name: "snowflake_30", image: "" }], stagedImages: [] }
+        );
+        expect(r.ok).toBe(false);
+        expect(r.findings.map((f) => f.code)).toEqual(["image-missing"]);
+    });
+
+    it("passes when every referenced image is declared and staged", () => {
+        const r = checkDeviceCompatibility(
+            {
+                home_screen: wallpaper("shot", {
+                    I: { type: "Widget", sub_type: "image", src: "snowflake_30" },
+                }, ["snowflake_30"]),
+            },
+            {
+                bitmaps: [{ name: "shot" }, { name: "snowflake_30" }],
+                stagedImages: [
+                    { name: "shot", data_base64: "AAAA" },
+                    { name: "snowflake_30", data_base64: "AAAA" },
+                ],
+            }
+        );
+        expect(r.findings).toEqual([]);
+        expect(r.ok).toBe(true);
+    });
+
+    it("assumes declared bitmaps are deployable when no staged list is given", () => {
+        const r = checkDeviceCompatibility(
+            { home_screen: wallpaper("shot") },
+            { bitmaps: [{ name: "shot" }] }
+        );
+        expect(r.ok).toBe(true);
+    });
+
+    it("errors when an image body exceeds the device per-file limit", () => {
+        // base64 of ~300 KB PNG bytes �?a ~400 KB staging body.
+        const data = "A".repeat(300 * 1024);
+        const r = checkDeviceCompatibility(
+            { home_screen: wallpaper("shot") },
+            {
+                bitmaps: [{ name: "shot" }],
+                stagedImages: [{ name: "shot", data_base64: data }],
+                maxFile: 256 * 1024,
+            }
+        );
+        expect(r.ok).toBe(false);
+        expect(r.findings.map((f) => f.code)).toEqual(["image-too-large"]);
+        expect(r.findings[0].screen).toBe("(project)");
+        // The message has to carry the numbers the user needs to act on.
+        expect(r.findings[0].message).toContain("shot");
+        expect(r.findings[0].message).toContain("256 KB");
+    });
+
+    it("accepts an image that fits the per-file limit", () => {
+        const data = "A".repeat(180 * 1024); // ~240 KB body
+        const r = checkDeviceCompatibility(
+            { home_screen: wallpaper("shot") },
+            { bitmaps: [{ name: "shot" }], stagedImages: [{ name: "shot", data_base64: data }] }
+        );
+        expect(r.findings).toEqual([]);
+        expect(r.ok).toBe(true);
+    });
+
+    it("uses the measured device limit when no maxFile is passed", () => {
+        // One body of exactly the cap plus the JSON framing is over the line.
+        const data = "A".repeat(DEVICE_MAX_FILE_BYTES);
+        const r = checkDeviceCompatibility(
+            { home_screen: wallpaper("shot") },
+            { bitmaps: [{ name: "shot" }], stagedImages: [{ name: "shot", data_base64: data }] }
+        );
+        expect(r.findings.map((f) => f.code)).toEqual(["image-too-large"]);
+        expect(DEVICE_MAX_FILE_BYTES).toBe(256 * 1024);
+    });
+});
+
+// ── Fonts the panel ships (N3) ─────────────────────────────────────────────
+//
+// The device reports its font list in `device/info`; a screen asking for a face
+// it does not have still draws — LVGL falls back — but the label measures
+// differently and can clip. Warning, never a block.
+
+const withFonts = (fonts: [string, number][]) => ({
+    ...screen({ L1: label() }),
+    fonts,
+});
+
+describe("checkDeviceCompatibility — fonts", () => {
+    it("says nothing when the font list is unknown", () => {
+        const r = checkDeviceCompatibility({
+            home_screen: withFonts([["lv_font_montserrat_20", 20]]),
+        });
+        expect(r.findings).toEqual([]);
+    });
+
+    it("warns about a face the panel does not ship, and names the alternatives", () => {
+        const r = checkDeviceCompatibility(
+            { home_screen: withFonts([["lv_font_montserrat_20", 20]]) },
+            { availableFonts: ["lv_font_montserrat_16", "Arial80"] }
+        );
+        expect(r.ok).toBe(true); // a warning: the text still renders
+        expect(r.findings.map((f) => f.code)).toEqual(["font-missing"]);
+        expect(r.findings[0].message).toContain("lv_font_montserrat_20");
+        expect(r.findings[0].message).toContain("Arial80");
+    });
+
+    it("accepts a font the panel ships", () => {
+        const r = checkDeviceCompatibility(
+            { home_screen: withFonts([["lv_font_montserrat_16", 16]]) },
+            { availableFonts: ["lv_font_montserrat_16"] }
+        );
+        expect(r.findings).toEqual([]);
+    });
+});
+
+// ── Payload shape (N13) ───────────────────────────────────────────────────
+//
+// The device stores whatever body it is given and only fails when the renderer
+// decodes it, so a bitmap whose data is not base64 deploys "successfully" and
+// draws nothing.
+
+describe("checkDeviceCompatibility — payload shape", () => {
+    it("errors on data that is not base64", () => {
+        const r = checkDeviceCompatibility(
+            { home_screen: wallpaper("shot") },
+            {
+                bitmaps: [{ name: "shot" }],
+                stagedImages: [{ name: "shot", data_base64: "not base64 at all!!" }],
+            }
+        );
+        expect(r.ok).toBe(false);
+        expect(r.findings.map((f) => f.code)).toEqual(["image-corrupt"]);
+        expect(r.findings[0].message).toContain("shot");
+    });
+
+    it("errors on a payload whose length cannot be base64", () => {
+        const r = checkDeviceCompatibility(
+            { home_screen: wallpaper("shot") },
+            { bitmaps: [{ name: "shot" }], stagedImages: [{ name: "shot", data_base64: "AAAAA" }] }
+        );
+        expect(r.findings.map((f) => f.code)).toEqual(["image-corrupt"]);
+        expect(r.findings[0].message).toContain("multiple of 4");
+    });
+
+    it("accepts a padded payload", () => {
+        const r = checkDeviceCompatibility(
+            { home_screen: wallpaper("shot") },
+            { bitmaps: [{ name: "shot" }], stagedImages: [{ name: "shot", data_base64: "iVBORw0KGgo=" }] }
+        );
+        expect(r.findings).toEqual([]);
     });
 });
