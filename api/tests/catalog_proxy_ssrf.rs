@@ -184,34 +184,29 @@ async fn proxy(app: &Router, route: &str, target: &str) -> (StatusCode, Vec<u8>)
     (status, bytes.to_vec())
 }
 
-fn assert_not_retrieved(
-    route: &str,
-    status: StatusCode,
-    body: &[u8],
-    marker: &str,
-    hits: &AtomicUsize,
-) {
-    let text = String::from_utf8_lossy(body);
-    assert!(
-        !text.contains(marker),
-        "{route} returned the internal body (status {status}): {text}"
-    );
-    assert_eq!(
-        hits.load(Ordering::SeqCst),
-        0,
-        "{route} contacted the blocked address before refusing (status {status})"
-    );
-}
-
 async fn both_routes_reject(target: &str, marker: &str, hits: &AtomicUsize) {
     let app = router().await;
+    let mut failures = Vec::new();
     for route in [
         "/api/eez-studio/proxy-fetch",
         "/api/eez-studio/proxy-fetch-binary",
     ] {
+        let before = hits.load(Ordering::SeqCst);
         let (status, body) = proxy(&app, route, target).await;
-        assert_not_retrieved(route, status, &body, marker, hits);
+        let text = String::from_utf8_lossy(&body);
+        if text.contains(marker) {
+            failures.push(format!(
+                "{route} returned the internal body (status {status})"
+            ));
+        }
+        let contacted = hits.load(Ordering::SeqCst) - before;
+        if contacted != 0 {
+            failures.push(format!(
+                "{route} contacted the blocked address {contacted} time(s) (status {status})"
+            ));
+        }
     }
+    assert!(failures.is_empty(), "{}", failures.join("; "));
 }
 
 #[tokio::test]
@@ -467,12 +462,26 @@ async fn later_lookup_or_redirect_to_loopback_is_not_returned() {
     );
     let _dns = start_rebind_dns();
     let app = router().await;
+    let mut failures = Vec::new();
     for (route, name) in [
         ("/api/eez-studio/proxy-fetch", REBIND_TEXT),
         ("/api/eez-studio/proxy-fetch-binary", REBIND_BIN),
     ] {
+        let before = internal.hits.load(Ordering::SeqCst);
         let target = format!("http://{name}:{port}/secret");
         let (status, body) = proxy(&app, route, &target).await;
-        assert_not_retrieved(route, status, &body, marker, &internal.hits);
+        let text = String::from_utf8_lossy(&body);
+        if text.contains(marker) {
+            failures.push(format!(
+                "{route} returned the internal body (status {status})"
+            ));
+        }
+        let contacted = internal.hits.load(Ordering::SeqCst) - before;
+        if contacted != 0 {
+            failures.push(format!(
+                "{route} contacted the blocked address {contacted} time(s) (status {status})"
+            ));
+        }
     }
+    assert!(failures.is_empty(), "{}", failures.join("; "));
 }
