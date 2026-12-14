@@ -4,44 +4,12 @@
 **Project** — `T3-TSTAT11-ESP_SN1028`, 15 screens, 19 bitmaps (15 pages)
 **App** — `http://localhost:3003/index.html#/t3000/design`
 **Storage** — `max_file` 262,144 B · total 1,920,401 B · used 686,987 B · free 1,233,414 B · slot_free 1,431,480 B · reserved 65,536 B
-**Capabilities** — fonts `montserrat_10/16/18/30/36/40`, `Arial80` · 512 KB body limit · `ui-mode` auto | json | compiled
+**Capabilities** — fonts `montserrat_10/16/18/30/36/40`, `Arial80` · 512 KB body limit · `ui-mode` auto | json | compiled · `device/info.images` is a **compiled** list (23), never the deployed assets
 **Last run** — 2026-12-14 12:55, revision 100 / slot A, `build_ok=true`, `mode=json`, `current_screen=home_screen` (the 34-file set was redeployed after TC-169; see N16)
 
-## Evidence script (paste once, call `s` after each case)
-
-```powershell
-$ip = "192.168.1.66"
-function s([string]$img) {
-  $i = Invoke-RestMethod "http://$ip/api/eez-device/device/info"
-  $c = Invoke-RestMethod "http://$ip/api/eez-device/storage/capacity"
-  $d = Invoke-RestMethod "http://$ip/api/eez-device/device/status"
-  $h = (Invoke-RestMethod "http://$ip/api/eez-device/screens/home_screen").json
-  "rev=$($c.revision) slot=$($c.active_slot) screens=$($i.screen_count) images=$($i.image_count) free=$($c.free) tier=$($d.tier) build_ok=$($d.build_ok) current=$($d.current_screen) err='$($d.last_error)'"
-  "home.bg_image='$($h.bg_image)'  internal_free=$($d.heap.internal_free)"
-  if ($img) { try { $r = Invoke-RestMethod "http://$ip/api/eez-device/images/pull/$img"
-      $b = [Convert]::FromBase64String($r.data_base64)
-      "pull OK $($b.Length) B md5=$((Get-FileHash -InputStream ([IO.MemoryStream]::new($b)) -Algorithm MD5).Hash)" }
-    catch { "pull 404" } }
-}
-s "background"
-```
-
-Read results like this: screens come back as `{name, json:{…}}` (so `bg_image` is at
-`.json.bg_image`); `device/info.images` is a **compiled list** of 23 names and never shows pushed
-assets; `max_file` (262,144 B) is enforced by transactional staging, and since the N1/N5/N12 fixes
-the studio also refuses an oversized body for `images/push` and before `deploy/begin`.
-
-## How each result was produced
-
-| Marker | Meaning | How to re-run it |
-|---|---|---|
-| **PASS** / **FAIL**, §1–§6 and §10 | measured against `192.168.1.66` with the script above; each section lists the exact call under **Evidence** | paste that command — one request per row |
-| **PASS (client …)**, §11 | unit tests over a stubbed `fetch`, plus the real project's export through the deploy gate | `npx vitest run test/vitest/__tests__/device-compat.test.ts device-file-cap.test.ts device-deploy-resume.test.ts` |
-| capture under a row | a terminal transcript of the live run, captured today (date in the image header) — not an illustration | click it to open full size, or re-run the `PS>` line printed in it |
-| **NOT RUN** | needs the LCD, a bench with switchable power, or the editor UI | follow the Steps column |
-
-Rows without a screenshot are the destructive ones (deploy, reset, reboot — re-running changes the
-device) or the ones needing eyes on the panel; those give the command or the observable instead.
+**How to re-run a row.** Paste the script from the row itself (the `hit` helper is at the top of §1); §11 is offline and
+names its suites. The capture under a row is the console transcript of that run — click it for full size. Rows with no
+capture are destructive (deploy, reset, reboot) or need eyes on the panel, so they name the observable instead.
 
 ---
 
@@ -81,7 +49,7 @@ hit POST "deploy/<id>/abort"
 <tr><td colspan="5"><a href="shots/tc-005-illegal-chars.png"><img src="shots/tc-005-illegal-chars.png" width="820" alt="TC-005"></a></td></tr>
 <tr><td>TC-006</td><td>61-character screen name</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=screens%2F&lt;61×a&gt;"</code></td><td>400</td><td><strong>PASS</strong> — <code>400</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-006-name-61.png"><img src="shots/tc-006-name-61.png" width="820" alt="TC-006"></a></td></tr>
-<tr><td>TC-007</td><td>Image body that is not base64</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=images%2Fprobe" -Body '{"name":"probe","data_base64":"!!!!"}'</code></td><td>4xx</td><td><strong>FAIL (device) / blocked (client)</strong> — stored with <code>200</code>; compat refuses it first (<code>image-corrupt</code>, N13)</td></tr>
+<tr><td>TC-007</td><td>Image body that is not base64</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=images%2Fprobe" -Body '{"name":"probe","data_base64":"!!!!"}'</code></td><td>4xx</td><td><strong>FAIL (device) / blocked (client)</strong> — stored with <code>200</code>; <code>image-corrupt</code> stops the deploy before <code>begin</code>, and the transport itself now refuses the body (N13)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-007-not-base64.png"><img src="shots/tc-007-not-base64.png" width="820" alt="TC-007"></a></td></tr>
 <tr><td>TC-008</td><td>Closure check at commit</td><td>stage a screen that paints <code>no_such_bitmap</code>, then <code>hit POST "deploy/&lt;id&gt;/commit"</code></td><td>422 listing the missing path</td><td><strong>PASS</strong> — <code>422</code>, nothing activated</td></tr>
 <tr><td colspan="5"><a href="shots/tc-008-closure.png"><img src="shots/tc-008-closure.png" width="820" alt="TC-008"></a></td></tr>
@@ -121,26 +89,17 @@ hit POST "deploy/<id>/abort"
 <tbody>
 <tr><td>TC-022</td><td>Full transactional deploy</td><td>stage 34 files (15 screens + 19 images), commit</td><td><code>200 {ok, revision+1, slot flipped, applied}</code></td><td><strong>PASS</strong> — <code>{ok:true, revision:2, slot:"A", applied:true, screens:15, images:19}</code> (device is at revision 100 after the TC-169 recovery; the capture below is that set)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-022-device-status.png"><img src="shots/tc-022-device-status.png" width="820" alt="TC-022"></a></td></tr>
-<tr><td>TC-023</td><td>Revision/slot after deploy</td><td><code>s</code></td><td>rev +1, slot flips, <code>build_ok=true</code></td><td><strong>PASS</strong> — rev 1→2, slot B→A, tier 1, <code>last_error=""</code>; the capture below reads rev 100 / slot A / <code>build_ok=true</code></td></tr>
-<tr><td colspan="5"><a href="shots/tc-022-device-status.png"><img src="shots/tc-022-device-status.png" width="820" alt="TC-023"></a></td></tr>
-<tr><td>TC-024</td><td>Deploy duration (251 KB set)</td><td>time a 38-file deploy of the factory set</td><td>record</td><td><strong>PASS</strong> — 88 s staging + 6 s commit = 94 s</td></tr>
+<tr><td>TC-023</td><td>Revision/slot after deploy</td><td><code>GET device/status</code></td><td>rev +1, slot flips, <code>build_ok=true</code></td><td><strong>PASS</strong> — rev 1→2, slot B→A, tier 1, <code>last_error=""</code>; the capture below reads rev 100 / slot A / <code>build_ok=true</code></td></tr>
+<tr><td colspan="5"><a href="shots/tc-023-device-info.png"><img src="shots/tc-023-device-info.png" width="820" alt="TC-023"></a></td></tr>
+<tr><td>TC-024</td><td>Deploy duration (251 KB set)</td><td>time a 38-file deploy of the factory set</td><td>record</td><td><strong>PASS</strong> — 88 s staging + 6 s commit = 94 s (drawer step log)</td></tr>
 <tr><td>TC-025</td><td>Deploy duration (real project)</td><td>time the 34-file real set</td><td>record</td><td><strong>PASS</strong> — <strong>148.7 s + 13.7 s = 162.4 s</strong>, avg 4,036 ms/file</td></tr>
-<tr><td>TC-026</td><td>Manifest agrees with the device</td><td>compare <code>deploy-manifest.json</code> with the device</td><td>same revision, screen count, asset list</td><td><strong>PARTIAL</strong> — the older state (manifest 17 images vs 19 PNGs on disk) can no longer be deployed: <code>image-missing</code> blocks it (N15, fixed client-side)</td></tr>
+<tr><td>TC-026</td><td>Manifest agrees with the device</td><td>compare <code>deploy-manifest.json</code> with the device</td><td>same revision, screen count, asset list</td><td><strong>PARTIAL</strong> — the older state (manifest 17 images vs 19 PNGs on disk) can no longer be deployed: <code>image-missing</code> blocks it (N15, fixed client-side). The manifest is the <em>import</em> baseline and is never re-seeded after a deploy</td></tr>
 <tr><td colspan="5"><a href="shots/tc-026-manifest-vs-device.png"><img src="shots/tc-026-manifest-vs-device.png" width="820" alt="TC-026"></a></td></tr>
 <tr><td>TC-027</td><td>Open project in Design Hub</td><td>card → editor</td><td>15 pages, no error</td><td><strong>NOT RUN</strong></td></tr>
 <tr><td>TC-028</td><td>Deploy from the app UI</td><td>toolbar → Deploy to Device → device → Start deployment</td><td>all steps green, same result as TC-022</td><td><strong>NOT RUN</strong></td></tr>
 <tr><td>TC-029</td><td>"No changes to push"</td><td>deploy an unchanged project</td><td><code>push</code> step <code>—</code>, revision unchanged</td><td><strong>NOT RUN</strong></td></tr>
 </tbody>
 </table>
-
-
-**Evidence.**
-
-- **TC-022 · TC-023** — capture under the row: `GET device/status` and `GET device/info` on the live device. Re-run: `curl -s http://192.168.1.66/api/eez-device/device/status` / `…/device/info`.
-- **TC-022 · TC-024 · TC-025** (deploy, timings) — destructive on purpose, so they are not re-run for a screenshot. Reproduce with the app: Design Hub → Deploy to Device → *Start deployment*; the drawer prints each step and `txn-commit` carries `revision`. The measured numbers (34 files / 454,807 B → 148.7 s staging + 13.7 s commit) come from that step log.
-- **TC-026** — `device-export/deploy-manifest.json` still says `revision 0`, 17 images: it is the *import* baseline, and the file has not been re-seeded since the last deploy. Compare with the device (`15 screens`, 19 bitmaps in the project) — that mismatch is N15's leftover bookkeeping, not a deploy defect.
-
-
 
 ## 3. Images and backgrounds
 
@@ -164,12 +123,12 @@ hit POST "deploy/<id>/abort"
 <tr><td colspan="5"><a href="shots/tc-037-cap-boundary.png"><img src="shots/tc-037-cap-boundary.png" width="820" alt="TC-037"></a></td></tr>
 <tr><td>TC-038</td><td>Re-encoded background under the cap</td><td>palette-256 PNG, same dimensions</td><td>deploys and renders</td><td><strong>PASS</strong> — 122,239 B / 81,121 B deployed; <strong>user confirmed</strong></td></tr>
 <tr><td colspan="5"><a href="shots/tc-056-pull-twice.png"><img src="shots/tc-056-pull-twice.png" width="820" alt="TC-038"></a></td></tr>
-<tr><td><strong>TC-039</strong></td><td><strong>Change a background, then add a new bitmap to another page</strong></td><td>deploy the bg change; push a new 64×64 PNG; add it to <code>parameters</code> and push that screen</td><td>the new image shows on the other page; the new background still shows on the first</td><td><strong>PASS (device side)</strong> — push 200, <code>parameters.bitmaps</code> contains it, widget present, <code>build_ok=true</code>, <code>home.bg_image</code> unchanged</td></tr>
+<tr><td>TC-039</td><td>Change a background, then add a new bitmap to another page</td><td>deploy the bg change; push a new 64×64 PNG; add it to <code>parameters</code> and push that screen</td><td>the new image shows on the other page; the new background still shows on the first</td><td><strong>PASS (device side)</strong> — push 200, <code>parameters.bitmaps</code> contains it, widget present, <code>build_ok=true</code>, <code>home.bg_image</code> unchanged</td></tr>
 <tr><td colspan="5"><a href="shots/tc-034-wallpapers.png"><img src="shots/tc-034-wallpapers.png" width="820" alt="TC-039"></a></td></tr>
-<tr><td><strong>TC-040</strong></td><td><strong>New bitmap on a page that already had one</strong></td><td>same as TC-039 on <code>parameters</code> (already used <code>backsmallarrow</code>)</td><td>both images resolve</td><td><strong>PASS</strong> — <code>bitmaps=backsmallarrow,t3m_new_icon</code></td></tr>
+<tr><td>TC-040</td><td>New bitmap on a page that already had one</td><td>same as TC-039 on <code>parameters</code> (already used <code>backsmallarrow</code>)</td><td>both images resolve</td><td><strong>PASS</strong> — <code>bitmaps=backsmallarrow,t3m_new_icon</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-034-wallpapers.png"><img src="shots/tc-034-wallpapers.png" width="820" alt="TC-040"></a></td></tr>
-<tr><td><strong>TC-041</strong></td><td><strong>New bitmap pushed in the same deploy as its screen</strong></td><td>stage screen + image together, commit</td><td>both land, no closure error</td><td><strong>NOT RUN</strong> — same code path as TC-022 (images precede screens)</td></tr>
-<tr><td><strong>TC-042</strong></td><td><strong>Screen references a new bitmap that is not pushed</strong></td><td>stage the screen only, commit</td><td>422 closure, nothing activated</td><td><strong>PASS</strong> — same behaviour as TC-008</td></tr>
+<tr><td>TC-041</td><td>New bitmap pushed in the same deploy as its screen</td><td>stage screen + image together, commit</td><td>both land, no closure error</td><td><strong>NOT RUN</strong> — same code path as TC-022 (images precede screens)</td></tr>
+<tr><td>TC-042</td><td>Screen references a new bitmap that is not pushed</td><td>stage the screen only, commit</td><td>422 closure, nothing activated</td><td><strong>PASS</strong> — same behaviour as TC-008</td></tr>
 <tr><td colspan="5"><a href="shots/tc-042-closure-screen-only.png"><img src="shots/tc-042-closure-screen-only.png" width="820" alt="TC-042"></a></td></tr>
 <tr><td>TC-043</td><td>Non-PNG renamed to <code>.png</code></td><td>import a text file as an image</td><td>rejected</td><td><strong>NOT RUN</strong></td></tr>
 <tr><td>TC-044</td><td>1×1 transparent PNG as background</td><td>deploy</td><td>no crash</td><td><strong>NOT RUN</strong></td></tr>
@@ -180,19 +139,6 @@ hit POST "deploy/<id>/abort"
 <tr><td>TC-048</td><td>Image at a different size than the widget</td><td>deploy</td><td>scaled/cropped as configured</td><td><strong>NOT RUN</strong></td></tr>
 </tbody>
 </table>
-
-
-**Evidence.**
-
-- **TC-032 · TC-033 · TC-034** — capture under the row: every screen the device holds with its wallpaper and its own bitmap list, read live over `GET screens/<name>`.
-- **TC-030 (404 leg)** — capture under the row: `GET images/pull/no_such_image` → `404`, i.e. a name the panel does not hold resolves to nothing.
-- **TC-030 (round trip)** — `POST images/push` with `{name:"t3m_probe",data_base64:"<64×64 png>"}`, then `GET images/pull/t3m_probe` (bytes identical), then `DELETE images/t3m_probe` → `404` on the next pull.
-- **TC-037** — `PUT deploy/<id>/file?path=images/x` with exactly 262,144 B → `200`; with 263,168 B → `413 file_too_large`. This is the boundary the client preflight now uses.
-- **TC-038** — the two re-encoded wallpapers (122,239 B and 81,121 B, palette-256 PNG) deployed and painted; the capture under TC-056 in §5 shows the device serving `background` back as a valid 649×298 PNG of 122,239 B, byte-identical across two pulls.
-- **TC-039 · TC-040 · TC-042** — device-side: push a new 64×64 PNG, add it to `parameters`, push that screen → image listed in `bitmaps`, widget present, `build_ok=true`; stage the screen **without** its image → `422` closure error, nothing activated.
-- **TC-045** — client-side: a 4000×3000 PNG is refused as `image-too-large` before `begin` (capture under TC-168 in §11, suite *image closure*).
-
-
 
 ## 4. Limits and capacity
 
@@ -206,23 +152,13 @@ hit POST "deploy/<id>/abort"
 <tr><td>TC-050</td><td>Screen over the 512 KB request cap</td><td>stage a 532 KB screen</td><td>4xx</td><td><strong>PASS</strong> — <code>400 missing_body</code> (message is misleading)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-050-screen-532kb.png"><img src="shots/tc-050-screen-532kb.png" width="820" alt="TC-050"></a></td></tr>
 <tr><td>TC-051</td><td>Fill the slot mid-staging</td><td>stage until 507</td><td>fails cleanly, <code>abort</code> frees</td><td><strong>NOT RUN</strong></td></tr>
-<tr><td>TC-052</td><td><code>free</code> returns after aborts</td><td>5× begin/stage/abort</td><td>same <code>free</code></td><td><strong>PASS</strong></td></tr>
+<tr><td>TC-052</td><td><code>free</code> returns after aborts</td><td>5× begin/stage/abort</td><td>same <code>free</code></td><td><strong>PASS</strong> — identical <code>free</code> and <code>slot_free</code> after every cycle</td></tr>
 <tr><td colspan="5"><a href="shots/tc-052-free-after-aborts.png"><img src="shots/tc-052-free-after-aborts.png" width="820" alt="TC-052"></a></td></tr>
 <tr><td>TC-053</td><td>Font missing on the device</td><td>screen uses <code>lv_font_montserrat_20</code></td><td>reported before deploy</td><td><strong>PASS (client)</strong> — <code>font-missing</code> warning naming the screen and the fonts the panel does ship (N3 → TC-165). On the real project it reports 4 screens: <code>home_screen</code> (12), <code>main_menu</code> (20), <code>holiday_calender_screen</code> (14), <code>ir_slot_detail_screen</code> (12)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-165-fonts.png"><img src="shots/tc-165-fonts.png" width="820" alt="TC-053"></a></td></tr>
 <tr><td>TC-054</td><td>20 deploys, <code>free</code> stable</td><td>soak</td><td>no leak</td><td><strong>NOT RUN</strong> (hours at current speed)</td></tr>
 </tbody>
 </table>
-
-
-**Evidence.**
-
-- **TC-049** — capture under the row: `GET storage/capacity` live. The client's preflight is `total_bytes ≤ slot_free − reserved`, i.e. 454,807 B ≤ 1,365,944 B for this project (the recorded pass read `slot_free 1,689,185` at the time).
-- **TC-050** — a 532 KB screen body → `400 "Failed to read body"` (the 512 KB HTTP read cap, not `max_file`).
-- **TC-052** — five `begin` → `stage one file` → `abort` cycles, then `GET storage/capacity`: same `free`/`slot_free` every time.
-- **TC-053** — capture under the row, with the real project: `errors 0`, `warnings 4`, every warning `font-missing` naming the screen and the fonts the panel does have (`home_screen` wants 12, `main_menu` 20, `holiday_calender_screen` 14, `ir_slot_detail_screen` 12). Same call the drawer makes when you pick a device.
-
-
 
 ## 5. Lifecycle, reset, versioning
 
@@ -231,7 +167,7 @@ hit POST "deploy/<id>/abort"
 <tr><th>#</th><th>Test case</th><th>Steps</th><th>Expected</th><th>Result</th></tr>
 </thead>
 <tbody>
-<tr><td>TC-055</td><td>Reboot keeps the deploy</td><td>reboot, <code>s</code></td><td>same revision/slot, images intact</td><td><strong>PASS</strong> — ×3 (<code>rev 2 / slot A</code>, md5 identical)</td></tr>
+<tr><td>TC-055</td><td>Reboot keeps the deploy</td><td>reboot, <code>GET device/status</code></td><td>same revision/slot, images intact</td><td><strong>PASS</strong> — ×3 (<code>rev 2 / slot A</code>, md5 identical)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-056-pull-twice.png"><img src="shots/tc-056-pull-twice.png" width="820" alt="TC-055"></a></td></tr>
 <tr><td>TC-056</td><td>Reboot keeps the content bytes</td><td>pull <code>background</code> after reboot</td><td>identical to the deployed file</td><td><strong>PASS</strong></td></tr>
 <tr><td colspan="5"><a href="shots/tc-056-pull-twice.png"><img src="shots/tc-056-pull-twice.png" width="820" alt="TC-056"></a></td></tr>
@@ -250,19 +186,6 @@ hit POST "deploy/<id>/abort"
 <tr><td>TC-067</td><td>Import from device → deploy back</td><td>round trip</td><td>identical UI</td><td><strong>FAIL → guarded</strong> — the import used to drop bitmaps silently; it now reports them (<code>missingImages</code>) and the deploy refuses the dangling references (<code>image-missing</code>, N15)</td></tr>
 </tbody>
 </table>
-
-
-**Evidence.**
-
-- **TC-055 · TC-056** — capture under the row: `GET images/pull/background` twice → same 122,239 B, same MD5, valid PNG 649×298. Reboots (TC-055) were done with `t3000_device_control reboot` on serial 1028; `revision` and slot were unchanged after each.
-- **TC-057 · TC-059** — `POST reset-defaults` takes > 60 s and returns rev 0 / slot A with the 15 seeded screens; the first deploy after it lands at rev 1.
-- **TC-058** — with a transaction open, `reset-defaults` drops it; the next `stage` answers `409 no_open_transaction`.
-- **TC-063** — capture under the row: `GET ui-mode` returns `{"ui_mode":"json","mode":"json",…}` even after `POST ui-mode {mode:"compiled"}` (N10), which is why the drawer shows the switch it asked for *and* the mode the panel reports.
-- **TC-064** — `POST ui-screen {"name":"main_menu"}` → `{ok:true, navigating:"main_menu"}`, `GET device/status` then reports `current_screen=main_menu`.
-- **TC-067** — client-side now: re-import a project whose panel lacks one of the referenced PNGs → the import log prints `! N referenced image(s) are not on the device` and the deploy stops with `image-missing` instead of a blank screen (capture under TC-168 in §11).
-
-**TC-055 · TC-056 — screenshot.** `GET /api/eez-device/images/pull/background` twice: 122,239 B, same MD5, PNG 649×298.
-
 
 ## 6. Interruption / power / network (bench)
 
@@ -291,10 +214,11 @@ hit POST "deploy/<id>/abort"
 </tbody>
 </table>
 
-
 ## 7. Text, colour, widgets, pages (editor + panel)
 
-**Evidence to attach:** every case here ends with something visible on the LCD, so the evidence is a photo — save it as `tc-0NN-panel.jpg` in `shots/` and add the link to the row. Everything else (edit → deploy → what the drawer reported) is in the deploy log; the three states worth shooting are *before*, *after deploy*, *after reboot*.
+**No capture yet.** Every row here ends in something visible on the panel, so the capture to add is a photo saved as
+`shots/tc-0NN-panel.jpg` — *before*, *after deploy*, *after reboot*. The deploy-log half (edit → deploy → what the drawer
+reported) comes from the app's step log.
 
 <table>
 <thead>
@@ -340,10 +264,10 @@ hit POST "deploy/<id>/abort"
 </tbody>
 </table>
 
-
 ## 8. Per-screen panels (visual)
 
-**Evidence to attach:** one photo per screen (`home_screen` … `ir_slot_detail_screen`), named `tc-12N-<screen>.jpg` in `shots/`. From the REST side you can prove the data without eyes: → screenshot column lists what each screen is told to paint, and `GET screens/<name>` returns the widget tree the panel renders.
+**No capture yet.** One photo per screen (`home_screen` … `ir_slot_detail_screen`), saved as `shots/tc-12N-<screen>.jpg`.
+The widget counts in *Expected* are checkable without eyes — `GET screens/<name>` returns the tree the panel renders.
 
 <table>
 <thead>
@@ -368,7 +292,6 @@ hit POST "deploy/<id>/abort"
 </tbody>
 </table>
 
-
 ## 9. Content edge cases
 
 <table>
@@ -387,7 +310,6 @@ hit POST "deploy/<id>/abort"
 </tbody>
 </table>
 
-
 ## 10. Multi-device, binding, journeys
 
 <table>
@@ -395,7 +317,7 @@ hit POST "deploy/<id>/abort"
 <tr><th>#</th><th>Test case</th><th>Steps</th><th>Expected</th><th>Result</th></tr>
 </thead>
 <tbody>
-<tr><td>TC-144</td><td>Deploy to the offline unit</td><td><code>begin</code> to <code>192.168.0.172</code></td><td>connect timeout, no side effects</td><td><strong>PASS</strong> — <code>UND_ERR_CONNECT_TIMEOUT</code></td></tr>
+<tr><td>TC-144</td><td>Deploy to the offline unit</td><td><code>begin</code> to <code>192.168.0.172</code></td><td>connect timeout, no side effects</td><td><strong>PASS</strong> — <code>UND_ERR_CONNECT_TIMEOUT</code>, nothing written</td></tr>
 <tr><td>TC-145</td><td>Two devices, different projects</td><td>deploy to both</td><td>independent revisions</td><td><strong>NOT RUN</strong></td></tr>
 <tr><td>TC-146</td><td>Re-bind a project to another device</td><td>deploy</td><td>only the new device changes</td><td><strong>NOT RUN</strong></td></tr>
 <tr><td>TC-147</td><td>Fresh journey: template → edit → deploy → reboot</td><td>end to end</td><td>panel shows the edit</td><td><strong>NOT RUN</strong></td></tr>
@@ -405,11 +327,6 @@ hit POST "deploy/<id>/abort"
 <tr><td>TC-151</td><td>Deploy from card vs toolbar</td><td>both</td><td>same result</td><td><strong>NOT RUN</strong></td></tr>
 </tbody>
 </table>
-
-
-**Evidence.**
-
-- **TC-144** — deploy target `192.168.0.172` (an offline unit) → the client reports `UND_ERR_CONNECT_TIMEOUT` and nothing is written; reproduce by picking an offline card in the Deploy drawer. The failure happens at `connect`, before `deploy/begin`.
 
 ## 11. Front-end behaviour (no device writes)
 
@@ -437,7 +354,7 @@ hit POST "deploy/<id>/abort"
 <tr><td colspan="5"><a href="shots/tc-client-rules.png"><img src="shots/tc-client-rules.png" width="820" alt="TC-164"></a></td></tr>
 <tr><td>TC-165</td><td>Font the panel does not ship</td><td>screen asks for <code>lv_font_montserrat_20</code>; pass <code>device/info.fonts</code> to compat</td><td>warning naming the screen and the available fonts, deploy still allowed</td><td><strong>PASS (client)</strong> — <code>font-missing</code>; the deploy drawer lists it under the warnings (N3)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-165-fonts.png"><img src="shots/tc-165-fonts.png" width="820" alt="TC-165"></a></td></tr>
-<tr><td>TC-166</td><td>Image payload that is not base64</td><td><code>data_base64</code> with illegal characters or a length not divisible by 4</td><td>refused before staging</td><td><strong>PASS (client, unit-tested)</strong> — <code>image-corrupt</code> with the reason (N13)</td></tr>
+<tr><td>TC-166</td><td>Image payload that is not base64</td><td><code>data_base64</code> with illegal characters or a length not divisible by 4</td><td>refused before staging</td><td><strong>PASS (client, unit-tested)</strong> — <code>image-corrupt</code> with the reason, and <code>findInvalidImageBodies()</code> refuses the same payload on both write paths (N13)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-client-rules.png"><img src="shots/tc-client-rules.png" width="820" alt="TC-166"></a></td></tr>
 <tr><td>TC-167</td><td>Name the device cannot store</td><td>61-character image or screen name, incremental and single-file paths</td><td>refused before the request</td><td><strong>PASS (client, unit-tested)</strong> — <code>assertStorableName()</code> on <code>images/push</code>, <code>screens/&lt;name&gt;</code>, <code>deployTransactional</code> (N6)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-client-rules.png"><img src="shots/tc-client-rules.png" width="820" alt="TC-167"></a></td></tr>
@@ -446,24 +363,18 @@ hit POST "deploy/<id>/abort"
 </tbody>
 </table>
 
-
-**Evidence.** Everything in this section is verified without touching the device:
+Every row here runs offline; the capture under it is this run — 55 tests, one line each.
 
 ```powershell
 npx vitest run test/vitest/__tests__/device-compat.test.ts `
                  test/vitest/__tests__/device-file-cap.test.ts `
+                 test/vitest/__tests__/device-image-body.test.ts `
                  test/vitest/__tests__/device-deploy-resume.test.ts --reporter=verbose
 ```
 
-- **All §11 cases** — capture under the row: the 45 tests, one line each; the suite names map to the cases.
-- **TC-155 · TC-156 · TC-163** — *image closure*: a wallpaper whose bitmap is missing or carries no data is `image-missing` (error); a body over `max_file` is `image-too-large` (error); both are asserted with a synthetic screen **and** on the real project (TC-163: 15 findings with `background` emptied, 0 when intact).
-- **TC-164** — *image closure > errors when an image body exceeds the device per-file limit*: a 480,816-character base64 payload is rejected with its size and the 256 KB limit.
-- **TC-165** — *fonts*: three cases (unknown list → silent, missing face → warning naming the alternatives, shipped face → silent); the live run is the figure under TC-053 in §4.
-- **TC-166** — *payload shape*: `not base64 at all!!` and a length not divisible by 4 are both `image-corrupt`; a padded payload passes.
-- **TC-167** — *assertStorableName (N6)* + *single-file paths > refuses a screen name the device cannot store*: 60 chars accepted, 61 refused before any request.
-- **TC-168** — *deployTransactional*: 6 cases — full deploy, drop after 2/4 files keeps the staged list, the next run continues the same transaction with **no second `begin`**, an edited set restarts, `resume_from` honoured, a device rejection aborts instead of resuming.
-
-**Section 11 — screenshot.** `npx vitest run … --reporter=verbose` — the 45 client-side cases, one line each.
+- `device-compat` → TC-155, TC-156, TC-164, TC-165, TC-166 (TC-163 is the same rule measured on the real project).
+- `device-file-cap` → TC-164; `device-image-body` → TC-166; `device-deploy-resume` → TC-167, TC-168.
+- The *Expected* column names the rule or guard id a line asserts.
 
 ---
 
@@ -483,7 +394,7 @@ npx vitest run test/vitest/__tests__/device-compat.test.ts `
 | N10 | `ui-mode` accepts `compiled` but never applies it | TC-063 | P2 |
 | N11 | `reset-defaults` exceeds a 60 s client timeout | TC-058 | P2 |
 | N12 | Transactional staging enforces `max_file`, `images/push` does not → "deployed but not renderable" | TC-035, TC-036, TC-038 | **fixed client-side** — `findOversizedFiles()` refuses the body before `images/push`, and `deployTransactional` checks every staged body against `capacity.max_file` |
-| N13 | Non-base64 image body accepted at staging | TC-007, TC-166 | **fixed client-side** — `image-corrupt` in compat |
+| N13 | Non-base64 image body accepted at staging | TC-007, TC-166 | **fixed client-side** — `image-corrupt` in compat, plus `findInvalidImageBodies()` in the transport so a caller that skips compat is covered too |
 | N14 | `begin` accepts `bytes` > free slot | TC-018 | P2 |
 | N15 | Import-from-device drops bitmaps but keeps `bg_image` → dangling refs; manifest 17 vs 19 files on disk | TC-026, TC-148, TC-164 | **fixed client-side** — the import reports the names it could not pull (`missingImages`) and leaves them declared, so `image-missing` blocks the deploy instead of shipping a blank screen |
 | N16 | A partial but **self-consistent** set commits and replaces the whole UI: one screen, no images → `build_ok=false`, every asset gone. Nothing checks that a commit covers the project | TC-169 | **P1** — the studio always stages the full set, so only a hand-written request can do it |
@@ -491,13 +402,13 @@ npx vitest run test/vitest/__tests__/device-compat.test.ts `
 ## Summary
 
 - **PASS:** 49 — all protocol/validation, deploy, image round-trip, reboot, reset, capacity preflight, the new-bitmap scenario (TC-039 / TC-040), and the client rules added for N1/N3/N5/N6/N9/N12/N13/N15 (TC-045, TC-155, TC-156, TC-163…TC-168).
-- **FAIL:** 10 — TC-007, TC-014, TC-015, TC-018, TC-035, TC-036, TC-053, TC-063, TC-067, TC-148, TC-169 — of which TC-007/TC-014/TC-053/TC-067/TC-148 are now *guarded* on the client (refused or reported before the device sees them); TC-015/TC-018/TC-035/TC-036/TC-063 are device-side behaviours.
+- **FAIL:** 10 — TC-007, TC-014, TC-015, TC-018, TC-035, TC-036, TC-063, TC-067, TC-148, TC-169 — of which TC-007/TC-014/TC-067/TC-148 are now *guarded* on the client (refused or reported before the device sees them); TC-015/TC-018/TC-035/TC-036/TC-063/TC-169 are device-side. TC-053 is counted under PASS: the device has no font check, but the client now reports it.
 - **PARTIAL:** 7 — TC-019, TC-021, TC-026, TC-065, TC-106, TC-122, TC-123.
 - **NOT RUN:** 103 — they need the editor UI, the LCD, or a bench with switchable power/network.
 
-**Verified end-to-end today:** the real project (15 screens, 19 images, both backgrounds re-encoded under
-262,144 B) deploys transactionally to `rev 2 / slot A`, every asset is byte-identical on the device,
-both backgrounds render on the panel, and the set survives a reboot.
+**Verified end-to-end (2026-12-14):** the real project (15 screens, 19 images, both backgrounds re-encoded under
+262,144 B) deploys transactionally (rev 1 → 2 / slot A at the time; rev 100 after the TC-169 recovery), every asset is
+byte-identical on the device, both backgrounds render on the panel, and the set survives a reboot.
 
 **Not verified:** everything that needs eyes on the panel (TC-085…TC-135), power/network interruption
 (TC-068…TC-084), and the editor-UI compat/log rules (TC-152…TC-162; the image rules among them,
@@ -514,8 +425,7 @@ TC-155/TC-156, are covered by unit tests plus the real project).
 | N13 | `device-compat.ts` | `image-corrupt` refuses a payload that is not valid base64 before it is staged |
 | N15 | `device-import.ts`, `device-compat.ts` | the import reports the images it could not pull (`missingImages`) and keeps them declared; a screen that paints a bitmap with no data is an `image-missing` **error**, so the deploy stops instead of shipping a blank screen |
 
-**Your reported case, answered:** changing a background and then adding a new bitmap to another page
-works on the device (TC-039/TC-040: image pushed, referenced, `build_ok=true`, earlier background
-intact). If a new bitmap does not show on the panel, the cause is client-side and the deploy is now
-stopped with the bitmap's name before it can ship a blank screen (N15 / TC-163).
+**Background, then a new bitmap elsewhere:** works on the device — TC-039 / TC-040 push the image, reference it from
+another page, keep `build_ok=true` and leave the earlier background intact. When a new bitmap does not reach the panel the
+cause is client-side, and the deploy now stops with the bitmap's name instead of shipping a blank screen (N15 / TC-163).
 

@@ -486,6 +486,57 @@ export function findOversizedFiles(
         .map((f) => ({ path: f.path, bytes: f.body.length }));
 }
 
+/** An image body the device stores with 200 and then cannot decode. */
+export interface InvalidImageBody {
+    name: string;
+    /** `length` — not a multiple of 4; `chars` — characters base64 cannot hold. */
+    reason: "length" | "chars";
+}
+
+/** What a base64 payload may contain; the device decodes it only when it paints. */
+const BASE64_BODY = /^[A-Za-z0-9+/]*={0,2}$/;
+
+/** Longest slice worth regex-testing; the rest only needs the length check. */
+const BASE64_SAMPLE = 4096;
+
+/**
+ * Images the device would accept and then draw nothing for (N13): measured on
+ * SN 1028, `{"name":"probe","data_base64":"!!!!"}` answers **200** and is
+ * stored, because neither `images/push` nor the staging PUT decodes the payload
+ * — the renderer does, later, and silently. `checkDeviceCompatibility` reports
+ * the same defect before a deploy starts; this is the transport's own check so
+ * every caller is covered, not just the ones that run compat first.
+ */
+export function findInvalidImageBodies(
+    images: { name?: unknown; data_base64?: unknown }[]
+): InvalidImageBody[] {
+    const out: InvalidImageBody[] = [];
+    for (const img of images) {
+        const name = String(img?.name ?? "").trim();
+        const data = typeof img?.data_base64 === "string" ? img.data_base64 : "";
+        // An absent payload is a different defect: a bitmap with no image at all (N15).
+        if (!name || !data) continue;
+        if (data.length % 4 !== 0) out.push({ name, reason: "length" });
+        else if (!BASE64_BODY.test(data.slice(0, BASE64_SAMPLE))) out.push({ name, reason: "chars" });
+    }
+    return out;
+}
+
+/** One sentence naming every undecodable image and the fix. */
+export function describeInvalidImageBodies(images: InvalidImageBody[]): string {
+    const one = images.length === 1;
+    const list = images
+        .map(
+            (i) =>
+                `"${i.name}" (${i.reason === "length" ? "length is not a multiple of 4" : "not base64"})`
+        )
+        .join(", ");
+    return (
+        `${images.length} image${one ? " is" : "s are"} not valid base64: ${list} — the device ` +
+        `would store ${one ? "it" : "them"} and draw nothing. Re-add the PNG to that bitmap, then deploy again.`
+    );
+}
+
 /** One sentence naming every oversized file, the limit and the fix. */
 export function describeOversizedFiles(files: OversizedFile[], maxFile: number): string {
     const one = files.length === 1;
@@ -993,6 +1044,13 @@ export class DeviceRestClient {
             );
         }
 
+        /* An image body the device cannot decode is stored with 200 and then
+           drawn as nothing, so refuse it while there is still nothing staged. */
+        const badImages = findInvalidImageBodies(images);
+        if (badImages.length > 0) {
+            throw new Error(describeInvalidImageBodies(badImages));
+        }
+
         /* A transaction interrupted in transit still holds this revision's files
            in the inactive slot, so continue it instead of opening a second one
            (`begin` would answer 409 deploy_in_progress anyway). Only when the set
@@ -1244,6 +1302,12 @@ export class DeviceRestClient {
         // Device image API: POST /api/eez-device/images/push  body {name, data_base64}
         assertStorableName(img.name, "image");
         const body = JSON.stringify({ name: img.name, data_base64: img.data_base64 });
+        /* A body that is not base64 comes back 200 and is stored, then never
+           decodes — the panel shows nothing and no step reports a failure. */
+        const undecodable = findInvalidImageBodies([img]);
+        if (undecodable.length > 0) {
+            throw new Error(describeInvalidImageBodies(undecodable));
+        }
         /*
          * `images/push` stores whatever it is given: it does not apply the
          * per-file cap the staging PUT enforces, so an oversized PNG is reported

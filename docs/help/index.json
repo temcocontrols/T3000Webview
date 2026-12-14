@@ -14163,12 +14163,14 @@
       "owner": "docs",
       "tags": [],
       "keywords": [],
-      "git": null,
+      "git": {
+        "author": "Double",
+        "sha": "d9d65a49",
+        "date": "2026-12-14"
+      },
       "reviewed": null,
       "stale": false,
       "headings": [
-        "Evidence script (paste once, call s after each case)",
-        "How each result was produced",
         "1. Deploy protocol and validation",
         "2. Happy path and revision state",
         "3. Images and backgrounds",

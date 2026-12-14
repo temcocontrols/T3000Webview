@@ -1,7 +1,7 @@
 /**
  * The single-file routes and the transactional deploy, from the client's side.
  *
- * Three behaviours are guarded here, all of them reported from the field:
+ * Four behaviours are guarded here, all of them reported from the field:
  *
  *  - N6  a name the device cannot store must be refused before the request, not
  *        answered with a 500 that reads like a device fault.
@@ -10,6 +10,8 @@
  *  - N12 an oversized body is refused before it is uploaded, because
  *        `images/push` stores whatever it is given and the picture then never
  *        renders.
+ *  - N13 a body that is not base64 is refused the same way: the device answers
+ *        200, stores it, and then draws nothing (TC-007 / TC-166).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
@@ -277,5 +279,51 @@ describe("DeviceRestClient single-file paths", () => {
         ]);
         expect(result.deployed).toBe(0);
         expect(result.failures[0].reason).toMatch(/per-file limit/);
+    });
+
+    it("refuses an image body the device could not decode (N13)", async () => {
+        install(fakeDevice());
+        const result = await client.pushImages([
+            { name: "probe", width: 0, height: 0, data_base64: "!!!!", image: "!!!!" } as any,
+        ]);
+        expect(result.deployed).toBe(0);
+        expect(result.failures[0].name).toBe("probe");
+        expect(result.failures[0].reason).toMatch(/not valid base64/);
+    });
+
+    it("still pushes the valid images of a set that holds one bad payload (N13)", async () => {
+        install(fakeDevice());
+        const images = client.extractDeviceImages(
+            sampleProject([{ name: "corrupt", image: "data:image/png;base64,!!!!" }])
+        );
+        const result = await client.pushImages(images);
+        expect(result.deployed).toBe(2);
+        expect(result.failures.map((f) => f.name)).toEqual(["corrupt"]);
+    });
+});
+
+describe("DeviceRestClient.deployTransactional image payloads (N13)", () => {
+    let client: DeviceRestClient;
+
+    beforeEach(() => {
+        client = new DeviceRestClient();
+        client.connect("192.168.1.66", 1028, 1028);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it("refuses an undecodable payload before a slot is opened", async () => {
+        const device = fakeDevice();
+        const fetchMock = install(device);
+        const project = sampleProject([
+            { name: "corrupt", image: "data:image/png;base64,!!!!" },
+        ]);
+        await expect(client.deployTransactional(project, 3, "home_screen")).rejects.toThrow(
+            /not valid base64/
+        );
+        expect(device.begins).toBe(0);
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });

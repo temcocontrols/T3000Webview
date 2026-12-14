@@ -2142,8 +2142,8 @@
     "t": ".EEZ-Project JSON Format — Design Document"
   },
   "t3000/t3-eez-studio/manual-testcase/manual-test-plan": {
-    "updated": null,
-    "sha": null,
+    "updated": "2026-12-14",
+    "sha": "d9d65a49",
     "owner": "docs",
     "stale": false,
     "t": "Dynamic ui test cases"
