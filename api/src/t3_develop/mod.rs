@@ -26,7 +26,6 @@ where
         // Database viewer routes
         .route("/database/list", get(database_viewer::routes::list_databases))
         .route("/database/tables", get(database_viewer::routes::list_tables))
-        .route("/database/query", post(database_viewer::routes::execute_query))
         // System logs routes
         .route("/logs/get", get(system_logs::routes::get_logs))
         .route("/logs/dates", get(system_logs::routes::get_dates))
