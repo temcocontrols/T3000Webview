@@ -9,6 +9,11 @@ const label = (extra: Record<string, any> = {}) => ({
     width: 0, height: 0, obj_text: "hi", text_type: "literal", ...extra,
 });
 
+/** Base64 payload that starts with the PNG signature (8 bytes) and is `chars` long. */
+const PNG_HEAD = "iVBORw0KGgo";
+const pngBase64 = (chars: number) =>
+    (PNG_HEAD + "A".repeat(Math.max(0, chars - PNG_HEAD.length))).slice(0, Math.max(12, chars));
+
 const screen = (children: Record<string, any>, bitmaps: string[] = []) => ({
     bg_color: "#000000", bitmaps, fonts: [],
     widgets: { HomeScreen: { type: "Widget", sub_type: "screen", children } },
@@ -227,7 +232,7 @@ describe("checkDeviceCompatibility �?image closure", () => {
             { home_screen: wallpaper("shot") },
             {
                 bitmaps: [{ name: "shot", image: "" }],
-                stagedImages: [{ name: "background", data_base64: "AAAA" }],
+                stagedImages: [{ name: "background", data_base64: pngBase64(12) }],
             }
         );
         expect(r.ok).toBe(false);
@@ -254,8 +259,8 @@ describe("checkDeviceCompatibility �?image closure", () => {
             {
                 bitmaps: [{ name: "shot" }, { name: "snowflake_30" }],
                 stagedImages: [
-                    { name: "shot", data_base64: "AAAA" },
-                    { name: "snowflake_30", data_base64: "AAAA" },
+                    { name: "shot", data_base64: pngBase64(12) },
+                    { name: "snowflake_30", data_base64: pngBase64(12) },
                 ],
             }
         );
@@ -273,7 +278,7 @@ describe("checkDeviceCompatibility �?image closure", () => {
 
     it("errors when an image body exceeds the device per-file limit", () => {
         // base64 of ~300 KB PNG bytes �?a ~400 KB staging body.
-        const data = "A".repeat(300 * 1024);
+        const data = pngBase64(300 * 1024);
         const r = checkDeviceCompatibility(
             { home_screen: wallpaper("shot") },
             {
@@ -291,7 +296,7 @@ describe("checkDeviceCompatibility �?image closure", () => {
     });
 
     it("accepts an image that fits the per-file limit", () => {
-        const data = "A".repeat(180 * 1024); // ~240 KB body
+        const data = pngBase64(180 * 1024); // ~240 KB body
         const r = checkDeviceCompatibility(
             { home_screen: wallpaper("shot") },
             { bitmaps: [{ name: "shot" }], stagedImages: [{ name: "shot", data_base64: data }] }
@@ -302,7 +307,7 @@ describe("checkDeviceCompatibility �?image closure", () => {
 
     it("uses the measured device limit when no maxFile is passed", () => {
         // One body of exactly the cap plus the JSON framing is over the line.
-        const data = "A".repeat(DEVICE_MAX_FILE_BYTES);
+        const data = pngBase64(DEVICE_MAX_FILE_BYTES);
         const r = checkDeviceCompatibility(
             { home_screen: wallpaper("shot") },
             { bitmaps: [{ name: "shot" }], stagedImages: [{ name: "shot", data_base64: data }] }
@@ -348,33 +353,41 @@ describe("checkDeviceCompatibility — fonts", () => {
 // draws nothing.
 
 describe("checkDeviceCompatibility — payload shape", () => {
-    it("errors on data that is not base64", () => {
-        const r = checkDeviceCompatibility(
+    const withPayload = (data_base64: string) =>
+        checkDeviceCompatibility(
             { home_screen: wallpaper("shot") },
-            {
-                bitmaps: [{ name: "shot" }],
-                stagedImages: [{ name: "shot", data_base64: "not base64 at all!!" }],
-            }
+            { bitmaps: [{ name: "shot" }], stagedImages: [{ name: "shot", data_base64 }] }
         );
+
+    it("errors on data that is not base64", () => {
+        const r = withPayload("not base64 at all!!");
         expect(r.ok).toBe(false);
         expect(r.findings.map((f) => f.code)).toEqual(["image-corrupt"]);
         expect(r.findings[0].message).toContain("shot");
     });
 
     it("errors on a payload whose length cannot be base64", () => {
-        const r = checkDeviceCompatibility(
-            { home_screen: wallpaper("shot") },
-            { bitmaps: [{ name: "shot" }], stagedImages: [{ name: "shot", data_base64: "AAAAA" }] }
-        );
+        const r = withPayload("AAAAA");
         expect(r.findings.map((f) => f.code)).toEqual(["image-corrupt"]);
         expect(r.findings[0].message).toContain("multiple of 4");
     });
 
     it("accepts a padded payload", () => {
-        const r = checkDeviceCompatibility(
-            { home_screen: wallpaper("shot") },
-            { bitmaps: [{ name: "shot" }], stagedImages: [{ name: "shot", data_base64: "iVBORw0KGgo=" }] }
-        );
-        expect(r.findings).toEqual([]);
+        expect(withPayload("iVBORw0KGgo=").findings).toEqual([]);
+    });
+
+    it("rejects base64 that is no image at all — a text file renamed .png (TC-043)", () => {
+        const text = Buffer.from("this is a text file, renamed to .png\n").toString("base64");
+        const r = withPayload(text);
+        expect(r.findings.map((f) => f.code)).toEqual(["image-not-image"]);
+        expect(r.findings[0].message).toContain("not an image");
+        expect(r.ok).toBe(false);
+    });
+
+    it("accepts PNG, JPEG, GIF and BMP payloads", () => {
+        for (const hex of ["89504e470d0a1a0a", "ffd8ffe0", "474946383961", "424d"]) {
+            const payload = Buffer.concat([Buffer.from(hex, "hex"), Buffer.alloc(64)]).toString("base64");
+            expect(withPayload(payload).findings, hex).toEqual([]);
+        }
     });
 });

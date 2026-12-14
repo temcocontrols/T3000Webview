@@ -20,6 +20,7 @@
  *            GET|POST /api/eez-device/ui-debug      (layout dump)
  */
 
+import { DEVICE_MAX_FILE_BYTES } from "./device-compat";
 import { transformToDeviceJson, type DeviceScreen } from "./firmware-export";
 import { firmwareToProject, type FirmwareScreen } from "./firmware-loader";
 
@@ -558,6 +559,16 @@ export class DeviceRestClient {
 
     /** Last `storage/capacity.max_file` the device reported (0 = not known yet). */
     private maxFileBytes: number = 0;
+
+    /**
+     * The per-file limit to enforce. Falls back to the measured 256 KB when the device has not
+     * reported one yet, so a single write that never read `storage/capacity` is still guarded:
+     * a body over the cap comes back as `413 file_too_large`, and past 512 KB as the misleading
+     * `400 missing_body` (the HTTP read cap), never as a stored-but-unrenderable asset.
+     */
+    private get perFileLimit(): number {
+        return this.maxFileBytes > 0 ? this.maxFileBytes : DEVICE_MAX_FILE_BYTES;
+    }
 
     /**
      * A transaction whose staging was interrupted in transit. Its files are still
@@ -1314,10 +1325,10 @@ export class DeviceRestClient {
          * as deployed and then draws nothing on the panel. Reject it here using
          * the limit the device itself reported.
          */
-        if (this.maxFileBytes > 0 && body.length > this.maxFileBytes) {
+        if (body.length > this.perFileLimit) {
             throw new Error(
                 `"${img.name}" is ${kb(body.length)} once base64-encoded, over the device's ` +
-                    `${kb(this.maxFileBytes)} per-file limit — it would be stored but never drawn. ` +
+                    `${kb(this.perFileLimit)} per-file limit — it would be stored but never drawn. ` +
                     `Re-encode the PNG (palette, 256 colours).`
             );
         }
@@ -1420,9 +1431,9 @@ export class DeviceRestClient {
 
         assertStorableName(name, "screen");
         const body = JSON.stringify({ json });
-        if (this.maxFileBytes > 0 && body.length > this.maxFileBytes) {
+        if (body.length > this.perFileLimit) {
             throw new Error(
-                `screen "${name}" is ${kb(body.length)}, over the device's ${kb(this.maxFileBytes)} ` +
+                `screen "${name}" is ${kb(body.length)}, over the device's ${kb(this.perFileLimit)} ` +
                     `per-file limit — split it or remove a widget, then deploy again.`
             );
         }

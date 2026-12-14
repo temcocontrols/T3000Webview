@@ -82,6 +82,44 @@ const BASE64_BODY = /^[A-Za-z0-9+/]*={0,2}$/;
 /** Longest slice of a payload worth regex-testing; the rest only needs the length check. */
 const BASE64_SAMPLE = 4096;
 
+const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/** First `count` decoded bytes of a base64 payload, without pulling in atob. */
+function firstBytes(b64: string, count: number): number[] {
+    const out: number[] = [];
+    let buffer = 0;
+    let bits = 0;
+    for (const ch of b64) {
+        const v = BASE64_ALPHABET.indexOf(ch);
+        if (v < 0) break;
+        buffer = (buffer << 6) | v;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out.push((buffer >> bits) & 0xff);
+            if (out.length >= count) break;
+        }
+    }
+    return out;
+}
+
+/**
+ * Signatures the device can decode. `extractDeviceImages` accepts png/jpeg/gif/bmp,
+ * so the gate is "is this any image at all", not "is this a PNG".
+ */
+const IMAGE_SIGNATURES: { label: string; test: (b: number[]) => boolean }[] = [
+    { label: "PNG", test: b => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 },
+    { label: "JPEG", test: b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+    { label: "GIF", test: b => b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38 },
+    { label: "BMP", test: b => b[0] === 0x42 && b[1] === 0x4d },
+];
+
+/** True when the payload starts with a signature the device can draw. */
+function looksLikeImage(b64: string): boolean {
+    const head = firstBytes(b64, 4);
+    return head.length >= 4 && IMAGE_SIGNATURES.some(s => s.test(head));
+}
+
 /**
  * What the project can hand the device. Optional: without it the checks below
  * cannot know whether an image will actually be staged, so they are skipped.
@@ -321,14 +359,30 @@ export function checkDeviceCompatibility(
         const data = typeof img?.data_base64 === "string" ? img.data_base64 : "";
         if (!name || !data) continue;
         const badPadding = data.length % 4 !== 0;
-        if (!badPadding && BASE64_BODY.test(data.slice(0, BASE64_SAMPLE))) continue;
-        findings.push({
-            level: "error", screen: "(project)", code: "image-corrupt",
-            message:
-                `Image "${name}" is not valid base64 ` +
-                `(${badPadding ? "its length is not a multiple of 4" : "it contains characters base64 cannot hold"})` +
-                ` — the device would store it and draw nothing. Re-add the PNG to that bitmap.`,
-        });
+        if (badPadding || !BASE64_BODY.test(data.slice(0, BASE64_SAMPLE))) {
+            findings.push({
+                level: "error", screen: "(project)", code: "image-corrupt",
+                message:
+                    `Image "${name}" is not valid base64 ` +
+                    `(${badPadding ? "its length is not a multiple of 4" : "it contains characters base64 cannot hold"})` +
+                    ` — the device would store it and draw nothing. Re-add the PNG to that bitmap.`,
+            });
+            continue;
+        }
+        /* Valid base64 is not the same as an image: a text file renamed to .png
+           encodes perfectly and is stored, and the panel then paints nothing
+           (TC-043). The editor cannot decode it either — its Image element stays
+           null — but it keeps the data URL in the project, so the gate belongs
+           here, before anything is staged. */
+        if (!looksLikeImage(data)) {
+            findings.push({
+                level: "error", screen: "(project)", code: "image-not-image",
+                message:
+                    `Image "${name}" is base64 but carries no PNG, JPEG, GIF or BMP signature — ` +
+                    `the file is not an image (a text file renamed to .png does this). The device ` +
+                    `would store it and draw nothing; re-add the real PNG to that bitmap.`,
+            });
+        }
     }
 
     const errors = findings.filter((f) => f.level === "error").length;

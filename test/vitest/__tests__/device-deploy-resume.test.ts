@@ -281,6 +281,24 @@ describe("DeviceRestClient single-file paths", () => {
         expect(result.failures[0].reason).toMatch(/per-file limit/);
     });
 
+    it("refuses an oversized image even before any capacity read (N12)", async () => {
+        install(fakeDevice());
+        // No getCapacity() first: the guard must fall back to the measured 256 KB.
+        const result = await client.pushImages([
+            { name: "big", width: 1, height: 1, data_base64: "A".repeat(480 * 1024), image: "x" } as any,
+        ]);
+        expect(result.deployed).toBe(0);
+        expect(result.failures[0].reason).toMatch(/per-file limit/);
+        expect(result.failures[0].reason).toMatch(/256 KB/);
+    });
+
+    it("refuses an oversized screen even before any capacity read (N12)", async () => {
+        install(fakeDevice());
+        await expect(
+            client.deployScreen("huge", { name: "huge", json: { pad: "x".repeat(300 * 1024) } } as any)
+        ).rejects.toThrow(/per-file limit/);
+    });
+
     it("refuses an image body the device could not decode (N13)", async () => {
         install(fakeDevice());
         const result = await client.pushImages([
