@@ -10,12 +10,11 @@
  * the theme and the device picker. The desktop layout never renders this.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { MobileAppBar } from './MobileAppBar';
 import { MobileDeviceChip } from './MobileDeviceChip';
 import { MobileDock } from './MobileDock';
-import { DeviceDrawer } from '../components/DeviceDrawer/DeviceDrawer';
 import { MobilePageProvider, useMobilePageMeta } from './MobilePageContext';
 import { MobileThemeProvider, useMobileTheme } from '../theme/MobileTheme';
 import { GlobalMessageBar } from '@t3-react/shared/components/GlobalMessageBar';
@@ -32,7 +31,6 @@ const MobileShellInner: React.FC = () => {
   const { pathname } = useLocation();
   const meta = useMobilePageMeta();
   const { theme, toggleTheme } = useMobileTheme();
-  const [isDeviceOpen, setIsDeviceOpen] = useState(false);
 
   const globalMessage = useUIStore((s) => s.globalMessage);
   const dismissGlobalMessage = useUIStore((s) => s.dismissGlobalMessage);
@@ -91,7 +89,7 @@ const MobileShellInner: React.FC = () => {
               name={deviceName}
               meta={deviceMeta}
               online={selectedDevice?.status === 'online'}
-              onOpen={() => setIsDeviceOpen(true)}
+              onOpen={() => navigate('/t3000/devices')}
               flat
             />
           ) : undefined
@@ -110,8 +108,6 @@ const MobileShellInner: React.FC = () => {
       </main>
 
       <MobileDock alarmCount={alarmCount} />
-
-      <DeviceDrawer isOpen={isDeviceOpen} onClose={() => setIsDeviceOpen(false)} />
     </div>
   );
 };

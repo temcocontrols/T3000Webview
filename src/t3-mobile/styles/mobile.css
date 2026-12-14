@@ -434,7 +434,19 @@
   font: var(--caption1-strong); cursor: pointer;
 }
 .t3m .alarm .ack:hover { background: var(--brand-tint-2); }
+.t3m .device-card {
+  display: flex; gap: 12px; align-items: center; padding: 13px 15px; width: 100%;
+  background: var(--bg1); border: 0; border-radius: var(--r-lg);
+  box-shadow: var(--shadow2); cursor: pointer; text-align: left;
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.t3m .device-card:hover { transform: translateY(-1px); box-shadow: var(--shadow4); }
+.t3m .device-card[hidden] { display: none; }
+.t3m .device-card.current { box-shadow: var(--shadow2), inset 0 0 0 2px var(--brand); }
 .t3m .btn.is-busy { opacity: .7; cursor: progress; }
+.t3m .device-card .t { flex: 1; min-width: 0; }
+.t3m .device-card .t b { display: block; font: 500 15px/20px var(--font); color: var(--fg1); }
+.t3m .device-card .t span { display: block; font: var(--caption1); color: var(--fg3); margin-top: 2px; }
 .t3m .nav-note {
   display: flex; align-items: center; gap: 10px;
   padding: 12px 14px; border-radius: var(--r-md);

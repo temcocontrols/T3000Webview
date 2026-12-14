@@ -17,6 +17,7 @@ const KEEP = new Set([
   'shell', 'appbar', 'appbar-unified', 'appbar-actions', 'titles', 'icon-btn', 'badge', 'tabbar', 'tab',
   'content', 'card', 'card-list', 'list', 'row', 'lead', 'text', 'reading', 'chev', 'switch',
   'search', 'chips', 'chip', 'pill', 'muted', 'section-head', 'hint', 'empty', 'nav-note',
+  'device-card',
   'btn', 'btn-row', 'kv', 'form', 'form-actions', 'point-head', 'stepper',
   'tabstrip', 'tab-btn', 'opt', 'opt-list', 'opt-group', 'mark', 'nm', 'cd',
   'rp-head', 'rp-top', 'rp-flags', 'rp-label', 'rp-name', 'rp-cat', 'rp-stats', 'rp-num',
