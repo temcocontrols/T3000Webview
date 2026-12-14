@@ -12,25 +12,30 @@ pub mod file_browser;
 pub mod database_viewer;
 pub mod system_logs;
 
-use axum::{Router, routing::{get, post}};
+use axum::{middleware, Router, routing::{get, post}};
 
 /// Create develop routes
 pub fn create_develop_routes<S>() -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
+    // Raw SQL and log deletion can erase the activity log.
+    let operator_only = Router::new()
+        .route("/database/query", post(database_viewer::routes::execute_query))
+        .route("/logs/clear", post(system_logs::routes::clear_logs))
+        .route_layer(middleware::from_fn(crate::local_operator::require_local_operator));
+
     Router::new()
+        .merge(operator_only)
         // File browser routes
         .route("/files/list", get(file_browser::routes::list_files))
         .route("/files/read", get(file_browser::routes::read_file))
         // Database viewer routes
         .route("/database/list", get(database_viewer::routes::list_databases))
         .route("/database/tables", get(database_viewer::routes::list_tables))
-        .route("/database/query", post(database_viewer::routes::execute_query))
         // System logs routes
         .route("/logs/get", get(system_logs::routes::get_logs))
         .route("/logs/dates", get(system_logs::routes::get_dates))
         .route("/logs/files", get(system_logs::routes::get_files))
         .route("/logs/content", get(system_logs::routes::get_content))
-        .route("/logs/clear", post(system_logs::routes::clear_logs))
 }
