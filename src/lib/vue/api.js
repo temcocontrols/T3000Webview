@@ -21,23 +21,36 @@ export const liveApi = ky.create({
   },
 });
 
+let localApiSecretPromise = null;
+
+// The local service generates its secret per installation and only hands it
+// to callers on this machine.
+export function getLocalApiSecret() {
+  if (!localApiSecretPromise) {
+    localApiSecretPromise = fetch(`${process.env.LOCAL_API_URL}/auth/local-token`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((body) => body.token)
+      .catch((error) => {
+        localApiSecretPromise = null;
+        throw error;
+      });
+  }
+  return localApiSecretPromise;
+}
+
 // Create a local API client with a secret key
 export const localApi = ky.create({
   prefixUrl: process.env.LOCAL_API_URL, // Set the local API URL from environment variables
-  headers: { Authorization: process.env.LOCAL_API_SECRET_KEY || "secret" }, // Set the authorization header with the secret key from environment variables or a default value
   hooks: {
     beforeRequest: [
-      (request) => {
-        request.headers.set(
-          "Authorization",
-          process.env.LOCAL_API_SECRET_KEY || "secret" // Set the authorization header again before each request with the secret key from environment variables or a default value
-        );
+      async (request) => {
+        request.headers.set("Authorization", await getLocalApiSecret());
       },
     ],
     afterResponse: [
-      (request) => {
-        if (request.status === 401) {
-          Cookies.remove("Authorization"); // Remove the authorization header from cookies if the response status is 401 (Unauthorized)
+      (request, options, response) => {
+        if (response.status === 401) {
+          localApiSecretPromise = null;
         }
       },
     ],

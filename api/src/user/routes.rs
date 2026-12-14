@@ -8,7 +8,7 @@ use sea_orm::{entity::prelude::*, IntoActiveModel, Set, TryIntoModel};
 use serde::Deserialize;
 
 use crate::entity::user;
-use crate::{auth::require_auth, entity::prelude::*};
+use crate::{auth::require_auth, entity::prelude::*, utils::REMOTE_API_URL};
 
 use crate::{
     app_state::AppState,
@@ -130,9 +130,28 @@ pub struct LoginParams {
     url: String,
 }
 
+// Only URLs on the configured remote user service may be opened, so the system
+// opener is never handed a caller-chosen site, file, or protocol handler.
+fn allowed_login_url(raw: &str) -> Result<reqwest::Url> {
+    let remote = reqwest::Url::parse(REMOTE_API_URL.as_str())
+        .map_err(|error| Error::ServerError(error.to_string()))?;
+    let url = reqwest::Url::parse(raw).map_err(|error| Error::BadRequest(error.to_string()))?;
+    let same_origin = url.scheme() == remote.scheme()
+        && url.host_str().is_some()
+        && url.host_str() == remote.host_str()
+        && url.port_or_known_default() == remote.port_or_known_default()
+        && url.username().is_empty()
+        && url.password().is_none();
+    if !same_origin || !matches!(url.scheme(), "https" | "http") {
+        return Err(Error::BadRequest("Login URL is not allowed".to_string()));
+    }
+    Ok(url)
+}
+
 // Asynchronously handles user login by opening a specified URL and returns a confirmation message.
 pub async fn login(Json(params): Json<LoginParams>) -> Result<Json<String>> {
-    open::that(params.url).map_err(|error| Error::BadRequest(error.to_string()))?; // Handle any errors in opening the URL.
+    let url = allowed_login_url(&params.url)?;
+    open::that(url.as_str()).map_err(|error| Error::BadRequest(error.to_string()))?; // Handle any errors in opening the URL.
 
     Ok(Json("Logging in...".to_string())) // Return a confirmation message.
 }

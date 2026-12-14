@@ -102,7 +102,6 @@ jobs:
       API_URL: ${{ secrets.API_URL }}
       API_WS_URL: ${{ secrets.API_WS_URL }}
       LOCAL_API_URL: ${{ vars.LOCAL_API_URL }}
-      LOCAL_API_SECRET_KEY: ${{ secrets.LOCAL_API_SECRET_KEY }}
     steps:
       - uses: actions/checkout@v5
 
@@ -139,8 +138,6 @@ jobs:
       API_URL: ${{ secrets.API_URL }}
       API_WS_URL: ${{ secrets.API_WS_URL }}
       LOCAL_API_URL: ${{ vars.LOCAL_API_URL }}
-      LOCAL_API_SECRET_KEY: ${{ secrets.LOCAL_API_SECRET_KEY }}
-      API_SECRET_KEY: ${{ secrets.LOCAL_API_SECRET_KEY }}
     steps:
       - uses: actions/checkout@v5
         with:
