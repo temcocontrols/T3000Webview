@@ -185,30 +185,37 @@ class Symbol extends Element {
    * in the SVG source and adding the elements to the DOM
    */
   RebuildSymbol() {
-    let svgContent = `<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink'>${this.srcSymbolSvg}</svg>`;
-    const parser = new DOMParser();
+    // Only the built-in template is parsed as markup. Placeholder values come from drawing
+    // data, so they are written into the parsed attributes with setAttribute, never spliced
+    // into the string handed to DOMParser.
+    const template = `<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink'>${this.srcSymbolSvg}</svg>`;
+    const parser: any = new DOMParser();
 
     this.shapeElem.clear();
     this.svgObj.clear();
     this.svgObj.add(this.shapeElem);
 
-    svgContent = Symbol.ReplacePlaceholder(this.fillColors, svgContent);
-    svgContent = Symbol.ReplacePlaceholder(this.lineColors, svgContent);
-    svgContent = Symbol.ReplacePlaceholder(this.lineWidths, svgContent);
-    svgContent = Symbol.ReplacePlaceholder(this.solidFills, svgContent);
-    svgContent = Symbol.ReplacePlaceholder(this.fillTrans, svgContent);
-    svgContent = Symbol.ReplacePlaceholder(this.lineTrans, svgContent);
-    svgContent = Symbol.ReplacePlaceholder(this.strokeColors, svgContent);
-
     parser.async = false;
-    let element = parser.parseFromString(svgContent, 'text/xml').documentElement.firstChild;
+    const root = parser.parseFromString(template, 'text/xml').documentElement;
+
+    Symbol.ApplyPlaceholders(root, [
+      this.fillColors,
+      this.lineColors,
+      this.lineWidths,
+      this.solidFills,
+      this.fillTrans,
+      this.lineTrans,
+      this.strokeColors
+    ]);
+
+    let element = root.firstChild;
 
     while (element) {
       this.shapeElem.node.appendChild(this.svgObj.node.ownerDocument.importNode(element, true));
       element = element.nextSibling;
     }
 
-    this.svgContent = svgContent;
+    this.svgContent = new XMLSerializer().serializeToString(root);
   }
 
   /**
@@ -227,19 +234,20 @@ class Symbol extends Element {
   SetFillColor(color: string, skipClear: boolean) {
     LogUtil.Debug('= B.Symbol SetFillColor | color,skipClear', color, skipClear);
     let updated = false;
+    const safeColor = Symbol.SanitizeColor(color);
 
     if (!skipClear) {
       this.ClearColorData(true);
     }
 
     for (let i = 0; i < this.fillColors.length; i++) {
-      this.fillColors[i].val = color;
+      this.fillColors[i].val = safeColor ?? Symbol.ParsePlaceholder(this.fillColors[i].placeholder, BConstant.Placeholder.FillColor);
       updated = true;
     }
 
-    if (color.startsWith('#')) {
+    if (safeColor && safeColor.startsWith('#')) {
       for (let i = 0; i < this.solidFills.length; i++) {
-        this.solidFills[i].val = color;
+        this.solidFills[i].val = safeColor;
         updated = true;
       }
     }
@@ -291,8 +299,10 @@ class Symbol extends Element {
       this.ClearColorData(false);
     }
 
+    const safeColor = Symbol.SanitizeColor(color);
+
     for (let i = 0; i < this.strokeColors.length; i++) {
-      this.strokeColors[i].val = color;
+      this.strokeColors[i].val = safeColor ?? Symbol.ParsePlaceholder(this.strokeColors[i].placeholder, BConstant.Placeholder.StrokeColor);
     }
 
     if (this.strokeColors.length) {
@@ -355,8 +365,10 @@ class Symbol extends Element {
    * @param opacity - The fill opacity to set (0-1)
    */
   SetFillOpacity(opacity: number) {
+    const safeOpacity = Symbol.SanitizeNumber(opacity);
+
     for (let i = 0; i < this.fillTrans.length; i++) {
-      this.fillTrans[i].val = opacity;
+      this.fillTrans[i].val = safeOpacity ?? Symbol.ParsePlaceholder(this.fillTrans[i].placeholder, BConstant.Placeholder.FillTrans);
     }
 
     if (this.fillTrans.length) {
@@ -369,8 +381,10 @@ class Symbol extends Element {
    * @param opacity - The stroke opacity to set (0-1)
    */
   SetStrokeOpacity(opacity: number) {
+    const safeOpacity = Symbol.SanitizeNumber(opacity);
+
     for (let i = 0; i < this.lineTrans.length; i++) {
-      this.lineTrans[i].val = opacity;
+      this.lineTrans[i].val = safeOpacity ?? Symbol.ParsePlaceholder(this.lineTrans[i].placeholder, BConstant.Placeholder.LineTrans);
     }
 
     if (this.lineTrans.length) {
@@ -479,10 +493,66 @@ class Symbol extends Element {
     if (!source) return result;
 
     for (let i = 0; i < placeholders.length; i++) {
-      result = result.replace(new RegExp(placeholders[i].placeholder, 'g'), placeholders[i].val);
+      result = result.split(placeholders[i].placeholder).join(String(placeholders[i].val));
     }
 
     return result;
+  }
+
+  /**
+   * Replaces placeholders inside the attribute values of an already parsed SVG tree.
+   * Values are assigned with setAttribute, so they can never add elements or attributes.
+   * @param root - The parsed SVG root element
+   * @param placeholderGroups - Lists of placeholders with their values
+   */
+  static ApplyPlaceholders(root: Element, placeholderGroups: any[][]) {
+    if (!root) return;
+
+    const elements = [root, ...Array.from(root.getElementsByTagName('*'))];
+
+    for (const element of elements) {
+      for (const attribute of Array.from(element.attributes)) {
+        if (attribute.value.indexOf(BConstant.Placeholder.Terminator) === -1) continue;
+
+        let value = attribute.value;
+        for (const placeholders of placeholderGroups) {
+          value = Symbol.ReplacePlaceholder(placeholders || [], value);
+        }
+
+        if (value !== attribute.value) {
+          element.setAttributeNS(attribute.namespaceURI, attribute.name, value);
+        }
+      }
+    }
+  }
+
+  /**
+   * Accepts only plain SVG paint values (hex, rgb()/rgba(), hsl()/hsla(), a keyword such as a
+   * color name or "none", or a local url(#id) reference).
+   * @param color - The candidate color
+   * @returns The trimmed color, or null when it is not a recognised color value
+   */
+  static SanitizeColor(color: unknown): string | null {
+    if (typeof color !== 'string') return null;
+
+    const value = color.trim();
+    if (/^(#[0-9a-f]{3,8}|(rgba?|hsla?)\([\d\s.,%+-]*\)|url\(#[\w.-]+\)|[a-z]+)$/i.test(value)) {
+      return value;
+    }
+
+    return null;
+  }
+
+  /**
+   * @param value - The candidate number
+   * @returns The value as a finite number, or null when it is not one
+   */
+  static SanitizeNumber(value: unknown): number | null {
+    if (typeof value !== 'number' && typeof value !== 'string') return null;
+    if (typeof value === 'string' && value.trim() === '') return null;
+
+    const num = Number(value);
+    return Number.isFinite(num) ? num : null;
   }
 }
 
