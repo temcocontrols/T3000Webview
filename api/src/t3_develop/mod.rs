@@ -12,7 +12,7 @@ pub mod file_browser;
 pub mod database_viewer;
 pub mod system_logs;
 
-use axum::{Router, routing::{get, post}};
+use axum::{Router, middleware, routing::{get, post}};
 
 /// Create develop routes
 pub fn create_develop_routes<S>() -> Router<S>
@@ -32,5 +32,9 @@ where
         .route("/logs/dates", get(system_logs::routes::get_dates))
         .route("/logs/files", get(system_logs::routes::get_files))
         .route("/logs/content", get(system_logs::routes::get_content))
-        .route("/logs/clear", post(system_logs::routes::clear_logs))
+        .route(
+            "/logs/clear",
+            post(system_logs::routes::clear_logs)
+                .route_layer(middleware::from_fn(crate::local_operator::require_local_operator)),
+        )
 }
