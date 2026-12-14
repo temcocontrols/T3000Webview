@@ -31,10 +31,10 @@ const png = (bytes: number) => `data:image/png;base64,${"A".repeat(bytes)}`;
  * screens keep the fake device's log readable; the idempotence and resume rules
  * do not depend on the count.
  */
-function sampleProject(extraBitmaps: any[] = []) {
+function sampleProject(extraBitmaps: any[] = [], rename: (name: string) => string = (n) => n) {
     const dir = path.resolve(process.cwd(), "test/vitest/fixtures/defaultScreens");
     const screens = ["start_up_screen", "time"].map((name) => ({
-        name,
+        name: rename(name),
         json: JSON.parse(readFileSync(path.join(dir, `${name}.json`), "utf8")),
     }));
     const project = firmwareToProject(screens, { panel_name: "Resume fixture", serial_number: 1 });
@@ -56,6 +56,8 @@ interface FakeDevice {
     tooLarge: Set<string>;
     /** paths already staged when `begin` is called. */
     resumeFrom: string[];
+    /** capacity fields to override — the defaults have `slot_free === free`. */
+    capacity: { free?: number; slot_free?: number; reserved?: number; max_file?: number };
     begins: number;
     staged: string[];
 }
@@ -80,10 +82,10 @@ function install(device: FakeDevice) {
                 partition: "screen_data",
                 total: 1_920_401,
                 used: 0,
-                free: 900_000,
-                slot_free: 900_000,
-                reserved: 65536,
-                max_file: 256 * 1024,
+                free: device.capacity.free ?? 900_000,
+                slot_free: device.capacity.slot_free ?? 900_000,
+                reserved: device.capacity.reserved ?? 65536,
+                max_file: device.capacity.max_file ?? 256 * 1024,
                 active_slot: "A",
                 revision: device.revision,
             });
@@ -138,6 +140,7 @@ const fakeDevice = (over: Partial<FakeDevice> = {}): FakeDevice => ({
     dropAfter: Infinity,
     tooLarge: new Set(),
     resumeFrom: [],
+    capacity: {},
     begins: 0,
     staged: [],
     ...over,
@@ -145,16 +148,18 @@ const fakeDevice = (over: Partial<FakeDevice> = {}): FakeDevice => ({
 
 /** Two bitmaps and two screens — enough to interrupt a deploy half way. */
 
-describe("assertStorableName (N6)", () => {
-    it("accepts letters, digits, underscore and dash up to 60 characters", () => {
-        expect(() => assertStorableName("a".repeat(60))).not.toThrow();
+describe("assertStorableName (N6 / N21)", () => {
+    // The limit is the stored path, not the name: the device writes
+    // <area>/<name>.json and accepts 56 bytes, refusing 57 with a 500 storage_io.
+    it("accepts the longest name that still fits a 56-byte path", () => {
+        expect(() => assertStorableName("a".repeat(43), "screen")).not.toThrow(); // 8+43+5 = 56
+        expect(() => assertStorableName("a".repeat(44), "image")).not.toThrow(); //  7+44+5 = 56
         expect(() => assertStorableName("ScreenShot_2026-12-13-135509_959")).not.toThrow();
     });
 
-    it("refuses a 61-character name and says what to do", () => {
-        expect(() => assertStorableName("a".repeat(61), "image")).toThrow(
-            /cannot be stored on the device/
-        );
+    it("refuses one character more, which the device answers with 500 storage_io", () => {
+        expect(() => assertStorableName("a".repeat(44), "screen")).toThrow(/max 43 characters/);
+        expect(() => assertStorableName("a".repeat(45), "image")).toThrow(/max 44 characters/);
         expect(() => assertStorableName("has space", "screen")).toThrow(/screen name/);
     });
 });
@@ -242,6 +247,32 @@ describe("DeviceRestClient.deployTransactional", () => {
         expect((err as DeviceHttpError).status).toBe(413);
         // A rejected file is a bad set, not a broken wire: nothing is kept.
         expect(client.getResumeableDeploy()).toBeNull();
+    });
+
+    it("refuses a screen name too long for a 56-byte stored path, before begin (N21)", async () => {
+        /* 44 characters + "screens/" + ".json" = 57 bytes: the device answers
+           `500 storage_io` on that file, half-way through the transaction. */
+        const device = fakeDevice();
+        install(device);
+        const tooLong = "a".repeat(44);
+        const err = await client
+            .deployTransactional(sampleProject([], (n) => (n === "time" ? tooLong : n)), 3, "home_screen")
+            .catch((e) => e);
+        expect(String(err.message)).toMatch(/cannot be stored on the device/);
+        expect(device.begins).toBe(0);
+    });
+
+    it("bounds the set by the partition free space, not the slot estimate (N20)", async () => {
+        /* SN 1028 reported slot_free 1,649,256 B while the partition itself had
+           1,404,596 B free, and a stage then died on a full slot (TC-051). The
+           fits-check must use the smaller of the two. */
+        const device = fakeDevice({ capacity: { free: 3_000, slot_free: 900_000, reserved: 0 } });
+        install(device);
+        const err = await client.deployTransactional(sampleProject(), 3, "home_screen").catch((e) => e);
+        expect(err).toBeInstanceOf(Error);
+        expect(String(err.message)).toMatch(/has 3000 B usable/);
+        // Refused before a slot was opened, so nothing has to be cleaned up.
+        expect(device.begins).toBe(0);
     });
 });
 

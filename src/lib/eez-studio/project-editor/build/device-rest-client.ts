@@ -405,18 +405,31 @@ function kb(bytes: number): string {
 }
 
 /**
- * The device stores `<area>/<name>.json` and accepts only `[A-Za-z0-9_-]`, up to
- * 60 characters. A 61-char name makes the single-file routes answer **500**
- * (N6), which reads like a device fault instead of "rename this image".
+ * The device stores `<area>/<name>.json` and accepts only `[A-Za-z0-9_-]`. The
+ * **path**, not the name, is what has a limit: measured on SN 1028 a stored path
+ * of 56 bytes is accepted and 57 answers `500 {"error":"storage_io"}` — a
+ * message that reads like a flash fault rather than "rename this file".
+ * So the name budget is what is left of 56 after `screens/` or `images/` and
+ * `.json`: 43 characters for a screen, 44 for an image. A longer name used to
+ * pass this guard (it allowed 60) and then fail on the wire half-way through a
+ * deploy (TC-142, N21).
  */
-const STORABLE_NAME = /^[A-Za-z0-9_-]{1,60}$/;
+const STORED_PATH_MAX = 56;
+const NAME_MAX = {
+    screen: STORED_PATH_MAX - "screens/".length - ".json".length,
+    image: STORED_PATH_MAX - "images/".length - ".json".length,
+} as const;
+
+const storableName = (max: number) => new RegExp(`^[A-Za-z0-9_-]{1,${max}}$`);
 
 /** Reject a name the device cannot store, before the request is sent. */
 export function assertStorableName(name: string, hint: "image" | "screen" = "image"): void {
-    if (!STORABLE_NAME.test(name)) {
+    const max = NAME_MAX[hint];
+    if (!storableName(max).test(name)) {
         throw new Error(
             `${hint} name "${name}" cannot be stored on the device (letters, digits, "_" or "-", ` +
-                `max 60 characters) — rename it and deploy again.`
+                `max ${max} characters — the stored path ${hint}s/<name>.json must stay within ` +
+                `${STORED_PATH_MAX} bytes) — rename it and deploy again.`
         );
     }
 }
@@ -1042,16 +1055,22 @@ export class DeviceRestClient {
         const all = [...imageBodies, ...screenBodies];
         const totalBytes = all.reduce((n, f) => n + f.body.length, 0);
 
-        /* The device stores each file as <area>/<name>.json and accepts only
-           [A-Za-z0-9_-], so fail before opening a transaction rather than
-           half-way through one. */
+        /* The device stores each file as <area>/<name>.json, accepts only
+           [A-Za-z0-9_-] and refuses a stored path over 56 bytes with a 500, so
+           fail before opening a transaction rather than half-way through one. */
         const badNames = all
-            .filter((f) => !STORABLE_NAME.test(f.path.replace(/^(screens|images)\//, "")))
+            .filter((f) => {
+                const area = f.path.startsWith("screens/") ? "screen" : "image";
+                const name = f.path.replace(/^(screens|images)\//, "");
+                return !storableName(NAME_MAX[area]).test(name);
+            })
             .map((f) => f.path);
         if (badNames.length > 0) {
             throw new Error(
-                `These names cannot be stored on the device (use letters, digits, "_" or "-", ` +
-                    `max 60): ${badNames.join(", ")}`
+                `These names cannot be stored on the device (use letters, digits, "_" or "-"; ` +
+                    `a screen name may be ${NAME_MAX.screen} characters and an image name ` +
+                    `${NAME_MAX.image}, so that <area>/<name>.json stays within ` +
+                    `${STORED_PATH_MAX} bytes): ${badNames.join(", ")}`
             );
         }
 
@@ -1088,7 +1107,12 @@ export class DeviceRestClient {
 
         onProgress?.({ phase: "capacity", done: 0, total: all.length, label: "checking space" });
         const cap = await this.getCapacity();
-        const usable = cap.slot_free - cap.reserved;
+        /* `slot_free` is the slot accounting's estimate and can exceed what the
+           partition can actually take — measured 1,649,256 B in the slot against
+           1,404,596 B writable, and the sixth 262,039 B stage then failed on a
+           full partition with 339,603 B still reported free (N20). Bound the set
+           by whichever is smaller. */
+        const usable = Math.min(cap.slot_free, cap.free) - cap.reserved;
         if (totalBytes > usable) {
             throw new Error(
                 `Screen set needs ${totalBytes} B but the device has ${usable} B usable ` +
