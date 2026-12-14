@@ -2141,12 +2141,12 @@
     "stale": false,
     "t": ".EEZ-Project JSON Format — Design Document"
   },
-  "t3000/t3-eez-studio/manual-test-plan": {
+  "t3000/t3-eez-studio/manual-testcase/manual-test-plan": {
     "updated": null,
     "sha": null,
     "owner": "docs",
     "stale": false,
-    "t": "Manual test plan — LVGL design → device deploy"
+    "t": "Dynamic ui test cases"
   },
   "t3000/t3-eez-studio/manual/01-overview": {
     "updated": "2026-10-08",
@@ -2212,8 +2212,8 @@
     "t": "Phase 2 — Host Implementation Guide (T3000 WebView / Design Studio)"
   },
   "t3000/t3-eez-studio/screen-deploy-lifecycle-design": {
-    "updated": "2026-12-03",
-    "sha": "b8731989",
+    "updated": "2026-12-14",
+    "sha": "d93f228b",
     "owner": "docs",
     "stale": false,
     "t": "Screen deploy lifecycle — transactions, versions, recovery (design)"

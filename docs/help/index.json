@@ -14152,9 +14152,9 @@
       "code": []
     },
     {
-      "id": "t3000/t3-eez-studio/manual-test-plan",
-      "url": "/docs/t3000/t3-eez-studio/manual-test-plan.html",
-      "title": "Manual test plan — LVGL design → device deploy",
+      "id": "t3000/t3-eez-studio/manual-testcase/manual-test-plan",
+      "url": "/docs/t3000/t3-eez-studio/manual-testcase/manual-test-plan.html",
+      "title": "Dynamic ui test cases",
       "area": "t3000",
       "chapter": "t3-eez-studio",
       "order": 70,
@@ -14168,6 +14168,7 @@
       "stale": false,
       "headings": [
         "Evidence script (paste once, call s after each case)",
+        "How each result was produced",
         "1. Deploy protocol and validation",
         "2. Happy path and revision state",
         "3. Images and backgrounds",
@@ -14514,8 +14515,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "b8731989",
-        "date": "2026-12-03"
+        "sha": "d93f228b",
+        "date": "2026-12-14"
       },
       "reviewed": null,
       "stale": false,

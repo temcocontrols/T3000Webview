@@ -1904,8 +1904,8 @@
       "code": [],
       "reviewed": null
     },
-    "t3000/t3-eez-studio/manual-test-plan": {
-      "title": "Manual test plan — LVGL design → device deploy",
+    "t3000/t3-eez-studio/manual-testcase/manual-test-plan": {
+      "title": "Dynamic ui test cases",
       "area": "t3000",
       "chapter": "t3-eez-studio",
       "order": 70,

@@ -12,8 +12,6 @@ items:
   href: import-from-device-design.md
 - name: ".EEZ-Project JSON Format — Design Document"
   href: lvgl-eez-project-json-format.md
-- name: "Manual test plan — LVGL design → device deploy"
-  href: manual-test-plan.md
 - name: "Static Resource Copy — Build-Time Asset Pipeline"
   href: static-resource-copy-build.md
 - name: "Phase 2 — Device-Side Dynamic UI Renderer (Design)"
@@ -28,3 +26,5 @@ items:
   href: screen-deploy-lifecycle-design.md
 - name: "Manual"
   href: manual/toc.yml
+- name: "Manual Testcase"
+  href: manual-testcase/toc.yml
