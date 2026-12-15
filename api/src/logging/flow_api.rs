@@ -21,6 +21,8 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use sea_orm::{ConnectionTrait, Statement};
+use std::io::Read;
+use std::path::PathBuf;
 
 use crate::app_state::T3AppState;
 
@@ -315,20 +317,88 @@ async fn get_payload(
         _ => None,
     };
 
-    match path {
-        None => (StatusCode::NOT_FOUND, "no offloaded payload for this step").into_response(),
-        Some(p) => match std::fs::read_to_string(&p) {
-            Ok(content) => (
-                [(header::CONTENT_TYPE, "application/json")],
-                content,
-            )
-                .into_response(),
-            Err(e) => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("could not read payload file: {}", e),
-            )
-                .into_response(),
-        },
+    match path.as_deref().map(read_payload_file) {
+        None | Some(Err(PayloadFileError::Rejected)) => {
+            (StatusCode::NOT_FOUND, "no offloaded payload for this step").into_response()
+        }
+        Some(Ok(content)) => (
+            [(header::CONTENT_TYPE, "application/json")],
+            content,
+        )
+            .into_response(),
+        Some(Err(PayloadFileError::Io(e))) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("could not read payload file: {}", e),
+        )
+            .into_response(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Payload file access
+//
+// Payload paths come from database rows, which other routes can write, so a
+// stored path is only honoured when it resolves to a regular file inside the
+// flow log directory.
+// ---------------------------------------------------------------------------
+
+enum PayloadFileError {
+    Rejected,
+    Io(std::io::Error),
+}
+
+/// Resolves `stored` (following `..` and symlinks) and returns the resolved
+/// path with its metadata if it is a regular file inside the flow log directory.
+fn resolve_payload_path(stored: &str) -> Option<(PathBuf, std::fs::Metadata)> {
+    let root = std::fs::canonicalize(crate::constants::get_t3000_log_path()).ok()?;
+    let path = std::fs::canonicalize(stored).ok()?;
+    if path == root || !path.starts_with(&root) {
+        return None;
+    }
+    let meta = std::fs::symlink_metadata(&path).ok()?;
+    if !meta.file_type().is_file() {
+        return None;
+    }
+    Some((path, meta))
+}
+
+#[cfg(unix)]
+fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    a.dev() == b.dev() && a.ino() == b.ino()
+}
+
+#[cfg(not(unix))]
+fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    a.len() == b.len()
+        && a.created().ok() == b.created().ok()
+        && a.modified().ok() == b.modified().ok()
+}
+
+fn read_payload_file(stored: &str) -> Result<String, PayloadFileError> {
+    let (path, checked) = resolve_payload_path(stored).ok_or(PayloadFileError::Rejected)?;
+    let mut file = std::fs::File::open(&path).map_err(PayloadFileError::Io)?;
+    // The file may have been swapped between the check and the open.
+    let opened = file.metadata().map_err(PayloadFileError::Io)?;
+    if !opened.is_file() || !same_file(&checked, &opened) {
+        return Err(PayloadFileError::Rejected);
+    }
+    let mut content = String::new();
+    file.read_to_string(&mut content).map_err(PayloadFileError::Io)?;
+    Ok(content)
+}
+
+/// Deletes the payload file named by `stored`, but only if it is a regular
+/// file inside the flow log directory. Returns whether a file was removed.
+fn remove_payload_file(stored: &str) -> bool {
+    let Some((path, checked)) = resolve_payload_path(stored) else {
+        return false;
+    };
+    match std::fs::symlink_metadata(&path) {
+        Ok(current) if current.file_type().is_file() && same_file(&checked, &current) => {
+            std::fs::remove_file(&path).is_ok()
+        }
+        _ => false,
     }
 }
 
@@ -435,7 +505,7 @@ async fn purge_flows(
     if let Ok(rows) = db.query_all(Statement::from_string(sea_orm::DatabaseBackend::Sqlite, payload_sql)).await {
         for r in &rows {
             if let Ok(path) = r.try_get::<String>("", "file_path") {
-                if std::fs::remove_file(&path).is_ok() {
+                if remove_payload_file(&path) {
                     deleted_payloads += 1;
                 }
             }
@@ -450,7 +520,7 @@ async fn purge_flows(
     if let Ok(rows) = db.query_all(Statement::from_string(sea_orm::DatabaseBackend::Sqlite, step_payload_sql)).await {
         for r in &rows {
             if let Ok(Some(path)) = r.try_get::<Option<String>>("", "payload_ref") {
-                if std::fs::remove_file(&path).is_ok() {
+                if remove_payload_file(&path) {
                     deleted_payloads += 1;
                 }
             }
@@ -502,7 +572,7 @@ async fn clear_all_flows(State(state): State<T3AppState>) -> Response {
     )).await {
         for r in &rows {
             if let Ok(path) = r.try_get::<String>("", "file_path") {
-                if std::fs::remove_file(&path).is_ok() { deleted_payloads += 1; }
+                if remove_payload_file(&path) { deleted_payloads += 1; }
             }
         }
     }
@@ -513,7 +583,7 @@ async fn clear_all_flows(State(state): State<T3AppState>) -> Response {
     )).await {
         for r in &rows {
             if let Ok(Some(path)) = r.try_get::<Option<String>>("", "payload_ref") {
-                if std::fs::remove_file(&path).is_ok() { deleted_payloads += 1; }
+                if remove_payload_file(&path) { deleted_payloads += 1; }
             }
         }
     }
