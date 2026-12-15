@@ -80,6 +80,7 @@ import { TrendChart, TrendSeries } from './TrendChart.tsx';
 import { TrendChartApiService, TrendDataRequest } from '../services/trendChartApi';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { API_BASE_URL } from '../../../config/constants';
+import { localApiFetch } from '@lib/shared/utils/localApiFetch';
 
 const useStyles = makeStyles({
   container: {
@@ -2166,7 +2167,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
   const loadSyncConfig = useCallback(async () => {
     setSyncConfigLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/config/all`);
+      const res = await localApiFetch(`${API_BASE_URL}/api/config/all`);
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
@@ -2230,7 +2231,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
       ];
 
       for (const update of updates) {
-        const res = await fetch(`${API_BASE_URL}/api/config/${update.key}`, {
+        const res = await localApiFetch(`${API_BASE_URL}/api/config/${update.key}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ value: update.value }),

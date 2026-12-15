@@ -1,3 +1,4 @@
+import { localApiFetch } from '@lib/shared/utils/localApiFetch';
 /**
  * T3000 Database Management API Service
  *
@@ -296,7 +297,7 @@ export class FfiSyncConfigAPI {
    */
   static async getFfiSyncInterval(): Promise<FfiSyncIntervalConfig> {
     try {
-      const response = await fetch(`${DATABASE_API_BASE_URL}/api/config/ffi-sync-interval`, {
+      const response = await localApiFetch(`${DATABASE_API_BASE_URL}/api/config/ffi-sync-interval`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -340,7 +341,7 @@ export class FfiSyncConfigAPI {
         change_reason
       }
 
-      const response = await fetch(`${DATABASE_API_BASE_URL}/api/config/ffi-sync-interval`, {
+      const response = await localApiFetch(`${DATABASE_API_BASE_URL}/api/config/ffi-sync-interval`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -369,7 +370,7 @@ export class FfiSyncConfigAPI {
    */
   static async getFfiSyncHistory(limit: number = 100): Promise<FfiSyncConfigHistory[]> {
     try {
-      const response = await fetch(
+      const response = await localApiFetch(
         `${DATABASE_API_BASE_URL}/api/config/history?config_key=ffi.sync_interval_secs&limit=${limit}`,
         {
           method: 'GET',
@@ -487,7 +488,7 @@ export class RediscoverConfigAPI {
    */
   static async getInterval(): Promise<number> {
     try {
-      const response = await fetch(`${DATABASE_API_BASE_URL}/api/config/rediscover-interval`, {
+      const response = await localApiFetch(`${DATABASE_API_BASE_URL}/api/config/rediscover-interval`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -526,7 +527,7 @@ export class RediscoverConfigAPI {
         throw new Error(validation.error)
       }
 
-      const response = await fetch(`${DATABASE_API_BASE_URL}/api/config/rediscover-interval`, {
+      const response = await localApiFetch(`${DATABASE_API_BASE_URL}/api/config/rediscover-interval`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -558,7 +559,7 @@ export class RediscoverConfigAPI {
    */
   static async getHistory(limit: number = 100): Promise<ConfigHistoryRecord[]> {
     try {
-      const response = await fetch(
+      const response = await localApiFetch(
         `${DATABASE_API_BASE_URL}/api/config/history?config_key=rediscover.interval_secs&limit=${limit}`,
         {
           method: 'GET',

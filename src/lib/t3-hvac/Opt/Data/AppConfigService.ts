@@ -1,3 +1,4 @@
+import { localApiFetch } from '@lib/shared/utils/localApiFetch';
 /**
  * Application Configuration Service
  *
@@ -101,7 +102,7 @@ export class AppConfigService {
   static async getConfig(key: string, options?: ConfigOptions): Promise<ConfigModel | null> {
     try {
       const query = this.buildQueryString(options);
-      const response = await fetch(`${this.baseUrl}/${encodeURIComponent(key)}${query}`);
+      const response = await localApiFetch(`${this.baseUrl}/${encodeURIComponent(key)}${query}`);
 
       if (!response.ok) {
         if (response.status === 404) return null;
@@ -137,7 +138,7 @@ export class AppConfigService {
    */
   static async setConfig(request: SetConfigRequest): Promise<ConfigModel> {
     try {
-      const response = await fetch(this.baseUrl, {
+      const response = await localApiFetch(this.baseUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -173,7 +174,7 @@ export class AppConfigService {
   static async deleteConfig(key: string, options?: ConfigOptions): Promise<boolean> {
     try {
       const query = this.buildQueryString(options);
-      const response = await fetch(`${this.baseUrl}/${encodeURIComponent(key)}${query}`, {
+      const response = await localApiFetch(`${this.baseUrl}/${encodeURIComponent(key)}${query}`, {
         method: 'DELETE',
       });
 
@@ -197,7 +198,7 @@ export class AppConfigService {
   static async getConfigsByPrefix(prefix: string, options?: ConfigOptions): Promise<ConfigModel[]> {
     try {
       const query = this.buildQueryString(options);
-      const response = await fetch(`${this.baseUrl}/prefix/${encodeURIComponent(prefix)}${query}`);
+      const response = await localApiFetch(`${this.baseUrl}/prefix/${encodeURIComponent(prefix)}${query}`);
 
       if (!response.ok) {
         throw new Error(`Failed to get configs by prefix: ${response.statusText}`);
@@ -216,7 +217,7 @@ export class AppConfigService {
    */
   static async getDeviceConfigs(deviceSerial: number): Promise<ConfigModel[]> {
     try {
-      const response = await fetch(`${this.baseUrl}/device/${deviceSerial}`);
+      const response = await localApiFetch(`${this.baseUrl}/device/${deviceSerial}`);
 
       if (!response.ok) {
         throw new Error(`Failed to get device configs: ${response.statusText}`);
@@ -235,7 +236,7 @@ export class AppConfigService {
    */
   static async getStats(): Promise<ConfigStatsResponse['stats']> {
     try {
-      const response = await fetch(`${this.baseUrl}/stats`);
+      const response = await localApiFetch(`${this.baseUrl}/stats`);
 
       if (!response.ok) {
         throw new Error(`Failed to get config stats: ${response.statusText}`);
@@ -270,7 +271,7 @@ export class AppConfigService {
         }
       }
 
-      const response = await fetch(`${this.baseUrl}/migrate-localstorage`, {
+      const response = await localApiFetch(`${this.baseUrl}/migrate-localstorage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

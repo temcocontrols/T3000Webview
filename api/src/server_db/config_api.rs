@@ -958,6 +958,7 @@ pub fn config_routes() -> axum::Router<T3AppState> {
         .route("/api/config/rediscover-interval", get(get_rediscover_interval))
         .route("/api/config/rediscover-interval", put(update_rediscover_interval))
         .route("/api/config/history", get(get_config_history))
+        .route_layer(axum::middleware::from_fn(crate::auth::require_auth))
 }
 
 

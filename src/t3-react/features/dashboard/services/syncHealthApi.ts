@@ -4,6 +4,7 @@
  */
 
 import { API_BASE_URL } from '../../../config/constants';
+import { localApiFetch } from '@lib/shared/utils/localApiFetch';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -106,7 +107,7 @@ export async function getEventLog(params: EventLogParams = {}): Promise<EventLog
 }
 
 export async function updateSyncInterval(secs: number): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/api/config/ffi-sync-interval`, {
+  const res = await localApiFetch(`${API_BASE_URL}/api/config/ffi-sync-interval`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ interval_secs: secs }),

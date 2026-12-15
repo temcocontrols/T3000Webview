@@ -30,6 +30,7 @@ import {
 import { API_BASE_URL } from '../../../config/constants';
 import cssStyles from './SyncConfigurationPage.module.css';
 import LogUtil from '@hvac/Util/LogUtil';
+import { localApiFetch } from '@lib/shared/utils/localApiFetch';
 
 const useStyles = makeStyles({
   container: {
@@ -163,7 +164,7 @@ export const SyncConfigurationPage: React.FC = () => {
         setLoading(true);
 
         // Load all configurations
-        const response = await fetch(`${API_BASE_URL}/api/config/all`);
+        const response = await localApiFetch(`${API_BASE_URL}/api/config/all`);
         if (response.ok) {
           const data = await response.json();
           setConfig({
@@ -206,7 +207,7 @@ export const SyncConfigurationPage: React.FC = () => {
       ];
 
       for (const update of configUpdates) {
-        await fetch(`${API_BASE_URL}/api/config/${update.key}`, {
+        await localApiFetch(`${API_BASE_URL}/api/config/${update.key}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ value: update.value }),
