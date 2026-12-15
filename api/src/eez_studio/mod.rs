@@ -845,6 +845,73 @@ struct FontExtractRequest {
     output: String,
 }
 
+/// Most code points one extract-font request may rasterize, summed over every
+/// range and symbol of every font entry, before deduplication. Large enough for
+/// the CJK Unified Ideographs block (U+4E00..=U+9FFF) plus Latin; each code
+/// point becomes a rasterized glyph in the 32-bit host process.
+const MAX_EXTRACT_CODEPOINTS: u64 = 32_768;
+
+const MAX_UNICODE_CODEPOINT: u64 = 0x10FFFF;
+
+fn range_bound(value: &Value) -> Result<u32, StatusCode> {
+    match value.as_u64() {
+        Some(v) if v <= MAX_UNICODE_CODEPOINT => Ok(v as u32),
+        _ => Err(StatusCode::BAD_REQUEST),
+    }
+}
+
+/// Validates every font entry's ranges and symbols against
+/// `MAX_EXTRACT_CODEPOINTS` and returns each entry's sorted, deduplicated code
+/// points. The budget is charged before anything is pushed, so an oversized
+/// request is refused before any code point is materialized or rasterized.
+fn collect_requested_codepoints(font_entries: &[Value]) -> Result<Vec<Vec<u32>>, StatusCode> {
+    let mut total: u64 = 0;
+    let mut charge = |count: u64| -> Result<(), StatusCode> {
+        total = total.saturating_add(count);
+        if total > MAX_EXTRACT_CODEPOINTS {
+            warn!(
+                "extract_font: refused, request asks for more than {} code points",
+                MAX_EXTRACT_CODEPOINTS
+            );
+            Err(StatusCode::PAYLOAD_TOO_LARGE)
+        } else {
+            Ok(())
+        }
+    };
+
+    let mut per_entry = Vec::with_capacity(font_entries.len());
+    for entry in font_entries {
+        let mut codepoints: Vec<u32> = Vec::new();
+        if let Some(ranges) = entry["ranges"].as_array() {
+            for range_item in ranges {
+                if let Some(range_arr) = range_item["range"].as_array() {
+                    for chunk in range_arr.chunks(3) {
+                        if chunk.len() >= 2 {
+                            let from = range_bound(&chunk[0])?;
+                            let to = range_bound(&chunk[1])?;
+                            if to < from {
+                                return Err(StatusCode::BAD_REQUEST);
+                            }
+                            charge(u64::from(to - from) + 1)?;
+                            codepoints.extend(from..=to);
+                        }
+                    }
+                }
+                if let Some(symbols) = range_item["symbols"].as_str() {
+                    for c in symbols.chars() {
+                        charge(1)?;
+                        codepoints.push(c as u32);
+                    }
+                }
+            }
+        }
+        codepoints.sort_unstable();
+        codepoints.dedup();
+        per_entry.push(codepoints);
+    }
+    Ok(per_entry)
+}
+
 async fn extract_font(
     Json(req): Json<FontExtractRequest>,
 ) -> Result<Json<Value>, StatusCode> {
@@ -882,7 +949,9 @@ async fn extract_font(
     let mut last_source = String::new();
     let mut last_diag_tables = serde_json::Value::Null;
 
-    for entry in font_entries {
+    let entry_codepoints = collect_requested_codepoints(font_entries)?;
+
+    for (entry_index, entry) in font_entries.iter().enumerate() {
         let source_bin_base64 = entry["source_bin_base64"]
             .as_str()
             .ok_or(StatusCode::BAD_REQUEST)?;
@@ -891,28 +960,10 @@ async fn extract_font(
         let preview: String = source_bin_base64.chars().take(80).collect();
         info!("extract_font: source_bin_base64 preview: {}", preview);
 
-        let mut codepoints: Vec<u32> = Vec::new();
-        if let Some(ranges) = entry["ranges"].as_array() {
-            for range_item in ranges {
-                if let Some(range_arr) = range_item["range"].as_array() {
-                    for chunk in range_arr.chunks(3) {
-                        if chunk.len() >= 2 {
-                            let from = chunk[0].as_u64().unwrap_or(0) as u32;
-                            let to = chunk[1].as_u64().unwrap_or(0) as u32;
-                            for c in from..=to { codepoints.push(c); }
-                        }
-                    }
-                }
-                if let Some(symbols) = range_item["symbols"].as_str() {
-                    for c in symbols.chars() { codepoints.push(c as u32); }
-                }
-            }
-        }
-        codepoints.sort();
-        codepoints.dedup();
+        let codepoints = &entry_codepoints[entry_index];
 
         let result = font_extract::process_font(
-            source_bin_base64, size, bpp, &codepoints, &req.output,
+            source_bin_base64, size, bpp, codepoints, &req.output,
             no_compress, lcd, lcd_v, no_kerning, no_prefilter,
         ).map_err(|e| {
             error!("extract_font: process_font FAILED: {}", e);
