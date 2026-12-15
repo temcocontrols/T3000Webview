@@ -1097,6 +1097,7 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                 : `${pushMessage} — screens saved locally to device-export`,
             screenCount: count,
             imageCount: images.length,
+            revision: pushOk ? (observedRevision ?? deployedRevision) : undefined,
             screens: Object.keys(screens),
             images: manifestImages,
             manifestPath,
