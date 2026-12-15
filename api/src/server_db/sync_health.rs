@@ -30,6 +30,8 @@ use tokio::sync::RwLock;
 use tracing::{debug, warn};
 
 use crate::app_state::T3AppState;
+use crate::auth::require_configured_auth;
+use axum::middleware::from_fn;
 use crate::constants::ACTIVITY_LOG_CATEGORY_DEFS;
 use crate::error::Result;
 
@@ -2264,11 +2266,11 @@ pub fn sync_health_routes() -> Router<T3AppState> {
         .route("/api/logs/settings", get(get_log_settings))
         .route("/api/logs/validation", get(get_log_validation))
         .route("/api/logs/profile/current", get(get_log_profile_current))
-        .route("/api/logs/settings", axum::routing::put(put_log_settings))
-        .route("/api/logs/profile/apply", post(apply_log_profile))
-        .route("/api/logs/profile/disable", post(disable_log_profile))
+        .route("/api/logs/settings", axum::routing::put(put_log_settings).route_layer(from_fn(require_configured_auth)))
+        .route("/api/logs/profile/apply", post(apply_log_profile).route_layer(from_fn(require_configured_auth)))
+        .route("/api/logs/profile/disable", post(disable_log_profile).route_layer(from_fn(require_configured_auth)))
         .route("/api/logs/enabled", get(get_logging_enabled))
-        .route("/api/logs/enabled", axum::routing::put(put_logging_enabled))
+        .route("/api/logs/enabled", axum::routing::put(put_logging_enabled).route_layer(from_fn(require_configured_auth)))
         // FFI sampling control
         .route("/api/sync/sampling/status", get(get_sampling_status))
         .route("/api/sync/sampling/pause", post(post_sampling_pause))

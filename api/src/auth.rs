@@ -41,3 +41,45 @@ pub async fn require_auth(req: Request<Body>, next: Next) -> Result<Response> {
     // If the `Authorization` header is correct, call the next middleware in the chain
     Ok(next.run(req).await)
 }
+
+/// Returns the configured API secret key, preferring the runtime environment over the
+/// value baked in at build time. Unlike `require_auth`, there is no fallback value:
+/// when no key is configured this returns `None` and callers must refuse the request.
+fn configured_secret() -> Option<String> {
+    std::env::var("API_SECRET_KEY")
+        .ok()
+        .or_else(|| option_env!("API_SECRET_KEY").map(str::to_string))
+        .filter(|s| !s.is_empty())
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// True only when an API secret key is configured and the request's `Authorization`
+/// header carries it (either bare or as `Bearer <key>`).
+pub fn has_configured_secret(headers: &http::HeaderMap) -> bool {
+    let Some(secret) = configured_secret() else {
+        return false;
+    };
+    let Some(value) = headers
+        .get(http::header::AUTHORIZATION)
+        .and_then(|h| h.to_str().ok())
+    else {
+        return false;
+    };
+    let presented = value.strip_prefix("Bearer ").unwrap_or(value);
+    constant_time_eq(presented.as_bytes(), secret.as_bytes())
+}
+
+/// Middleware for routes that change security-relevant state such as audit logging.
+/// Fails closed: requests are rejected when no API secret key is configured.
+pub async fn require_configured_auth(req: Request<Body>, next: Next) -> Result<Response> {
+    if !has_configured_secret(req.headers()) {
+        return Err(Error::Unauthorized);
+    }
+    Ok(next.run(req).await)
+}

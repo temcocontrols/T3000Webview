@@ -15,6 +15,7 @@ use chrono::{DateTime, Utc};
 
 use crate::app_state::T3AppState;
 use crate::error::Result;
+use crate::server_db::config_api::reject_protected_keys;
 use crate::entity::{database_partitions, database_partition_config, database_files};
 use super::{
     ApplicationConfigService, DatabasePartitionService, DatabaseSizeService,
@@ -76,6 +77,7 @@ async fn create_setting(
     State(app_state): State<T3AppState>,
     Json(request): Json<SettingRequest>,
 ) -> Result<Json<serde_json::Value>> {
+    reject_protected_keys([format!("{}.{}", request.category, request.key).as_str()])?;
     let db = &*app_state.conn.lock().await;
 
     let setting = ApplicationConfigService::set_setting(
@@ -190,6 +192,8 @@ async fn update_setting(
 ) -> Result<Json<serde_json::Value>> {
     let db = &*app_state.conn.lock().await;
 
+    reject_protected_keys([format!("{}.{}", category, key).as_str()])?;
+
     // Override category and key from path
     request.category = category;
     request.key = key;
@@ -218,6 +222,8 @@ async fn delete_setting(
     Query(query): Query<SettingsQuery>,
 ) -> Result<Json<serde_json::Value>> {
     let db = &*app_state.conn.lock().await;
+
+    reject_protected_keys([format!("{}.{}", category, key).as_str()])?;
 
     // Find and delete the setting
     if let Some(setting) = ApplicationConfigService::get_setting(

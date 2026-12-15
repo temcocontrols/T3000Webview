@@ -61,6 +61,19 @@ pub struct ImportConfigsRequest {
     pub overwrite: bool,
 }
 
+/// Activity-log policy (`log.*`) is only writable through the authenticated `/api/logs/*`
+/// routes. Matched case-insensitively because category policy is read with SQLite `LIKE`.
+pub(crate) fn is_protected_key(key: &str) -> bool {
+    key.trim_start().to_ascii_lowercase().starts_with("log.")
+}
+
+pub(crate) fn reject_protected_keys<'a>(keys: impl IntoIterator<Item = &'a str>) -> Result<()> {
+    if keys.into_iter().any(is_protected_key) {
+        return Err(crate::error::Error::PermissionDenied);
+    }
+    Ok(())
+}
+
 /// Get a single configuration value
 async fn get_config(
     State(state): State<T3AppState>,
@@ -93,6 +106,7 @@ async fn set_config(
     State(state): State<T3AppState>,
     Json(request): Json<SetConfigRequest>,
 ) -> Result<Json<application_settings::Model>> {
+    reject_protected_keys([request.key.as_str()])?;
     let db = match &state.local_config_conn {
         Some(conn) => &*conn.lock().await,
         None => return Err(crate::error::Error::ServerError("T3 device database not available".to_string()))
@@ -122,6 +136,7 @@ async fn delete_config(
     Path(key): Path<String>,
     Query(params): Query<HashMap<String, String>>,
 ) -> Result<Json<DeleteResponse>> {
+    reject_protected_keys([key.as_str()])?;
     let db = match &state.local_config_conn {
         Some(conn) => &*conn.lock().await,
         None => return Err(crate::error::Error::ServerError("T3 device database not available".to_string()))
@@ -255,6 +270,7 @@ async fn bulk_set_configs(
     State(state): State<T3AppState>,
     Json(requests): Json<Vec<SetConfigRequest>>,
 ) -> Result<Json<BulkOperationResponse>> {
+    reject_protected_keys(requests.iter().map(|r| r.key.as_str()))?;
     let db = match &state.local_config_conn {
         Some(conn) => &*conn.lock().await,
         None => return Err(crate::error::Error::ServerError("T3 device database not available".to_string()))
@@ -295,6 +311,7 @@ async fn bulk_delete_configs(
     State(state): State<T3AppState>,
     Json(keys): Json<Vec<String>>,
 ) -> Result<Json<BulkOperationResponse>> {
+    reject_protected_keys(keys.iter().map(String::as_str))?;
     let db = match &state.local_config_conn {
         Some(conn) => &*conn.lock().await,
         None => return Err(crate::error::Error::ServerError("T3 device database not available".to_string()))
@@ -361,6 +378,7 @@ async fn import_configs(
     State(state): State<T3AppState>,
     Json(request): Json<ImportConfigsRequest>,
 ) -> Result<Json<BulkOperationResponse>> {
+    reject_protected_keys(request.configs.iter().map(|c| c.config_key.as_str()))?;
     let db = match &state.local_config_conn {
         Some(conn) => &*conn.lock().await,
         None => return Err(crate::error::Error::ServerError("T3 device database not available".to_string()))
@@ -401,6 +419,7 @@ async fn migrate_from_localstorage(
     State(state): State<T3AppState>,
     Json(data): Json<HashMap<String, String>>,
 ) -> Result<Json<BulkOperationResponse>> {
+    reject_protected_keys(data.keys().map(String::as_str))?;
     let db = match &state.local_config_conn {
         Some(conn) => &*conn.lock().await,
         None => return Err(crate::error::Error::ServerError("T3 device database not available".to_string()))
