@@ -366,8 +366,19 @@ const _jsPanelLayouts: Record<string, any[]> = {};
     if (path === "mousetrap") return Mousetrap;
     if (path === "simple-git") return { simpleGit: () => ({ init:()=>Promise.resolve(), status:()=>Promise.resolve({files:[],isClean:()=>true}), log:()=>Promise.resolve({all:[],latest:null,total:0}), diff:()=>Promise.resolve(""), add:()=>Promise.resolve(), commit:()=>Promise.resolve(), push:()=>Promise.resolve(), pull:()=>Promise.resolve(), checkout:()=>Promise.resolve(), branch:()=>Promise.resolve({all:[],current:""}), fetch:()=>Promise.resolve(), remote:()=>Promise.resolve([]) }) };
     if (path === "decompress") return async function decompress(buf: Buffer) {
-        // Browser-compatible zip decompressor using central directory
+        // Browser-compatible zip decompressor using central directory.
+        // Archives come from user-chosen files and URLs, so every limit is
+        // enforced on the bytes actually inflated, not only on declared sizes.
+        const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
+        const MAX_ENTRIES = 1000;
+        const MAX_TOTAL_UNCOMPRESSED_BYTES = 128 * 1024 * 1024;
+        const MAX_COMPRESSION_RATIO = 100;
+        const RATIO_CHECK_THRESHOLD_BYTES = 1024 * 1024;
+
         const data = new Uint8Array(buf);
+        if (data.length > MAX_ARCHIVE_BYTES) {
+            throw new Error("Archive is too large");
+        }
         const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
         const textDecoder = new TextDecoder();
 
@@ -385,18 +396,27 @@ const _jsPanelLayouts: Record<string, any[]> = {};
         const cdSize = dv.getUint32(eocdOffset + 12, true);
 
         // Read central directory entries to get file offsets, sizes, names
-        interface CDEntry { offset: number; name: string; }
+        interface CDEntry { offset: number; name: string; uncompressedSize: number; }
         const entries: CDEntry[] = [];
+        let declaredTotal = 0;
         let cdPos = cdOffset;
-        const cdEnd = cdOffset + cdSize;
-        while (cdPos < cdEnd - 46) {
+        const cdEnd = Math.min(cdOffset + cdSize, data.length);
+        while (cdPos <= cdEnd - 46) {
             if (dv.getUint32(cdPos, true) !== 0x02014b50) break;
+            if (entries.length >= MAX_ENTRIES) {
+                throw new Error("Archive has too many entries");
+            }
+            const uncompressedSize = dv.getUint32(cdPos + 24, true);
             const nameLen = dv.getUint16(cdPos + 28, true);
             const extraLen = dv.getUint16(cdPos + 30, true);
             const commentLen = dv.getUint16(cdPos + 32, true);
             const localOffset = dv.getUint32(cdPos + 42, true);
+            declaredTotal += uncompressedSize;
+            if (declaredTotal > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                throw new Error("Archive expands beyond the allowed size");
+            }
             const name = textDecoder.decode(data.slice(cdPos + 46, cdPos + 46 + nameLen));
-            entries.push({ offset: localOffset, name });
+            entries.push({ offset: localOffset, name, uncompressedSize });
             cdPos += 46 + nameLen + extraLen + commentLen;
         }
 
@@ -405,9 +425,11 @@ const _jsPanelLayouts: Record<string, any[]> = {};
 
         // Decompress each file
         const files: any[] = [];
+        let totalOut = 0;
         for (let e = 0; e < entries.length; e++) {
             const entry = entries[e];
             let lhOffset = entry.offset;
+            if (lhOffset > data.length - 30) continue;
             if (dv.getUint32(lhOffset, true) !== 0x04034b50) continue;
             lhOffset += 4;
             const compression = dv.getUint16(lhOffset + 4, true);
@@ -421,18 +443,36 @@ const _jsPanelLayouts: Record<string, any[]> = {};
             let fileData: Uint8Array;
             if (compression === 0) {
                 fileData = data.slice(fileStart, fileEnd);
+                totalOut += fileData.length;
+                if (totalOut > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                    throw new Error("Archive expands beyond the allowed size");
+                }
             } else {
+                const compressedLen = Math.max(0, fileEnd - fileStart);
+                const entryLimit = Math.min(
+                    entry.uncompressedSize,
+                    MAX_TOTAL_UNCOMPRESSED_BYTES - totalOut,
+                    Math.max(RATIO_CHECK_THRESHOLD_BYTES, compressedLen * MAX_COMPRESSION_RATIO)
+                );
                 const ds = new DecompressionStream("deflate-raw");
                 const writer = ds.writable.getWriter();
                 const reader = ds.readable.getReader();
-                writer.write(data.slice(fileStart, fileEnd));
-                writer.close();
+                writer.write(data.slice(fileStart, fileEnd)).catch(() => {});
+                writer.close().catch(() => {});
                 const chunks: Uint8Array[] = [];
+                let entryOut = 0;
                 while (true) {
                     const { done, value } = await reader.read();
                     if (done) break;
+                    entryOut += value.length;
+                    if (entryOut > entryLimit) {
+                        chunks.length = 0;
+                        await reader.cancel().catch(() => {});
+                        throw new Error("Archive entry expands beyond the allowed size");
+                    }
                     chunks.push(value);
                 }
+                totalOut += entryOut;
                 const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
                 fileData = new Uint8Array(totalLen);
                 let pos = 0;

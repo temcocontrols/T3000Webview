@@ -296,6 +296,11 @@ export class OpenProjectsManager {
             if (isScrapbookItemFilePath(filePath)) {
                 fileData = Buffer.from(getScrapbookItemEezProject(filePath));
             } else {
+                if (!isSameOriginUrl(filePath)) {
+                    throw new Error(
+                        `Opening projects from another origin is not allowed: ${filePath}`
+                    );
+                }
                 // fetch project file from URL
                 try {
                     const response = await fetch(filePath);
@@ -446,6 +451,15 @@ export class OpenProjectsManager {
                 }
             }
         }
+    }
+}
+
+function isSameOriginUrl(url: string) {
+    try {
+        const origin = globalThis.location?.origin;
+        return !!origin && origin !== "null" && new URL(url).origin === origin;
+    } catch {
+        return false;
     }
 }
 
