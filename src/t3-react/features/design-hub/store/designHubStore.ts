@@ -76,7 +76,7 @@ interface DesignHubState {
   restoreSnapshot: (projectId: string, snapshotId: string) => boolean;
   deleteSnapshot: (projectId: string, snapshotId: string) => void;
   deleteProjects: (ids: string[]) => Promise<void>;
-  duplicateProject: (projectId: string) => HubProject | null;
+  duplicateProject: (projectId: string, name?: string) => Promise<HubProject | null>;
   renameProject: (projectId: string, name: string) => void;
   createFromTemplate: (template: DrawingTemplate) => HubProject;
   exportHub: () => Blob;
@@ -267,10 +267,10 @@ export const useDesignHubStore = create<DesignHubState>()(
         });
       },
 
-      duplicateProject: (projectId) => {
-        const copy = designHubService.duplicateProject(projectId);
+      duplicateProject: async (projectId, name) => {
+        const copy = await designHubService.duplicateProject(projectId, name);
         set({ activity: designHubService.listActivity() });
-        get().reloadProjects();
+        await get().reloadProjects();
         return copy;
       },
 

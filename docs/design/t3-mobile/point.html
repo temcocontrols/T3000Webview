@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Point detail</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="inputs" data-title="Point" data-subtitle="IN2 · analog · manual" data-back="inputs.html" data-alarm="2">
+<main id="page" class="content">
+
+  <section class="card">
+    <div class="point-head danger">
+      <div class="n">
+        <span class="k" data-fill-field="point">IN2 · Return Air</span>
+        <span class="v">31.8<small>°C</small></span>
+        <span class="s">High limit 30.0 °C · updated 09:41:02</span>
+      </div>
+      <span class="pill bad">Critical</span>
+    </div>
+  </section>
+
+  <div class="section-head"><h2>Units</h2><a href="range.html">Range</a></div>
+  <div class="card">
+    <div class="kv">
+      <span class="k">Range &amp; units</span>
+      <span class="v"><span data-fill-field="range">10K Type2 · °C · 33</span>
+        <a class="act" href="range.html">Change</a></span>
+    </div>
+    <div class="kv"><span class="k">Signal</span><span class="v"><span class="pill bad">High limit</span> 30.0 °C</span></div>
+    <div class="kv"><span class="k">Auto / Manual</span><span class="switch" role="switch" aria-checked="true"></span></div>
+  </div>
+
+  <div class="section-head"><h2>Labels</h2></div>
+  <div class="card">
+    <div class="form">
+      <label>Short label<input data-fill-field="label" type="text" value="RAT" autocapitalize="characters" /></label>
+      <label>Full label<input data-fill-field="full" type="text" value="Return Air Temp" /></label>
+      <label>Filter
+        <select data-fill-field="filter">
+          <option>Off</option>
+          <option selected>3 s average</option>
+          <option>10 s average</option>
+          <option>60 s average</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <div class="hint">On / Manual (1) stops the program writing this point; Off / Auto (0) lets it. Labels and range are written to the panel — the reading itself is not editable.</div>
+
+  <div class="form-actions">
+    <a class="btn" href="inputs.html" style="display:grid;place-items:center">Cancel</a>
+    <a class="btn primary" href="inputs.html" style="display:grid;place-items:center">Save</a>
+  </div>
+
+</main>
+</body>
+</html>

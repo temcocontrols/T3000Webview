@@ -18,6 +18,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
     Button,
+    Checkbox,
     Drawer,
     DrawerBody,
     DrawerHeader,
@@ -275,6 +276,8 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
     const [showAllDevices, setShowAllDevices] = useState(false);
     /** The log shows the two newest runs; the rest are one click away. */
     const [showAllLogs, setShowAllLogs] = useState(false);
+    /** Explicit confirmation before a deploy moves the project's binding (N29). */
+    const [rebindConfirmed, setRebindConfirmed] = useState(false);
     /** The whole log section starts folded — history is not what the drawer is for. */
     const [logOpen, setLogOpen] = useState(false);
     /** Compatibility findings collapse to a one-line summary. */
@@ -283,7 +286,6 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
     const [uiMode, setUiMode] = useState<UiModeState | null>(null);
     const [uiModeBusy, setUiModeBusy] = useState(false);
     const [uiModeError, setUiModeError] = useState<string | null>(null);
-
     const reloadLogs = () => {
         setLogs(designHubService.listDeployLogs(project.id));
         setExpandedLog(null);
@@ -338,6 +340,20 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
         [devices, project.serialNumber]
     );
 
+    /**
+     * The picked device is not the one this project is bound to. Deploying would
+     * move the binding onto it, so it needs an explicit confirmation first (N29).
+     * An unbound project has no mismatch — picking a device is how it gets bound.
+     */
+    const rebindTarget =
+        project.serialNumber && deviceSerial && deviceSerial !== project.serialNumber
+            ? selectedDevice
+            : null;
+
+    useEffect(() => {
+        setRebindConfirmed(false);
+    }, [deviceSerial, open]);
+
     // Read the panel's UI mode when the picked device changes. A failure here is
     // not a deploy failure — older firmware has no /ui-mode at all.
     useEffect(() => {
@@ -372,6 +388,13 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
         }
         const dev = devices.find((d) => d.serialNumber === deviceSerial);
         if (!dev) return;
+        if (rebindTarget && !rebindConfirmed) {
+            setResult({
+                success: false,
+                message: `This project is bound to SN ${project.serialNumber}. Tick the confirmation to move the binding to ${rebindTarget.name} (SN ${rebindTarget.serialNumber}) before deploying.`,
+            });
+            return;
+        }
         setSteps([]);
         const target: DeployTarget = {
             serialNumber: dev.serialNumber,
@@ -562,11 +585,38 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
                             appearance="primary"
                             icon={<RocketRegular style={{ fontSize: 14 }} />}
                             onClick={handleDeploy}
-                            disabled={deploying || !deviceSerial}
+                            disabled={deploying || !deviceSerial || (!!rebindTarget && !rebindConfirmed)}
                             style={{ fontWeight: 500, alignSelf: "flex-start", fontSize: 12 }}
                         >
                             {deploying ? "Deploying…" : "Start deployment"}
                         </Button>
+                        {rebindTarget && (
+                            <div
+                                style={{
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    gap: 6,
+                                    fontSize: 12,
+                                    lineHeight: 1.5,
+                                    padding: "8px 10px",
+                                    borderRadius: 8,
+                                    background: "#fff4ce",
+                                    color: "#7a4f01",
+                                }}
+                            >
+                                <span>
+                                    <strong>Different device.</strong> This project is bound to SN {project.serialNumber}
+                                    {boundDevice ? ` (${boundDevice.name})` : ""}. Deploying to{" "}
+                                    <strong>{rebindTarget.name}</strong> (SN {rebindTarget.serialNumber}) moves the binding
+                                    to that device.
+                                </span>
+                                <Checkbox
+                                    checked={rebindConfirmed}
+                                    onChange={(_, d) => setRebindConfirmed(!!d.checked)}
+                                    label={`Bind this project to ${rebindTarget.name} (SN ${rebindTarget.serialNumber}) and deploy`}
+                                />
+                            </div>
+                        )}
                         {deploying && (
                             <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#4a5a6c" }}>
                                 <Spinner size="tiny" /> Exporting screens, pushing to device…
@@ -714,7 +764,7 @@ export const DeployDeviceDrawer: React.FC<Props> = ({
                                     }}
                                 >
                                     {result.compatibility.errors > 0
-                                        ? `${result.compatibility.errors} item(s) cannot render on this device`
+                                        ? `${result.compatibility.errors} problem(s) would break this deploy`
                                         : `${result.compatibility.warnings} warning(s)`}
                                 </span>
                                 <Button size="small" appearance="subtle" onClick={() => setShowFindings((v) => !v)} style={{ fontSize: 11 }}>

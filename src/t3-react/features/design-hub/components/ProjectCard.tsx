@@ -145,7 +145,7 @@ export const ProjectCard: React.FC<{
         {lastDeploy
           ? `Last ${lastDeploy.status === 'error' ? 'deploy failed' : 'deploy'}: ${timeAgo(lastDeploy.timestamp)} · ${
               lastDeploy.screenCount != null ? `${lastDeploy.screenCount} items` : lastDeploy.message
-            }`
+            }${lastDeploy.revision != null ? ` · rev ${lastDeploy.revision}` : ''}`
           : 'Not deployed yet'}
       </span>
       <span style={{ opacity: 0.6, marginTop: 2 }}>
@@ -227,6 +227,12 @@ export const ProjectCard: React.FC<{
               <span>{devStatus === 'online' ? 'Online' : devStatus === 'offline' ? 'Offline' : 'Unknown'}</span>
               <span className={styles.projectMetaDot} />
               <span className={styles.projectDeviceSn}>SN {project.serialNumber}</span>
+              {lastDeploy?.revision != null && (
+                <>
+                  <span className={styles.projectMetaDot} />
+                  <span>rev {lastDeploy.revision}</span>
+                </>
+              )}
               {locationBits.length > 0 && (
                 <>
                   <span className={styles.projectMetaDot} />

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Reboot</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Reboot" data-subtitle="TSTAT-11 #1028" data-back="network.html" data-alarm="2">
+<main id="page" class="content">
+
+  <section class="card">
+    <div class="point-head">
+      <div class="n">
+        <span class="k">Panel</span>
+        <span class="v" style="font:var(--title3)">TSTAT-11</span>
+        <span class="s">serial 1028 · 192.168.1.66 · up 3 d 04 h</span>
+      </div>
+      <span class="pill warn">Reboot</span>
+    </div>
+  </section>
+
+  <div class="card">
+    <div class="kv"><span class="k">Point feed</span><span class="v">interrupted ~20 s</span></div>
+    <div class="kv"><span class="k">Programs and schedules</span><span class="v">kept</span></div>
+    <div class="kv"><span class="k">IP address and time</span><span class="v">kept</span></div>
+    <div class="kv"><span class="k">Trendlog buffers</span><span class="v">kept</span></div>
+  </div>
+
+  <div class="hint">Reboot only when the panel stops answering or a network change needs it. Anything the phone saves afterwards waits until the panel is back.</div>
+
+  <div class="form-actions">
+    <a class="btn" href="network.html" style="display:grid;place-items:center">Cancel</a>
+    <a class="btn primary" href="network.html" style="display:grid;place-items:center">Reboot panel</a>
+  </div>
+
+</main>
+</body>
+</html>

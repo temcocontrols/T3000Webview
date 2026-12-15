@@ -20,6 +20,7 @@
  *            GET|POST /api/eez-device/ui-debug      (layout dump)
  */
 
+import { DEVICE_MAX_FILE_BYTES } from "./device-compat";
 import { transformToDeviceJson, type DeviceScreen } from "./firmware-export";
 import { firmwareToProject, type FirmwareScreen } from "./firmware-loader";
 
@@ -403,11 +404,192 @@ function kb(bytes: number): string {
     return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+/**
+ * The device stores `<area>/<name>.json` and accepts only `[A-Za-z0-9_-]`. The
+ * **path**, not the name, is what has a limit: measured on SN 1028 a stored path
+ * of 56 bytes is accepted and 57 answers `500 {"error":"storage_io"}` — a
+ * message that reads like a flash fault rather than "rename this file".
+ * So the name budget is what is left of 56 after `screens/` or `images/` and
+ * `.json`: 43 characters for a screen, 44 for an image. A longer name used to
+ * pass this guard (it allowed 60) and then fail on the wire half-way through a
+ * deploy (TC-142, N21).
+ */
+const STORED_PATH_MAX = 56;
+const NAME_MAX = {
+    screen: STORED_PATH_MAX - "screens/".length - ".json".length,
+    image: STORED_PATH_MAX - "images/".length - ".json".length,
+} as const;
+
+const storableName = (max: number) => new RegExp(`^[A-Za-z0-9_-]{1,${max}}$`);
+
+/** Reject a name the device cannot store, before the request is sent. */
+export function assertStorableName(name: string, hint: "image" | "screen" = "image"): void {
+    const max = NAME_MAX[hint];
+    if (!storableName(max).test(name)) {
+        throw new Error(
+            `${hint} name "${name}" cannot be stored on the device (letters, digits, "_" or "-", ` +
+                `max ${max} characters — the stored path ${hint}s/<name>.json must stay within ` +
+                `${STORED_PATH_MAX} bytes) — rename it and deploy again.`
+        );
+    }
+}
+
+/**
+ * An HTTP answer from the device, carrying the status so the deploy path can
+ * tell "the device said no" (rejected: fix and retry from scratch) from "the
+ * wire broke" (the staged files are still on the device: the transaction can be
+ * continued).
+ */
+export class DeviceHttpError extends Error {
+    constructor(
+        public readonly status: number,
+        message: string
+    ) {
+        super(message);
+        this.name = "DeviceHttpError";
+    }
+}
+
+/** A transaction that failed in transit and whose staged files are still usable. */
+export interface ResumeableDeploy {
+    deployId: string;
+    revision: number;
+    slot: string;
+    /** Relative paths (`screens/<name>`, `images/<name>`) the device accepted. */
+    staged: string[];
+    /** Total files in the set, so the UI can say "34 of 38 already uploaded". */
+    totalFiles: number;
+    /**
+     * Fingerprint of the file set (paths + sizes). Anything edited since the
+     * interruption changes it, and a resume would then commit a mix of old and
+     * new files — so a mismatch discards the transaction instead.
+     */
+    fingerprint: string;
+}
+
+/** Cheap, stable fingerprint of a file set: path + body length, in order. */
+function setFingerprint(files: { path: string; body: string }[]): string {
+    let h = 5381;
+    for (const f of files) {
+        const s = `${f.path}:${f.body.length};`;
+        for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    }
+    return `${files.length}:${h}`;
+}
+
+/** A staging body larger than the device's per-file cap. */
+export interface OversizedFile {
+    /** `images/foo` or `screens/bar`. */
+    path: string;
+    bytes: number;
+}
+
+/**
+ * Files the device will refuse: one staged body may not exceed `max_file`
+ * (measured at exactly 262,144 B; 263,168 B answers 413 `file_too_large`).
+ * An image is staged as `{name, data_base64}`, so base64's 4/3 expansion is
+ * what usually pushes a PNG over the line.
+ */
+export function findOversizedFiles(
+    files: { path: string; body: string }[],
+    maxFile: number
+): OversizedFile[] {
+    if (!(maxFile > 0)) return [];
+    return files
+        .filter((f) => f.body.length > maxFile)
+        .map((f) => ({ path: f.path, bytes: f.body.length }));
+}
+
+/** An image body the device stores with 200 and then cannot decode. */
+export interface InvalidImageBody {
+    name: string;
+    /** `length` — not a multiple of 4; `chars` — characters base64 cannot hold. */
+    reason: "length" | "chars";
+}
+
+/** What a base64 payload may contain; the device decodes it only when it paints. */
+const BASE64_BODY = /^[A-Za-z0-9+/]*={0,2}$/;
+
+/** Longest slice worth regex-testing; the rest only needs the length check. */
+const BASE64_SAMPLE = 4096;
+
+/**
+ * Images the device would accept and then draw nothing for (N13): measured on
+ * SN 1028, `{"name":"probe","data_base64":"!!!!"}` answers **200** and is
+ * stored, because neither `images/push` nor the staging PUT decodes the payload
+ * — the renderer does, later, and silently. `checkDeviceCompatibility` reports
+ * the same defect before a deploy starts; this is the transport's own check so
+ * every caller is covered, not just the ones that run compat first.
+ */
+export function findInvalidImageBodies(
+    images: { name?: unknown; data_base64?: unknown }[]
+): InvalidImageBody[] {
+    const out: InvalidImageBody[] = [];
+    for (const img of images) {
+        const name = String(img?.name ?? "").trim();
+        const data = typeof img?.data_base64 === "string" ? img.data_base64 : "";
+        // An absent payload is a different defect: a bitmap with no image at all (N15).
+        if (!name || !data) continue;
+        if (data.length % 4 !== 0) out.push({ name, reason: "length" });
+        else if (!BASE64_BODY.test(data.slice(0, BASE64_SAMPLE))) out.push({ name, reason: "chars" });
+    }
+    return out;
+}
+
+/** One sentence naming every undecodable image and the fix. */
+export function describeInvalidImageBodies(images: InvalidImageBody[]): string {
+    const one = images.length === 1;
+    const list = images
+        .map(
+            (i) =>
+                `"${i.name}" (${i.reason === "length" ? "length is not a multiple of 4" : "not base64"})`
+        )
+        .join(", ");
+    return (
+        `${images.length} image${one ? " is" : "s are"} not valid base64: ${list} — the device ` +
+        `would store ${one ? "it" : "them"} and draw nothing. Re-add the PNG to that bitmap, then deploy again.`
+    );
+}
+
+/** One sentence naming every oversized file, the limit and the fix. */
+export function describeOversizedFiles(files: OversizedFile[], maxFile: number): string {
+    const one = files.length === 1;
+    const list = files
+        .map((f) => `${f.path} (${kb(f.bytes)} = ${f.bytes.toLocaleString("en-US")} B)`)
+        .join(", ");
+    return (
+        `${files.length} file${one ? "" : "s"} ${one ? "exceeds" : "exceed"} the device's ` +
+        `${kb(maxFile)} per-file limit: ${list}. Re-encode the PNG (palette, 256 colours) or ` +
+        `split the screen, then deploy again.`
+    );
+}
+
 export class DeviceRestClient {
     private mode: ConnectionMode = "rest";
     private deviceIp: string = "";
     private panelId: number = 0;
     private serialNumber: number = 0;
+
+    /** Last `storage/capacity.max_file` the device reported (0 = not known yet). */
+    private maxFileBytes: number = 0;
+
+    /**
+     * The per-file limit to enforce. Falls back to the measured 256 KB when the device has not
+     * reported one yet, so a single write that never read `storage/capacity` is still guarded:
+     * a body over the cap comes back as `413 file_too_large`, and past 512 KB as the misleading
+     * `400 missing_body` (the HTTP read cap), never as a stored-but-unrenderable asset.
+     */
+    private get perFileLimit(): number {
+        return this.maxFileBytes > 0 ? this.maxFileBytes : DEVICE_MAX_FILE_BYTES;
+    }
+
+    /**
+     * A transaction whose staging was interrupted in transit. Its files are still
+     * in the device's inactive slot (`GET deploy/<id>` reports no file list — N9),
+     * so the client remembers what it managed to stage and continues instead of
+     * re-uploading the whole set.
+     */
+    private openDeploy: ResumeableDeploy | null = null;
 
     /** Panel ID used for device image/screen pull path (set by connect()). */
     get devicePanelId(): number {
@@ -434,6 +616,12 @@ export class DeviceRestClient {
         panelId?: number,
         serialNumber?: number
     ): Promise<ConnectionResult> {
+        // A different device means a different set of flash slots: a transaction
+        // remembered on the previous one cannot be continued here.
+        if (this.deviceIp !== deviceIp) {
+            this.openDeploy = null;
+            this.maxFileBytes = 0;
+        }
         this.deviceIp = deviceIp;
         this.panelId = panelId ?? 0;
         this.serialNumber = serialNumber ?? 0;
@@ -625,7 +813,12 @@ export class DeviceRestClient {
         if (!response.ok) {
             throw new Error(`Device returned ${response.status} for capacity`);
         }
-        return response.json();
+        const capacity: DeviceCapacity = await response.json();
+        // Cached so the single-file paths (`images/push`, `screens/<name>`) can
+        // enforce the same per-file cap the transaction enforces — they never
+        // report it themselves, they either store the file or answer 413.
+        this.maxFileBytes = capacity?.max_file;
+        return capacity;
     }
 
     /** What the device is actually running: slot, revision, build state. */
@@ -764,7 +957,10 @@ export class DeviceRestClient {
         });
         if (!response.ok) {
             const detail = await response.text().catch(() => "");
-            throw new Error(`begin failed: ${response.status} ${detail}`.trim());
+            throw new DeviceHttpError(
+                response.status,
+                `begin failed: ${response.status} ${detail}`.trim()
+            );
         }
         return response.json();
     }
@@ -787,7 +983,10 @@ export class DeviceRestClient {
         );
         if (!response.ok) {
             const detail = await response.text().catch(() => "");
-            throw new Error(`stage ${relPath} failed: ${response.status} ${detail}`.trim());
+            throw new DeviceHttpError(
+                response.status,
+                `stage ${relPath} failed: ${response.status} ${detail}`.trim()
+            );
         }
         return response.json();
     }
@@ -805,7 +1004,8 @@ export class DeviceRestClient {
             const problems = payload?.problems
                 ?.map((p: { path: string; reason: string }) => `${p.path}: ${p.reason}`)
                 .join("; ");
-            throw new Error(
+            throw new DeviceHttpError(
+                response.status,
                 `commit rejected${problems ? ` (${problems})` : ""}: ${response.status}`
             );
         }
@@ -814,6 +1014,7 @@ export class DeviceRestClient {
 
     /** Discards the inactive slot. Best effort — never masks the original error. */
     async abortDeploy(deployId: string): Promise<void> {
+        if (this.openDeploy?.deployId === deployId) this.openDeploy = null;
         try {
             await fetch(restUrl(`deploy/${deployId}/abort`, this.deviceIp), {
                 method: "POST",
@@ -854,23 +1055,64 @@ export class DeviceRestClient {
         const all = [...imageBodies, ...screenBodies];
         const totalBytes = all.reduce((n, f) => n + f.body.length, 0);
 
-        /* The device stores each file as <area>/<name>.json and accepts only
-           [A-Za-z0-9_-], so fail before opening a transaction rather than
-           half-way through one. */
-        const nameRe = /^[A-Za-z0-9_-]{1,60}$/;
+        /* The device stores each file as <area>/<name>.json, accepts only
+           [A-Za-z0-9_-] and refuses a stored path over 56 bytes with a 500, so
+           fail before opening a transaction rather than half-way through one. */
         const badNames = all
-            .filter((f) => !nameRe.test(f.path.replace(/^(screens|images)\//, "")))
+            .filter((f) => {
+                const area = f.path.startsWith("screens/") ? "screen" : "image";
+                const name = f.path.replace(/^(screens|images)\//, "");
+                return !storableName(NAME_MAX[area]).test(name);
+            })
             .map((f) => f.path);
         if (badNames.length > 0) {
             throw new Error(
-                `These names cannot be stored on the device (use letters, digits, "_" or "-", ` +
-                    `max 60): ${badNames.join(", ")}`
+                `These names cannot be stored on the device (use letters, digits, "_" or "-"; ` +
+                    `a screen name may be ${NAME_MAX.screen} characters and an image name ` +
+                    `${NAME_MAX.image}, so that <area>/<name>.json stays within ` +
+                    `${STORED_PATH_MAX} bytes): ${badNames.join(", ")}`
             );
+        }
+
+        /* An image body the device cannot decode is stored with 200 and then
+           drawn as nothing, so refuse it while there is still nothing staged. */
+        const badImages = findInvalidImageBodies(images);
+        if (badImages.length > 0) {
+            throw new Error(describeInvalidImageBodies(badImages));
+        }
+
+        /* A transaction interrupted in transit still holds this revision's files
+           in the inactive slot, so continue it instead of opening a second one
+           (`begin` would answer 409 deploy_in_progress anyway). Only when the set
+           is byte-for-byte the one that was being staged: an edit since then
+           would otherwise commit a mix of old and new files. */
+        const fingerprint = setFingerprint(all);
+        const resuming =
+            this.openDeploy &&
+            this.openDeploy.revision === revision &&
+            this.openDeploy.fingerprint === fingerprint
+                ? this.openDeploy
+                : null;
+        if (!resuming && this.openDeploy) {
+            await this.discardResumeableDeploy();
+        }
+        if (resuming) {
+            onProgress?.({
+                phase: "begin",
+                done: resuming.staged.length,
+                total: all.length,
+                label: `resuming ${resuming.staged.length}/${all.length} files already on the device`,
+            });
         }
 
         onProgress?.({ phase: "capacity", done: 0, total: all.length, label: "checking space" });
         const cap = await this.getCapacity();
-        const usable = cap.slot_free - cap.reserved;
+        /* `slot_free` is the slot accounting's estimate and can exceed what the
+           partition can actually take — measured 1,649,256 B in the slot against
+           1,404,596 B writable, and the sixth 262,039 B stage then failed on a
+           full partition with 339,603 B still reported free (N20). Bound the set
+           by whichever is smaller. */
+        const usable = Math.min(cap.slot_free, cap.free) - cap.reserved;
         if (totalBytes > usable) {
             throw new Error(
                 `Screen set needs ${totalBytes} B but the device has ${usable} B usable ` +
@@ -878,22 +1120,52 @@ export class DeviceRestClient {
             );
         }
 
+        /* Per-file cap, checked before `begin` opens a slot: the staging PUT is
+           what answers 413, and by then the whole set has been uploaded. */
+        const oversized = findOversizedFiles(all, cap.max_file);
+        if (oversized.length > 0) {
+            throw new Error(describeOversizedFiles(oversized, cap.max_file));
+        }
+
         onProgress?.({
             phase: "begin",
-            done: 0,
+            done: resuming?.staged.length ?? 0,
             total: all.length,
-            label: `opening transaction for revision ${revision}`,
+            label: resuming
+                ? `continuing transaction ${resuming.deployId}`
+                : `opening transaction for revision ${revision}`,
         });
-        const begin = await this.beginDeploy(revision, startScreen, {
-            files: all.length,
-            bytes: totalBytes,
-        });
+        const begin = resuming
+            ? { deploy_id: resuming.deployId, slot: resuming.slot, revision, resume_from: resuming.staged }
+            : await this.beginDeploy(revision, startScreen, {
+                  files: all.length,
+                  bytes: totalBytes,
+              });
+
+        /* `resume_from` is the device's own list of files it already holds; the
+           client's is a fallback for firmware that returns it empty. */
+        const alreadyStaged = new Set<string>([
+            ...(Array.isArray(begin.resume_from) ? begin.resume_from : []),
+            ...(resuming?.staged ?? []),
+        ]);
+        const staged: string[] = [...alreadyStaged];
+        this.openDeploy = {
+            deployId: begin.deploy_id,
+            revision,
+            slot: begin.slot,
+            staged,
+            totalFiles: all.length,
+            fingerprint,
+        };
 
         try {
-            let done = 0;
+            let done = alreadyStaged.size;
             for (const file of all) {
+                if (alreadyStaged.has(file.path)) continue;
                 await this.stageFile(begin.deploy_id, file.path, file.body);
-                done++;
+                alreadyStaged.add(file.path);
+                staged.push(file.path);
+                done = alreadyStaged.size;
                 onProgress?.({ phase: "stage", done, total: all.length, label: file.path });
             }
 
@@ -914,11 +1186,47 @@ export class DeviceRestClient {
                 label: `device now reports revision ${commit.revision}`,
             });
             onProgress?.({ phase: "done", done, total: all.length, label: "deployed" });
+            this.openDeploy = null;
             return commit;
-        } catch (err) {
+        } catch (err: any) {
+            const rejected = err instanceof DeviceHttpError;
+            if (rejected) {
+                /* The device refused a file or the commit: the set itself is
+                   wrong, so discard the slot rather than leaving it half-filled. */
+                this.openDeploy = null;
+                await this.abortDeploy(begin.deploy_id);
+                throw err;
+            }
+            /*
+             * Transport failure (timeout, reset connection, device busy): the
+             * files already accepted are still in the inactive slot. Keep the
+             * transaction and say so — the next deploy continues from here
+             * instead of re-uploading 38 files over a slow link.
+             */
+            const resume = this.openDeploy;
+            if (resume) {
+                resume.staged = [...new Set(resume.staged)];
+                throw new Error(
+                    `${err?.message || err} — the deploy stopped after ` +
+                        `${resume.staged.length}/${all.length} files. Deploy again to continue ` +
+                        `from there (the staged files are kept for revision ${revision}).`
+                );
+            }
             await this.abortDeploy(begin.deploy_id);
             throw err;
         }
+    }
+
+    /** The transaction a failed deploy left open, if any (drives the "resume" hint). */
+    getResumeableDeploy(): ResumeableDeploy | null {
+        return this.openDeploy ? { ...this.openDeploy, staged: [...this.openDeploy.staged] } : null;
+    }
+
+    /** Drop a remembered transaction (user chose to start over, or the slot changed). */
+    async discardResumeableDeploy(): Promise<void> {
+        const open = this.openDeploy;
+        this.openDeploy = null;
+        if (open) await this.abortDeploy(open.deployId);
     }
 
     private async restDeployAll(
@@ -1027,7 +1335,27 @@ export class DeviceRestClient {
 
     private async restPushImage(img: DeviceImageJson): Promise<void> {
         // Device image API: POST /api/eez-device/images/push  body {name, data_base64}
+        assertStorableName(img.name, "image");
         const body = JSON.stringify({ name: img.name, data_base64: img.data_base64 });
+        /* A body that is not base64 comes back 200 and is stored, then never
+           decodes — the panel shows nothing and no step reports a failure. */
+        const undecodable = findInvalidImageBodies([img]);
+        if (undecodable.length > 0) {
+            throw new Error(describeInvalidImageBodies(undecodable));
+        }
+        /*
+         * `images/push` stores whatever it is given: it does not apply the
+         * per-file cap the staging PUT enforces, so an oversized PNG is reported
+         * as deployed and then draws nothing on the panel. Reject it here using
+         * the limit the device itself reported.
+         */
+        if (body.length > this.perFileLimit) {
+            throw new Error(
+                `"${img.name}" is ${kb(body.length)} once base64-encoded, over the device's ` +
+                    `${kb(this.perFileLimit)} per-file limit — it would be stored but never drawn. ` +
+                    `Re-encode the PNG (palette, 256 colours).`
+            );
+        }
         let response: Response;
         try {
             response = await fetch(restUrl(`images/push`, this.deviceIp), {
@@ -1125,12 +1453,21 @@ export class DeviceRestClient {
             throw new Error("Device not connected via REST API");
         }
 
+        assertStorableName(name, "screen");
+        const body = JSON.stringify({ json });
+        if (body.length > this.perFileLimit) {
+            throw new Error(
+                `screen "${name}" is ${kb(body.length)}, over the device's ${kb(this.perFileLimit)} ` +
+                    `per-file limit — split it or remove a widget, then deploy again.`
+            );
+        }
+
         const response = await fetch(
             restUrl(`screens/${encodeURIComponent(name)}`, this.deviceIp),
             {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ json }),
+                body,
                 signal: AbortSignal.timeout(DEPLOY_TIMEOUT_MS),
             }
         );

@@ -172,6 +172,63 @@ export async function deleteEezProjectOnDisk(folder: string): Promise<boolean> {
 }
 
 /**
+ * Duplicate a real EEZ/LVGL project on disk: copy its `.eez-project` into a new
+ * `project/<copyName>/<copyName>.eez-project`. The folder name is the project
+ * name (the hub lists the file stem), so `copyName` becomes the card name. The
+ * staging folders (`device-import`, `device-export`) are derived and not copied.
+ */
+export async function duplicateEezProjectOnDisk(
+  folder: string,
+  copyName: string
+): Promise<string | null> {
+  try {
+    const list = await fetchJson(EEZ_PROJECTS_URL);
+    if (!list.ok) return null;
+    const data = await list.json();
+    const src: EezProjectEntry | undefined = (data?.projects ?? []).find(
+      (p: EezProjectEntry) => p.folder === folder
+    );
+    if (!src?.file_path) return null;
+
+    const source = await fetchJson(
+      `/api/eez-studio/read-text-file?path=${encodeURIComponent(src.file_path)}`,
+      20000
+    );
+    if (!source.ok) return null;
+    const text = await source.text();
+
+    // The folder name becomes the project name — strip what a folder name cannot hold.
+    const base = (copyName || '').replace(/[\\/:*?"<>|]/g, '').trim() || `${folder} (copy)`;
+    let newFolder = base;
+    for (let n = 2; n < 100; n++) {
+      const probe = await fetchJson(
+        `/api/eez-studio/file-exists?path=${encodeURIComponent('project/' + newFolder)}`
+      );
+      const body = probe.ok ? await probe.json() : { exists: true };
+      if (!body?.exists) break;
+      newFolder = `${base} (${n})`;
+    }
+
+    const made = await fetch('/api/eez-studio/make-folder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: 'project/' + newFolder }),
+    });
+    if (!made.ok) return null;
+
+    const wrote = await fetch(
+      `/api/eez-studio/write-text-file?path=${encodeURIComponent(
+        `project/${newFolder}/${newFolder}.eez-project`
+      )}`,
+      { method: 'POST', body: text }
+    );
+    return wrote.ok ? newFolder : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Load the REAL created project list across engines.
  * - EEZ/LVGL: from disk via the backend.
  * - HVAC: from localStorage (`t3-hvac-drawings`) FOR NOW — the proven source.

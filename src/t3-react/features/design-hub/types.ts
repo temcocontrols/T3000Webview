@@ -108,6 +108,8 @@ export interface DeployLogEntry {
   message: string;
   screenCount?: number;
   imageCount?: number;
+  /** Screen-set revision the device activated (transactional deploys only). */
+  revision?: number;
   /** Deployed screen names (EEZ/LVGL manifest detail). */
   screens?: string[];
   /** Deployed image manifests (EEZ/LVGL manifest detail). */

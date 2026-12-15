@@ -23,6 +23,7 @@ import type {
 } from '../types';
 import { getDrawingType } from '../drawingTypes';
 import { designerPath } from '@t3-react/features/designer/kinds';
+import { duplicateEezProjectOnDisk } from './projectCatalog';
 
 const HUB_KEY = 't3-design-hub';
 const HVAC_DRAWINGS_KEY = 't3-hvac-drawings';
@@ -606,7 +607,32 @@ export const designHubService = {
     this.recordActivity('edited', 'Deleted drawing', { projectId });
   },
 
-  duplicateProject(projectId: string): HubProject | null {
+  async duplicateProject(projectId: string, name?: string): Promise<HubProject | null> {
+    if (projectId.startsWith('eez:')) {
+      const folder = projectId.slice(4);
+      const newFolder = await duplicateEezProjectOnDisk(folder, (name || '').trim());
+      if (!newFolder) return null;
+      const now = new Date().toISOString();
+      this.recordActivity('created', `Duplicated "${folder}"`, {
+        detail: 'Copy',
+        typeId: 'lvgl-9-5',
+        projectId: `eez:${newFolder}`,
+      });
+      return {
+        id: `eez:${newFolder}`,
+        name: newFolder,
+        typeId: 'lvgl-9-5',
+        engine: getDrawingType('lvgl-9-5').engine,
+        createdAt: now,
+        updatedAt: now,
+        status: 'local',
+        source: 'eez',
+        openPath: `${designerPath('lvgl-9-5')}?open=${encodeURIComponent(
+          `project/${newFolder}/${newFolder}.eez-project`
+        )}`,
+        folder: newFolder,
+      };
+    }
     const raw = this.getHvacDrawingsRaw();
     const src = raw[projectId];
     if (!src) return null;

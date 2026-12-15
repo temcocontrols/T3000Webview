@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Trendlog</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Trendlog" data-subtitle="panel-side buffer" data-back="trendlogs.html" data-alarm="2">
+<main id="page" class="content">
+
+  <section class="card">
+    <div class="point-head">
+      <div class="n">
+        <span class="k">Points</span>
+        <span class="v" style="font:var(--title3)" data-fill-field="title">Space temperatures</span>
+        <span class="s" data-fill-field="points">IN1 · IN2 · IN6</span>
+      </div>
+      <span class="pill ok">Recording</span>
+    </div>
+  </section>
+
+  <div class="card">
+    <div class="kv"><span class="k">Recording</span><span class="switch" role="switch" aria-checked="true"></span></div>
+    <div class="kv"><span class="k">Chart</span><span class="v"><a class="act" href="trend-chart.html">Open chart</a></span></div>
+    <div class="kv"><span class="k">Samples this week</span><span class="v">2 016</span></div>
+  </div>
+
+  <div class="section-head"><h2>Buffer</h2></div>
+  <section class="card">
+    <div class="form">
+      <label>Interval
+        <select data-fill-field="interval">
+          <option>1 min</option>
+          <option selected>5 min</option>
+          <option>15 min</option>
+          <option>60 min</option>
+        </select>
+      </label>
+      <label>History held
+        <select data-fill-field="ring">
+          <option>24 h ring</option>
+          <option>7 d ring</option>
+          <option>30 d ring</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <div class="hint">Interval, point list and ring size are panel settings; the chart only reads the buffer. A shorter interval silently overwrites the oldest samples — old data keeps the old step.</div>
+
+  <div class="form-actions">
+    <a class="btn" href="trendlogs.html" style="display:grid;place-items:center">Cancel</a>
+    <a class="btn primary" href="trendlogs.html" style="display:grid;place-items:center">Save</a>
+  </div>
+
+</main>
+</body>
+</html>

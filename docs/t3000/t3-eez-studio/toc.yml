@@ -26,3 +26,5 @@ items:
   href: screen-deploy-lifecycle-design.md
 - name: "Manual"
   href: manual/toc.yml
+- name: "Manual Testcase"
+  href: manual-testcase/toc.yml

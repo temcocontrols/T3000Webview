@@ -1365,8 +1365,8 @@
     "t": "Designer — full change map"
   },
   "t3000/architecture/designer/design": {
-    "updated": "2026-09-30",
-    "sha": "3d1cb217",
+    "updated": "2026-12-10",
+    "sha": "941a82e8",
     "owner": "docs",
     "stale": false,
     "t": "Unified Designer — one editor, per-document-type content"
@@ -1470,15 +1470,15 @@
     "t": "P5 — optional unification"
   },
   "t3000/architecture/designer/risks": {
-    "updated": "2026-09-30",
-    "sha": "3d1cb217",
+    "updated": "2026-12-10",
+    "sha": "941a82e8",
     "owner": "docs",
     "stale": false,
     "t": "Designer — risks, open questions, rollback"
   },
   "t3000/architecture/designer/theme-and-css": {
-    "updated": "2026-12-03",
-    "sha": "b8731989",
+    "updated": "2026-12-10",
+    "sha": "941a82e8",
     "owner": "docs",
     "stale": false,
     "t": "Designer — theme and CSS"
@@ -1953,8 +1953,8 @@
     "t": "T3000 Haystack & Semantic Layer Documentation"
   },
   "t3000/haystack/ai-chat-page-design": {
-    "updated": "2026-11-23",
-    "sha": "c37726f3",
+    "updated": "2026-12-10",
+    "sha": "941a82e8",
     "owner": "docs",
     "stale": false,
     "t": "AI Chat Page — Integration Design"
@@ -2141,6 +2141,13 @@
     "stale": false,
     "t": ".EEZ-Project JSON Format — Design Document"
   },
+  "t3000/t3-eez-studio/manual-testcase/manual-test-plan": {
+    "updated": "2026-12-14",
+    "sha": "67f1fad9",
+    "owner": "docs",
+    "stale": false,
+    "t": "Dynamic ui test cases"
+  },
   "t3000/t3-eez-studio/manual/01-overview": {
     "updated": "2026-10-08",
     "sha": "24a42da2",
@@ -2205,8 +2212,8 @@
     "t": "Phase 2 — Host Implementation Guide (T3000 WebView / Design Studio)"
   },
   "t3000/t3-eez-studio/screen-deploy-lifecycle-design": {
-    "updated": "2026-12-03",
-    "sha": "b8731989",
+    "updated": "2026-12-14",
+    "sha": "d93f228b",
     "owner": "docs",
     "stale": false,
     "t": "Screen deploy lifecycle — transactions, versions, recovery (design)"

@@ -1904,6 +1904,20 @@
       "code": [],
       "reviewed": null
     },
+    "t3000/t3-eez-studio/manual-testcase/manual-test-plan": {
+      "title": "Dynamic ui test cases",
+      "area": "t3000",
+      "chapter": "t3-eez-studio",
+      "order": 70,
+      "audience": "user",
+      "ship": true,
+      "owner": "docs",
+      "tags": [],
+      "keywords": [],
+      "help_ids": [],
+      "code": [],
+      "reviewed": null
+    },
     "t3000/t3-eez-studio/phase2-device-renderer-design": {
       "title": "Phase 2 — Device-Side Dynamic UI Renderer (Design)",
       "area": "t3000",

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Network points</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Network Points" data-subtitle="16 remote points · 14 online" data-back="more.html" data-alarm="2">
+<main id="page" class="content">
+
+  <div class="chips">
+    <button class="chip" type="button" aria-pressed="true">All</button>
+    <button class="chip" type="button" aria-pressed="false">Online</button>
+    <button class="chip" type="button" aria-pressed="false">Offline</button>
+    <button class="chip" type="button" aria-pressed="false">Modbus</button>
+  </div>
+
+  <div class="list">
+    <div class="row">
+      <span class="lead">NW</span>
+      <span class="text"><b>NP-1 · VAV-101 flow</b><span>Modbus · 1 250 CFM · 40001</span></span>
+      <span class="pill ok">Online</span>
+    </div>
+    <div class="row">
+      <span class="lead">NW</span>
+      <span class="text"><b>NP-2 · VAV-101 damper</b><span>Modbus · 65 % · 40003</span></span>
+      <span class="pill ok">Online</span>
+    </div>
+    <div class="row">
+      <span class="lead">NW</span>
+      <span class="text"><b>NP-7 · Chiller status</b><span>BACnet · running · AI 4</span></span>
+      <span class="pill ok">Online</span>
+    </div>
+    <div class="row">
+      <span class="lead">NW</span>
+      <span class="text"><b>NP-12 · Boiler alarm</b><span>Modbus · no reply for 2 h · 40021</span></span>
+      <span class="pill bad">Offline</span>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div><b>16</b><span>Points</span></div>
+    <div><b>14</b><span>Online</span></div>
+    <div><b>2</b><span>Offline</span></div>
+    <div><b>2</b><span>Protocols</span></div>
+  </div>
+
+</main>
+</body>
+</html>

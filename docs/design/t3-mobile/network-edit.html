@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Network</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Network" data-subtitle="static · reboot to apply" data-back="network.html" data-alarm="2">
+<main id="page" class="content">
+
+  <section class="card">
+    <div class="kv"><span class="k">DHCP</span><span class="switch" role="switch" aria-checked="false"></span></div>
+    <div class="kv"><span class="k">MAC</span><span class="v">8C:4F:00:1A:2B:3C</span></div>
+  </section>
+
+  <div class="section-head"><h2>Addresses</h2></div>
+  <section class="card">
+    <div class="form">
+      <label>IP address<input type="text" value="192.168.1.66" inputmode="decimal" autocapitalize="off" /></label>
+      <label>Subnet mask<input type="text" value="255.255.255.0" inputmode="decimal" autocapitalize="off" /></label>
+      <label>Gateway<input type="text" value="192.168.1.1" inputmode="decimal" autocapitalize="off" /></label>
+      <label>DNS<input type="text" value="192.168.1.1" inputmode="decimal" autocapitalize="off" /></label>
+    </div>
+  </section>
+
+  <div class="hint">These four fields are written to the panel database and only take effect after a reboot — <a href="reboot.html" style="color:var(--brand);font-weight:600">reboot now</a>. With DHCP on, the panel fills them and the page shows them read-only.</div>
+
+  <div class="form-actions">
+    <a class="btn" href="network.html" style="display:grid;place-items:center">Cancel</a>
+    <a class="btn primary" href="network.html" style="display:grid;place-items:center">Save</a>
+  </div>
+
+</main>
+</body>
+</html>

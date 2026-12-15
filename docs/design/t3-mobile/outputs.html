@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Outputs</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="outputs" data-title="Outputs" data-subtitle="8 points · 2 manual" data-alarm="2">
+<main id="page" class="content">
+
+  <label class="search">
+    <svg width="16" height="16" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    <input type="search" placeholder="Search outputs" />
+  </label>
+
+  <div class="chips">
+    <button class="chip" type="button" aria-pressed="true">All</button>
+    <button class="chip" type="button" aria-pressed="false">Analog</button>
+    <button class="chip" type="button" aria-pressed="false">Digital</button>
+    <button class="chip" type="button" aria-pressed="false">Manual</button>
+  </div>
+
+  <div class="list">
+    <a class="row" href="point.html">
+      <span class="lead ok">OUT1</span>
+      <span class="text"><b>Supply Fan</b><span>Digital · running · relay 1</span></span>
+      <span class="reading"><b>On</b><span>&nbsp;</span></span>
+      <span class="switch" role="switch" aria-checked="false" aria-label="Manual mode"></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead">OUT2</span>
+      <span class="text"><b>Heating Valve</b><span>Analog · % · 0…100</span></span>
+      <span class="reading"><b>45</b><span>%</span></span>
+      <span class="switch" role="switch" aria-checked="true" aria-label="Manual mode"></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead">OUT3</span>
+      <span class="text"><b>Cooling Valve</b><span>Analog · % · 0…100</span></span>
+      <span class="reading"><b>0</b><span>%</span></span>
+      <span class="switch" role="switch" aria-checked="false" aria-label="Manual mode"></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead">OUT4</span>
+      <span class="text"><b>Damper</b><span>Analog · % · 0…100</span></span>
+      <span class="reading"><b>30</b><span>%</span></span>
+      <span class="switch" role="switch" aria-checked="true" aria-label="Manual mode"></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead">OUT5</span>
+      <span class="text"><b>Alarm Relay</b><span>Digital · idle</span></span>
+      <span class="reading"><b>Off</b><span>&nbsp;</span></span>
+      <span class="switch" role="switch" aria-checked="false" aria-label="Manual mode"></span>
+    </a>
+  </div>
+
+  <div class="muted" style="padding:0 4px">
+    Writing a value switches the point to <b>manual</b> until it is released.
+  </div>
+
+</main>
+</body>
+</html>

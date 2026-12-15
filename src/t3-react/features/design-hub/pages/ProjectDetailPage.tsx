@@ -320,13 +320,17 @@ export const ProjectDetailPage: React.FC = () => {
     setMessage(`Renamed to "${name}"`, 'success');
   };
 
-  const handleDuplicateConfirm = (name: string) => {
+  const handleDuplicateConfirm = async (name: string) => {
     setDuplicateOpen(false);
-    const copy = duplicateProject(project.id);
+    const copy = await duplicateProject(project.id, name);
     if (copy) {
-      renameProject(copy.id, name);
+      // An EEZ/LVGL copy takes its name from the new folder; an HVAC copy is a
+      // localStorage record that is renamed after the fact.
+      if (!copy.id.startsWith('eez:')) renameProject(copy.id, name);
       setMessage(`Duplicated as "${name}"`, 'success');
       navigate(`/t3000/design/projects/${copy.id}`);
+    } else {
+      setMessage(`Could not duplicate "${project.name}" — nothing was written`, 'error');
     }
   };
 

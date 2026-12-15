@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-03",
+  "generated": "2026-12-14",
   "pages": [
     {
       "id": "legacy/development/analysis/LEFT_PANEL_ANALYSIS",
@@ -9542,8 +9542,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "3d1cb217",
-        "date": "2026-09-30"
+        "sha": "941a82e8",
+        "date": "2026-12-10"
       },
       "reviewed": null,
       "stale": false,
@@ -10056,8 +10056,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "3d1cb217",
-        "date": "2026-09-30"
+        "sha": "941a82e8",
+        "date": "2026-12-10"
       },
       "reviewed": null,
       "stale": false,
@@ -10083,8 +10083,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "b8731989",
-        "date": "2026-12-03"
+        "sha": "941a82e8",
+        "date": "2026-12-10"
       },
       "reviewed": null,
       "stale": false,
@@ -12889,8 +12889,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "c37726f3",
-        "date": "2026-11-23"
+        "sha": "941a82e8",
+        "date": "2026-12-10"
       },
       "reviewed": null,
       "stale": false,
@@ -14152,6 +14152,42 @@
       "code": []
     },
     {
+      "id": "t3000/t3-eez-studio/manual-testcase/manual-test-plan",
+      "url": "/docs/t3000/t3-eez-studio/manual-testcase/manual-test-plan.html",
+      "title": "Dynamic ui test cases",
+      "area": "t3000",
+      "chapter": "t3-eez-studio",
+      "order": 70,
+      "audience": "user",
+      "ship": true,
+      "owner": "docs",
+      "tags": [],
+      "keywords": [],
+      "git": {
+        "author": "Double",
+        "sha": "67f1fad9",
+        "date": "2026-12-14"
+      },
+      "reviewed": null,
+      "stale": false,
+      "headings": [
+        "1. Deploy protocol and validation",
+        "2. Happy path and revision state",
+        "3. Images and backgrounds",
+        "4. Limits and capacity",
+        "5. Lifecycle, reset, versioning",
+        "6. Interruption / power / network (bench)",
+        "7. Text, colour, widgets, pages (editor + panel)",
+        "8. Per-screen panels (visual)",
+        "9. Content edge cases",
+        "10. Multi-device, binding, journeys",
+        "11. Front-end behaviour (no device writes)",
+        "Defect registry",
+        "Summary"
+      ],
+      "code": []
+    },
+    {
       "id": "t3000/t3-eez-studio/manual/01-overview",
       "url": "/docs/t3000/t3-eez-studio/manual/01-overview.html",
       "title": "01 — Overview",
@@ -14481,8 +14517,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "b8731989",
-        "date": "2026-12-03"
+        "sha": "d93f228b",
+        "date": "2026-12-14"
       },
       "reviewed": null,
       "stale": false,
@@ -14842,7 +14878,7 @@
     }
   ],
   "counts": {
-    "total": 324,
-    "ship": 148
+    "total": 325,
+    "ship": 149
   }
 }

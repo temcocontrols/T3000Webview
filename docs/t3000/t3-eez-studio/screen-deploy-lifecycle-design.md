@@ -307,7 +307,7 @@ distinct failure handling:
 
 | Point | What is checked | On failure |
 |---|---|---|
-| **V1 front end, pre-deploy** | schema version, expression usage, unknown `sub_type`, image reference closure, per-file size, total size vs capacity | block the deploy, show findings (extends F2) |
+| **V1 front end, pre-deploy** | schema version, expression usage, unknown `sub_type`, image reference closure, per-file size, total size vs capacity | block the deploy, show findings (extends F2). Implemented: `image-missing` (a screen paints a bitmap with no data / no bitmap of that name) and `image-too-large` (staging body over `max_file`), plus the per-file check inside `deployTransactional()` before `begin` |
 | **V2 device, per file** | parses with cJSON, re-serialises, size within cap, hash of body matches header | `422`, file not staged; the transaction stays open for a retry |
 | **V3 device, at commit** | all files present, all hashes match `index.json`, every referenced bitmap has an image, optional trial `dynui_validate_screen()` | `422` with a problem list; **nothing is activated** |
 | **V4 device, at boot and at render** | `commit.json` CRC, `index.json` parse, each screen parse on first use | skip that screen → other slot → Tier 0; increment strike counter |
@@ -325,7 +325,7 @@ Yes, the front project needs changes. The existing design already lists F1–F6
 | # | Change | File(s) | Why |
 |---|---|---|---|
 | **F1** | export contract test (snapshot fixture) | `src/lib/eez-studio/project-editor/build/__tests__` | guard the device contract |
-| **F2** | pre-deploy compatibility + schema check | `deployService.ts` (new `checkDeviceCompatibility()`) | blocks deploys the device will reject |
+| **F2** | pre-deploy compatibility + schema check | `deployService.ts` (`checkDeviceCompatibility()` in `device-compat.ts`) | blocks deploys the device will reject. Since N1/N5/N15 it also gets the deployment closure (`bitmaps` + the images that will be staged) and the per-file cap: a screen painting a bitmap with no data (`image-missing`) or an asset whose staging body exceeds `max_file` (`image-too-large`) is refused before `deploy/begin` |
 | **F3** | read back `/device/status` after deploy | `design-hub/components/DeployDeviceDrawer.tsx` | turns "did it paint?" into a visible step |
 | **F4** | tolerate a missing screen on import | `device-import.ts` | one 404 must not abort a project import |
 | **F5** | delete/prune screens and images | `device-rest-client.ts`, deploy UI | 1 MiB of SPIFFS fills up |
@@ -765,7 +765,7 @@ Guarantees now enforced on the device:
 |---|---|---|---|
 | `applied` | true once the screen is on the panel (§5.3) | always `false` | there is no dynamic renderer yet; `false` is the honest answer until L5/L6 |
 | `noop` outcome | unchanged set is a no-op commit (§5.3) | not implemented | the front end skips the deploy when the manifest says nothing changed |
-| `GET /deploy/<id>` | full staged-file list for resume (§5.3) | `{deploy_id, active_slot, revision}` | resume is not wired yet; a retry re-stages the whole set |
+| `GET /deploy/<id>` | full staged-file list for resume (§5.3) | `{deploy_id, active_slot, revision}` | resume is now wired client-side: the client records every accepted path, keeps the transaction on a transport failure and continues it (skipping `resume_from` when the firmware fills it). The device-side list would still make the client's bookkeeping unnecessary |
 | Legacy `PUT /screens/<name>` | routed through the transaction (§5.3) | still writes straight into the active slot | the editor's per-screen save path is unchanged (Q7); it is not apply-then-crash-safe |
 | Downgrade `force` flag | Q5 | `begin` rejects `revision <= current` with 409 | the flag can be added without breaking the wire format |
 

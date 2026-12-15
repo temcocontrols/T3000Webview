@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Alarm</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Alarm" data-subtitle="active since 09:38" data-back="alarms.html" data-alarm="2">
+<main id="page" class="content">
+
+  <section class="card">
+    <div class="point-head danger">
+      <div class="n">
+        <span class="k" data-fill-field="title">IN2 · Return Air — high limit</span>
+        <span class="v" style="font:var(--title3)" data-fill-field="cond">31.8 °C &gt; 30.0 °C</span>
+        <span class="s" data-fill-field="started">started 09:38 · 3 min ago</span>
+      </div>
+      <span class="pill bad" data-fill-field="sev">Critical</span>
+    </div>
+  </section>
+
+  <div class="card">
+    <div class="kv"><span class="k">Point</span><span class="v"><a class="act" href="point.html">Open IN2</a></span></div>
+    <div class="kv"><span class="k">Notify this phone</span><span class="switch" role="switch" aria-checked="true"></span></div>
+    <div class="kv"><span class="k">Shelve</span><span class="v"><a class="act" href="alarms.html">1 h · 4 h · until cleared</a></span></div>
+  </div>
+
+  <div class="hint">Acknowledging silences the alarm while the condition is still true — it does not clear it. The point returns to normal on its own, and the alarm then moves to History.</div>
+
+  <div class="form-actions">
+    <a class="btn" href="alarms.html" style="display:grid;place-items:center">Close</a>
+    <a class="btn primary" href="alarms.html" style="display:grid;place-items:center">Acknowledge</a>
+  </div>
+
+</main>
+</body>
+</html>

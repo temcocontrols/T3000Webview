@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Export alarms</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Export" data-subtitle="alarm history" data-back="alarms.html" data-alarm="2">
+<main id="page" class="content">
+
+  <section class="card">
+    <div class="form">
+      <label>Range
+        <select>
+          <option>Today</option>
+          <option selected>Last 7 days</option>
+          <option>This month</option>
+          <option>Everything on the panel</option>
+        </select>
+      </label>
+      <label>Format
+        <select>
+          <option selected>CSV</option>
+          <option>JSON</option>
+        </select>
+      </label>
+      <label>Include
+        <select>
+          <option selected>Alarms and acknowledgements</option>
+          <option>Alarms only</option>
+          <option>Everything in the event log</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <div class="card">
+    <div class="kv"><span class="k">Rows in range</span><span class="v">42</span></div>
+    <div class="kv"><span class="k">Oldest</span><span class="v">4 Dec 2026 · 08:12</span></div>
+    <div class="kv"><span class="k">Size</span><span class="v">≈ 6 KB</span></div>
+  </div>
+
+  <div class="hint">Export runs on the panel and downloads through the phone browser — no cloud round trip.</div>
+
+  <div class="form-actions">
+    <a class="btn" href="alarms.html" style="display:grid;place-items:center">Cancel</a>
+    <a class="btn primary" href="alarms.html" style="display:grid;place-items:center">Export</a>
+  </div>
+
+</main>
+</body>
+</html>

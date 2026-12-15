@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Variables</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="variables" data-title="Variables" data-subtitle="9 variables · 3 custom units" data-alarm="2">
+<main id="page" class="content">
+
+  <label class="search">
+    <svg width="16" height="16" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    <input type="search" placeholder="Search variables" />
+  </label>
+
+  <div class="chips">
+    <button class="chip" type="button" aria-pressed="true">All</button>
+    <button class="chip" type="button" aria-pressed="false">Analog</button>
+    <button class="chip" type="button" aria-pressed="false">Digital</button>
+    <button class="chip" type="button" aria-pressed="false">Custom units</button>
+  </div>
+
+  <div class="list">
+    <a class="row" href="point.html">
+      <span class="lead">VAR1</span>
+      <span class="text"><b>Occupied Setpoint</b><span>Analog · °C · Temp (−40…120)</span></span>
+      <span class="reading"><b>23.0</b><span>°C</span></span>
+      <span class="switch" role="switch" aria-checked="false" aria-label="Manual mode"></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead">VAR2</span>
+      <span class="text"><b>Fan Low Speed</b><span>Analog · % · 0…100</span></span>
+      <span class="reading"><b>35</b><span>%</span></span>
+      <span class="switch" role="switch" aria-checked="true" aria-label="Manual mode"></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead">VAR3</span>
+      <span class="text"><b>Economizer Enable</b><span>Digital · on</span></span>
+      <span class="reading"><b>On</b><span>&nbsp;</span></span>
+      <span class="switch" role="switch" aria-checked="false" aria-label="Manual mode"></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead">VAR4</span>
+      <span class="text"><b>Airflow Target</b><span>Analog · Custom 1 · 0…2000</span></span>
+      <span class="reading"><b>850</b><span>CFM</span></span>
+      <span class="switch" role="switch" aria-checked="false" aria-label="Manual mode"></span>
+    </a>
+    <a class="row" href="point.html">
+      <span class="lead">VAR5</span>
+      <span class="text"><b>Static Pressure</b><span>Analog · Custom 2 · 0…5</span></span>
+      <span class="reading"><b>1.42</b><span>inWC</span></span>
+      <span class="switch" role="switch" aria-checked="false" aria-label="Manual mode"></span>
+    </a>
+  </div>
+
+  <div class="muted" style="padding:0 4px">
+    Custom 1…5 map to device range codes 34…38 (displayed as 64…68).
+  </div>
+
+</main>
+</body>
+</html>

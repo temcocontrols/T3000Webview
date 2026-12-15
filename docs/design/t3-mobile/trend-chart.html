@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Trend chart</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Space temperatures" data-subtitle="TL1 · 5 min · last 24 h" data-back="trendlogs.html" data-alarm="2">
+<main id="page" class="content">
+
+  <div class="chips">
+    <button class="chip" type="button" aria-pressed="false">1 h</button>
+    <button class="chip" type="button" aria-pressed="false">6 h</button>
+    <button class="chip" type="button" aria-pressed="true">24 h</button>
+    <button class="chip" type="button" aria-pressed="false">7 d</button>
+  </div>
+
+  <div class="card chart-card">
+    <div class="stat-row">
+      <div><span class="k">Min</span><span class="v">18.4 °C</span></div>
+      <div><span class="k">Max</span><span class="v">31.8 °C</span></div>
+      <div><span class="k">Average</span><span class="v">22.9 °C</span></div>
+    </div>
+    <svg viewBox="0 0 360 170" role="img" aria-label="Space temperature, last 24 hours">
+      <defs>
+        <linearGradient id="cFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0f6cbd" stop-opacity=".30" />
+          <stop offset="100%" stop-color="#0f6cbd" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="cFill2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#49c07f" stop-opacity=".22" />
+          <stop offset="100%" stop-color="#49c07f" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="cLine" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#0f6cbd" /><stop offset="100%" stop-color="#57a9ef" />
+        </linearGradient>
+        <linearGradient id="cLine2" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#107c41" /><stop offset="100%" stop-color="#49c07f" />
+        </linearGradient>
+      </defs>
+      <g stroke="currentColor" stroke-opacity=".12">
+        <line x1="0" y1="20" x2="360" y2="20" /><line x1="0" y1="60" x2="360" y2="60" />
+        <line x1="0" y1="100" x2="360" y2="100" /><line x1="0" y1="140" x2="360" y2="140" />
+      </g>
+      <path d="M0,118 C30,98 48,52 78,56 C108,60 124,112 156,108 C188,104 200,44 232,50 C264,56 282,120 314,104 L360,88 L360,170 L0,170 Z" fill="url(#cFill)" />
+      <path d="M0,118 C30,98 48,52 78,56 C108,60 124,112 156,108 C188,104 200,44 232,50 C264,56 282,120 314,104 L360,88" fill="none" stroke="url(#cLine)" stroke-width="2.8" stroke-linecap="round" />
+      <path d="M0,132 C36,124 60,96 92,98 C124,100 142,134 174,130 C206,126 224,90 256,94 C288,98 306,138 336,126 L360,120 L360,170 L0,170 Z" fill="url(#cFill2)" />
+      <path d="M0,132 C36,124 60,96 92,98 C124,100 142,134 174,130 C206,126 224,90 256,94 C288,98 306,138 336,126 L360,120" fill="none" stroke="url(#cLine2)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="5 4" />
+      <circle cx="232" cy="50" r="4" fill="#fff" stroke="#0f6cbd" stroke-width="2.5" />
+    </svg>
+    <div class="timeline-labels"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+    <div class="chart-legend">
+      <span><i style="background:#0f6cbd"></i>Space Temp 22.5 °C</span>
+      <span><i style="background:#49c07f"></i>Return Air 31.8 °C</span>
+    </div>
+  </div>
+
+  <div class="section-head"><h2>Points in this log</h2><a href="#">Edit</a></div>
+  <div class="list">
+    <div class="row">
+      <span class="lead">IN1</span>
+      <span class="text"><b>Space Temp</b><span>°C · 5 min</span></span>
+      <span class="reading"><b>22.5</b><span>now</span></span>
+    </div>
+    <div class="row">
+      <span class="lead bad">IN2</span>
+      <span class="text"><b>Return Air</b><span>°C · 5 min</span></span>
+      <span class="reading" style="color:var(--danger)"><b>31.8</b><span>now</span></span>
+    </div>
+    <div class="row">
+      <span class="lead">IN6</span>
+      <span class="text"><b>Discharge Air</b><span>°C · 5 min</span></span>
+      <span class="reading"><b>14.2</b><span>now</span></span>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn" type="button">Export CSV</button>
+    <button class="btn primary" type="button">Refresh</button>
+  </div>
+
+</main>
+</body>
+</html>

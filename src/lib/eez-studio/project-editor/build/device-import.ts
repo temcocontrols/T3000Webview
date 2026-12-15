@@ -47,6 +47,9 @@ export interface DeviceImportResult {
     projectPath: string;
     screenCount: number;
     loadedImageCount: number;
+    /** Images the imported screens reference that the device could not supply —
+     *  they stay declared without data, so the deploy's closure check blocks them. */
+    missingImages: string[];
 }
 
 async function makeFolder(path: string) {
@@ -153,6 +156,8 @@ export async function importProjectFromDevice(
 
     // Step 4.5 — pull + embed bitmap images
     let loadedImageCount = 0;
+    /** Bitmaps the screens reference but the device could not supply. */
+    const missingImages: string[] = [];
     if (project.bitmaps?.length) {
         const imgDir = `${stagingDir}/imgs`;
         await makeFolder(imgDir);
@@ -174,12 +179,29 @@ export async function importProjectFromDevice(
                     });
                     bmp.image = `data:image/png;base64,${data.data_base64}`;
                     loadedImageCount++;
+                } else {
+                    missingImages.push(bmp.name);
                 }
             } catch {
-                /* skip images not present on the device */
+                /* the device has no such image — recorded below, not dropped silently */
+                missingImages.push(bmp.name);
             }
         }
         log(`  → ${loadedImageCount}/${project.bitmaps.length} images saved to ${imgDir}`);
+        if (missingImages.length > 0) {
+            /*
+             * The screen keeps its `bg_image` / widget reference to these names,
+             * but there is no PNG to upload. Saying nothing here is what let a
+             * deploy run with 17 images for 19 references and paint two blank
+             * screens; the names are reported, and the deploy's compatibility
+             * check refuses to ship them.
+             */
+            log(
+                `  ! ${missingImages.length} referenced image(s) are not on the device: ` +
+                    `${missingImages.join(", ")} — they stay declared without data, so a deploy ` +
+                    `is blocked until the PNGs are added again (they would draw blank).`
+            );
+        }
         log(`✔ Step 4.5 — Images ready (${loadedImageCount} of ${project.bitmaps.length} used by the screens)`);
     }
 
@@ -302,7 +324,13 @@ export async function importProjectFromDevice(
         console.error("[device-import] device binding failed:", err);
     }
 
-    return { project, projectPath, screenCount: stagingScreens.length, loadedImageCount };
+    return {
+        project,
+        projectPath,
+        screenCount: stagingScreens.length,
+        loadedImageCount,
+        missingImages,
+    };
 }
 
 export type ImportLogStepStatus = "done" | "active" | "error";

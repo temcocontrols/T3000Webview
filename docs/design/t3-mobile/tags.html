@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Tags</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Tags" data-subtitle="per point" data-back="haystack-tags.html" data-alarm="2">
+<main id="page" class="content">
+
+  <section class="card">
+    <div class="point-head">
+      <div class="n">
+        <span class="k">Point</span>
+        <span class="v" style="font:var(--title3)" data-fill-field="point">IN1 · Space Temp</span>
+        <span class="s">Zone_Air_Temperature_Sensor</span>
+      </div>
+      <span class="pill info">Tagged</span>
+    </div>
+  </section>
+
+  <div class="section-head"><h2>Tags</h2></div>
+  <div class="card">
+    <div class="tagset">
+      <span class="tag">sensor<button type="button" aria-label="Remove sensor">×</button></span>
+      <span class="tag">temp<button type="button" aria-label="Remove temp">×</button></span>
+      <span class="tag">zone<button type="button" aria-label="Remove zone">×</button></span>
+      <span class="tag">point<button type="button" aria-label="Remove point">×</button></span>
+      <button class="add" type="button">+ Add tag</button>
+    </div>
+  </div>
+
+  <div class="section-head"><h2>Suggestions</h2></div>
+  <div class="chips">
+    <button class="chip" type="button" aria-pressed="false">discharge</button>
+    <button class="chip" type="button" aria-pressed="false">ahu</button>
+    <button class="chip" type="button" aria-pressed="false">vav</button>
+    <button class="chip" type="button" aria-pressed="false">outside-air</button>
+  </div>
+
+  <div class="card">
+    <div class="kv"><span class="k">Brick class</span><span class="v">Zone_Air_Temperature_Sensor</span></div>
+    <div class="kv"><span class="k">Apply to every point with this label</span><span class="switch" role="switch" aria-checked="false"></span></div>
+    <div class="kv"><span class="k">Point detail</span><span class="v"><a class="act" href="point.html">Open</a></span></div>
+  </div>
+
+  <div class="hint">Tags live on the device and decide the Brick class. A conflict means two rules wrote the same tag with different values — clearing one here settles it until the next auto-tag run.</div>
+
+  <div class="form-actions">
+    <a class="btn" href="haystack-tags.html" style="display:grid;place-items:center">Cancel</a>
+    <a class="btn primary" href="haystack-tags.html" style="display:grid;place-items:center">Save</a>
+  </div>
+
+</main>
+</body>
+</html>

@@ -32,7 +32,7 @@ import {
     NATIVE_STATE_FILE,
     type NativeState,
 } from "project-editor/build/native-state";
-import { base64ToBytes, deviceClient } from "project-editor/build/device-rest-client";
+import { base64ToBytes, deviceClient, describeOversizedFiles, findOversizedFiles } from "project-editor/build/device-rest-client";
 import type { UiModeState } from "project-editor/build/device-rest-client";
 import { getDeviceBinding, setDeviceBinding } from "project-editor/build/device-binding";
 import { writeTextFile } from "project-editor/build/build";
@@ -83,6 +83,9 @@ export interface DeployEezOptions {
      *  Runs FIRST and is shown as the "save" step in the log. Omit when the
      *  project on disk is already current (e.g. Design Hub). */
     save?: () => Promise<void>;
+    /** Per-file limit the device reported (`storage/capacity.max_file`), when the
+     *  caller already knows it. Defaults to the measured device constant. */
+    maxFileBytes?: number;
 }
 
 export interface DeployEezResult {
@@ -489,7 +492,17 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
     // 1b. Renderer compatibility check — errors block, warnings do not. An
     //     unsupported widget is not cosmetic: the device draws nothing for it,
     //     so the panel would show a gap that exists nowhere in the editor.
-    const compat = checkDeviceCompatibility(screens);
+    //
+    //     The check also gets the deployment closure: `bitmaps` + `images` are
+    //     what the device will actually receive, so a screen that references a
+    //     bitmap with no embedded PNG (an import leaves those behind when the
+    //     panel did not have the file) is caught here, before anything is
+    //     staged, instead of appearing as a blank wallpaper after the commit.
+    const compat = checkDeviceCompatibility(screens, {
+        bitmaps: project.bitmaps,
+        stagedImages: images,
+        maxFile: opts.maxFileBytes,
+    });
     if (compat.findings.length > 0) {
         const errors = compat.findings.filter((f) => f.level === "error");
         emitStep(
@@ -503,9 +516,17 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
         );
     }
     if (!compat.ok) {
+        // Images and widgets fail differently, so say which kind of problem it is:
+        // a broken image leaves a blank area, an unsupported widget draws nothing.
+        const imageErrors = compat.findings.filter(
+            (f) => f.level === "error" && (f.code === "image-missing" || f.code === "image-too-large")
+        ).length;
         return {
             success: false,
-            message: `${compat.errors} item(s) cannot be rendered by the device. Fix them or remove them before deploying.`,
+            message:
+                imageErrors > 0 && imageErrors === compat.errors
+                    ? `${compat.errors} image problem(s) would leave the panel blank. Fix them before deploying.`
+                    : `${compat.errors} item(s) cannot be rendered by the device. Fix them or remove them before deploying.`,
             screens: screenNames,
             screenCount: screenNames.length,
             imageCount: images.length,
@@ -749,6 +770,30 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                 `${ip} (SN ${device.serialNumber})`
             );
 
+            // Per-file cap: `images/push` and `screens/<name>` never report the
+            // limit — they store a body that fits or answer 413 — so read it once
+            // here and check every changed file against the real number before
+            // anything is uploaded.
+            let maxFile = 0;
+            try {
+                maxFile = (await deviceClient.getCapacity())?.max_file ?? 0;
+            } catch {
+                /* firmware without /storage/capacity: the per-file guards stay off */
+            }
+
+            // A previous attempt that died in transit left its files in the
+            // inactive slot; say so, because this run continues from there rather
+            // than uploading the whole set again.
+            const resumeable = deviceClient.getResumeableDeploy();
+            if (resumeable) {
+                emitStep(
+                    "txn-resume",
+                    "Continuing the interrupted deploy",
+                    `${resumeable.staged.length}/${resumeable.totalFiles} files already on the device`,
+                    "skipped"
+                );
+            }
+
             // Preferred path: push ONLY the files this deploy changed.
             //
             // The transactional API is all-or-nothing by design — `deploy/begin`
@@ -829,6 +874,24 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                 // Incremental: push the changed images first (screens may
                 // reference them), then only the changed screens.
                 usedIncremental = true;
+                if (maxFile > 0) {
+                    const oversized = findOversizedFiles(
+                        [
+                            ...changedImages.map((img) => ({
+                                path: `images/${img.name}`,
+                                body: JSON.stringify({ name: img.name, data_base64: img.data_base64 }),
+                            })),
+                            ...changedScreens.map((name) => ({
+                                path: `screens/${name}`,
+                                body: JSON.stringify({ json: screens[name] }),
+                            })),
+                        ],
+                        maxFile
+                    );
+                    if (oversized.length > 0) {
+                        throw new Error(describeOversizedFiles(oversized, maxFile));
+                    }
+                }
                 if (changedImages.length > 0) {
                     const imgRes = await deviceClient.pushImages(changedImages);
                     imagesDeployed = imgRes.deployed;
@@ -1034,6 +1097,7 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                 : `${pushMessage} — screens saved locally to device-export`,
             screenCount: count,
             imageCount: images.length,
+            revision: pushOk ? (observedRevision ?? deployedRevision) : undefined,
             screens: Object.keys(screens),
             images: manifestImages,
             manifestPath,

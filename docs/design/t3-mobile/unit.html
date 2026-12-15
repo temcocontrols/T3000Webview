@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · Custom unit</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="Custom unit" data-subtitle="code 34 · shown 64" data-back="custom-units.html" data-alarm="2">
+<main id="page" class="content">
+
+  <section class="card">
+    <div class="fields">
+      <label class="field"><span class="k">Name</span><input data-fill-field="name" type="text" value="CFM" /></label>
+      <label class="field"><span class="k">Unit symbol</span><input data-fill-field="unit" type="text" value="CFM" /></label>
+      <label class="field"><span class="k">Minimum</span><input data-fill-field="min" type="number" value="0" /></label>
+      <label class="field"><span class="k">Maximum</span><input data-fill-field="max" type="number" value="2000" /></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="fields">
+      <label class="field"><span class="k">Stored code</span><input data-fill-field="code" type="text" value="34" readonly /></label>
+      <label class="field"><span class="k">Shown as</span><input data-fill-field="shown" type="text" value="64" readonly /></label>
+      <div class="field">
+        <span class="k">Visible in unit pickers</span><span class="switch" role="switch" aria-checked="true"></span>
+      </div>
+      <div class="field"><span class="k">Used by</span><span class="v">2 variables · 1 input</span></div>
+    </div>
+  </section>
+
+  <div class="hint">The panel keeps five custom units at codes 34–38 and always shows them as 64–68. Name, symbol and range are what the phone writes; the code itself is fixed.</div>
+
+  <div class="form-actions">
+    <a class="btn" href="custom-units.html" style="display:grid;place-items:center">Cancel</a>
+    <a class="btn primary" href="custom-units.html" style="display:grid;place-items:center">Save</a>
+  </div>
+
+</main>
+</body>
+</html>

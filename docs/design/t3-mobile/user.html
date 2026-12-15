@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>T3 Mobile · User account</title>
+<link rel="stylesheet" href="mock.css" />
+<script src="mock.js" defer></script>
+</head>
+<body data-tab="more" data-title="User" data-title-from="title" data-subtitle="account and password" data-back="users.html" data-alarm="2">
+<main id="page" class="content" data-lock-field="builtin" data-lock-default>
+
+  <div class="hint lock-note">Built-in account. The panel always keeps T3000 at Admin level, so every field below is read-only.</div>
+
+  <section class="card">
+    <div class="fields">
+      <label class="field">
+        <span class="k">User name</span>
+        <input data-fill-field="user" type="text" value="T3000" autocapitalize="off" autocorrect="off" spellcheck="false" />
+      </label>
+      <label class="field">
+        <span class="k">Access level</span>
+        <select data-fill-field="role">
+          <option>Viewer</option>
+          <option>Operator</option>
+          <option selected>Admin</option>
+        </select>
+      </label>
+      <div class="field"><span class="k">Last seen</span><span class="v" data-fill-field="seen">never</span></div>
+    </div>
+  </section>
+
+  <div class="section-head"><h2>Password</h2></div>
+  <section class="card">
+    <div class="fields">
+      <label class="field"><span class="k">New password</span><input type="password" placeholder="unchanged" autocomplete="new-password" /></label>
+      <label class="field"><span class="k">Repeat password</span><input type="password" placeholder="unchanged" autocomplete="new-password" /></label>
+    </div>
+  </section>
+
+  <div class="section-head"><h2>Account</h2></div>
+  <section class="card">
+    <div class="fields">
+      <div class="field"><span class="k">Account active</span><span class="switch" role="switch" aria-checked="true"></span></div>
+      <div class="field"><span class="k">Must change password</span><span class="switch" role="switch" aria-checked="false"></span></div>
+    </div>
+  </section>
+
+  <div class="hint">The panel keeps a hash of the password, so no page can show it, and T3000 is the only account the device holds.</div>
+
+  <div class="btn-row stack">
+    <a class="btn" href="users.html" style="display:grid;place-items:center">Back</a>
+  </div>
+
+</main>
+</body>
+</html>
