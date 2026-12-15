@@ -67,14 +67,15 @@ describe("checkDeviceCompatibility", () => {
         expect(r.ok).toBe(false);
     });
 
-    it("warns on expression text without blocking", () => {
+    it("blocks expression text — the device draws the raw source, not the value (TC-141)", () => {
         const r = checkDeviceCompatibility({
-            home_screen: screen({ T: label({ text_type: "expression", obj_text: "temp*10" }) }),
+            home_screen: screen({ T: label({ text_type: "expression", obj_text: "project.neverWritten" }) }),
         });
-        expect(r.ok).toBe(true);
-        expect(r.errors).toBe(0);
+        expect(r.ok).toBe(false);
+        expect(r.errors).toBe(1);
         expect(r.findings[0].code).toBe("expression");
         expect(r.findings[0].widget).toBe("T");
+        expect(r.findings[0].message).toContain("project.neverWritten");
     });
 
     it("warns on data-bound value and checked fields", () => {

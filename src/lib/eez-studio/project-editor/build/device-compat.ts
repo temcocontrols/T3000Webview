@@ -158,11 +158,13 @@ function walkWidgets(
             });
         }
 
-        // Literal-only rendering: expressions are drawn as their raw source text.
+        // Literal-only rendering: the device cannot evaluate an expression, it
+        // draws the raw source text on the panel instead (and never the placeholder).
         if (w.text_type === "expression") {
+            const source = typeof w.obj_text === "string" && w.obj_text ? ` ("${w.obj_text}")` : "";
             out.push({
-                level: "warning", screen, widget: key, code: "expression",
-                message: `"${key}" uses a text expression — the device will show the raw expression, not the value.`,
+                level: "error", screen, widget: key, code: "expression",
+                message: `"${key}" uses a text expression${source} — the device cannot evaluate it and draws that source text instead of the value; use a literal text.`,
             });
         }
         for (const f of ["value_type", "value_left_type", "checked_type"]) {
