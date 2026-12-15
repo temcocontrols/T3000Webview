@@ -146,6 +146,37 @@ describe("checkDeviceCompatibility", () => {
         expect(r.findings[0].level).toBe("error");
     });
 
+    it("blocks a screen_change to a screen that does not exist (TC-109)", () => {
+        // Renaming a page leaves the old name in the action. The device commits
+        // it with build_ok=true and the button silently does nothing.
+        const r = checkDeviceCompatibility({
+            main_menu: screen({
+                B: {
+                    ...label(), sub_type: "button",
+                    events: { CLICKED: { actions: [{ action: "screen_change", screen: "time" }] } },
+                },
+            }),
+        });
+        expect(r.ok).toBe(false);
+        expect(r.findings.map((f) => f.code)).toEqual(["action-target"]);
+        expect(r.findings[0].level).toBe("error");
+        expect(r.findings[0].message).toContain("time");
+    });
+
+    it("accepts a screen_change to a screen that exists", () => {
+        const r = checkDeviceCompatibility({
+            home_screen: screen({
+                B: {
+                    ...label(), sub_type: "button",
+                    events: { CLICKED: { actions: [{ action: "screen_change", screen: "time2" }] } },
+                },
+            }),
+            time2: screen({ L1: label() }),
+        });
+        expect(r.findings).toEqual([]);
+        expect(r.ok).toBe(true);
+    });
+
     it("warns on a flag_modify with no target", () => {
         const r = checkDeviceCompatibility({
             home_screen: screen({

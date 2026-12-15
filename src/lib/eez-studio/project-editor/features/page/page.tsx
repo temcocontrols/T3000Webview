@@ -78,7 +78,7 @@ import { LVGLSvgPage } from "project-editor/lvgl/svg/LVGLSvgPage";
 import { reportSurfaceChoice } from "project-editor/lvgl/svg/feature-flag";
 import type { LVGLPageRuntime } from "project-editor/lvgl/page-runtime";
 import type { LVGLBuild } from "project-editor/lvgl/build";
-import { visitObjects } from "project-editor/core/search";
+import { replaceObjectReference, visitObjects } from "project-editor/core/search";
 import type { LVGLWidget } from "project-editor/lvgl/widgets";
 import { lvglBuildPageTimeline } from "project-editor/flow/timeline";
 import type { ProjectEditorFeature } from "project-editor/store/features";
@@ -546,6 +546,18 @@ export class Page extends Flow {
             deleteOnScreenUnload: false
         },
         icon: PAGES_ICON,
+        updateObjectValueHook: (page: Page, values: any) => {
+            // A screen_change stores the target page name as a string; without
+            // this the old name survives a rename and the button does nothing
+            // on the panel (TC-109 / N25).
+            if (
+                typeof values.name === "string" &&
+                values.name &&
+                values.name !== page.name
+            ) {
+                replaceObjectReference(page, values.name);
+            }
+        },
         label: (page: Page) => {
             return page.name;
         },

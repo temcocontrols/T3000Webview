@@ -139,7 +139,8 @@ const SIZE_FIELDS = ["src", "img_released", "img_pressed", "img_disabled"];
 function walkWidgets(
     widgets: Record<string, any>,
     screen: string,
-    out: CompatFinding[]
+    out: CompatFinding[],
+    screenNames?: Set<string>
 ): void {
     for (const [key, w] of Object.entries(widgets || {})) {
         if (!w || typeof w !== "object") continue;
@@ -212,12 +213,24 @@ function walkWidgets(
                             level: "error", screen, widget: key, code: "action-target",
                             message: `"${key}" ${trigger} has a screen_change with no target screen — the button would do nothing.`,
                         });
+                    } else if (
+                        kind === "screen_change" &&
+                        screenNames &&
+                        !screenNames.has(String(a.screen))
+                    ) {
+                        // A renamed or deleted page leaves the old name in the
+                        // action; the device builds it and the button silently
+                        // does nothing (TC-109).
+                        out.push({
+                            level: "error", screen, widget: key, code: "action-target",
+                            message: `"${key}" ${trigger} changes to screen "${a.screen}", which is not in the project — the button would do nothing.`,
+                        });
                     }
                 }
             }
         }
 
-        if (w.children) walkWidgets(w.children, screen, out);
+        if (w.children) walkWidgets(w.children, screen, out, screenNames);
     }
 }
 
@@ -259,6 +272,8 @@ export function checkDeviceCompatibility(
           )
         : null;
 
+    const screenNames = new Set(Object.keys(screens || {}));
+
     for (const [screen, body] of Object.entries(screens || {})) {
         if (!body || typeof body !== "object") continue;
 
@@ -267,7 +282,7 @@ export function checkDeviceCompatibility(
         );
         const widgets = body.widgets || {};
 
-        walkWidgets(widgets, screen, findings);
+        walkWidgets(widgets, screen, findings, screenNames);
 
         // Referenced-but-undeclared images (they would render blank on the panel).
         const referenced = new Set<string>();
