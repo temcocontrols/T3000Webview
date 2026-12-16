@@ -177,6 +177,7 @@ export function useDeviceFaceplate(
         patchOutput(state.index, {
           fValue: nextOn ? '1000' : '0',
           autoManual: '1',
+          control: nextOn ? '1' : '0',
         });
         return nextOn;
       } finally {

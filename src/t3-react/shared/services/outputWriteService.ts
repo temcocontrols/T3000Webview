@@ -10,6 +10,11 @@
  * (`PUT …/db`) because `update_output_full` stores the payload value (engineering)
  * where the rows keep the ×1000 value — without this the Outputs page would show
  * 0.00 until the next device poll.
+ *
+ * `control` (Str_out_point, ud_str.h: `0=off, 1=on`; BacnetOutput.cpp:1546-1556
+ * toggles it for digital outputs) must follow the target state. The firmware
+ * applies it to the output relay: sending the old `control` (0) together with
+ * `value: 1` left the output OFF on the next device read.
  */
 
 import { API_BASE_URL } from '@t3-react/config/constants';
@@ -39,14 +44,19 @@ function toFloat(value: unknown, fallback = 0): number {
 export async function writeOutputPoint(request: OutputWriteRequest): Promise<void> {
   const { serialNumber, index, value, autoManual, row } = request;
 
+  const digitalAnalog = toInt(row.digitalAnalog);
+  // Digital output: `control` carries ON/OFF (0 = off, 1 = on); analog outputs keep
+  // whatever the row reported so a value edit does not disturb their control mode.
+  const control = digitalAnalog === 0 ? (value >= 0.5 ? 1 : 0) : toInt(row.control);
+
   const payload = {
     fullLabel: row.fullLabel ?? '',
     label: row.label ?? '',
     value,
     range: toInt(row.rangeField ?? row.range),
     autoManual: autoManual ?? toInt(row.autoManual),
-    control: toInt(row.control),
-    digitalAnalog: toInt(row.digitalAnalog),
+    control,
+    digitalAnalog,
     lowVoltage: toFloat(row.lowVoltage),
     highVoltage: toFloat(row.highVoltage),
     pwmPeriod: toInt(row.pwmPeriod),
