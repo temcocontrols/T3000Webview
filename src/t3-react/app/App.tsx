@@ -25,6 +25,9 @@ import styles from './App.module.css';
 const DashboardPage = React.lazy(() =>
   import('../features/dashboard/pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
 );
+const TrendDashboardPage = React.lazy(() =>
+  import('../features/dashboard/pages/TrendDashboardPage').then((m) => ({ default: m.TrendDashboardPage }))
+);
 const InputsPage = React.lazy(() =>
   import('../features/inputs/pages/InputsPage').then((m) => ({ default: m.InputsPage }))
 );
@@ -305,6 +308,14 @@ export const App: React.FC = () => {
                         element={
                           <React.Suspense fallback={<div>Loading...</div>}>
                             <DashboardResponsive />
+                          </React.Suspense>
+                        }
+                      />
+                      <Route
+                        path="trend-dashboard"
+                        element={
+                          <React.Suspense fallback={<div>Loading...</div>}>
+                            <TrendDashboardPage />
                           </React.Suspense>
                         }
                       />

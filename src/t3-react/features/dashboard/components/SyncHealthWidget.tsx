@@ -1,9 +1,10 @@
 /**
  * SyncHealthWidget
  *
- * Live DB & sync status card — shows role, center DB state,
- * DB size + path, last sync time, records written today,
- * Test Connection button, and View Sync Log button.
+ * Live sync status card — shows role, center DB state, sync interval,
+ * last sync time, devices/records today, Test Connection and Activity Log.
+ * Database storage stats (DB size, records today, DB folder) moved to the
+ * Trend Log dialog; this card links to it.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -21,7 +22,6 @@ import {
   PlugDisconnectedRegular,
   ServerRegular,
   DesktopRegular,
-  FolderRegular,
   ListRegular,
   CheckmarkCircleRegular,
   ErrorCircleRegular,
@@ -187,12 +187,6 @@ export const SyncHealthWidget: React.FC<Props> = ({ onViewLog, data, loading, er
     : effectiveBackend === 'mysql' ? 'MySQL'
     : 'SQLite';
   const statusUi = centerDbStatusLabel(data.centerDbStatus, connected);
-  const dbTargetText = data.centerDbEnabled
-    ? `${backendLabel} · ${data.centerDbHost ?? '—'}${data.centerDbDatabaseName ? ` / ${data.centerDbDatabaseName}` : ''}`
-    : data.dbFolderPath;
-  const dbSizeSourceText = !data.centerDbEnabled
-    ? 'Source: Local SQLite file'
-    : (data.mssqlPoolActive ? 'Source: MSSQL sys.database_files' : 'Source: Center DB target');
 
   return (
     <div className={styles.container}>
@@ -400,21 +394,17 @@ export const SyncHealthWidget: React.FC<Props> = ({ onViewLog, data, loading, er
         <div className={styles.statCard}>
           <div className={styles.statHead}>
             <DatabaseRegular className={styles.statIcon} />
-            <span className={styles.statLabel}>DB Size</span>
+            <span className={styles.statLabel}>Trend Storage</span>
           </div>
-          <span className={styles.statValue}>{data.dbSizeHuman}</span>
-          <span className={styles.statSub}>{dbSizeSourceText}</span>
-        </div>
-
-        <div className={styles.statCard}>
-          <div className={styles.statHead}>
-            <FolderRegular className={styles.statIcon} />
-            <span className={styles.statLabel}>{data.centerDbEnabled ? 'Center DB Target' : 'DB Folder'}</span>
-          </div>
-          <Tooltip content={dbTargetText} relationship="label">
-            <span className={styles.statPath}>{dbTargetText}</span>
-          </Tooltip>
-          <span className={styles.statSub}>Configured target</span>
+          <button
+            type="button"
+            className={styles.storageLink}
+            onClick={() => { window.location.hash = '#/t3000/trends/chart?mode=full&config=1'; }}
+            title="Open database size, records today and DB folder in the Trend Log dialog"
+          >
+            Open storage stats →
+          </button>
+          <span className={styles.statSub}>DB size · records · folder</span>
         </div>
       </div>
     </div>

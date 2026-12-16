@@ -113,6 +113,7 @@ interface PageHeaderProps {
  */
 const routeToBreadcrumb: Record<string, { label: string; segments?: string[]; subtitle?: string }> = {
   '/t3000/dashboard': { label: 'Dashboard', segments: ['Dashboard'] },
+  '/t3000/trend-dashboard': { label: 'Trend Dashboard', segments: ['Dashboard', 'Trend Dashboard'] },
   '/t3000/inputs': { label: 'Inputs', segments: ['Inputs'] },
   '/t3000/outputs': { label: 'Outputs', segments: ['Outputs'] },
   '/t3000/variables': { label: 'Variables', segments: ['Variables'] },

@@ -137,6 +137,23 @@
   color: #8a6d00;
 }
 
+.storageLink {
+  align-self: center;
+  text-align: left;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f6cbd;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.storageLink:hover {
+  text-decoration: underline;
+}
+
 .statSub {
   font-size: 10px;
   color: #605e5c;

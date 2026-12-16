@@ -80,6 +80,7 @@ import { TrendChart, TrendSeries } from './TrendChart.tsx';
 import { TrendChartApiService, TrendDataRequest } from '../services/trendChartApi';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { API_BASE_URL } from '../../../config/constants';
+import { getSyncHealth, SyncHealthData } from '../../dashboard/services/syncHealthApi';
 
 const useStyles = makeStyles({
   container: {
@@ -893,6 +894,27 @@ const useStyles = makeStyles({
     borderRadius: '6px',
     padding: '8px 10px',
   },
+  storageGrid: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    gap: '6px 12px',
+    marginTop: '6px',
+  },
+  storageItem: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1px',
+    minWidth: 0,
+    fontSize: '11px',
+  },
+  storageItemWide: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1px',
+    minWidth: 0,
+    fontSize: '11px',
+    gridColumn: '1 / -1',
+  },
   radioGroupWrap: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -1354,6 +1376,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
     is_active: true,
   });
   const [dbFiles, setDbFiles] = useState<DatabaseFileInfo[]>([]);
+  const [storageHealth, setStorageHealth] = useState<SyncHealthData | null>(null);
   const [dbActionBusy, setDbActionBusy] = useState<string | null>(null);
 
   // DB status
@@ -2288,6 +2311,14 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
     }
   }, []);
 
+  const loadStorageHealth = useCallback(async () => {
+    try {
+      setStorageHealth(await getSyncHealth());
+    } catch {
+      setStorageHealth(null);
+    }
+  }, []);
+
   const saveDatabaseConfig = useCallback(async () => {
     setDbConfigSaving(true);
     setDbConfigMessage(null);
@@ -2478,6 +2509,15 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
     initializeSeries();
   }, [initializeSeries, props.monitorInputs]);
 
+  // Home's "Storage" button opens this dialog directly via ?config=1.
+  useEffect(() => {
+    const hash = window.location.hash;
+    const queryIndex = hash.indexOf('?');
+    if (queryIndex >= 0 && new URLSearchParams(hash.slice(queryIndex + 1)).get('config') === '1') {
+      setShowConfigModal(true);
+    }
+  }, []);
+
   useEffect(() => {
     if (!showConfigModal) {
       return;
@@ -2486,7 +2526,8 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
     loadSyncConfig();
     loadDatabaseConfig();
     loadDatabaseFiles();
-  }, [showConfigModal, loadSyncConfig, loadDatabaseConfig, loadDatabaseFiles]);
+    loadStorageHealth();
+  }, [showConfigModal, loadSyncConfig, loadDatabaseConfig, loadDatabaseFiles, loadStorageHealth]);
 
   /**
    * Watch timeBase changes with debouncing (Vue flow pattern)
@@ -3762,11 +3803,11 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
               {!!rediscoverWarning && <Text size={100} className={styles.warningText}>{rediscoverWarning}</Text>}
             </div>
 
-            {/* Database Status */}
+            {/* Database & Storage */}
             <div className={styles.sectionCard}>
               <div className={styles.rowBetween}>
                 <Text weight="semibold" size={200} className={styles.rowWrap6}>
-                  <DatabaseRegular style={{ color: '#1890ff' }} /> Database Status
+                  <DatabaseRegular style={{ color: '#1890ff' }} /> Database &amp; Storage
                 </Text>
                 <Text size={100} className={styles.textMuted}>
                   {dbFiles.find((f) => f.is_active)?.name ?? ''}
@@ -3778,6 +3819,79 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
                   <Text size={100}>Loading...</Text>
                 </div>
               )}
+              {(() => {
+                const h = storageHealth;
+                const backendName = h
+                  ? (h.centerDbEnabled
+                    ? (h.backendType === 'mssql' ? 'SQL Server'
+                      : h.backendType === 'sqlite' ? 'SQL Server (SQLite fallback)'
+                        : h.backendType)
+                    : 'Local SQLite')
+                  : '—';
+                const rec = h?.recordsToday;
+                return (
+                  <div className={styles.storageGrid}>
+                    <div className={styles.storageItem}>
+                      <Text size={100} className={styles.textMuted}>Backend</Text>
+                      <Text size={100} weight="semibold">{backendName}</Text>
+                    </div>
+                    <div className={styles.storageItem}>
+                      <Text size={100} className={styles.textMuted}>Center DB</Text>
+                      <Text size={100} weight="semibold">
+                        {h ? (h.centerDbEnabled ? (h.centerDbConnected ? 'Connected' : 'Disconnected') : 'Standalone') : '—'}
+                      </Text>
+                    </div>
+                    <div className={styles.storageItem}>
+                      <Text size={100} className={styles.textMuted}>DB Size</Text>
+                      <Text size={100} weight="semibold">{h?.dbSizeHuman ?? '—'}</Text>
+                    </div>
+                    <div className={styles.storageItem}>
+                      <Text size={100} className={styles.textMuted}>Records Today</Text>
+                      <Text size={100} weight="semibold">
+                        {rec ? `${rec.total.toLocaleString()} (${rec.inputs}in · ${rec.outputs}out · ${rec.variables}var)` : '—'}
+                      </Text>
+                    </div>
+                    <div className={styles.storageItemWide}>
+                      <Text size={100} className={styles.textMuted}>DB Folder</Text>
+                      <Text size={100} weight="semibold" className={styles.ellipsisText} title={h?.dbFolderPath ?? ''}>
+                        {h?.dbFolderPath ?? '—'}
+                      </Text>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Sync Status */}
+            <div className={styles.sectionCard}>
+              <div className={styles.rowBetween}>
+                <Text weight="semibold" size={200} className={styles.rowWrap6}>
+                  <ArrowClockwiseRegular style={{ color: '#52c41a' }} /> Sync Status
+                </Text>
+                <Text size={100} className={styles.textMuted}>
+                  {storageHealth?.lastSyncTime ?? 'No sync recorded'}
+                </Text>
+              </div>
+              <div className={styles.storageGrid}>
+                <div className={styles.storageItem}>
+                  <Text size={100} className={styles.textMuted}>Last Sync</Text>
+                  <Text size={100} weight="semibold">{storageHealth?.lastSyncAgo ?? '—'}</Text>
+                </div>
+                <div className={styles.storageItem}>
+                  <Text size={100} className={styles.textMuted}>Devices Today</Text>
+                  <Text size={100} weight="semibold">{storageHealth?.devicesSyncedToday ?? '—'}</Text>
+                </div>
+                <div className={styles.storageItem}>
+                  <Text size={100} className={styles.textMuted}>Sync Interval</Text>
+                  <Text size={100} weight="semibold">
+                    {storageHealth
+                      ? (storageHealth.syncIntervalSecs < 60
+                        ? `${storageHealth.syncIntervalSecs}s`
+                        : `${Math.round(storageHealth.syncIntervalSecs / 60)} min`)
+                      : '—'}
+                  </Text>
+                </div>
+              </div>
             </div>
 
             {/* Data Splitting Strategy */}
