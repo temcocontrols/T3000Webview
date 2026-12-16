@@ -1,0 +1,694 @@
+/* Device Faceplate — native DOM/CSS drawing of the T3 controller faceplate.
+   All geometry is expressed on a 1040 x 1900 design canvas that is scaled
+   to the requested pixel height by the component. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  background-color: #ffffff;
+}
+
+.stage {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background-color: #ffffff;
+}
+
+.viewport {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: top left;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  color: #e8eaec;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  transition: opacity 200ms ease, filter 200ms ease;
+}
+
+.canvasOffline {
+  opacity: 0.55;
+  filter: grayscale(0.4);
+}
+
+.canvas *,
+.canvas *::before,
+.canvas *::after {
+  box-sizing: border-box;
+}
+
+/* ── Chassis ─────────────────────────────────────────────── */
+
+.ear {
+  position: absolute;
+  width: 74px;
+  height: 150px;
+  border-radius: 30px;
+  border: 2px solid #121315;
+  background: linear-gradient(90deg, #34383c 0%, #2a2d31 18%, #232629 55%, #1b1d1f 85%, #2c2f33 100%);
+}
+
+.screw {
+  position: absolute;
+  left: 22px;
+  top: 60px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #0e0f10;
+  border: 2px solid #4a4e52;
+}
+
+.body {
+  position: absolute;
+  left: 66px;
+  top: 46px;
+  width: 908px;
+  height: 1808px;
+  border-radius: 44px;
+  border: 3px solid #101112;
+  background: linear-gradient(90deg, #34383c 0%, #2a2d31 18%, #232629 55%, #1b1d1f 85%, #2c2f33 100%);
+  box-shadow: 0 12px 20px rgba(0, 0, 0, 0.34);
+}
+
+.bevel {
+  position: absolute;
+  left: 84px;
+  top: 64px;
+  width: 872px;
+  height: 1772px;
+  border-radius: 34px;
+  border: 2px solid rgba(74, 78, 82, 0.55);
+}
+
+.panel {
+  position: absolute;
+  left: 108px;
+  top: 92px;
+  width: 824px;
+  height: 1716px;
+  border-radius: 20px;
+  border: 2px solid #0d0e0f;
+  background: linear-gradient(180deg, #212428 0%, #16181a 100%);
+}
+
+/* ── Section headers ─────────────────────────────────────── */
+
+.badge {
+  position: absolute;
+  top: 112px;
+  height: 38px;
+  border-radius: 6px;
+  background: #336699;
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.badgeInputs {
+  left: 146px;
+  width: 196px;
+}
+
+.badgeOutputs {
+  left: 700px;
+  width: 216px;
+}
+
+/* ── Inputs (UI1..UI32) ──────────────────────────────────── */
+
+.uiList {
+  position: absolute;
+  left: 130px;
+  top: 193px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.uiRow {
+  height: 30px;
+  display: flex;
+  align-items: center;
+}
+
+.uiLamp {
+  margin-left: 30px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #3f464c;
+  flex-shrink: 0;
+}
+
+.uiLabel {
+  margin-left: 18px;
+  font-size: 26px;
+  font-weight: 600;
+  color: #e8eaec;
+  white-space: nowrap;
+}
+
+/* ── Screw terminal (shared by inputs and outputs) ───────── */
+
+.terminal {
+  position: relative;
+  width: 52px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid #0f1011;
+  background: #3a3e42;
+  flex-shrink: 0;
+}
+
+.uiRow > .terminal {
+  margin-left: 14px;
+}
+
+.terminalFace {
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 40px;
+  height: 24px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #8a9096 0%, #5a6066 100%);
+}
+
+.terminalHole {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: #23262a;
+}
+
+.terminalSlot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 3px;
+  margin: -1.5px 0 0 -5px;
+  border-radius: 1.5px;
+  background: #71777d;
+}
+
+/* ── Write-on tag columns ────────────────────────────────── */
+
+.tagCol {
+  position: absolute;
+  top: 188px;
+  width: 126px;
+  height: 1024px;
+  border-radius: 7px;
+  border: 1.5px solid #b4b4aa;
+  background: linear-gradient(180deg, #e9e9e1 0%, #d2d2c8 100%);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.tagColLeft {
+  left: 330px;
+}
+
+.tagColRight {
+  left: 476px;
+}
+
+.tagHead {
+  height: 18px;
+  flex-shrink: 0;
+  background: #cfcfc5;
+  color: #6e6e64;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tagBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tagCell {
+  flex: 1;
+  min-height: 0;
+  border-bottom: 1px solid #c6c6bc;
+  font-size: 16px;
+  color: #3a3a34;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.tagCell:last-child {
+  border-bottom: none;
+}
+
+/* ── Outputs (DO1..DO12 + AO1..AO12) ─────────────────────── */
+
+.outList {
+  position: absolute;
+  left: 620px;
+  top: 193px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.outRow {
+  height: 30px;
+  display: flex;
+  align-items: center;
+}
+
+.outLabel {
+  width: 122px;
+  text-align: right;
+  font-size: 26px;
+  font-weight: 600;
+  color: #e8eaec;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.rocker {
+  position: relative;
+  margin-left: 6px;
+  width: 76px;
+  height: 28px;
+  border-radius: 14px;
+  border: 1.4px solid #5a6066;
+  background: #0e1012;
+  flex-shrink: 0;
+}
+
+.rocker::before,
+.rocker::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: #3c4247;
+}
+
+.rocker::before {
+  left: 24px;
+}
+
+.rocker::after {
+  left: 50px;
+}
+
+.rockerKnob {
+  position: absolute;
+  left: 52px;
+  top: 2px;
+  width: 20px;
+  height: 22px;
+  border-radius: 11px;
+  background: #2e7d4f;
+}
+
+.rockerKnob::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 10px;
+  height: 8px;
+  border-radius: 4px;
+  background: #4fa673;
+  opacity: 0.85;
+}
+
+.aoNote {
+  margin-left: 6px;
+  width: 76px;
+  text-align: center;
+  font-size: 14px;
+  color: #8c9298;
+  flex-shrink: 0;
+}
+
+.outTerminal {
+  margin-left: 4px;
+}
+
+.outLamp {
+  margin-left: 12px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #3f464c;
+  flex-shrink: 0;
+}
+
+/* ── LCD and keypad ──────────────────────────────────────── */
+
+.lcdBezel {
+  position: absolute;
+  left: 396px;
+  top: 1300px;
+  width: 272px;
+  height: 216px;
+  border-radius: 10px;
+  border: 2px solid #0d0e0f;
+  background: linear-gradient(180deg, #3a3e42 0%, #202225 100%);
+}
+
+.lcdScreen {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: 244px;
+  height: 160px;
+  border-radius: 6px;
+  border: 2px solid #5c7534;
+  background: linear-gradient(180deg, #9dbe63 0%, #8cb054 50%, #779a44 100%);
+  color: #2c3b16;
+  font-family: Consolas, monospace;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  padding-top: 20px;
+}
+
+.lcdModel {
+  font-size: 22px;
+  letter-spacing: 1px;
+}
+
+.lcdLine {
+  margin-top: 9px;
+  font-size: 16px;
+  color: #33451b;
+}
+
+.keys {
+  position: absolute;
+  left: 20px;
+  top: 184px;
+  display: flex;
+  gap: 16px;
+}
+
+.key {
+  width: 52px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1.5px solid #5a6066;
+  background: #2a2e31;
+  color: #c9ced2;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bacnetText {
+  position: absolute;
+  left: 332px;
+  width: 400px;
+  top: 1550px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 2.5px;
+  color: #7c8288;
+}
+
+/* ── Ports block ─────────────────────────────────────────── */
+
+.portsPanel {
+  position: absolute;
+  left: 700px;
+  top: 1252px;
+  width: 196px;
+  height: 396px;
+  border-radius: 10px;
+  border: 2px solid #0d0e0f;
+  background: #1b1e21;
+}
+
+.portCard {
+  position: absolute;
+  left: 10px;
+  width: 172px;
+  height: 66px;
+  border-radius: 6px;
+  border: 1px solid #3c4247;
+  background: #26292c;
+  padding: 6px 0 0 9px;
+}
+
+.portName {
+  display: block;
+  font-size: 19px;
+  font-weight: 600;
+  color: #e8eaec;
+}
+
+.portSub {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: #8c9298;
+}
+
+.portLamp {
+  position: absolute;
+  top: 14px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #3f464c;
+}
+
+.portLampTx {
+  left: 134px;
+}
+
+.portLampRx {
+  left: 152px;
+}
+
+.portLampLabel {
+  position: absolute;
+  top: 27px;
+  width: 24px;
+  text-align: center;
+  font-size: 10px;
+  color: #8c9298;
+}
+
+.portLabelTx {
+  left: 127px;
+}
+
+.portLabelRx {
+  left: 145px;
+}
+
+/* ── Footer: brand, model lines, status LEDs ─────────────── */
+
+.brandTitle {
+  position: absolute;
+  left: 150px;
+  top: 1536px;
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 60px;
+  font-weight: 900;
+  letter-spacing: -2px;
+  color: #d6dadd;
+}
+
+.brandSub {
+  position: absolute;
+  left: 152px;
+  top: 1602px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 4px;
+  color: #8c9298;
+}
+
+.modelLine {
+  position: absolute;
+  left: 152px;
+  top: 1664px;
+  font-family: Consolas, monospace;
+  font-size: 20px;
+  color: #9aa0a6;
+}
+
+.chLine {
+  position: absolute;
+  left: 152px;
+  top: 1694px;
+  font-family: Consolas, monospace;
+  font-size: 17px;
+  color: #6e747a;
+}
+
+.statusRow {
+  position: absolute;
+  left: 365px;
+  top: 1745px;
+  display: flex;
+  align-items: center;
+}
+
+.statusItem {
+  width: 80px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 16px;
+  color: #9aa0a6;
+}
+
+.statusLed {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #3f464c;
+  flex-shrink: 0;
+}
+
+.statusLedOn {
+  background: #35c05a;
+}
+
+.empty {
+  padding: 32px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: #605e5c;
+}
+
+.fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 48px 16px;
+  background-color: #fafafa;
+}
+
+.fallbackTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: #323130;
+}
+
+.fallbackText {
+  font-size: 12px;
+  color: #605e5c;
+}
+
+/* ── Bound state: lamps ──────────────────────────────────── */
+
+.lampOn {
+  background: #35c05a;
+  box-shadow: 0 0 7px rgba(53, 192, 90, 0.8);
+}
+
+@keyframes lampBlink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.3;
+  }
+}
+
+.lampAlarm {
+  background: #d13438;
+  box-shadow: 0 0 7px rgba(209, 52, 56, 0.8);
+  animation: lampBlink 1s steps(1, end) infinite;
+}
+
+.statusLedErr {
+  background: #d13438;
+  box-shadow: 0 0 7px rgba(209, 52, 56, 0.75);
+}
+
+/* ── Bound state: DO rocker ──────────────────────────────── */
+
+.rockerClickable {
+  cursor: pointer;
+}
+
+.rockerClickable:hover {
+  border-color: #4fa673;
+}
+
+.rockerLocked {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.rockerBusy {
+  cursor: progress;
+  opacity: 0.85;
+}
+
+.knobAuto {
+  background: #2e7d4f;
+}
+
+.knobHand {
+  background: #3fae62;
+}
+
+.knobOff {
+  background: #7d3a33;
+}
+
+/* ── Bound state: tag strips ─────────────────────────────── */
+
+.tagId {
+  font-size: 10px;
+  font-weight: 600;
+  color: #8a8a7c;
+  margin-right: 4px;
+  flex-shrink: 0;
+}
+
+.tagLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
