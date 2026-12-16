@@ -126,7 +126,8 @@ export function useDeviceFaceplate(
 
   const points = useDevicePoints(device, { online, inputEndIndex, outputEndIndex });
   const { patchOutput } = points;
-  const portActivity = useDevicePortActivity(device, { online });
+  const [portRefreshKey, setPortRefreshKey] = useState(0);
+  const portActivity = useDevicePortActivity(device, { online, refreshKey: portRefreshKey });
 
   const channels = useMemo(() => (model ? buildChannelMap(model) : []), [model]);
 
@@ -192,6 +193,7 @@ export function useDeviceFaceplate(
   const refresh = useCallback(
     async (refreshOptions?: { fromDevice?: boolean }): Promise<void> => {
       refreshModel();
+      setPortRefreshKey((key) => key + 1);
       await refreshPoints(refreshOptions);
     },
     [refreshModel, refreshPoints]

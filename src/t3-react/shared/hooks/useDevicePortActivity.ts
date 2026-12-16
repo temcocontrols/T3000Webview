@@ -29,6 +29,8 @@ export interface PortActivityState {
 export interface UseDevicePortActivityOptions {
   online: boolean;
   poll?: boolean;
+  /** Bump to force an immediate read (explicit refresh). */
+  refreshKey?: number;
 }
 
 export const EMPTY_PORT_ACTIVITY: PortActivityState = {
@@ -44,6 +46,7 @@ export function useDevicePortActivity(
 ): PortActivityState {
   const { online } = options;
   const poll = options.poll ?? true;
+  const refreshKey = options.refreshKey ?? 0;
   const serial = device?.serialNumber ?? null;
   const panelId = device ? (device.panelNumber ?? device.panelId) : undefined;
   const objectInstance = device?.objectInstance;
@@ -62,6 +65,11 @@ export function useDevicePortActivity(
     backoffUntilRef.current = 0;
     setState(EMPTY_PORT_ACTIVITY);
   }, [serial]);
+
+  useEffect(() => {
+    // An explicit refresh clears the back-off so the read happens right away.
+    backoffUntilRef.current = 0;
+  }, [refreshKey]);
 
   useEffect(() => {
     if (serial == null || !online || subDevice) return;
@@ -113,7 +121,7 @@ export function useDevicePortActivity(
       cancelled = true;
       clearInterval(id);
     };
-  }, [serial, online, subDevice, poll, panelId, objectInstance]);
+  }, [serial, online, subDevice, poll, panelId, objectInstance, refreshKey]);
 
   return state;
 }

@@ -373,16 +373,17 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
                 >
                   {alarmCount ?? '—'}
                 </span>
-                <span className={styles.stateSub}>
+                <span
+                  className={styles.stateSub}
+                  title="Active alarms across all panels (GET /alarms/active)"
+                >
                   {alarmCount == null
-                    ? 'unavailable'
-                    : alarmCount === 0
-                      ? 'all clear'
-                      : 'needs attention'}
+                    ? 'unavailable · all panels'
+                    : `${alarmCount === 0 ? 'all clear' : 'needs attention'} · all panels`}
                 </span>
                 {binding.channels.length > 0 && (
                   <span className={styles.stateSub}>
-                    {`· ${alarmLampCount} alarm lamp${alarmLampCount === 1 ? '' : 's'}`}
+                    {`· ${alarmLampCount} alarm lamp${alarmLampCount === 1 ? '' : 's'} (this device)`}
                   </span>
                 )}
               </div>

@@ -143,6 +143,7 @@ function channelTooltip(state: ChannelState | undefined, id: string): string {
   if (name) parts.push(name);
   parts.push(formatChannelValue(state));
   if (state.kind === 'DO') parts.push(formatChannelMode(state.mode));
+  if (state.alarm) parts.push(`fault: ${state.faultText ?? 'status'}`);
   if (state.readOnlyReason) parts.push(`read-only: ${state.readOnlyReason}`);
   return parts.join(' · ');
 }

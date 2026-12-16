@@ -71,6 +71,8 @@ export interface ChannelState {
   rangeLabel: string;
   on: boolean;
   alarm: boolean;
+  /** Fault name from the firmware status (`decom`): input Open / Shorted, output Alarm. */
+  faultText: string | null;
   mode: ChannelMode;
   writable: boolean;
   readOnlyReason: string | null;
@@ -84,7 +86,6 @@ export interface ChannelStateOptions {
   subDevice?: boolean;
 }
 
-const NORMAL_STATUS = new Set(['', '0', '64', 'online', 'normal']);
 const ON_THRESHOLD_RAW = 500;
 
 function toInt(value: unknown, fallback = 0): number {
@@ -119,8 +120,36 @@ function indexRows(rows: FaceplatePointRow[], pointType: 'input' | 'output'): Ma
   return map;
 }
 
-function isFaultStatus(statusCode: string): boolean {
-  return !NORMAL_STATUS.has(statusCode.trim().toLowerCase());
+/**
+ * Fault name for a point status (`decom` in the firmware).
+ *
+ * Input `decom` packs two fields (BacnetInput.cpp:1177-1193):
+ *   low nibble  (0x0f) = fault: 0 Normal / 1 Open / 2 Shorted
+ *   high nibble (0xf0) = input jumper / signal type (NOT a fault)
+ * so 16/32/64 are normal when the low nibble is 0, 65 is Open.
+ * The firmware also ignores Open/Shorted while the range is 0 / invalid.
+ * Output `decom` is plain: 0 = Normal, 1 = Alarm (BacnetOutput.cpp:1118).
+ */
+function faultTextFor(
+  pointType: 'input' | 'output',
+  statusCode: string,
+  rangeCode: number
+): string | null {
+  const raw = statusCode.trim();
+  if (raw === '') return null;
+  const n = parseInt(raw, 10);
+  if (!Number.isFinite(n)) return null;
+
+  if (pointType === 'input') {
+    const fault = n & 0x0f;
+    if (fault === 0) return null;
+    if (rangeCode === 0) return null;
+    if (fault === 1) return 'Open';
+    if (fault === 2) return 'Shorted';
+    return `code ${fault}`;
+  }
+  if (n === 0) return null;
+  return n === 1 ? 'Alarm' : `code ${n}`;
 }
 
 function resolveMode(ref: ChannelRef, row: FaceplatePointRow | null): ChannelMode {
@@ -144,8 +173,10 @@ function toChannelState(
   const rawValue = toNumberOrNull(row?.fValue);
   const value = rawValue == null ? null : rawValue / 1000;
   const units = String(row?.units ?? '').trim();
+  const rangeCode = toInt(row?.rangeField ?? row?.range, 0);
   const statusCode = String(row?.status ?? '');
-  const alarm = isFaultStatus(statusCode);
+  const faultText = faultTextFor(ref.pointType, statusCode, rangeCode);
+  const alarm = faultText != null;
 
   let on: boolean;
   if (ref.kind === 'UI' && digitalAnalog !== 0) {
@@ -167,7 +198,6 @@ function toChannelState(
 
   const shortLabel = String(row?.label ?? '').trim();
   const fullLabel = String(row?.fullLabel ?? '').trim();
-  const rangeCode = toInt(row?.rangeField ?? row?.range, 0);
 
   return {
     id: ref.id,
@@ -185,6 +215,7 @@ function toChannelState(
     rangeLabel: row ? getRangeLabel(ref.pointType === 'input' ? 'INPUT' : 'OUTPUT', rangeCode, digitalAnalog) : '',
     on,
     alarm,
+    faultText,
     mode: resolveMode(ref, row),
     // Only digital outputs are writable from the faceplate in v1 (AO stays read-only, D19).
     writable: ref.kind === 'DO' && readOnlyReason == null,
