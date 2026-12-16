@@ -31,7 +31,7 @@ import { isCenterDbDegraded, isSamplingDegraded } from '../services/severityRule
 
 const useStyles = makeStyles({
   banner: {
-    margin: '8px 12px 0',
+    margin: '8px 12px 12px',
     borderTopWidth: '1px',
     borderRightWidth: '1px',
     borderBottomWidth: '1px',
@@ -469,6 +469,8 @@ export interface ModeBannerProps {
   iniConfig: IniConfig | null;
   /** Called after a mode save completes so parent can re-fetch state */
   onModeChanged: () => void;
+  /** Page that hosts the banner — decides where the Database Configuration back button returns. */
+  configFrom?: 'dashboard' | 'trend-dashboard';
 }
 
 function getSharedDbChip(status?: string, connected?: boolean) {
@@ -499,6 +501,7 @@ export const ModeBanner: React.FC<ModeBannerProps> = ({
   syncHealth,
   iniConfig: _iniConfig,
   onModeChanged,
+  configFrom = 'dashboard',
 }) => {
   const s = useStyles();
   const navigate = useNavigate();
@@ -509,7 +512,7 @@ export const ModeBanner: React.FC<ModeBannerProps> = ({
 
   const isCenterDb = appMode === 'server' || appMode === 'client';
 
-  const goToConfigure = () => navigate('/t3000/database/config?from=dashboard');
+  const goToConfigure = () => navigate(`/t3000/database/config?from=${configFrom}`);
 
   // -- Restart-pending: detect when INI config disagrees with live runtime state --
   // e.g. user saved Center DB but service hasn't restarted yet (or vice versa).

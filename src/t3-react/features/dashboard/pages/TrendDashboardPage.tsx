@@ -14,6 +14,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Spinner, Tooltip } from '@fluentui/react-components';
 import {
   ArrowClockwiseRegular,
+  ArrowLeftRegular,
   CheckmarkCircleRegular,
   ChevronRightRegular,
   DataBarVerticalRegular,
@@ -31,9 +32,11 @@ import { RecentActivity, ActivitySummary } from '../components/RecentActivity';
 import { NetworkTopologyWidget } from '../components/NetworkTopologyWidget';
 import { ModeBanner } from '../components/ModeBanner';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
+import { useNavigate } from 'react-router-dom';
 import styles from './TrendDashboardPage.module.css';
 
 export const TrendDashboardPage: React.FC = () => {
+  const navigate = useNavigate();
   const [currentTime, setCurrentTime] = useState(new Date());
   const [syncHealth, setSyncHealth] = useState<SyncHealthData | null>(null);
   const [healthLoading, setHealthLoading] = useState(true);
@@ -126,6 +129,14 @@ export const TrendDashboardPage: React.FC = () => {
 
         {/* ── Page header ── */}
         <div className={styles.pageHeader}>
+          <Button
+            size="small"
+            appearance="subtle"
+            icon={<ArrowLeftRegular />}
+            onClick={() => navigate('/t3000/trendlogs?tab=default')}
+            title="Back to Trend Logs"
+            aria-label="Back to Trend Logs"
+          />
           <div className={styles.pageTitleWrap}>
             <h2 className={styles.pageTitle}>Trend Dashboard</h2>
             <span className={styles.pageSubtitle}>Trend logs, database storage, sync & activity</span>
@@ -142,7 +153,7 @@ export const TrendDashboardPage: React.FC = () => {
               size="small"
               appearance="outline"
               icon={<DatabaseRegular />}
-              onClick={() => { window.location.hash = '#/t3000/database/config'; }}
+              onClick={() => { window.location.hash = '#/t3000/database/config?from=trend-dashboard'; }}
             >
               DB Config
             </Button>
@@ -154,6 +165,7 @@ export const TrendDashboardPage: React.FC = () => {
           appMode={appMode}
           syncHealth={syncHealth}
           iniConfig={iniConfig}
+          configFrom="trend-dashboard"
           onModeChanged={() => { fetchIniConfig(); fetchHealth(); setFastPolling(true); }}
         />
 

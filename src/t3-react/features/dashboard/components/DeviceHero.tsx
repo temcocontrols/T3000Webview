@@ -315,10 +315,9 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
   const selectedValueLine = selected
     ? (() => {
         const raw = selected.rawValue != null ? `raw ${selected.rawValue}` : '';
-        const value = formatChannelValue(selected);
-        const digital = selected.kind === 'DO' || (selected.kind === 'UI' && selected.digitalAnalog === 0);
-        const unitPart = digital && selected.units ? ` ${selected.units}` : '';
-        return [value + unitPart, raw].filter(Boolean).join(' · ');
+        // `formatChannelValue` already appends the units for analog channels; on digital
+        // channels the units column holds a numeric code, so it is not shown.
+        return [formatChannelValue(selected), raw].filter(Boolean).join(' · ');
       })()
     : '';
   const stateList = Object.values(binding.states);
