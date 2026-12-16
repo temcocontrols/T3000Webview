@@ -23,6 +23,12 @@ export interface RefreshOptions {
   type: PointType;
   index?: number;
   /**
+   * Last row index to read for a full refresh (0-based, inclusive). Omit for all
+   * rows. The faceplate passes the device's own channel count so a poll only
+   * reads the rows it draws.
+   */
+  endIndex?: number;
+  /**
    * Panel id and BACnet object instance of the device.
    *
    * Pass both whenever the caller knows them (the selected device in the tree
@@ -114,13 +120,14 @@ export class PanelDataRefreshService {
       LogUtil.Debug(`[PanelDataRefreshService] Calling Action 17 (GET_WEBVIEW_LIST) for ${type} (entryType=${entryType}${index !== undefined ? `, index=${index}` : ''})`);
 
       // Call Action 17: GET_WEBVIEW_LIST
+      const endIndex = options.endIndex ?? -1;
       let response;
       if (index !== undefined) {
         // Single item refresh
         response = await transport.refreshDeviceRecords(serialNumber, entryType, index, index, target);
       } else {
-        // All items refresh - refreshDeviceRecords will set correct start/end indexes
-        response = await transport.refreshDeviceRecords(serialNumber, entryType, 0, -1, target);
+        // All items refresh - -1 lets refreshDeviceRecords pick the type's default range
+        response = await transport.refreshDeviceRecords(serialNumber, entryType, 0, endIndex, target);
       }
 
       // C++ can occasionally return transient serial/panel mismatch even with correct payload.
@@ -133,7 +140,7 @@ export class PanelDataRefreshService {
           if (index !== undefined) {
             response = await transport.refreshDeviceRecords(serialNumber, entryType, index, index, target);
           } else {
-            response = await transport.refreshDeviceRecords(serialNumber, entryType, 0, -1, target);
+            response = await transport.refreshDeviceRecords(serialNumber, entryType, 0, endIndex, target);
           }
         }
       }
