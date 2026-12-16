@@ -5,10 +5,21 @@
  * Based on C++ T3000 MainFrm.cpp status bar implementation
  */
 
-import React from 'react';
-import { makeStyles, mergeClasses, Tooltip } from '@fluentui/react-components';
-import { Info16Regular } from '@fluentui/react-icons';
+import React, { useEffect, useState } from 'react';
+import {
+  Button,
+  Drawer,
+  DrawerBody,
+  DrawerHeader,
+  DrawerHeaderTitle,
+  makeStyles,
+  mergeClasses,
+  Tooltip,
+} from '@fluentui/react-components';
+import { ArrowClockwiseRegular, DismissRegular, Info16Regular } from '@fluentui/react-icons';
 import type { MessageType } from '@t3-react/store/statusBarStore';
+import { isSerialMismatchMessage } from '@t3-react/shared/services/panelDataRefreshService';
+import { PAGE_REFRESH_EVENT } from '@t3-react/shared/hooks/usePageRefresh';
 
 const useStyles = makeStyles({
   statusBar: {
@@ -81,6 +92,49 @@ const useStyles = makeStyles({
     display: 'flex',
     alignItems: 'center',
   },
+  helpLink: {
+    flexShrink: 0,
+    padding: '0 2px',
+    border: 'none',
+    backgroundColor: 'transparent',
+    color: '#0f6cbd',
+    fontSize: '11px',
+    fontWeight: 600,
+    lineHeight: '16px',
+    textDecorationLine: 'underline',
+    textDecorationColor: '#0f6cbd',
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+    whiteSpace: 'nowrap',
+    '&:hover': {
+      color: '#115ea3',
+      textDecorationColor: '#115ea3',
+    },
+  },
+  helpIntro: {
+    margin: 0,
+    fontSize: '13px',
+    lineHeight: '1.5',
+    color: '#323130',
+  },
+  helpSteps: {
+    margin: '8px 0 0',
+    paddingLeft: '22px',
+    fontSize: '13px',
+    lineHeight: '1.9',
+    color: '#323130',
+  },
+  helpNote: {
+    margin: '12px 0 0',
+    fontSize: '12px',
+    lineHeight: '1.5',
+    color: '#605e5c',
+  },
+  helpFooter: {
+    display: 'flex',
+    gap: '8px',
+    marginTop: '14px',
+  },
   messagePaneError: {
     color: '#a4262c',
     fontWeight: 600,
@@ -128,9 +182,19 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   messageType = 'info',
 }) => {
   const styles = useStyles();
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  // The panel-mismatch error can only be fixed in T3000 itself: the device has to be
+  // opened there once so its panel data exists for Action 17. Show the steps in a drawer.
+  const showRefreshHelp = isSerialMismatchMessage(message);
+
+  useEffect(() => {
+    if (!showRefreshHelp && helpOpen) setHelpOpen(false);
+  }, [showRefreshHelp, helpOpen]);
 
   // Check if message is long (more than 100 characters)
   const isLongMessage = message.length > 100;
+  const helpDeviceName = deviceName || 'the device';
 
   // Format device label for Pane 1
   const deviceLabel = React.useMemo(() => {
@@ -192,6 +256,16 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       {/* Pane 3: Messages - colored based on type */}
       <div className={messagePaneClass}>
         <span className={styles.messageText}>{message}</span>
+        {showRefreshHelp && (
+          <button
+            type="button"
+            className={styles.helpLink}
+            onClick={() => setHelpOpen(true)}
+            title="How to refresh this device from T3000"
+          >
+            How to refresh
+          </button>
+        )}
         {isLongMessage && (
           <Tooltip
             content={message}
@@ -204,6 +278,64 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           </Tooltip>
         )}
       </div>
+
+      {/* How-to-refresh drawer — only for the panel-mismatch (device not loaded) error */}
+      {showRefreshHelp && (
+        <Drawer
+          type="overlay"
+          position="end"
+          size="small"
+          open={helpOpen}
+          onOpenChange={(_, s) => {
+            if (!s.open) setHelpOpen(false);
+          }}
+        >
+          <DrawerHeader>
+            <DrawerHeaderTitle
+              action={
+                <Button
+                  appearance="subtle"
+                  aria-label="Close"
+                  icon={<DismissRegular />}
+                  onClick={() => setHelpOpen(false)}
+                />
+              }
+            >
+              How to refresh
+            </DrawerHeaderTitle>
+          </DrawerHeader>
+          <DrawerBody>
+            <p className={styles.helpIntro}>
+              T3000 has not loaded <strong>{helpDeviceName}</strong> yet. Could you help retry with these
+              steps:
+            </p>
+            <ol className={styles.helpSteps}>
+              <li>Double-click <strong>{helpDeviceName}</strong> in the T3000 device tree.</li>
+              <li>Wait for the status bar to show 100% loaded.</li>
+              <li>Click Refresh on the front panel to reload.</li>
+            </ol>
+            <p className={styles.helpNote}>
+              The message clears as soon as T3000 has loaded the device and the data is refreshed.
+            </p>
+            <div className={styles.helpFooter}>
+              <Button
+                appearance="primary"
+                size="small"
+                icon={<ArrowClockwiseRegular />}
+                onClick={() => {
+                  setHelpOpen(false);
+                  window.dispatchEvent(new CustomEvent(PAGE_REFRESH_EVENT));
+                }}
+              >
+                Try refresh again
+              </Button>
+              <Button appearance="secondary" size="small" onClick={() => setHelpOpen(false)}>
+                Close
+              </Button>
+            </div>
+          </DrawerBody>
+        </Drawer>
+      )}
     </div>
   );
 };

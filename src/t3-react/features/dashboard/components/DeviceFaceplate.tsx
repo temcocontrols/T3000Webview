@@ -15,6 +15,7 @@
  * Geometry is expressed on a 1040 × 1900 design canvas scaled to `height`.
  */
 import React, { useMemo } from 'react';
+import { ErrorCircleRegular, InfoRegular } from '@fluentui/react-icons';
 import type { DeviceInfo } from '../../../shared/types/device';
 import { buildChannelMap, resolveDeviceModelFromRecord } from '../../../shared/services/deviceModel';
 import type { ChannelRef, DeviceModel } from '../../../shared/services/deviceModel';
@@ -247,6 +248,42 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
         <div className={styles.fallbackText}>
           Device type could not be resolved — no faceplate layout for this model.
         </div>
+      </div>
+    );
+  }
+
+  // Nothing to draw: either the type was never resolved (settings not loaded / no
+  // matching model) or the device type has no I/O channels at all (e.g. T3-Nano,
+  // mini_type 8 MINIPANELARM_NB → BACNET_ROUTER_IN/OUT = 0). Never show a blank panel.
+  const channelCount = model.inCount + model.doCount + model.aoCount;
+  if (model.isFallback || channelCount === 0) {
+    const unresolved = model.isFallback;
+    const typeBits = [
+      model.label && !unresolved ? model.label : '',
+      model.miniType != null ? `mini_type ${model.miniType}` : '',
+      model.productClassId != null ? `class ${model.productClassId}` : '',
+      `${model.inCount} UI / ${model.doCount} DO / ${model.aoCount} AO`,
+    ].filter(Boolean);
+    return (
+      <div
+        className={`${styles.noticeBar} ${unresolved ? styles.noticeBarError : styles.noticeBarInfo}`}
+        role="status"
+        data-faceplate-notice={unresolved ? 'unresolved' : 'no-channels'}
+      >
+        <span className={styles.noticeIcon}>
+          {unresolved ? <ErrorCircleRegular /> : <InfoRegular />}
+        </span>
+        <div className={styles.noticeBody}>
+          <span className={styles.noticeTitle}>
+            {unresolved ? 'Device type not loaded' : `${model.label} has no input or output channels`}
+          </span>
+          <span className={styles.noticeText}>
+            {unresolved
+              ? 'The device settings were not read, or the type matches no known model. Press Refresh to read the device again.'
+              : 'This device type has no I/O channels on the firmware device sheet, so there is nothing to draw.'}
+          </span>
+        </div>
+        {!unresolved && <span className={styles.noticeMeta}>{typeBits.join(' · ')}</span>}
       </div>
     );
   }

@@ -6,8 +6,10 @@
  *   byte 19  mini_type   (`PRODUCT_*`, global_define.h:1307-1345)
  *   byte 22  fw_main     firmware main version
  *   byte 23  fw_sub      firmware sub version
- *   byte 267 max_in      ESP32 dynamic input count   (fw >= 6.37)
- *   byte 268 max_out     ESP32 dynamic output count  (fw >= 6.37)
+ *
+ * `max_in` / `max_out` (bytes 267 / 268) are intentionally not read: channel counts
+ * come from the device-type constants (`*_IN_A` / `*_OUT_D` / `*_OUT_A`), not from the
+ * user-editable ESP32 table sizes.
  *
  * One serial read per device is enough — the result is cached for a few minutes
  * and re-read only on an explicit refresh.
@@ -20,8 +22,6 @@ export interface DeviceTypeInfo {
   miniType: number;
   fwMain: number;
   fwSub: number;
-  maxIn: number;
-  maxOut: number;
 }
 
 export interface DeviceTypeTarget {
@@ -88,8 +88,6 @@ export async function readDeviceTypeInfo(
       miniType: toByte(all[19]),
       fwMain: toByte(all[22]),
       fwSub: toByte(all[23]),
-      maxIn: toByte(all[267]),
-      maxOut: toByte(all[268]),
     };
     cache.set(serialNumber, { info, at: Date.now() });
     return info;

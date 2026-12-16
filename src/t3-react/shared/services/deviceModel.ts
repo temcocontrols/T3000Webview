@@ -1,16 +1,19 @@
 /**
  * Device model resolution — the webview mirror of the firmware's device-type tables.
  *
- * Source of truth (`T3000_Building_Automation_System`, `origin/master`):
+ * Source of truth (`T3000_Building_Automation_System`):
  *   T3000/global_define.h:1307-1345    enum PRODUCT_*      (= settings byte 19, `mini_type`)
- *   T3000/global_define.h:1357-1440    *_IN_A / *_OUT_D / *_OUT_A constants
- *   T3000/global_function.cpp:17073    GetOutputType(nproductid, nproductsubid, portindex)
- *   T3000/global_function.cpp:17314    GetInputType(nproductid, nproductsubid, portindex, digital_analog)
+ *   T3000/global_define.h              *_IN_A / *_IN_D / *_OUT_D / *_OUT_A constants
+ *   T3000/BacnetInput.cpp:141          Reload_Unit_Type()  — input ranges from *_IN_A
+ *   T3000/BacnetOutput.cpp:419         Fresh_Output_List() — *_OUT_D / *_OUT_A split
+ *   T3000/global_function.cpp:17401    GetInputType()      (analog/digital per port)
+ *   T3000/global_function.cpp:17159    GetOutputType()
  *   T3000/ProductModel.h               #define PM_*          (`product_class_id`)
  *
- * The table below follows the two runtime functions (that is what the C++ pages
- * classify ports with), not the `*_IN_A` constants where the two disagree — the
- * known disagreements are noted inline.
+ * Counts follow the `*_IN_A` / `*_OUT_D` / `*_OUT_A` constants — the device sheet
+ * Reload_Unit_Type() and Fresh_Output_List() read. GetInputType() / GetOutputType()
+ * disagree for mini_type 3 (8 vs 11 inputs), 13 (2 vs 12 inputs, 1 DO + 1 AO vs
+ * 0 DO + 1 AO) and 29 (37 vs 32 inputs, 3 vs 4 DO); the constants win.
  *
  * Channel → point map (confirmed with the customer):
  *   UI1..UIn → input  index  0..n-1        (IN1..INn)
@@ -51,10 +54,6 @@ export interface DeviceModelInput {
   productName?: string | null;
   nameShowOnTree?: string | null;
   showLabelName?: string | null;
-  fwMain?: number | null;
-  fwSub?: number | null;
-  maxIn?: number | null;
-  maxOut?: number | null;
 }
 
 interface ModelCounts {
@@ -75,25 +74,30 @@ const MINI_TYPE_MODELS: Record<number, ModelCounts> = {
   5: { label: 'T3-BB', inCount: 32, doCount: 12, aoCount: 12, layoutId: 'T3-BB' }, // MINIPANELARM
   2: { label: 'T3-LB', inCount: 16, doCount: 6, aoCount: 4 }, // SMALL_MINIPANEL
   6: { label: 'T3-LB', inCount: 16, doCount: 6, aoCount: 4 }, // MINIPANELARM_LB
-  // TINY_MINIPANEL: GetInputType types ≤ 8 inputs; the TINY_MINIPANEL_IN_A constant says 11.
-  3: { label: 'T3-TB', inCount: 8, doCount: 6, aoCount: 2 },
-  4: { label: 'T3-TB', inCount: 8, doCount: 8, aoCount: 6 }, // TINY_EX_MINIPANEL
-  7: { label: 'T3-TB', inCount: 8, doCount: 8, aoCount: 6 }, // MINIPANELARM_TB
+  // TINY_MINIPANEL — TINY_MINIPANEL_IN_A 11 / OUT_D 6 / OUT_A 2 (global_define.h;
+  // BacnetInput.cpp Reload_Unit_Type + BacnetOutput.cpp Fresh_Output_List).
+  3: { label: 'T3-TB', inCount: 11, doCount: 6, aoCount: 2 },
+  4: { label: 'T3-TB', inCount: 8, doCount: 8, aoCount: 6 }, // TINY_EX_MINIPANEL — TINYEX 8 / 8 / 6
+  7: { label: 'T3-TB', inCount: 8, doCount: 8, aoCount: 6 }, // MINIPANELARM_TB — TINYEX 8 / 8 / 6
   9: { label: 'TSTAT10', inCount: 10, doCount: 5, aoCount: 2 },
   30: { label: 'Hub', inCount: 10, doCount: 5, aoCount: 2 },
   31: { label: 'TSTAT11', inCount: 10, doCount: 5, aoCount: 2 },
   10: { label: 'T3-BMS', inCount: 0, doCount: 0, aoCount: 0 }, // T3_BMS_IN/OUT constants are 0 (virtual points)
   11: { label: 'T3-OEM', inCount: 12, doCount: 5, aoCount: 4 },
   14: { label: 'T3-OEM-12I', inCount: 14, doCount: 5, aoCount: 4 },
-  12: { label: 'T3-TB-11I', inCount: 11, doCount: 6, aoCount: 5 },
-  // FAN_MODULE: FAN_MODULE_IN_A 12 inputs; GetOutputType = 1 DO + 1 AO.
-  13: { label: 'T3-FAN-MODULE', inCount: 12, doCount: 1, aoCount: 1 },
+  12: { label: 'T3-TB-11I', inCount: 11, doCount: 6, aoCount: 5 }, // TB_11I_IN_A 11 / OUT_D 6 / OUT_A 5
+  // FAN_MODULE — FAN_MODULE_IN_A 12 / FAN_MOUDLE_OUT_D 0 / FAN_MOUDLE_OUT_A 1.
+  13: { label: 'T3-FAN-MODULE', inCount: 12, doCount: 0, aoCount: 1 },
   19: { label: 'T3-RMC', inCount: 18, doCount: 7, aoCount: 0 },
   21: { label: 'T3-ESP-LW', inCount: 0, doCount: 0, aoCount: 6 },
   22: { label: 'T3-NG3', inCount: 24, doCount: 8, aoCount: 5 },
   26: { label: 'T3-3IIC', inCount: 10, doCount: 0, aoCount: 3 },
-  // RMC1232: GetInputType ≤ 37 (RMC1232_IN_A 32), GetOutputType ≤ 3 (RMC1232_OUT_D 4).
-  29: { label: 'T3-RMC-1232', inCount: 37, doCount: 3, aoCount: 0 },
+  // RMC1232 — RMC1232_IN_A 32 / RMC1232_OUT_D 4 / RMC1232_OUT_A 0.
+  29: { label: 'T3-RMC-1232', inCount: 32, doCount: 4, aoCount: 0 },
+  // MINIPANELARM_NB — a router: BACNET_ROUTER_IN_A / _IN_D = 0, no output case.
+  8: { label: 'T3-Nano', inCount: 0, doCount: 0, aoCount: 0 },
+  // T3_AIRLAB — BacnetInput.cpp Fresh_Input_List: PM_AIRLAB_ESP32 → 32 inputs; no outputs.
+  15: { label: 'T3-AIRLAB', inCount: 32, doCount: 0, aoCount: 0 },
   43: { label: 'T322AI', inCount: 22, doCount: 0, aoCount: 0 },
   44: { label: 'T38AI8AO6DO', inCount: 8, doCount: 6, aoCount: 8 },
   46: { label: 'T3PT12', inCount: 12, doCount: 0, aoCount: 0 },
@@ -142,6 +146,7 @@ export function getMiniTypeDisplayName(miniType: number): string {
 /** `product_class_id` (`PM_*`, ProductModel.h) → counts, for devices without a `mini_type` sub-model. */
 const PRODUCT_CLASS_MODELS: Record<number, ModelCounts> = {
   50: { label: 'CM5', inCount: 18, doCount: 10, aoCount: 0 }, // PM_CM5
+  65: { label: 'T3-AIRLAB', inCount: 32, doCount: 0, aoCount: 0 }, // PM_AIRLAB_ESP32 — Fresh_Input_List 32, no outputs
   43: { label: 'T322AI', inCount: 22, doCount: 0, aoCount: 0 }, // PM_T322AI
   44: { label: 'T38AI8AO6DO', inCount: 8, doCount: 6, aoCount: 8 }, // PM_T38AI8AO6DO
   46: { label: 'T3PT12', inCount: 12, doCount: 0, aoCount: 0 }, // PM_T3PT12
@@ -174,11 +179,6 @@ const NAME_MODELS: Array<{ pattern: RegExp; model: ModelCounts }> = [
   { pattern: /T3PT12/i, model: MINI_TYPE_MODELS[46] },
   { pattern: /CM5/i, model: MINI_TYPE_MODELS[0] },
 ];
-
-/** `PM_ESP32_T3_SERIES` — ESP32 T3 devices report their own channel counts. */
-const PM_ESP32_T3_SERIES = 88;
-/** `ESP32_IO_COUNT_REDEFINE_VERSION` (global_define.h:3059): fw_main * 10 + fw_sub. */
-const ESP32_IO_COUNT_REDEFINE_VERSION = 637;
 
 function clampCount(value: number, max: number): number {
   if (!Number.isFinite(value) || value < 0) return 0;
@@ -235,35 +235,15 @@ function normaliseNumber(value: number | null | undefined, min = 0): number | nu
   return typeof value === 'number' && Number.isFinite(value) && value >= min ? value : null;
 }
 
-function buildModel(
-  counts: ModelCounts,
-  input: DeviceModelInput,
-  miniType: number | null,
-  productClassId: number | null
-): DeviceModel {
-  let inCount = counts.inCount;
-  let doCount = counts.doCount;
-  let aoCount = counts.aoCount;
-
-  // ESP32 T3 series with firmware >= 6.37: the settings carry the real channel counts
-  // (max_in / max_out, settings bytes 267 / 268) — global_function.cpp ReInital_Someof_Point.
-  const fwVersion = (input.fwMain ?? 0) * 10 + (input.fwSub ?? 0);
-  const esp32Dynamic =
-    productClassId === PM_ESP32_T3_SERIES && fwVersion >= ESP32_IO_COUNT_REDEFINE_VERSION;
-  if (esp32Dynamic) {
-    const maxIn = input.maxIn ?? 0;
-    const maxOut = input.maxOut ?? 0;
-    if (maxIn > 0) inCount = maxIn;
-    if (maxOut > 0) {
-      // Split: the board's digital outputs stay digital, the rest of max_out is analog.
-      doCount = Math.min(counts.doCount, maxOut);
-      aoCount = Math.max(0, maxOut - doCount);
-    }
-  }
-
-  inCount = clampCount(inCount, MAX_INPUT_ITEMS);
-  doCount = clampCount(doCount, MAX_OUTPUT_ITEMS);
-  aoCount = clampCount(aoCount, Math.max(0, MAX_OUTPUT_ITEMS - doCount));
+function buildModel(counts: ModelCounts, miniType: number | null, productClassId: number | null): DeviceModel {
+  // Counts come from the device-type constants only (`*_IN_A` / `*_OUT_D` / `*_OUT_A`).
+  // The settings block also carries max_in / max_out (bytes 267 / 268), but those are the
+  // user-editable ESP32 table sizes, not the hardware channel count — e.g. a T3-Nano
+  // (mini_type 8, MINIPANELARM_NB → BACNET_ROUTER_IN_A = 0) reported max_in 80 /
+  // max_out 70; the drawing must stay on the constants' 0 UI / 0 DO / 0 AO.
+  const inCount = clampCount(counts.inCount, MAX_INPUT_ITEMS);
+  const doCount = clampCount(counts.doCount, MAX_OUTPUT_ITEMS);
+  const aoCount = clampCount(counts.aoCount, Math.max(0, MAX_OUTPUT_ITEMS - doCount));
 
   return {
     label: counts.label,
@@ -295,20 +275,20 @@ export function matchDeviceModel(input: DeviceModelInput): DeviceModelMatch | nu
 
   if (miniType != null && MINI_TYPE_MODELS[miniType]) {
     return {
-      model: buildModel(MINI_TYPE_MODELS[miniType], input, miniType, productClassId),
+      model: buildModel(MINI_TYPE_MODELS[miniType], miniType, productClassId),
       rule: 'mini_type',
     };
   }
   if (productClassId != null && PRODUCT_CLASS_MODELS[productClassId]) {
     return {
-      model: buildModel(PRODUCT_CLASS_MODELS[productClassId], input, miniType, productClassId),
+      model: buildModel(PRODUCT_CLASS_MODELS[productClassId], miniType, productClassId),
       rule: 'product_class',
     };
   }
   const named = matchName(input);
   if (named) {
     return {
-      model: buildModel(named.model, input, miniType, productClassId),
+      model: buildModel(named.model, miniType, productClassId),
       rule: 'name',
       pattern: named.pattern.source,
     };

@@ -57,17 +57,23 @@ export interface RefreshResult {
 /** Backend error text returned when the device's panel data has not been loaded in T3000 yet. */
 const SERIAL_MISMATCH_ERROR = 'serial number does not match the panel';
 
-const SERIAL_MISMATCH_HINT =
-  " T3000 hasn't loaded this device yet — double-click the device in the T3000 device tree to open it, then try again.";
+const SERIAL_MISMATCH_HINT = " T3000 hasn't loaded this device yet.";
+
+/** True when the message is the "device not loaded in T3000 yet" panel-mismatch error. */
+export function isSerialMismatchMessage(message: string | null | undefined): boolean {
+  return !!message && message.toLowerCase().includes(SERIAL_MISMATCH_ERROR);
+}
 
 /**
  * Append the recovery hint to the serial/panel mismatch error so users know
  * they must open the device in T3000 first (that is what loads the panel data
- * Action 17 needs). All other error messages are returned unchanged.
+ * Action 17 needs). The status bar shows a "How to refresh" link next to this
+ * message (`isSerialMismatchMessage`) which opens the step-by-step drawer.
+ * All other error messages are returned unchanged.
  */
 function withSerialMismatchHint(message: string): string {
-  if (!message.toLowerCase().includes(SERIAL_MISMATCH_ERROR)) return message;
-  if (message.includes('double-click')) return message;
+  if (!isSerialMismatchMessage(message)) return message;
+  if (message.includes("hasn't loaded this device yet")) return message;
   return `${message}${SERIAL_MISMATCH_HINT}`;
 }
 

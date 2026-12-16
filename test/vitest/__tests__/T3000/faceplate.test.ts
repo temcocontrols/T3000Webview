@@ -92,6 +92,50 @@ describe('deviceModel — model resolution (B1, B2, B3, B12)', () => {
     expect(match?.model.inCount).toBe(18);
     expect(match?.model.doCount).toBe(10);
     expect(match?.model.aoCount).toBe(0);
+
+    const airlab = matchDeviceModel({ productClassId: 65 }); // PM_AIRLAB_ESP32
+    expect(airlab?.rule).toBe('product_class');
+    expect(airlab?.model.label).toBe('T3-AIRLAB');
+    expect(airlab?.model.inCount).toBe(32);
+    expect(airlab?.model.doCount).toBe(0);
+    expect(airlab?.model.aoCount).toBe(0);
+  });
+
+  it('follows the T3000 C++ channel constants for TINY / FAN / RMC1232 / Nano / AIRLAB', () => {
+    // TINY_MINIPANEL — TINY_MINIPANEL_IN_A 11, OUT_D 6, OUT_A 2.
+    const tiny = matchDeviceModel({ miniType: 3 });
+    expect(tiny?.model.label).toBe('T3-TB');
+    expect(tiny?.model.inCount).toBe(11);
+    expect(tiny?.model.doCount).toBe(6);
+    expect(tiny?.model.aoCount).toBe(2);
+
+    // FAN_MODULE — FAN_MODULE_IN_A 12, FAN_MOUDLE_OUT_D 0, FAN_MOUDLE_OUT_A 1.
+    const fan = matchDeviceModel({ miniType: 13 });
+    expect(fan?.model.label).toBe('T3-FAN-MODULE');
+    expect(fan?.model.inCount).toBe(12);
+    expect(fan?.model.doCount).toBe(0);
+    expect(fan?.model.aoCount).toBe(1);
+
+    // RMC1232 — RMC1232_IN_A 32, RMC1232_OUT_D 4, RMC1232_OUT_A 0.
+    const rmc = matchDeviceModel({ miniType: 29 });
+    expect(rmc?.model.label).toBe('T3-RMC-1232');
+    expect(rmc?.model.inCount).toBe(32);
+    expect(rmc?.model.doCount).toBe(4);
+    expect(rmc?.model.aoCount).toBe(0);
+
+    // MINIPANELARM_NB — router, BACNET_ROUTER_IN_A / _IN_D = 0, no outputs.
+    const nano = matchDeviceModel({ miniType: 8 });
+    expect(nano?.model.label).toBe('T3-Nano');
+    expect(nano?.model.inCount).toBe(0);
+    expect(nano?.model.doCount).toBe(0);
+    expect(nano?.model.aoCount).toBe(0);
+
+    // T3_AIRLAB — Fresh_Input_List PM_AIRLAB_ESP32 → 32 inputs, no outputs.
+    const airlab = matchDeviceModel({ miniType: 15 });
+    expect(airlab?.model.label).toBe('T3-AIRLAB');
+    expect(airlab?.model.inCount).toBe(32);
+    expect(airlab?.model.doCount).toBe(0);
+    expect(airlab?.model.aoCount).toBe(0);
   });
 
   it('falls through to the product name as the last rule (TSTAT11 name, no settings)', () => {
@@ -111,32 +155,30 @@ describe('deviceModel — model resolution (B1, B2, B3, B12)', () => {
     expect(DEFAULT_FALLBACK_MODEL.aoCount).toBe(12);
   });
 
-  it('uses max_in / max_out for ESP32 T3 series from fw 63.7 (B12)', () => {
-    // The firmware constant is `ESP32_IO_COUNT_REDEFINE_VERSION = 637`, compared
-    // as fw_main * 10 + fw_sub (so 63.7, i.e. 637 — not 6.37, which would be 97).
-    const modern = matchDeviceModel({
-      miniType: 1,
-      productClassId: 88,
-      fwMain: 63,
-      fwSub: 7,
-      maxIn: 24,
-      maxOut: 10,
-    });
-    expect(modern?.model.inCount).toBe(24);
-    expect(modern?.model.doCount).toBe(10);
-    expect(modern?.model.aoCount).toBe(0);
+  it('takes counts from the device-type constants, never from max_in / max_out', () => {
+    // Live case: T3-NB-ESP (SN 444) is mini_type 8 = MINIPANELARM_NB (T3-Nano) in the
+    // ESP32 T3 series, and its settings block carries max_in 80 / max_out 70. The
+    // constants are BACNET_ROUTER_IN_A / _IN_D / _OUT_A / _OUT_D = 0 and C++
+    // init_product_list() lists T3-Nano as 0 AI / 0 BI / 0 AO / 0 BO → no channels.
+    const nano = resolveDeviceModel({ miniType: 8, productClassId: 88 });
+    expect(nano?.label).toBe('T3-Nano');
+    expect(nano?.inCount).toBe(0);
+    expect(nano?.doCount).toBe(0);
+    expect(nano?.aoCount).toBe(0);
 
-    const older = matchDeviceModel({
-      miniType: 1,
-      productClassId: 88,
-      fwMain: 63,
-      fwSub: 6,
-      maxIn: 24,
-      maxOut: 10,
-    });
-    expect(older?.model.inCount).toBe(32);
-    expect(older?.model.doCount).toBe(12);
-    expect(older?.model.aoCount).toBe(12);
+    // A T3-BB keeps the BIG_MINIPANEL sheet (32 / 12 / 12) whatever the settings say.
+    const bb = matchDeviceModel({ miniType: 1, productClassId: 88 })?.model;
+    expect(bb?.inCount).toBe(32);
+    expect(bb?.doCount).toBe(12);
+    expect(bb?.aoCount).toBe(12);
+
+    // T3-TSTAT11-ESP (SN 1028) reports mini_type 29 = T3_RMC1232 → RMC1232_IN_A 32 /
+    // RMC1232_OUT_D 4 / RMC1232_OUT_A 0.
+    const tstat11Esp = matchDeviceModel({ miniType: 29, productClassId: 88 })?.model;
+    expect(tstat11Esp?.label).toBe('T3-RMC-1232');
+    expect(tstat11Esp?.inCount).toBe(32);
+    expect(tstat11Esp?.doCount).toBe(4);
+    expect(tstat11Esp?.aoCount).toBe(0);
   });
 
   it('names the mini_type the way the firmware does and the PM_* class for diagnostics', () => {

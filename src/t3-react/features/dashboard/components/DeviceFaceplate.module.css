@@ -601,6 +601,74 @@
   color: #605e5c;
 }
 
+/* Slim info / error bar shown in the plate area instead of an empty drawing
+   (type not loaded / no channels on this device type). */
+.noticeBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.noticeBarInfo {
+  background-color: #f0f6ff;
+  border-color: #d0e4f7;
+  color: #323130;
+}
+
+.noticeBarError {
+  background-color: #fdf3f4;
+  border-color: #f1bbbc;
+  color: #323130;
+}
+
+.noticeIcon {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  font-size: 16px;
+}
+
+.noticeBarInfo .noticeIcon {
+  color: #0f6cbd;
+}
+
+.noticeBarError .noticeIcon {
+  color: #c50f1f;
+}
+
+.noticeBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.noticeTitle {
+  font-weight: 600;
+  color: #323130;
+}
+
+.noticeText {
+  font-size: 12px;
+  color: #605e5c;
+}
+
+.noticeMeta {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #8a8886;
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  white-space: nowrap;
+}
+
 /* ── Bound state: lamps ──────────────────────────────────── */
 
 .lampOn {

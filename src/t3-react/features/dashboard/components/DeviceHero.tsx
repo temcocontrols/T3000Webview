@@ -262,11 +262,7 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
 
   const diag = binding.diagnostics;
   const diagType = diag.miniType != null
-    ? `mini_type ${diag.miniType} (${diag.miniTypeName})${diag.fw ? ` · fw ${diag.fw}` : ''}${
-        diag.maxIn != null || diag.maxOut != null
-          ? ` · max_in ${diag.maxIn ?? 0} / max_out ${diag.maxOut ?? 0}`
-          : ''
-      }`
+    ? `mini_type ${diag.miniType} (${diag.miniTypeName})${diag.fw ? ` · fw ${diag.fw}` : ''}`
     : `settings ${diag.settingsTried ? 'failed' : 'not read'} · class ${
         diag.productClassLabel ?? '—'
       } · name "${diag.productName ?? '—'}"`;
@@ -295,7 +291,7 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
           : 'not attempted'
     }`,
     diag.settingsOk
-      ? `mini_type ${diag.miniType} = ${diag.miniTypeName} · fw ${diag.fw} · max_in ${diag.maxIn ?? 0} · max_out ${diag.maxOut ?? 0}`
+      ? `mini_type ${diag.miniType} = ${diag.miniTypeName} · fw ${diag.fw}`
       : '',
   ]
     .filter(Boolean)

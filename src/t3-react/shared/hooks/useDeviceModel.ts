@@ -74,15 +74,11 @@ function recordInput(device: DeviceInfo | null): DeviceModelInput {
   };
 }
 
-function describeRule(match: DeviceModelMatch, input: DeviceModelInput): string {
+function describeRule(match: DeviceModelMatch): string {
   const model = match.model;
   if (match.rule === 'mini_type') {
     const name = model.miniType != null ? getMiniTypeDisplayName(model.miniType) : '';
-    const dynamic =
-      input.maxIn || input.maxOut
-        ? ` · max_in ${input.maxIn ?? 0} / max_out ${input.maxOut ?? 0} (fw ${input.fwMain ?? 0}.${input.fwSub ?? 0})`
-        : '';
-    return `mini_type ${model.miniType} (${name}) matched PRODUCT_* → ${model.label}${dynamic}`;
+    return `mini_type ${model.miniType} (${name}) matched PRODUCT_* → ${model.label} · counts from *_IN_A / *_OUT_D / *_OUT_A`;
   }
   if (match.rule === 'product_class') {
     const info = getProductClassInfo(model.productClassId);
@@ -183,10 +179,6 @@ export function useDeviceModel(device: DeviceInfo | null): UseDeviceModelResult 
         ? {
             ...record,
             miniType: info.miniType,
-            fwMain: info.fwMain,
-            fwSub: info.fwSub,
-            maxIn: info.maxIn,
-            maxOut: info.maxOut,
           }
         : record,
     [record, info]
@@ -208,7 +200,7 @@ export function useDeviceModel(device: DeviceInfo | null): UseDeviceModelResult 
   const resolution: DeviceModelResolution = match
     ? {
         rule: match.rule,
-        detail: describeRule(match, settingsMatch ? settingsInput : record),
+        detail: describeRule(match),
         isFallback: false,
       }
     : {

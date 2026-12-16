@@ -48,8 +48,6 @@ export interface FaceplateDiagnostics {
   miniType: number | null;
   miniTypeName: string | null;
   fw: string | null;
-  maxIn: number | null;
-  maxOut: number | null;
   productClassId: number | null;
   /** "88 PM_ESP32_T3_SERIES" style label for the device record's class id. */
   productClassLabel: string | null;
@@ -211,8 +209,6 @@ export function useDeviceFaceplate(
     miniType: typeInfo ? typeInfo.miniType : null,
     miniTypeName: typeInfo ? getMiniTypeDisplayName(typeInfo.miniType) : null,
     fw: typeInfo ? `${typeInfo.fwMain}.${typeInfo.fwSub}` : null,
-    maxIn: typeInfo && typeInfo.maxIn > 0 ? typeInfo.maxIn : null,
-    maxOut: typeInfo && typeInfo.maxOut > 0 ? typeInfo.maxOut : null,
     productClassId: device?.productClassId ?? null,
     productClassLabel: classInfo
       ? `${device?.productClassId} ${classInfo.constant}`
