@@ -22,6 +22,8 @@ export interface FaceplateHostProps {
   writingChannel?: string | null;
   portActivity?: PortActivityState | null;
   onToggleChannel?: (channelId: string) => void;
+  selectedChannel?: string | null;
+  onSelectChannel?: (channelId: string) => void;
 }
 
 export const FaceplateHost: React.FC<FaceplateHostProps> = ({
@@ -33,6 +35,8 @@ export const FaceplateHost: React.FC<FaceplateHostProps> = ({
   writingChannel,
   portActivity,
   onToggleChannel,
+  selectedChannel,
+  onSelectChannel,
 }) => (
   <DeviceFaceplate
     device={device}
@@ -43,5 +47,7 @@ export const FaceplateHost: React.FC<FaceplateHostProps> = ({
     writingChannel={writingChannel}
     portActivity={portActivity}
     onToggleChannel={onToggleChannel}
+    selectedChannel={selectedChannel}
+    onSelectChannel={onSelectChannel}
   />
 );

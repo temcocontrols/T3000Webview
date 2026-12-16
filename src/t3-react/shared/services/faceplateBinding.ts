@@ -152,14 +152,23 @@ function faultTextFor(
   return n === 1 ? 'Alarm' : `code ${n}`;
 }
 
-function resolveMode(ref: ChannelRef, row: FaceplatePointRow | null): ChannelMode {
+function resolveMode(
+  ref: ChannelRef,
+  row: FaceplatePointRow | null,
+  rawValue: number | null
+): ChannelMode {
   const autoManual = toInt(row?.autoManual, 0);
   if (ref.kind === 'DO') {
     // HOA switch: 0 = MAN-OFF, 1 = AUTO, 2 = MAN-ON (Outputs page "HOA Switch" column).
     const hw = toInt(row?.hwSwitchStatus, 1);
     if (hw === 0) return 'off';
     if (hw === 2) return 'hand';
-    return autoManual === 1 ? 'manual' : 'auto';
+    if (autoManual === 1) {
+      // Manual mode (what the rocker click writes): the knob position follows the value,
+      // MAN-ON right / MAN-OFF left — otherwise the rocker would look unchanged on click.
+      return rawValue != null && rawValue >= ON_THRESHOLD_RAW ? 'hand' : 'off';
+    }
+    return 'auto';
   }
   return autoManual === 1 ? 'manual' : 'auto';
 }
@@ -216,7 +225,7 @@ function toChannelState(
     on,
     alarm,
     faultText,
-    mode: resolveMode(ref, row),
+    mode: resolveMode(ref, row, rawValue),
     // Only digital outputs are writable from the faceplate in v1 (AO stays read-only, D19).
     writable: ref.kind === 'DO' && readOnlyReason == null,
     readOnlyReason,

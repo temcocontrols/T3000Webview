@@ -4,8 +4,8 @@
  * No SVG artwork is loaded: every channel row, lamp, terminal, rocker and tag
  * cell is its own element, bound to the live channel state:
  *   - lamp    → .lampOn (value ON / healthy reading) or .lampAlarm (fault status)
- *   - rocker  → knob position follows the HOA / Auto-Manual state; click writes
- *               the digital output (read-only when the channel is not writable)
+ *   - rocker  → two-position switch: knob right when the output is ON, left when
+ *               OFF; click writes the digital output (read-only when not writable)
  *   - tags    → two write-on tag columns carry the user's channel labels
  *
  * This is the default faceplate for every device. The drawing follows the
@@ -37,13 +37,34 @@ export interface DeviceFaceplateProps {
   /** COM port traffic counters (MISC health block). */
   portActivity?: PortActivityState | null;
   onToggleChannel?: (channelId: string) => void;
+  /** Channel id whose info card is open (highlighted on the drawing). */
+  selectedChannel?: string | null;
+  /** Clicking a channel row / tag cell asks the host to show its info. */
+  onSelectChannel?: (channelId: string) => void;
+}
+
+/** Row class: always base, plus pointer + selected highlight when the host allows picking. */
+function rowClass(
+  base: string,
+  id: string,
+  selected: string | null | undefined,
+  onSelect: ((channelId: string) => void) | undefined
+): string {
+  return [
+    base,
+    onSelect ? styles.channelPick : '',
+    selected === id ? styles.channelSelected : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** Design canvas — all geometry in the CSS module is in these px. */
 const DESIGN_WIDTH = 1040;
 const DESIGN_HEIGHT = 1900;
 const DEFAULT_HEIGHT = 900;
-const TAG_COLUMNS = 2;
+/** Channel row height on the drawing (a tag cell is one row pitch tall). */
+const ROW_HEIGHT = 30;
 
 /** Height / width ratio of the drawing (1900 / 1040) — lets a host size it from its width. */
 export const FACEPLATE_ASPECT = DESIGN_HEIGHT / DESIGN_WIDTH;
@@ -105,10 +126,9 @@ function portLampState(
   return { tx: false, rx: false, title: `${port.name} ${port.sub} — no traffic counters` };
 }
 
-/** Rocker knob x-position inside the 76 px track: MAN-OFF / AUTO / MAN-ON. */
+/** Rocker knob x-position inside the 76 px track: OFF (left) / ON (right). */
 const KNOB_LEFT_OFF = 2;
-const KNOB_LEFT_AUTO = 27;
-const KNOB_LEFT_HAND = 52;
+const KNOB_LEFT_ON = 51;
 
 const Terminal: React.FC<{ className?: string }> = ({ className }) => (
   <span className={className ? `${styles.terminal} ${className}` : styles.terminal}>
@@ -128,15 +148,11 @@ function lampClassName(base: string, state: ChannelState | undefined): string {
 }
 
 function knobPosition(state: ChannelState | undefined): number {
-  if (!state) return KNOB_LEFT_AUTO;
-  if (state.mode === 'off') return KNOB_LEFT_OFF;
-  if (state.mode === 'hand') return KNOB_LEFT_HAND;
-  return KNOB_LEFT_AUTO;
+  return state?.on ? KNOB_LEFT_ON : KNOB_LEFT_OFF;
 }
 
 function knobClassName(state: ChannelState | undefined): string {
-  if (!state || state.mode === 'auto' || state.mode === 'manual') return styles.knobAuto;
-  return state.mode === 'hand' ? styles.knobHand : styles.knobOff;
+  return state?.on ? styles.knobOn : styles.knobOff;
 }
 
 function channelTooltip(state: ChannelState | undefined, id: string): string {
@@ -155,7 +171,11 @@ const TagColumn: React.FC<{
   className: string;
   cells: Array<ChannelRef | null>;
   states: Record<string, ChannelState>;
-}> = ({ className, cells, states }) => (
+  /** Cell height = row pitch, so every cell lines up with its channel row. */
+  cellHeight: number;
+  selectedChannel?: string | null;
+  onSelectChannel?: (channelId: string) => void;
+}> = ({ className, cells, states, cellHeight, selectedChannel, onSelectChannel }) => (
   <div className={`${styles.tagCol} ${className}`}>
     <span className={styles.tagHead}>TAG</span>
     <div className={styles.tagBody}>
@@ -164,10 +184,13 @@ const TagColumn: React.FC<{
         return (
           <span
             key={ref?.id ?? `empty-${index}`}
-            className={styles.tagCell}
+            className={ref ? rowClass(styles.tagCell, ref.id, selectedChannel, onSelectChannel) : styles.tagCell}
+            style={{ height: cellHeight }}
             data-tag-row={index + 1}
             data-channel={ref?.id}
+            data-selected={ref && selectedChannel === ref.id ? 'true' : undefined}
             title={ref ? channelTooltip(state, ref.id) : undefined}
+            onClick={ref && onSelectChannel ? () => onSelectChannel(ref.id) : undefined}
           >
             {ref && state && (
               <>
@@ -191,6 +214,8 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
   writingChannel = null,
   portActivity = null,
   onToggleChannel,
+  selectedChannel = null,
+  onSelectChannel,
 }) => {
   const model = useMemo(
     () => modelProp ?? resolveDeviceModelFromRecord(device),
@@ -200,12 +225,12 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
   const uiChannels = useMemo(() => channels.filter((ref) => ref.kind === 'UI'), [channels]);
   const doChannels = useMemo(() => channels.filter((ref) => ref.kind === 'DO'), [channels]);
   const aoChannels = useMemo(() => channels.filter((ref) => ref.kind === 'AO'), [channels]);
-  const tagColumns = useMemo(() => {
-    const rows = Math.max(1, Math.ceil(channels.length / TAG_COLUMNS));
-    return Array.from({ length: TAG_COLUMNS }, (_, column) =>
-      Array.from({ length: rows }, (__, row) => channels[column * rows + row] ?? null)
-    );
-  }, [channels]);
+  // Tag strips follow the rows: the left strip carries the inputs (one cell per
+  // UI row), the right strip the outputs (DO then AO, one cell per output row).
+  const tagColumns = useMemo(
+    () => [uiChannels, [...doChannels, ...aoChannels]],
+    [uiChannels, doChannels, aoChannels]
+  );
 
   if (!device) {
     return (
@@ -232,12 +257,16 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
   const unit = device.panelNumber ?? device.panelId ?? 1;
   const anyAlarm = Object.values(states).some((state) => state.alarm);
   // 30 px row + gap; the T3-BB slot is 32 UI rows / 24 output rows at gap 11.
-  const uiGap = uiChannels.length > 32 ? Math.max(0, Math.floor(1312 / uiChannels.length) - 30) : 11;
+  const uiGap =
+    uiChannels.length > 32
+      ? Math.max(0, Math.floor(1312 / uiChannels.length) - ROW_HEIGHT)
+      : 11;
   const outRowCount = doChannels.length + aoChannels.length;
-  const outGap = outRowCount > 24 ? Math.max(0, Math.floor(1100 / outRowCount) - 30) : 11;
+  const outGap =
+    outRowCount > 24 ? Math.max(0, Math.floor(1100 / outRowCount) - ROW_HEIGHT) : 11;
   // Brand area carries the unit's own label (e.g. T3-BB), not the T3000 logo.
   const unitLabel = (device.productName?.trim() || device.nameShowOnTree?.trim() || model.label || 'T3000').slice(0, 18);
-  const brandFontSize = unitLabel.length <= 6 ? 60 : unitLabel.length <= 10 ? 44 : 30;
+  const brandFontSize = unitLabel.length <= 6 ? 46 : unitLabel.length <= 10 ? 36 : 26;
 
   return (
     <div className={styles.root}>
@@ -277,10 +306,12 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
                 return (
                   <div
                     key={ref.id}
-                    className={styles.uiRow}
+                    className={rowClass(styles.uiRow, ref.id, selectedChannel, onSelectChannel)}
                     data-channel={ref.id}
                     data-state={state?.on ? 'on' : 'off'}
+                    data-selected={selectedChannel === ref.id ? 'true' : undefined}
                     title={channelTooltip(state, ref.id)}
+                    onClick={onSelectChannel ? () => onSelectChannel(ref.id) : undefined}
                   >
                     <span className={lampClassName(styles.uiLamp, state)} data-lamp={ref.id} />
                     <Terminal />
@@ -290,9 +321,27 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
               })}
             </div>
 
-            {/* Write-on tag columns — user channel labels */}
-            <TagColumn className={styles.tagColLeft} cells={tagColumns[0] ?? []} states={states} />
-            <TagColumn className={styles.tagColRight} cells={tagColumns[1] ?? []} states={states} />
+            {/* Write-on tag columns — user channel labels, one cell per channel row */}
+            {tagColumns[0].length > 0 && (
+              <TagColumn
+                className={styles.tagColLeft}
+                cells={tagColumns[0]}
+                states={states}
+                cellHeight={ROW_HEIGHT + uiGap}
+                selectedChannel={selectedChannel}
+                onSelectChannel={onSelectChannel}
+              />
+            )}
+            {tagColumns[1].length > 0 && (
+              <TagColumn
+                className={styles.tagColRight}
+                cells={tagColumns[1]}
+                states={states}
+                cellHeight={ROW_HEIGHT + outGap}
+                selectedChannel={selectedChannel}
+                onSelectChannel={onSelectChannel}
+              />
+            )}
 
             {/* Outputs: DO rockers + AO 0-10V */}
             <div className={styles.outList} style={{ gap: outGap }}>
@@ -308,10 +357,12 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
                 return (
                   <div
                     key={ref.id}
-                    className={styles.outRow}
+                    className={rowClass(styles.outRow, ref.id, selectedChannel, onSelectChannel)}
                     data-channel={ref.id}
                     data-state={state?.on ? 'on' : 'off'}
+                    data-selected={selectedChannel === ref.id ? 'true' : undefined}
                     title={channelTooltip(state, ref.id)}
+                    onClick={onSelectChannel ? () => onSelectChannel(ref.id) : undefined}
                   >
                     <span className={styles.outLabel}>{ref.id}</span>
                     <span
@@ -350,10 +401,12 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
                 return (
                   <div
                     key={ref.id}
-                    className={styles.outRow}
+                    className={rowClass(styles.outRow, ref.id, selectedChannel, onSelectChannel)}
                     data-channel={ref.id}
                     data-state={state?.on ? 'on' : 'off'}
+                    data-selected={selectedChannel === ref.id ? 'true' : undefined}
                     title={channelTooltip(state, ref.id)}
+                    onClick={onSelectChannel ? () => onSelectChannel(ref.id) : undefined}
                   >
                     <span className={styles.outLabel}>{ref.id}</span>
                     <span className={styles.aoNote}>0-10V</span>

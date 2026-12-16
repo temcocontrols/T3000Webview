@@ -142,6 +142,9 @@
   height: 30px;
   display: flex;
   align-items: center;
+  align-self: flex-start;
+  padding-right: 10px;
+  border-radius: 5px;
 }
 
 .uiLamp {
@@ -213,9 +216,8 @@
 
 .tagCol {
   position: absolute;
-  top: 188px;
+  top: 170px;
   width: 126px;
-  height: 1024px;
   border-radius: 7px;
   border: 1.5px solid #b4b4aa;
   background: linear-gradient(180deg, #e9e9e1 0%, #d2d2c8 100%);
@@ -253,8 +255,7 @@
 }
 
 .tagCell {
-  flex: 1;
-  min-height: 0;
+  flex: none;
   border-bottom: 1px solid #c6c6bc;
   font-size: 16px;
   color: #3a3a34;
@@ -284,6 +285,9 @@
   height: 30px;
   display: flex;
   align-items: center;
+  align-self: flex-start;
+  padding-right: 10px;
+  border-radius: 5px;
 }
 
 .outLabel {
@@ -307,32 +311,15 @@
   flex-shrink: 0;
 }
 
-.rocker::before,
-.rocker::after {
-  content: '';
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  width: 1px;
-  background: #3c4247;
-}
-
-.rocker::before {
-  left: 24px;
-}
-
-.rocker::after {
-  left: 50px;
-}
-
 .rockerKnob {
   position: absolute;
-  left: 52px;
+  left: 2px;
   top: 2px;
   width: 20px;
   height: 22px;
   border-radius: 11px;
-  background: #2e7d4f;
+  background: #4a5054;
+  transition: left 120ms ease, background-color 120ms ease;
 }
 
 .rockerKnob::after {
@@ -343,7 +330,7 @@
   width: 10px;
   height: 8px;
   border-radius: 4px;
-  background: #4fa673;
+  background: #767e85;
   opacity: 0.85;
 }
 
@@ -373,8 +360,8 @@
 
 .lcdBezel {
   position: absolute;
-  left: 396px;
-  top: 1300px;
+  left: 380px;
+  top: 1530px;
   width: 272px;
   height: 216px;
   border-radius: 10px;
@@ -434,9 +421,9 @@
 
 .bacnetText {
   position: absolute;
-  left: 332px;
-  width: 400px;
-  top: 1550px;
+  left: 380px;
+  width: 272px;
+  top: 1754px;
   text-align: center;
   font-size: 15px;
   font-weight: 600;
@@ -449,7 +436,7 @@
 .portsPanel {
   position: absolute;
   left: 700px;
-  top: 1252px;
+  top: 1396px;
   width: 196px;
   height: 396px;
   border-radius: 10px;
@@ -520,10 +507,10 @@
 
 .brandTitle {
   position: absolute;
-  left: 150px;
+  left: 122px;
   top: 1536px;
   font-family: 'Arial Black', Arial, sans-serif;
-  font-size: 60px;
+  font-size: 46px;
   font-weight: 900;
   letter-spacing: -2px;
   color: #d6dadd;
@@ -531,7 +518,7 @@
 
 .brandSub {
   position: absolute;
-  left: 152px;
+  left: 122px;
   top: 1602px;
   font-size: 20px;
   font-weight: 600;
@@ -541,7 +528,7 @@
 
 .modelLine {
   position: absolute;
-  left: 152px;
+  left: 122px;
   top: 1664px;
   font-family: Consolas, monospace;
   font-size: 20px;
@@ -550,16 +537,16 @@
 
 .chLine {
   position: absolute;
-  left: 152px;
+  left: 122px;
   top: 1694px;
   font-family: Consolas, monospace;
-  font-size: 17px;
+  font-size: 15px;
   color: #6e747a;
 }
 
 .statusRow {
   position: absolute;
-  left: 365px;
+  left: 122px;
   top: 1745px;
   display: flex;
   align-items: center;
@@ -650,7 +637,7 @@
 }
 
 .rockerClickable:hover {
-  border-color: #4fa673;
+  border-color: #7d858c;
 }
 
 .rockerLocked {
@@ -663,16 +650,53 @@
   opacity: 0.85;
 }
 
-.knobAuto {
-  background: #2e7d4f;
-}
-
-.knobHand {
+.knobOn {
   background: #3fae62;
 }
 
+.knobOn::after {
+  background: #6fd08e;
+}
+
 .knobOff {
-  background: #7d3a33;
+  background: #4a5054;
+}
+
+.knobOff::after {
+  background: #767e85;
+}
+
+/* ── Bound state: channel pick (click a row → info in the right panel) ── */
+
+.channelPick {
+  cursor: pointer;
+}
+
+.uiRow.channelPick:hover,
+.outRow.channelPick:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.uiRow.channelPick:hover .uiLabel,
+.outRow.channelPick:hover .outLabel {
+  color: #ffffff;
+}
+
+.channelSelected,
+.uiRow.channelPick.channelSelected:hover,
+.outRow.channelPick.channelSelected:hover {
+  background-color: rgba(76, 160, 255, 0.22);
+  box-shadow: inset 0 0 0 1.5px rgba(76, 160, 255, 0.7);
+}
+
+.tagCell.channelPick:hover {
+  background-color: #f4f4ec;
+}
+
+.tagCell.channelSelected,
+.tagCell.channelPick.channelSelected:hover {
+  background-color: #cfe4f9;
+  box-shadow: inset 0 0 0 1.5px #0f6cbd;
 }
 
 /* ── Bound state: tag strips ─────────────────────────────── */

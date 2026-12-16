@@ -12,6 +12,11 @@ import { ArrowClockwiseRegular, ArrowSwapRegular } from '@fluentui/react-icons';
 import type { DeviceInfo } from '../../../shared/types/device';
 import { deviceOptionLabel } from '../../../shared/utils/deviceTreeList';
 import { useDeviceFaceplate } from '@t3-react/shared/hooks/useDeviceFaceplate';
+import {
+  formatChannelMode,
+  formatChannelValue,
+} from '@t3-react/shared/services/faceplateBinding';
+import type { ChannelState } from '@t3-react/shared/services/faceplateBinding';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';
 import { FaceplateHost } from './FaceplateHost';
@@ -54,6 +59,36 @@ function readStoredPlateWidth(): number {
 function formatTime(date: Date | null): string {
   if (!date) return '—';
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+const KIND_LABEL: Record<ChannelState['kind'], string> = {
+  UI: 'Universal input',
+  DO: 'Digital output',
+  AO: 'Analog output',
+};
+
+/** One label/value row in the channel info card. */
+const InfoRow: React.FC<{ label: string; value: string; hint?: string }> = ({
+  label,
+  value,
+  hint,
+}) => (
+  <div className={styles.channelRow}>
+    <span className={styles.channelKey}>{label}</span>
+    <span className={styles.channelVal} title={hint ?? value}>
+      {value}
+    </span>
+  </div>
+);
+
+/** Every non-empty field of the bound point row, as `key=value · …`. */
+function describeRowFields(state: ChannelState): string {
+  const row = state.row;
+  if (!row) return '';
+  return Object.entries(row)
+    .filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')
+    .map(([key, value]) => `${key}=${String(value)}`)
+    .join(' · ');
 }
 
 /** Small device switcher: icon button beside the device name (or a label button when empty). */
@@ -128,7 +163,13 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
   const model = binding.model;
 
   const [plateWidth, setPlateWidth] = useState<number>(() => readStoredPlateWidth());
+  const [selectedChannel, setSelectedChannel] = useState<string | null>(null);
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
+
+  // Picking a channel is per-device: switch device → the info card resets.
+  useEffect(() => {
+    setSelectedChannel(null);
+  }, [device?.serialNumber]);
 
   useEffect(() => {
     try {
@@ -269,6 +310,17 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
     diag.loading ? ' · loading' : ''
   }${diag.syncing ? ' · reading from device' : ''}${diag.error ? `\nerror: ${diag.error}` : ''}`;
 
+  const selected = selectedChannel ? (binding.states[selectedChannel] ?? null) : null;
+  const selectedRowDump = selected ? describeRowFields(selected) : '';
+  const selectedValueLine = selected
+    ? (() => {
+        const raw = selected.rawValue != null ? `raw ${selected.rawValue}` : '';
+        const value = formatChannelValue(selected);
+        const digital = selected.kind === 'DO' || (selected.kind === 'UI' && selected.digitalAnalog === 0);
+        const unitPart = digital && selected.units ? ` ${selected.units}` : '';
+        return [value + unitPart, raw].filter(Boolean).join(' · ');
+      })()
+    : '';
   const stateList = Object.values(binding.states);
   const outputsOnList = stateList.filter((state) => state.kind === 'DO' && state.on);
   const alarmLampCount = stateList.filter((state) => state.alarm).length;
@@ -288,6 +340,8 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
               writingChannel={binding.writingChannel}
               portActivity={binding.portActivity}
               onToggleChannel={handleToggleChannel}
+              selectedChannel={selectedChannel}
+              onSelectChannel={setSelectedChannel}
             />
           </div>
 
@@ -448,7 +502,7 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
             <div className={styles.diag} aria-label="Binding diagnostics">
               <div className={styles.diagHead}>
                 <span className={styles.diagTitle}>Binding</span>
-                <span className={styles.diagHint}>hover a row for details</span>
+                <span className={styles.diagHint}>hover a row · click a channel</span>
               </div>
               <div className={styles.diagBody}>
                 <div className={styles.diagRow} title={diagTypeTitle}>
@@ -477,6 +531,96 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
                 </div>
               </div>
             </div>
+
+            {selected && (
+              <div
+                className={styles.channelCard}
+                data-channel-info={selected.id}
+                aria-label={`${selected.id} details`}
+              >
+                <div className={styles.channelCardHead}>
+                  <span className={styles.channelTitle}>{selected.id}</span>
+                  <span className={styles.channelKind}>{KIND_LABEL[selected.kind]}</span>
+                  <button
+                    type="button"
+                    className={styles.channelClose}
+                    onClick={() => setSelectedChannel(null)}
+                    title="Close channel info"
+                    aria-label="Close channel info"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className={styles.channelBody}>
+                  <InfoRow
+                    label="Name"
+                    value={
+                      selected.fullLabel
+                        ? selected.shortLabel && selected.shortLabel !== selected.fullLabel
+                          ? `${selected.fullLabel} (${selected.shortLabel})`
+                          : selected.fullLabel
+                        : selected.shortLabel || '—'
+                    }
+                  />
+                  <InfoRow
+                    label="Point"
+                    value={[
+                      `${selected.pointType} row ${selected.index}`,
+                      `${selected.kind}${selected.pointNumber}`,
+                      selected.row?.inputId || selected.row?.outputId || '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  />
+                  <InfoRow label="Value" value={selectedValueLine} />
+                  <InfoRow
+                    label="Signal"
+                    value={[
+                      selected.digitalAnalog === 0 ? 'Digital' : 'Analog',
+                      selected.rangeLabel || '',
+                      (selected.row?.rangeField ?? selected.row?.range) != null
+                        ? `range ${selected.row?.rangeField ?? selected.row?.range}`
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  />
+                  <InfoRow
+                    label="Lamp"
+                    value={
+                      selected.alarm
+                        ? `fault — ${selected.faultText ?? 'status'}`
+                        : selected.on
+                          ? 'lit'
+                          : 'off'
+                    }
+                  />
+                  <InfoRow
+                    label="Mode"
+                    value={
+                      selected.kind === 'DO'
+                        ? formatChannelMode(selected.mode)
+                        : selected.mode === 'manual'
+                          ? 'Manual'
+                          : 'Auto'
+                    }
+                  />
+                  <InfoRow
+                    label="Write"
+                    value={
+                      selected.writable
+                        ? 'writable — click the rocker to toggle'
+                        : `read-only${selected.readOnlyReason ? ` — ${selected.readOnlyReason}` : ''}`
+                    }
+                  />
+                  {selectedRowDump ? (
+                    <InfoRow label="Row" value={selectedRowDump} hint={selectedRowDump} />
+                  ) : (
+                    <InfoRow label="Row" value="no point row cached for this channel" />
+                  )}
+                </div>
+              </div>
+            )}
 
           </div>
         </div>
