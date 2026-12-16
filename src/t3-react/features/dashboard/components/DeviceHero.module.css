@@ -1,12 +1,12 @@
 /* Virtual Device hero — faceplate drawing + device state panel on Home */
 
 .section {
-  margin: 0 12px 12px;
+  margin: 0 12px 2px;
   background-color: transparent;
 }
 
 .sectionFirst {
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 /* Device switcher — icon button beside the device name */
@@ -114,7 +114,7 @@
   justify-content: center;
   align-items: flex-start;
   box-sizing: border-box;
-  padding: 12px;
+  padding: 4px 12px 12px;
   border: 1px solid #edebe9;
   border-radius: 4px;
   background-color: #ffffff;

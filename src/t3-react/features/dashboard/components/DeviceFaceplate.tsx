@@ -48,6 +48,9 @@ const TAG_COLUMNS = 2;
 /** Height / width ratio of the drawing (1900 / 1040) — lets a host size it from its width. */
 export const FACEPLATE_ASPECT = DESIGN_HEIGHT / DESIGN_WIDTH;
 
+/** Blank design rows above the chassis (the body starts at y = 46) — trimmed so the unit sits at the top. */
+const DESIGN_TOP_TRIM = 40;
+
 const EARS = [
   { left: 18, top: 96 },
   { left: 948, top: 96 },
@@ -224,6 +227,7 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
   }
 
   const scale = height / DESIGN_HEIGHT;
+  const visibleHeight = Math.max(1, height - Math.round(DESIGN_TOP_TRIM * scale));
   const panel = device.panelId ?? device.panelNumber ?? 1;
   const unit = device.panelNumber ?? device.panelId ?? 1;
   const anyAlarm = Object.values(states).some((state) => state.alarm);
@@ -240,14 +244,14 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
       <div className={styles.stage}>
         <div
           className={styles.viewport}
-          style={{ width: Math.round(DESIGN_WIDTH * scale), height }}
+          style={{ width: Math.round(DESIGN_WIDTH * scale), height: visibleHeight }}
         >
           <div
             className={online ? styles.canvas : `${styles.canvas} ${styles.canvasOffline}`}
             style={{
               width: DESIGN_WIDTH,
               height: DESIGN_HEIGHT,
-              transform: `scale(${scale})`,
+              transform: `scale(${scale}) translateY(-${DESIGN_TOP_TRIM}px)`,
             }}
           >
             {/* Chassis */}

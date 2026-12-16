@@ -11,7 +11,7 @@
 .scrollArea {
   flex: 1;
   overflow: auto;
-  padding: 0 6px 20px;
+  padding: 0 6px 2px;
   scrollbar-width: thin;
   scrollbar-color: #c1c1c1 transparent;
 }
