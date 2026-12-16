@@ -45,6 +45,9 @@ const DESIGN_HEIGHT = 1900;
 const DEFAULT_HEIGHT = 900;
 const TAG_COLUMNS = 2;
 
+/** Height / width ratio of the drawing (1900 / 1040) — lets a host size it from its width. */
+export const FACEPLATE_ASPECT = DESIGN_HEIGHT / DESIGN_WIDTH;
+
 const EARS = [
   { left: 18, top: 96 },
   { left: 948, top: 96 },

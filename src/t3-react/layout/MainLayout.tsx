@@ -10,7 +10,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { makeStyles } from '@fluentui/react-components';
 import { Header } from './Header';
 import { PageHeader } from './PageHeader';
@@ -100,6 +100,10 @@ const useStyles = makeStyles({
 /** Desktop-only layout — full shell with resizable left panel, menu bar, and status bar. */
 const DesktopLayout: React.FC<{ chatWidth?: number }> = ({ chatWidth = 500 }) => {
   const styles = useStyles();
+  const location = useLocation();
+  // Home (Virtual Device) drops the page header bar — the faceplate uses the whole height.
+  const homePath = location.pathname.replace(/\/+$/, '') || '/';
+  const hidePageHeader = homePath === '/t3000' || homePath === '/t3000/dashboard';
 
   const isLeftPanelVisible = useUIStore((state) => state.isLeftPanelVisible);
   const isRightPanelVisible = useUIStore((state) => state.isRightPanelVisible);
@@ -200,7 +204,7 @@ const DesktopLayout: React.FC<{ chatWidth?: number }> = ({ chatWidth = 500 }) =>
             </>
           )}
           <div className={styles.mainContent}>
-            <PageHeader />
+            {!hidePageHeader && <PageHeader />}
             <div className={styles.mainContentBody}><Outlet /></div>
           </div>
           {isRightPanelVisible && (

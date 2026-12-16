@@ -39,6 +39,11 @@ export interface RefreshOptions {
   panelId?: number;
   objectInstance?: number;
   onLoadingChange?: (loading: boolean) => void;
+  /**
+   * Skip the console error log on failure. Polling callers (the Home faceplate)
+   * surface the error in the UI/status bar instead of logging it every interval.
+   */
+  quiet?: boolean;
 }
 
 export interface RefreshResult {
@@ -222,7 +227,11 @@ export class PanelDataRefreshService {
     } catch (error) {
       // Set loading state to false on error
       onLoadingChange?.(false);
-      LogUtil.Error(`[PanelDataRefreshService] Refresh failed:`, error);
+      if (options.quiet) {
+        LogUtil.Debug(`[PanelDataRefreshService] Refresh failed (quiet):`, error);
+      } else {
+        LogUtil.Error(`[PanelDataRefreshService] Refresh failed:`, error);
+      }
       throw error;
     }
   }

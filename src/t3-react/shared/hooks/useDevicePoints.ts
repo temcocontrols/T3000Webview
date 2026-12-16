@@ -21,6 +21,8 @@ import type { FaceplatePointRow } from '../services/faceplateBinding';
 
 /** Poll interval while the faceplate is mounted (D15). */
 export const FACEPLATE_POLL_MS = 10_000;
+/** After a device read fails (e.g. serial/panel mismatch) retry only once a minute. */
+const DEVICE_FAIL_RETRY_MS = 60_000;
 
 export interface UseDevicePointsOptions {
   online: boolean;
@@ -89,6 +91,7 @@ export function useDevicePoints(
   const serialRef = useRef<number | null>(serial);
   const onlineRef = useRef(online);
   const inFlightRef = useRef(false);
+  const failUntilRef = useRef(0);
   const endIndexRef = useRef<{ input?: number; output?: number }>({
     input: options.inputEndIndex,
     output: options.outputEndIndex,
@@ -104,28 +107,35 @@ export function useDevicePoints(
 
   /** Read live values from the device (Action 17) and re-read the rows it saved. */
   const syncFromDevice = useCallback(
-    async (targetSerial: number): Promise<void> => {
+    async (targetSerial: number, force = false): Promise<void> => {
       if (inFlightRef.current) return;
+      // Failed last time (device not loaded in T3000, offline…) — retry once a minute
+      // instead of every poll so the console/FFI are not hammered.
+      if (!force && Date.now() < failUntilRef.current) return;
       inFlightRef.current = true;
       setSyncing(true);
       try {
-        await PanelDataRefreshService.refreshFromDevice({
+        const base = {
           serialNumber: targetSerial,
-          type: 'input',
           panelId,
           objectInstance,
+          // The faceplate reports failures in the panel + status bar, not the console.
+          quiet: true,
+        };
+        await PanelDataRefreshService.refreshFromDevice({
+          ...base,
+          type: 'input',
           // Read only the rows the faceplate draws (falls back to the full table).
           endIndex: endIndexRef.current.input,
         });
         await PanelDataRefreshService.refreshFromDevice({
-          serialNumber: targetSerial,
+          ...base,
           type: 'output',
-          panelId,
-          objectInstance,
           endIndex: endIndexRef.current.output,
         });
         const rows = await loadRowsFromDb(targetSerial);
         if (serialRef.current !== targetSerial) return;
+        failUntilRef.current = 0;
         setInputs(rows.inputs);
         setOutputs(rows.outputs);
         setLastUpdated(new Date());
@@ -133,6 +143,7 @@ export function useDevicePoints(
       } catch (err) {
         if (serialRef.current !== targetSerial) return;
         // Keep the database values on screen — only report the failed read.
+        failUntilRef.current = Date.now() + DEVICE_FAIL_RETRY_MS;
         setError(err instanceof Error ? err.message : String(err));
       } finally {
         inFlightRef.current = false;
@@ -145,6 +156,7 @@ export function useDevicePoints(
   // Device change: clear, paint from the database, then read the live values.
   useEffect(() => {
     serialRef.current = serial;
+    failUntilRef.current = 0;
     setInputs([]);
     setOutputs([]);
     setError(null);
@@ -189,7 +201,8 @@ export function useDevicePoints(
     prevOnlineRef.current = online;
     if (!online || wasOnline) return;
     if (serial == null || subDevice) return;
-    void syncFromDevice(serial);
+    failUntilRef.current = 0;
+    void syncFromDevice(serial, true);
   }, [online, serial, subDevice, syncFromDevice]);
 
   // Poll while the faceplate is mounted.
@@ -208,7 +221,9 @@ export function useDevicePoints(
       const fromDevice =
         refreshOptions?.fromDevice !== false && onlineRef.current && !subDevice;
       if (fromDevice) {
-        await syncFromDevice(targetSerial);
+        // Explicit refresh always retries, even right after a failure.
+        failUntilRef.current = 0;
+        await syncFromDevice(targetSerial, true);
         return;
       }
       const rows = await loadRowsFromDb(targetSerial);
