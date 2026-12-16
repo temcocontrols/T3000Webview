@@ -24,6 +24,8 @@ export interface FaceplateHostProps {
   onToggleChannel?: (channelId: string) => void;
   selectedChannel?: string | null;
   onSelectChannel?: (channelId: string) => void;
+  noticeReason?: string | null;
+  noticeDetail?: string | null;
 }
 
 export const FaceplateHost: React.FC<FaceplateHostProps> = ({
@@ -37,6 +39,8 @@ export const FaceplateHost: React.FC<FaceplateHostProps> = ({
   onToggleChannel,
   selectedChannel,
   onSelectChannel,
+  noticeReason,
+  noticeDetail,
 }) => (
   <DeviceFaceplate
     device={device}
@@ -49,5 +53,7 @@ export const FaceplateHost: React.FC<FaceplateHostProps> = ({
     onToggleChannel={onToggleChannel}
     selectedChannel={selectedChannel}
     onSelectChannel={onSelectChannel}
+    noticeReason={noticeReason}
+    noticeDetail={noticeDetail}
   />
 );

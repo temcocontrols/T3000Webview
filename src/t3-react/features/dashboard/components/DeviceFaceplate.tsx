@@ -42,6 +42,10 @@ export interface DeviceFaceplateProps {
   selectedChannel?: string | null;
   /** Clicking a channel row / tag cell asks the host to show its info. */
   onSelectChannel?: (channelId: string) => void;
+  /** Short reason the model is unresolved (read error / unknown mini_type). */
+  noticeReason?: string | null;
+  /** Full resolution detail (shown as the bar's tooltip). */
+  noticeDetail?: string | null;
 }
 
 /** Row class: always base, plus pointer + selected highlight when the host allows picking. */
@@ -69,6 +73,44 @@ const ROW_HEIGHT = 30;
 
 /** Height / width ratio of the drawing (1900 / 1040) — lets a host size it from its width. */
 export const FACEPLATE_ASPECT = DESIGN_HEIGHT / DESIGN_WIDTH;
+
+/** First channel row (`uiList` / `outList` top in the CSS). */
+const LIST_TOP = 193;
+/** Bottom of the T3-BB list slot: 32 UI rows @ 30 px + 31 gaps @ 11 px. */
+const LIST_BOTTOM_FULL = LIST_TOP + 32 * ROW_HEIGHT + 31 * 11;
+
+/** Row gaps + vertical compaction for a model. */
+export interface FaceplateGeometry {
+  uiGap: number;
+  outGap: number;
+  /** How far the bottom block (LCD, ports, footer) moves up on a short model. */
+  shift: number;
+  /** Drawing height in design px (1900 for a full T3-BB, less for a TSTAT11 …). */
+  designHeight: number;
+}
+
+/**
+ * Fewer rows → shorter drawing: the bottom block (LCD, ports, brand, status LEDs)
+ * slides up by the unused rows and the whole canvas shrinks by the same amount.
+ */
+export function faceplateGeometry(model: DeviceModel | null): FaceplateGeometry {
+  const inCount = model?.inCount ?? 0;
+  const outCount = (model?.doCount ?? 0) + (model?.aoCount ?? 0);
+  const uiGap =
+    inCount > 32 ? Math.max(0, Math.floor(1312 / Math.max(1, inCount)) - ROW_HEIGHT) : 11;
+  const outGap =
+    outCount > 24 ? Math.max(0, Math.floor(1100 / Math.max(1, outCount)) - ROW_HEIGHT) : 11;
+  const uiHeight = inCount > 0 ? inCount * ROW_HEIGHT + (inCount - 1) * uiGap : 0;
+  const outHeight = outCount > 0 ? outCount * ROW_HEIGHT + (outCount - 1) * outGap : 0;
+  const listBottom = LIST_TOP + Math.max(uiHeight, outHeight);
+  const shift = Math.max(0, LIST_BOTTOM_FULL - listBottom);
+  return { uiGap, outGap, shift, designHeight: DESIGN_HEIGHT - shift };
+}
+
+/** Height / width ratio of the drawing for this model (used by the host to size it). */
+export function faceplateAspectFor(model: DeviceModel | null): number {
+  return faceplateGeometry(model).designHeight / DESIGN_WIDTH;
+}
 
 /** Blank design rows above the chassis (the body starts at y = 46) — trimmed so the unit sits at the top. */
 const DESIGN_TOP_TRIM = 40;
@@ -217,6 +259,8 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
   onToggleChannel,
   selectedChannel = null,
   onSelectChannel,
+  noticeReason = null,
+  noticeDetail = null,
 }) => {
   const model = useMemo(
     () => modelProp ?? resolveDeviceModelFromRecord(device),
@@ -232,6 +276,7 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
     () => [uiChannels, [...doChannels, ...aoChannels]],
     [uiChannels, doChannels, aoChannels]
   );
+  const geometry = useMemo(() => faceplateGeometry(model), [model]);
 
   if (!device) {
     return (
@@ -269,6 +314,7 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
         className={`${styles.noticeBar} ${unresolved ? styles.noticeBarError : styles.noticeBarInfo}`}
         role="status"
         data-faceplate-notice={unresolved ? 'unresolved' : 'no-channels'}
+        title={unresolved ? noticeDetail ?? undefined : undefined}
       >
         <span className={styles.noticeIcon}>
           {unresolved ? <ErrorCircleRegular /> : <InfoRegular />}
@@ -279,28 +325,23 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
           </span>
           <span className={styles.noticeText}>
             {unresolved
-              ? 'The device settings were not read, or the type matches no known model. Press Refresh to read the device again.'
+              ? 'The device type could not be resolved. Press Refresh to read the device again.'
               : 'This device type has no I/O channels on the firmware device sheet, so there is nothing to draw.'}
           </span>
+          {unresolved && noticeReason && <span className={styles.noticeReason}>{noticeReason}</span>}
         </div>
         {!unresolved && <span className={styles.noticeMeta}>{typeBits.join(' · ')}</span>}
       </div>
     );
   }
 
-  const scale = height / DESIGN_HEIGHT;
+  const { uiGap, outGap, shift, designHeight } = geometry;
+  const scale = height / designHeight;
   const visibleHeight = Math.max(1, height - Math.round(DESIGN_TOP_TRIM * scale));
   const panel = device.panelId ?? device.panelNumber ?? 1;
   const unit = device.panelNumber ?? device.panelId ?? 1;
   const anyAlarm = Object.values(states).some((state) => state.alarm);
-  // 30 px row + gap; the T3-BB slot is 32 UI rows / 24 output rows at gap 11.
-  const uiGap =
-    uiChannels.length > 32
-      ? Math.max(0, Math.floor(1312 / uiChannels.length) - ROW_HEIGHT)
-      : 11;
   const outRowCount = doChannels.length + aoChannels.length;
-  const outGap =
-    outRowCount > 24 ? Math.max(0, Math.floor(1100 / outRowCount) - ROW_HEIGHT) : 11;
   // Brand area carries the unit's own label (e.g. T3-BB), not the T3000 logo.
   const unitLabel = (device.productName?.trim() || device.nameShowOnTree?.trim() || model.label || 'T3000').slice(0, 18);
   const brandFontSize = unitLabel.length <= 6 ? 46 : unitLabel.length <= 10 ? 36 : 26;
@@ -314,15 +355,22 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
         >
           <div
             className={online ? styles.canvas : `${styles.canvas} ${styles.canvasOffline}`}
-            style={{
-              width: DESIGN_WIDTH,
-              height: DESIGN_HEIGHT,
-              transform: `scale(${scale}) translateY(-${DESIGN_TOP_TRIM}px)`,
-            }}
+            style={
+              {
+                width: DESIGN_WIDTH,
+                height: designHeight,
+                transform: `scale(${scale}) translateY(-${DESIGN_TOP_TRIM}px)`,
+                '--fp-shift': `${shift}px`,
+              } as React.CSSProperties
+            }
           >
             {/* Chassis */}
             {EARS.map((ear, i) => (
-              <span key={i} className={styles.ear} style={{ left: ear.left, top: ear.top }}>
+              <span
+                key={i}
+                className={styles.ear}
+                style={{ left: ear.left, top: ear.top >= 1600 ? ear.top - shift : ear.top }}
+              >
                 <span className={styles.screw} />
               </span>
             ))}

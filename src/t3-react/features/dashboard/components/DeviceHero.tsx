@@ -20,7 +20,7 @@ import type { ChannelState } from '@t3-react/shared/services/faceplateBinding';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';
 import { FaceplateHost } from './FaceplateHost';
-import { FACEPLATE_ASPECT } from './DeviceFaceplate';
+import { faceplateAspectFor } from './DeviceFaceplate';
 import styles from './DeviceHero.module.css';
 
 export interface DeviceHeroProps {
@@ -213,10 +213,11 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
     }
   }, []);
 
-  // The drawing keeps the 1040 × 1900 ratio: wider panel → larger faceplate (page scrolls).
+  // The drawing's height follows the model's row count (a TSTAT11 plate is much
+  // shorter than a T3-BB): wider panel → larger faceplate (page scrolls).
   // Panel chrome = 2 × 12 px padding + 2 px border.
   const faceplateHeight = Math.round(
-    Math.max(120, plateWidth - PLATE_PADDING_X * 2 - 2) * FACEPLATE_ASPECT
+    Math.max(120, plateWidth - PLATE_PADDING_X * 2 - 2) * faceplateAspectFor(model)
   );
 
   const name = device
@@ -274,6 +275,14 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
   } rows${diag.outputRange ? ` (${diag.outputRange})` : ''} · matched ${diag.channelsMatched}/${
     diag.channelsTotal
   }`;
+  // Exact reason the faceplate model is unresolved (shown in the plate's error bar).
+  const fallbackReason = diag.isFallback
+    ? diag.miniType != null
+      ? `mini_type ${diag.miniType} (${diag.miniTypeName ?? '—'}) is not in the PRODUCT_* table`
+      : diag.settingsTried && !diag.settingsOk
+        ? `settings read failed: ${diag.settingsError ?? 'unknown error'}`
+        : 'device settings not read'
+    : null;
   const diagRead = `${online ? '' : 'offline · '}${formatTime(diag.lastUpdated)}${
     diag.syncing ? ' · reading…' : ''
   }${diag.loading ? ' · loading…' : ''}${diag.error ? ` · ${diag.error}` : ''}`;
@@ -337,6 +346,8 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
               onToggleChannel={handleToggleChannel}
               selectedChannel={selectedChannel}
               onSelectChannel={setSelectedChannel}
+              noticeReason={fallbackReason}
+              noticeDetail={diag.isFallback ? diag.detail : null}
             />
           </div>
 

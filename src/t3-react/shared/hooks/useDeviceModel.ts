@@ -114,7 +114,7 @@ function describeUnresolved(
     .map((part) => `"${part}"`);
   parts.push(names.length > 0 ? `names ${names.join(' / ')} matched no pattern` : 'no product name');
 
-  return `${parts.join(' · ')} → using the default T3-BB layout`;
+  return `${parts.join(' · ')} → no faceplate drawn`;
 }
 
 export function useDeviceModel(device: DeviceInfo | null): UseDeviceModelResult {
