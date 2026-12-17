@@ -154,21 +154,33 @@
 }
 
 .inRow .terminal {
-  width: 102px;
+  width: 100px;
 }
 
 .outRow .terminal {
-  width: 54px;
+  width: 100px;
   margin-left: 4px;
 }
 
 .screwHole {
   position: relative;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   border: 1.5px solid #15171a;
   background: radial-gradient(circle at 38% 32%, #a2a8ae 0%, #6a7076 46%, #3c4045 100%);
+}
+
+.screwHole::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 11px;
+  margin: -5.5px 0 0 -1.5px;
+  border-radius: 2px;
+  background: #1d2023;
 }
 
 .screwHole::after {
@@ -176,21 +188,11 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 12px;
+  width: 11px;
   height: 3px;
-  margin: -1.5px 0 0 -6px;
+  margin: -1.5px 0 0 -5.5px;
   border-radius: 2px;
   background: #1d2023;
-}
-
-.outRow .screwHole {
-  width: 22px;
-  height: 22px;
-}
-
-.outRow .screwHole::after {
-  width: 10px;
-  margin: -1.5px 0 0 -5px;
 }
 
 /* ── Label strip + value box (one pair per channel row) ──── */
@@ -208,12 +210,13 @@
 }
 
 .inRow .labelStrip {
-  flex: 1;
+  width: 150px;
   margin-left: 10px;
+  flex-shrink: 0;
 }
 
 .outRow .labelStrip {
-  width: 158px;
+  width: 150px;
   flex-shrink: 0;
 }
 
@@ -256,11 +259,11 @@
 }
 
 .inRow .valueBox {
-  width: 96px;
+  width: 124px;
 }
 
 .outRow .valueBox {
-  width: 88px;
+  width: 52px;
 }
 
 .valueAlarm {
@@ -292,7 +295,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  width: 110px;
+  width: 94px;
   margin-left: 4px;
   flex-shrink: 0;
 }
@@ -300,6 +303,7 @@
 .outLamp {
   width: 14px;
   height: 14px;
+  margin-left: 4px;
   border-radius: 50%;
   background: #3f464c;
   flex-shrink: 0;
@@ -346,18 +350,18 @@
 }
 
 /* Physical Hand-Off-Auto switch on the board (read-only, `hw_switch_status`):
-   a metal hex selector, always drawn centred and never moved by a software
-   toggle; the printed H / O / A legend below it marks the reported position.
-   It sits right next to the screw terminals. */
+   the metal peg (a fixed, centred illustration) with its position letter beside
+   it in the same black plate — 16 px H / O / A, green when reported. It sits
+   right next to the screw terminals. */
 .hoaSwitch {
   position: relative;
-  width: 46px;
+  width: 50px;
   height: 32px;
-  padding-top: 1px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 2px 0 1px;
   border-radius: 4px;
   border: 1px solid #565c61;
   background: linear-gradient(180deg, #1c1f22 0%, #0a0c0e 100%);
@@ -366,39 +370,33 @@
 
 .hoaGlyph {
   display: block;
-  width: 28px;
-  height: 18px;
+  width: 26px;
+  height: 17px;
   flex-shrink: 0;
 }
 
-.hoaLegendRow {
-  display: flex;
-  align-self: stretch;
-  padding: 0 3px 1px;
-}
-
-.hoaLegend {
+.hoaLetter {
   flex: 1;
   text-align: center;
-  font-size: 10px;
+  font-size: 16px;
   font-weight: 700;
-  letter-spacing: 0.3px;
-  color: #8a9096;
+  line-height: 1;
+  color: #6e747a;
 }
 
-.hoaLegendActive {
+.hoaLetterActive {
   color: #5ef08a;
 }
 
 .hoaHead {
   position: absolute;
-  left: 834px;
-  width: 46px;
+  left: 772px;
+  width: 50px;
   top: 158px;
   text-align: center;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 1px;
+  letter-spacing: 1.5px;
   color: #8c9298;
 }
 
@@ -817,6 +815,11 @@
   background: #d13438;
   box-shadow: 0 0 7px rgba(209, 52, 56, 0.8);
   animation: lampBlink 1s steps(1, end) infinite;
+}
+
+/* Analog outputs: the final state is a level, so the LED is shown 50 % dim. */
+.lampAnalog {
+  opacity: 0.5;
 }
 
 .statusLedErr {

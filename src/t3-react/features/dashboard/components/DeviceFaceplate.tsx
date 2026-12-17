@@ -195,11 +195,23 @@ function portLampState(
 const KNOB_LEFT_OFF = 2;
 const KNOB_LEFT_ON = 17;
 
-/** Two-screw terminal block (one per channel row). */
-const Terminal: React.FC = () => (
+/** Deterministic cross-slot angle (degrees): every screw sits at a different angle. */
+function screwAngle(seed: number): number {
+  const v = Math.sin((seed + 1) * 12.9898) * 43758.5453;
+  return Math.round((v - Math.floor(v)) * 180);
+}
+
+/** Two-screw terminal block; each head is a '+' cross slot at its own angle. */
+const Terminal: React.FC<{ seed: number }> = ({ seed }) => (
   <span className={styles.terminal}>
-    <span className={styles.screwHole} />
-    <span className={styles.screwHole} />
+    <span
+      className={styles.screwHole}
+      style={{ transform: `rotate(${screwAngle(seed)}deg)` }}
+    />
+    <span
+      className={styles.screwHole}
+      style={{ transform: `rotate(${screwAngle(seed + 17)}deg)` }}
+    />
   </span>
 );
 
@@ -282,9 +294,13 @@ const HoaSwitchGlyph: React.FC<{ className?: string }> = ({ className }) => (
   </svg>
 );
 
+/** Letter printed next to the peg for the reported switch position. */
+const HOA_LETTER: Record<HoaPosition, string> = { hand: 'H', off: 'O', auto: 'A' };
+
 /**
- * Physical Hand-Off-Auto switch on the board (`hw_switch_status`): the metal switch
- * glyph above the printed H / O / A legend, whose reported letter is lit.
+ * Physical Hand-Off-Auto switch on the board (`hw_switch_status`): the metal peg
+ * (always centred — it is a fixed illustration of the hardware) with its position
+ * letter beside it, both inside the black switch plate.
  */
 const HoaSwitch: React.FC<{ id: string; position: HoaPosition | null }> = ({ id, position }) => (
   <span
@@ -294,17 +310,10 @@ const HoaSwitch: React.FC<{ id: string; position: HoaPosition | null }> = ({ id,
     title={`HOA switch on the board (hardware): ${formatHoaPosition(position)}`}
   >
     <HoaSwitchGlyph />
-    <span className={styles.hoaLegendRow}>
-      {(['hand', 'off', 'auto'] as const).map((pos) => (
-        <span
-          key={pos}
-          className={
-            position === pos ? `${styles.hoaLegend} ${styles.hoaLegendActive}` : styles.hoaLegend
-          }
-        >
-          {pos === 'hand' ? 'H' : pos === 'off' ? 'O' : 'A'}
-        </span>
-      ))}
+    <span
+      className={position ? `${styles.hoaLetter} ${styles.hoaLetterActive}` : styles.hoaLetter}
+    >
+      {position ? HOA_LETTER[position] : '–'}
     </span>
   </span>
 );
@@ -449,7 +458,7 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
                     title={channelTooltip(state, ref.id)}
                     onClick={onSelectChannel ? () => onSelectChannel(ref.id) : undefined}
                   >
-                    <Terminal />
+                    <Terminal seed={index} />
                     <span className={lampClassName(styles.inLamp, state)} data-lamp={ref.id} />
                     <span className={styles.labelStrip}>
                       <span className={styles.rowNo}>{index + 1}.</span>
@@ -463,7 +472,7 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
               })}
             </div>
 
-            {/* Outputs — label strip · value box · status dot · switch · terminal */}
+            {/* Outputs — label strip · value box · software switch · hardware HOA · LED · terminal */}
             <div className={styles.outList} style={{ gap: outGap }}>
               {outputRows.map((ref, index) => {
                 const state = states[ref.id];
@@ -494,7 +503,6 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
                       {formatChannelValue(state)}
                     </span>
                     <span className={styles.switchZone}>
-                      <span className={lampClassName(styles.outLamp, state)} data-lamp={ref.id} />
                       {isDo ? (
                         <>
                           <span
@@ -531,7 +539,17 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
                         <span className={styles.aoNote}>0-10V</span>
                       )}
                     </span>
-                    <Terminal />
+                    {/* final output state: lit = ON, dark = OFF, 50 % dim for analog outputs */}
+                    <span
+                      className={[
+                        lampClassName(styles.outLamp, state),
+                        ref.kind === 'AO' ? styles.lampAnalog : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      data-lamp={ref.id}
+                    />
+                    <Terminal seed={index + 64} />
                   </div>
                 );
               })}
