@@ -5,6 +5,7 @@ use server_db::partition_monitor_service;
 
 pub mod app_state;
 pub mod auth;
+pub mod local_operator;
 pub mod server_db_writer; // Global server DB state for server/client dual-write
 pub mod constants;
 pub mod db_connection;
