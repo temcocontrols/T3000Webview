@@ -8,7 +8,7 @@ pub mod lvgl_img_extract;
 
 use axum::{
     body::Bytes,
-    extract::{Path, Query},
+    extract::{Path, Query, State},
     http::{header, HeaderMap, Method, StatusCode},
     response::{IntoResponse, Response},
     routing::{any, delete, get, patch, post, put},
@@ -719,48 +719,101 @@ async fn proxy_fetch_binary(
 // device's status + body to the browser as a same-origin response.
 ////////////////////////////////////////////////////////////////////////////////
 
-/// Device REST port (ESP32 dynamic-display API).
+/// Device REST port (ESP32 dynamic-display API). The only port the proxy uses.
 const DEVICE_REST_PORT: u16 = 80;
 
-/// Forward any method + body to `http://{host}:{port}/{path}`.
+/// Addresses that can never be a controller on the building network, even if a
+/// row in DEVICES claims otherwise.
+fn device_ip_eligible(ip: std::net::Ipv4Addr) -> bool {
+    !(ip.is_loopback()
+        || ip.is_link_local()
+        || ip.is_unspecified()
+        || ip.is_broadcast()
+        || ip.is_multicast())
+}
+
+/// True when `ip` is the address of a device this installation has discovered
+/// (a row in the T3 device database's DEVICES table).
+async fn is_discovered_device(state: &T3AppState, ip: std::net::Ipv4Addr) -> bool {
+    use crate::entity::t3_device::devices;
+    use sea_orm::{EntityTrait, QuerySelect};
+
+    let db = if let Some(conn) = &state.t3_device_conn {
+        conn.lock().await.clone()
+    } else {
+        match crate::db_connection::establish_t3_device_connection().await {
+            Ok(conn) => conn,
+            Err(e) => {
+                warn!("[device-proxy] device database unavailable: {}", e);
+                return false;
+            }
+        }
+    };
+    let rows: Vec<Option<String>> = match devices::Entity::find()
+        .select_only()
+        .column(devices::Column::IpAddress)
+        .into_tuple()
+        .all(&db)
+        .await
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            warn!("[device-proxy] could not read DEVICES: {}", e);
+            return false;
+        }
+    };
+    rows.iter()
+        .flatten()
+        .any(|stored| stored.trim().parse::<std::net::Ipv4Addr>().ok() == Some(ip))
+}
+
+/// Forward any method + body to `http://{device ip}:80/{path}`.
 ///
-/// Browser → `/api/device-rest/<ip>[:port]/api/eez-device/<path>` → this server
+/// Browser → `/api/device-rest/<ip>/api/eez-device/<path>` → this server
 /// → device. Method, Content-Type and body are forwarded; status, body and
 /// Content-Type are passed back.
 ///
-/// Port resolution precedence:
-///   1. `x-device-port` header (explicit override, used by tests)
-///   2. port embedded in the ip segment, e.g. `/api/device-rest/127.0.0.1:8080/...`
-///   3. default device port 80
-///
-/// `#[doc(hidden)] pub` — exposed so the integration test in `tests/eez_studio/`
-/// can mount the handler on a plain router (keeps this file test-free).
+/// `<ip>` must be a bare IPv4 address of a discovered device (DEVICES table).
+/// Host names, embedded ports and the `x-device-port` header are not accepted:
+/// this route is unauthenticated, and anything looser makes it an open relay
+/// into the building network.
 #[doc(hidden)]
 pub async fn proxy_device_rest(
+    State(state): State<T3AppState>,
     Path((device_ip, path)): Path<(String, String)>,
     axum::extract::RawQuery(query): axum::extract::RawQuery,
     method: Method,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let header_port = headers
-        .get("x-device-port")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.parse::<u16>().ok());
-    let (host, ip_port) = match device_ip.rsplit_once(':') {
-        Some((h, p)) => (h.to_string(), p.parse::<u16>().ok()),
-        None => (device_ip, None),
+    let refuse = |status: StatusCode, msg: &str| {
+        (status, Json(serde_json::json!({ "error": msg }))).into_response()
     };
-    let port = header_port.or(ip_port).unwrap_or(DEVICE_REST_PORT);
+    let ip = match device_ip.parse::<std::net::Ipv4Addr>() {
+        Ok(ip) if device_ip_eligible(ip) => ip,
+        _ => {
+            warn!("[device-proxy] refused target {:?}", device_ip);
+            return refuse(StatusCode::BAD_REQUEST, "device proxy target must be a device IPv4 address");
+        }
+    };
+    if !is_discovered_device(&state, ip).await {
+        warn!("[device-proxy] refused undiscovered device {}", ip);
+        return refuse(StatusCode::FORBIDDEN, "device proxy target is not a discovered device");
+    }
+
+    let mut target = reqwest::Url::parse(&format!("http://{}:{}/", ip, DEVICE_REST_PORT))
+        .expect("an IPv4 address and port always form a valid URL");
+    target.set_path(&path);
     // The query string has to travel too: `PUT deploy/<id>/file?path=screens/Foo`
     // is how every staged file is named, and dropping `?path=` made the device
     // answer `400 missing_path`, so a real deploy failed on its first file.
-    let url = match query.as_deref() {
-        Some(q) if !q.is_empty() => format!("http://{}:{}/{}?{}", host, port, path, q),
-        _ => format!("http://{}:{}/{}", host, port, path),
-    };
+    target.set_query(query.as_deref().filter(|q| !q.is_empty()));
+    let url = target.to_string();
 
     let client = match reqwest::Client::builder()
+        // A redirect from the device would send this request to a host that was
+        // never checked above.
+        .redirect(reqwest::redirect::Policy::none())
         // `no_proxy()` is REQUIRED here: reqwest uses the host's system proxy by
         // default (Windows: the WinINET/registry setting), so on a PC running a
         // local proxy client (e.g. 127.0.0.1:7892) every device call was sent to
