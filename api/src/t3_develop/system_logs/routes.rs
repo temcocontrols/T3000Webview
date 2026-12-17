@@ -8,7 +8,8 @@
 use axum::{extract::Query, Json, http::StatusCode, response::IntoResponse};
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::io::Read;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -137,14 +138,16 @@ fn count_files_in_dir(dir: &std::path::Path) -> (usize, u64) {
 
 /// Get log files for a specific date
 pub async fn get_files(Query(query): Query<FilesQuery>) -> impl IntoResponse {
-    let log_base = get_t3weblog_path();
-    let folder_path = log_base.join(&query.date);
-
     let mut files = Vec::new();
+
+    let folder_path = match resolve_day_dir(&query.date) {
+        Some(p) => p,
+        None => return (StatusCode::BAD_REQUEST, Json(files)),
+    };
 
     if let Ok(entries) = fs::read_dir(&folder_path) {
         for entry in entries.flatten() {
-            if entry.path().is_file() {
+            if entry.file_type().map(|t| t.is_file()).unwrap_or(false) {
                 let name = entry.file_name().to_string_lossy().to_string();
 
                 // Only include .txt files
@@ -174,13 +177,93 @@ fn get_t3weblog_path() -> PathBuf {
         .unwrap_or_else(|_| crate::constants::get_t3000_log_path())
 }
 
+/// Accepts only "YYYY-MM/MMDD", the shape `get_dates` returns.
+fn parse_date_param(date: &str) -> Option<(&str, &str)> {
+    let (year_month, day) = date.split_once('/')?;
+    if !is_year_month_dir(year_month)
+        || day.len() != 4
+        || !day.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    Some((year_month, day))
+}
+
+/// Accepts only a bare `*.txt` file name: no separators, drive prefixes or dot segments.
+fn is_log_file_name(name: &str) -> bool {
+    name.len() > 4
+        && name.ends_with(".txt")
+        && !name.starts_with('.')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ' '))
+}
+
+fn is_real_dir(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .map(|m| m.file_type().is_dir())
+        .unwrap_or(false)
+}
+
+/// Resolves a validated date folder under the log root. Every component must be
+/// a real directory (not a symlink or junction) and the canonical result must
+/// stay inside the canonical log root.
+fn resolve_day_dir(date: &str) -> Option<PathBuf> {
+    let (year_month, day) = parse_date_param(date)?;
+    let root = get_t3weblog_path().canonicalize().ok()?;
+    let month_dir = root.join(year_month);
+    let day_dir = month_dir.join(day);
+    if !is_real_dir(&month_dir) || !is_real_dir(&day_dir) {
+        return None;
+    }
+    let day_dir = day_dir.canonicalize().ok()?;
+    if !day_dir.starts_with(&root) {
+        return None;
+    }
+    Some(day_dir)
+}
+
+#[cfg(unix)]
+fn file_identity(m: &fs::Metadata) -> impl PartialEq {
+    use std::os::unix::fs::MetadataExt;
+    (m.dev(), m.ino())
+}
+
+#[cfg(not(unix))]
+fn file_identity(m: &fs::Metadata) -> impl PartialEq {
+    (m.len(), m.modified().ok(), m.created().ok())
+}
+
+/// Opens a log file inside the log root. The file's identity is recorded when it
+/// is validated and compared against the opened handle, so a path component
+/// swapped for a link in between is refused rather than followed.
+fn open_log_file(date: &str, file: &str) -> Option<fs::File> {
+    if !is_log_file_name(file) {
+        return None;
+    }
+    let file_path = resolve_day_dir(date)?.join(file);
+    let checked = fs::symlink_metadata(&file_path).ok()?;
+    if !checked.file_type().is_file() {
+        return None;
+    }
+    let handle = fs::File::open(&file_path).ok()?;
+    let opened = handle.metadata().ok()?;
+    if !opened.is_file() || file_identity(&opened) != file_identity(&checked) {
+        return None;
+    }
+    Some(handle)
+}
+
 /// Get log file content
 pub async fn get_content(Query(query): Query<ContentQuery>) -> impl IntoResponse {
-    let log_base = get_t3weblog_path();
-    let file_path = log_base.join(&query.date).join(&query.file);
+    let mut handle = match open_log_file(&query.date, &query.file) {
+        Some(h) => h,
+        None => return (StatusCode::NOT_FOUND, "Log file not found".to_string()).into_response(),
+    };
 
-    match fs::read_to_string(&file_path) {
-        Ok(content) => (StatusCode::OK, content).into_response(),
+    let mut content = String::new();
+    match handle.read_to_string(&mut content) {
+        Ok(_) => (StatusCode::OK, content).into_response(),
         Err(e) => (
             StatusCode::NOT_FOUND,
             format!("Failed to read log file: {}", e)
@@ -200,12 +283,17 @@ pub async fn clear_logs() -> impl IntoResponse {
             if let Ok(entries) = fs::read_dir(dir) {
                 for entry in entries.flatten() {
                     let path = entry.path();
-                    if path.is_file() {
+                    // file_type() does not follow links, so a linked directory is never descended into.
+                    let file_type = match entry.file_type() {
+                        Ok(t) => t,
+                        Err(_) => continue,
+                    };
+                    if file_type.is_file() {
                         match fs::remove_file(&path) {
                             Ok(_) => *deleted += 1,
                             Err(e) => errors.push(format!("{}: {}", path.display(), e)),
                         }
-                    } else if path.is_dir() {
+                    } else if file_type.is_dir() {
                         remove_dir_files(&path, deleted, errors);
                         // Remove the now-empty sub-directory (best-effort)
                         let _ = fs::remove_dir(&path);
