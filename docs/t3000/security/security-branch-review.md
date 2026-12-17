@@ -1,0 +1,325 @@
+# Security bot-branch analysis
+
+Technical review of the branches the automated agents created for the security remediation work.
+Baseline: `main` @ `3d2e73f9` (webview 26.1217.01).
+
+## 1. Scope
+
+- **77 `origin/cursor/*` branches**, all authored by *Cursor Agent* on 14–15 Dec 2026:
+  **37 fix / implementation branches** and **40 draft-test branches** (`*-tests-*`).
+- **PR state (17 Dec 2026, GitHub search)**: **73 open** PRs = every number `#61` … `#133`;
+  58 closed, all of them historical (`≤ #60`, none of them a remediation PR) — nothing of the
+  remediation work is merged or closed. `#61–#116` are the 56 PRs the Security review analysed;
+  `#117–#133` (17 PRs, opened 15 Dec) cover the newer batch in §5. Four branches have **no PR**:
+  `require-auth-device-writes-5833`, `fdd-routes-require-auth-34cf`, `require-auth-config-routes-ace6`,
+  `protect-logging-switch-aef6` (77 branches − 4 = 73 PRs).
+- **`origin/Security`** — one docs-only commit: a grouped review of the 56 "Vulnerability Remediation"
+  pull requests (PRs #61–#116: 30 draft-test PRs, 26 fix PRs), written against `main` @ `60f73af1`
+  (26.1215.01). Its findings are referenced below as *F1 … F30*.
+- **19 legacy / product branches** (`feature/*`, `bak/*`, `dev`, `alaa`, `ThatOpen3D`) — unrelated to
+  the security work, listed in §9.
+
+The tree since the review base changed **0 files under `api/`** and 45 files under `src/` (the
+`feature/t3-v2` merge), so every Rust patch still applies to current `main`; the only file-level overlap
+with `main` is `src/t3-react/features/trendlogs/components/TrendChartContent.tsx`
+(`require-auth-config-routes-ace6`).
+
+## 2. Method
+
+```powershell
+git fetch origin --prune
+# branches + authors
+git for-each-ref --sort=-committerdate refs/remotes/origin --format='%(refname:short)|%(committerdate:short)|%(authorname)|%(subject)'
+# distance to main, and per-branch changed files vs its merge-base
+$mb = git merge-base main origin/cursor/<branch>
+git diff --stat "$mb..origin/cursor/<branch>"
+# conflict surface: files changed by more than one fix branch (§7)
+# PR state (read-only): GitHub search  is:pr is:open  → 73,  is:pr is:closed → 58
+```
+
+Each fix branch was read as a diff against its merge-base and checked for:
+
+1. **Does the weakness still exist on current `main`?** (route + handler present, input concatenated into SQL,
+   path joined without canonical check, response carrying the secret, `dangerouslySetInnerHTML`, …)
+2. **Does the patch close it?** (handler removed / value bound / allowlist / canonical prefix check / inert parse)
+3. **What does it assume about other branches?** (credential scheme, listener `ConnectInfo`, middleware order)
+
+Verdict vocabulary: **sound** — can merge with its draft tests; **needs change** — direction right, diff does
+not close the finding or depends on another fix; **reject** — keep the competing patch.
+
+## 3. Business-logic reality check — real issue or false alarm?
+
+The scanner findings only make sense against how T3000 WebView actually runs. Three properties of the code
+decide whether "no authentication" is a defect or a non-issue:
+
+| Property | Verified in code | Consequence |
+|---|---|---|
+| The API listens on **every interface**: `TcpListener::bind("0.0.0.0:9103")` | `api/src/server.rs:523` | Every route is reachable from any device on the building LAN. |
+| **CORS is wide open**: `allow_origin(Any)`, `allow_methods(Any)`, `allow_headers(Any)` | `api/src/server.rs:254-257`, `275-278` | **Any web page** the operator opens in a browser on the same PC can call `http://localhost:9103/...`, set an `Authorization` header, and read the reply. |
+| The "credential" is a public constant: server `option_env!("API_SECRET_KEY").unwrap_or("secret")`, client `process.env.LOCAL_API_SECRET_KEY \|\| "secret"` | `api/src/auth.rs`, `src/lib/shared/utils/api.js:27` | The `require_auth` routes are effectively public: the default is literally `secret`, and the value ships in the bundle. |
+
+So in this product an unauthenticated route is **not** "internal": it is public to the LAN *and* to any web
+page the operator visits. The two product-intent facts on the other side are:
+
+- the UI is served by the API itself and runs in the operator's own webview on the host — the intended caller
+  is the local UI, and every route exists for it;
+- the API is a helper for one operator on one PC (there is no multi-user model, no session, no roles).
+
+Against that, the findings fall into four groups.
+
+### 3.1 Real defects (reachable, damage in the normal deployment)
+
+| Finding | Reachability | Why it is real |
+|---|---|---|
+| F1 studio `exec` (critical) | LAN + web page | Runs an arbitrary program with caller args/cwd. No business case for a web page to start local tools. |
+| F2 MCP anonymous (critical) | LAN + web page | `/api/mcp` tools reboot, factory-reset and delete controllers. The MCP feature is meant for an MCP client the operator runs, with its own token. |
+| F3 / F4 device writes, variable updates | LAN + web page | Writing setpoints/points *is* the product's core data; `GET` staying open is acceptable, writes are not. |
+| F5 panel user / SMTP passwords, reboot, reset | LAN + web page | Responses return stored passwords. No business need to echo a password back to a browser — only "is set". |
+| F6 FDD routes | LAN + web page | Rule edits and analysis; integrity of diagnostics, not a compromise — medium. |
+| F7 developer SQL console | LAN + web page | Runs arbitrary SQL over any SQLite file the process can open. A debugging aid, not a network feature. |
+| F10 shared-DB configuration | LAN + web page | Can read and repoint the shared database (incl. its password) at another server. |
+| F12 / F13 compiled credential | LAN + web page | `secret` is a public constant → every `require_auth` route is open. This is what makes all the others easy. |
+| F15 AI settings | LAN + web page | Returns the operator's model API key and MCP server keys. The UI only needs "key is set". |
+| F16 / F17 / F18 SQL concatenation | LAN + web page | Device tables, Haystack tags and FDD rules; the same DB holds controller passwords. |
+| F20 log viewer traversal | LAN + web page | Reads files outside the log tree. |
+| F21 studio bridge paths | LAN + web page | Read/write/delete outside the design folder; the picked-root half lets a network caller into any folder the operator chose. |
+| F22 docs reader | LAN + web page | Page id escapes the docs root → arbitrary file read as the service user. |
+| F25 device REST proxy | LAN + web page | Open relay from the T3000 PC to any host/port (including loopback services on the PC). |
+| F26 – F29 XSS | stored content | Shared projects/drawings/readmes are an engineer-to-engineer workflow, so stored XSS is plausible; with CORS-wide-open the script can drive the API. |
+| F30 FDD trend load DoS | LAN + web page | The API is a 32-bit process: one request can load a device's whole history and take the UI down. |
+
+### 3.2 Real, but low severity — and the local-operator rule is the right shape
+
+| Finding | Why low | Fix fits the product |
+|---|---|---|
+| F8 / F9 log deletion, activity-log wipe | Destructive, but only data loss of diagnostics; no disclosure or control. | "Operator at the host" (loopback peer + loopback `Host` + `Origin`) is exactly the business rule; a web page cannot call it. |
+| F14 hostname-derived DB key | Needs local file read first; the ciphertext sits in the local DB which F7/F19 could reach — chained it matters. | Random per-user key (DPAPI on Windows) is the right fix. |
+| F19 studio store SQL / ATTACH | The studio *is* a local tool; the intended caller is the local UI. `ATTACH` to another SQLite file is a genuine escape. | Loopback peer + `Origin` + `SQLITE_LIMIT_ATTACHED = 0` match intent. |
+| F23 upload directory creation | Requires the (public) credential today; effect is directory pollution. | Real path bug, small blast radius. |
+| F24 catalog proxy SSRF | It legitimately needs the internet only. | Public-only resolver + redirect check fits; the `T3_PROXY_ALLOW_PRIVATE` escape hatch keeps local mirrors possible. |
+| F11 GitHub token | Only when `T3000_REPORT_GITHUB_TOKEN` is configured. | Bearer `T3000_REPORT_SEND_KEY`, operator-set — fine. |
+
+### 3.3 False alarm — by design, not a defect
+
+| Scanner finding | Why it is not a defect |
+|---|---|
+| **AI assistant outbound URLs** (MCP "test server" and caller-supplied assistant endpoint — the gap in §8) | The operator *is* the one choosing the model endpoint; a local LLM such as Ollama on `http://localhost:11434` is a supported setup. Blocking loopback/private targets would break the feature. The real protection is authentication on `/api/ai/*` (missing today), not a URL class block. Treat the URL-SSRF item as a scanner false positive. |
+| **Device REST proxy to private LAN ranges** | The controllers are private-range devices; the proxy exists to reach them from the browser. The defect is "any host/port", not "private addresses" — the discovered-device + port 80 rule (F25 fix) is the business-correct restriction. |
+| **MCP token file under `ai-assistant/`** (part of F2's note) | Only a problem because the developer file browser is open (gap §8). Per business the file browser is a developer tool for the operator on the host — make that host-only rather than moving the token. |
+
+### 3.4 Real, but the fix needs a product decision first
+
+| Change | Product question |
+|---|---|
+| F12 / F13 — per-installation secret, handed out **only on loopback** (`GET /auth/local-token`) | Today any PC on the LAN can open the UI in a browser. After the fix that browser cannot obtain the credential. Supported scenario or not? If yes, an explicit "allow remote UI" opt-in or a pairing code is needed; otherwise the loopback-only rule is correct. |
+| F3/F4/F6/F10 gates + client half | They assume the local UI is the caller and that the client fetches the secret. Anything else that calls the API (a script, an integration, the C++ host) must be reviewed — the compiled-secret contract disappears. |
+| `protect-logging-switch-aef6` — `log.*` keys refused on the generic config writers | The generic config API can no longer write log policy; any client still doing so has to move to the dedicated `/api/logs/*` routes. |
+| `local-only-activity-log-wipe-8c6e` / `lock-down-develop-sql-console-3b99` | Assumes a single operator at the host; true for a desktop tool, must be confirmed for any RDP / multi-user install. |
+
+**Bottom line.** Of the 30 findings in the Security review, **23 are real defects in the normal
+deployment** (§3.1 — the "no auth" family is real here, not scanner noise, because of `0.0.0.0` +
+CORS-any + the constant secret) and **7 are real but low-severity** where a host-only rule matches the
+product (§3.2). The only genuinely false-alarm family is the **AI assistant / MCP outbound-URL SSRF**
+(§3.3), which is by design and should be handled by authentication rather than by blocking private
+addresses. Four fixes change behaviour enough to need a product decision before they land (§3.4).
+
+## 4. Summary
+
+| | Count |
+|---|---|
+| Fix branches | 37 |
+| Draft-test branches | 40 |
+| sound | 26 |
+| needs change | 9 |
+| reject | 1 |
+| duplicate (one `local_operator` module to keep) | 1 |
+| branches without a PR | 4 |
+| open PRs on 17 Dec | 73 (`#61–#133`, all remediation) |
+| findings with **no** branch at all | 3 (§8) |
+
+## 5. Fix branches
+
+Finding ids F1–F30 are the Security review's numbering; whether each finding is a real defect, a low-severity
+issue or by design is classified in **§3**.
+
+### 5.1 Command execution and route authentication
+
+| Branch | Finding / PR | Verdict | Analysis |
+|---|---|---|---|
+| `remove-studio-exec-endpoint-a0ec` | F1 (critical) | sound | Removes `POST /api/eez-studio/exec`, `exec_command`, `ExecRequest/ExecResponse` (`Command::new(&req.cmd)` with caller args + cwd, no auth) and the `/api/eez-studio/exec` route in `api/src/eez_studio/mod.rs`; `src/t3-eez-bridge/stubs/child-process.ts` stops calling the backend (`runViaBackend` / synchronous-XHR `runSync` now return "command not available"). An allowlist would not close it — the removed route is the right fix. **Rebase the other `eez_studio/mod.rs` patches on this one.** |
+| `per-install-api-secret-47c3` | F12 | sound | Deletes `option_env!("API_SECRET_KEY")` + its fallback and the workflow env entries; first use writes 32 random bytes (hex) to `webview_api_secret.key` beside the webview DB (`0600` on Unix; refuses all authenticated calls when it cannot be created); constant-time compare; bundled UI fetches it from `GET /auth/local-token` (loopback peer + loopback `Host` + loopback or absent `Origin`); client `LocalApiSecretPromise`, `src/lib/vue/api.js`, Modbus upload headers updated. Behaviour change: a browser on another PC can no longer obtain the credential. |
+| `stop-shipped-api-key-bypass-d83a` | F13 | **reject** | Removes the bundled key but stores the operator key in `localStorage` (`localApiKey`) with **no UI to enter it**, and rewrites the same `auth.rs` + client files as `per-install-api-secret-47c3`. Keep the test branch `client-shipped-api-secret-tests-9dee` as the regression for F12 instead. |
+| `require-mcp-auth-0437` | F2 (critical) | needs change | Bearer token (`T3000_MCP_TOKEN` or `ai-assistant/mcp_access_token`) with constant-time compare, fails closed. **Gaps:** (a) the middleware is `route_layer` registered before `.route("/api/mcp/current-device", …)` — in Axum that layer does not cover routes added later, so `POST /api/mcp/current-device` (which writes `ui_device` into the shared device-context file) stays anonymous; (b) the token file is created under the runtime tree that `/api/develop/files/list|read` can read (and on Windows has no restrictive ACL). Length of the token is observable (returns before compare when lengths differ) — minor. |
+| `require-auth-device-writes-5833` | F3 + F4 | needs change | `require_auth_for_writes` (GET/HEAD/OPTIONS pass, everything else `require_auth`) on `t3_device_routes()`, `require_auth` on the native `POST /api/t3000/ffi/call`; `quasar.config.js` boots `api-auth`, which patches `window.fetch` + `XMLHttpRequest` to add the header for those two paths. **Gap:** `api-auth.ts` sends `process.env.LOCAL_API_SECRET_KEY \|\| "secret"` — the compiled credential from F12/F13; gating writes on a value shipped in the bundle does not change who can call the route. Must send the per-installation secret after F12. Also `GET` stays open (F5 covers reads). |
+| `require-auth-panel-secrets-reset-f31d` | F5 | needs change | Sound parts: `password` dropped from the email-alarm serializer, user responses return `has_password` + empty password, blank password keeps the stored value, users-refresh payload drops `password`, generic table paths naming `users`/`email` refused unless the dedicated route, reboot/reset need `T3_DEVICE_ADMIN_KEY` (`x-t3-device-admin-key`) which is rejected if it equals the API credential. **Gaps:** `has_api_key` still compares against the compiled `api_secret()`; the router is mounted with `.nest("/api/t3_device", …)` and there is no HTTP test through the nest (its `classify` is only unit-tested with pre-stripped paths `/users/42`). |
+| `fdd-routes-require-auth-34cf` | F6 | needs change | `require_auth` as `route_layer` on `create_fdd_routes` (right shape). Client half `src/t3-react/features/fdd/services/fddApi.ts` sets `Authorization` from the shipped `LOCAL_API_SECRET_KEY` — must use the per-installation secret. No pull request. |
+| `protect-logging-switch-aef6` | (new batch, no PR) | needs change | Gates `PUT /api/logs/settings`, `POST /api/logs/profile/apply\|disable`, `PUT /api/logs/enabled` and blocks `log.*` keys on the generic config writers. **Gap:** introduces `configured_secret()` that reads `API_SECRET_KEY` from the env **or falls back to `option_env!`** — the compiled credential again, duplicating the auth module. Should reuse `require_auth` (per-installation secret). |
+| `require-auth-config-routes-ace6` | F10 | needs change | `require_auth` on `/api/config/*` (`server_db/config_api.rs`) and 7 client callers switched to a new `localApiFetch()` helper. **Gap:** `localApiFetch` sends `LOCAL_API_SECRET_KEY \|\| 'secret'`; must send the per-installation secret. One textual conflict with current `main`: `TrendChartContent.tsx` (import line). |
+| `local-only-activity-log-wipe-8c6e` | F9 | sound (merge with F8) | New `api/src/local_operator.rs`: loopback TCP peer (`ConnectInfo`, fails closed when absent) **and** loopback `Host` **and** loopback-or-absent `Origin`; `route_layer` on its own router for `/api/flows/clear-all` + `/api/flows/purge`; listener switched to `into_make_service_with_connect_info`. Also wires `t3_develop` routes to the same module. |
+| `restrict-log-deletion-to-local-operator-c524` | F8 | duplicate | Adds a **second** `api/src/local_operator.rs` (peer + `Origin`, **no `Host` check**) and wraps `/api/develop/logs/clear` plus `/api/flows/purge\|clear-all`. Do not merge both: take the F9 module and apply it to the log-deletion route. |
+| `lock-down-develop-sql-console-3b99` | F7 | sound | Removes `POST /api/develop/database/query` and `execute_query`; `list_tables` accepts only one normal file name with a DB extension, refuses symlinks, opens read-only with `SQLITE_OPEN_NOFOLLOW`. Left open (schema disclosure only): `GET /database/list` returns absolute paths and `GET /database/tables` returns names + row counts. |
+| `confine-studio-bridge-paths-04d2` | F21 | needs change | Relative half is sound: `resolve_path` returns `None` unless the result stays under the design root, `..` popped, drive/UNC components rejected, call sites return 403. **Gaps:** (a) a folder picked in the native dialog (`PICKED_ROOTS`) is honoured for **any** caller — network caller can read/write/delete under it once the operator opens the picker; (b) the diff still contains `exec_command` → merging it on top of `remove-studio-exec-endpoint-a0ec` by keeping its side re-adds the RCE route. |
+| `store-sql-loopback-only-a864` | F19 | sound | `store_handler` requires a loopback peer and loopback `Origin` (missing peer = refusal), and sets `SQLITE_LIMIT_ATTACHED = 0` on the store connection so `ATTACH` fails in SQLite instead of in a text filter; listener records peer addresses. Residual (by design): a loopback caller can still run SQL against `storage.db`. |
+| `restrict-client-ping-to-registered-clients-1713` | PR #133 | sound | `/api/...` client ping only dials addresses present in the registered-client table (`registry_service.rs`), on the webview port; edits the same listener block in `server.rs` as F8/F9/F12. |
+
+### 5.2 Secrets and key management
+
+| Branch | Finding / PR | Verdict | Analysis |
+|---|---|---|---|
+| `random-db-credential-key-d32d` | F14 | sound | Replaces the hostname-derived AES key with a random 32-byte key stored per user outside the runtime folder (DPAPI-wrapped `db_credential_key.dpapi` on Windows; `0600` `db_credential_key.bin` elsewhere); decryption tries the new key and falls back to the hostname key only to re-encrypt legacy rows (`migrate_legacy_encrypted_secrets`); race on creation reads the winner. Does not authenticate the config API (F10). |
+| `hide-ai-provider-secrets-aa49` | F15 | sound | `GET /api/ai/settings` returns `api_key_set` instead of `api_key`; MCP server list returns `has_api_key`; `PUT` keeps the stored key only when the new key is omitted **and** provider + endpoint are unchanged (so a partial body cannot retarget a key); log line no longer prints the settings object; chat panel keeps its own copy per provider/endpoint. The routes remain unauthenticated (they no longer disclose keys). |
+| `report-send-operator-key-a0b1` | F11 | sound | `POST /api/report/send` uses `T3000_REPORT_GITHUB_TOKEN` only when the caller also presents `T3000_REPORT_SEND_KEY` as a bearer token (constant-time); when unset it returns a browser URL instead of filing. Key is an env var, never in the bundle. |
+
+### 5.3 Injection
+
+| Branch | Finding / PR | Verdict | Analysis |
+|---|---|---|---|
+| `device-table-sql-injection-fix-0192` | F16 | sound | Table names in the generic CRUD path must match `get_valid_table_names()` exactly; search text and serials become `?` parameters; insert/update column names must match a column the DB reports and be alphanumeric/underscore. `count_records` still concatenates the table name but only from fixed callers. Does **not** add authentication (title overstates it). |
+| `point-tag-sql-injection-fix-8003` | F17 | sound | `get_point_tags` / `search_points`: serials, point types and tag names bound with `?`, `IN` lists built from placeholders. `reseed_standard_tags` in the same file still builds `INSERT`s by doubling quotes — leftover, follow-up. |
+| `fdd-rules-sql-parameters-bd3e` | F18 | sound | `api/src/fdd/rules.rs` inserts/updates/deletes/filters/finding persistence bound; `UPDATE` column clauses are fixed strings; `SELECT` list is `SELECT_COLS`; `IN` lists use `?` markers. The same diff parameterizes the trend-history query in `api/src/fdd/series.rs` — `bound-fdd-trend-history-load-f2a1` edits the same function and still concatenates it (see 5.7). |
+| `flow-payload-path-containment-5ddf` | PR #131 | sound | Flow payload read/delete only accepts paths inside the flow log directory (`api/src/logging/flow_api.rs`). Same file as F8/F9 — merge with the `local_operator` changes. |
+| `bound-font-extract-codepoints-0601` | PR #128 | sound | Bounds the code-point span per `extract-font` request in `api/src/eez_studio/mod.rs` before materializing ranges. Same file as F1/F19/F21/F24/F25. |
+| `font-glyph-bitmap-oob-fix-f82c` | PR #129 | sound | Glyph bitmap copy in `api/src/eez_studio/font_extract.rs` uses FreeType `pitch` and pixel mode (1/2/4/8 bpp) instead of assuming a flat buffer. |
+
+### 5.4 Path traversal
+
+| Branch | Finding / PR | Verdict | Analysis |
+|---|---|---|---|
+| `log-viewer-path-traversal-fix-ca3c` | F20 | sound | `date` must be `YYYY-MM/MMDD` digits; `file` a single `*.txt` name (no separators / drive prefix / dot segment); day dir resolved only if every component is a real dir (not a link) and the canonical path stays under the canonical log root; file opened only if `symlink_metadata` says regular file and the opened handle's identity matches (Windows: length + timestamps, weaker but the allowlist is the control); `clear_logs` uses `file_type()` (no link following). Does not authenticate the reader (F8). |
+| `docs-page-traversal-fix-63ef` | F22 | sound | `relative_page_id` (no slash / backslash / colon / control chars / trailing dot or space, so `..` fails) + `resolve_inside` (canonical docs root, rejects symlink escape) used by the HTTP docs reader **and** the MCP docs tool (`api/src/mcp/dispatch.rs`). |
+| `upload-path-confinement-fix-aa71` | F23 | sound | `safe_sub_dir` accepts only normal components (parent/root/prefix → error before any `create_dir_all`); `create_sub_dirs` creates one level at a time and reuses an entry only when `symlink_metadata` says real dir; file opened with `create_new`. Route still behind `require_auth` (real credential only after F12). |
+
+### 5.5 Server-side request forgery
+
+| Branch | Finding / PR | Verdict | Analysis |
+|---|---|---|---|
+| `catalog-proxy-ssrf-fix-62f3` | F24 | sound | Dedicated client: `no_proxy`, custom `PublicOnlyResolver` (refuses the connect if any resolved address is blocked), literal IPs classified before the resolver; blocked ranges include loopback, private, link-local, unspecified, broadcast, multicast, documentation, `0.0.0.0/8`, `100.64.0.0/10`, `198.18.0.0/15`, `240/4` + IPv6 equivalents and IPv4 embedded in IPv6 (mapped, compatible, NAT64); redirects followed only when the next target passes the same check, max 10; 32 MiB body cap unchanged. Operator escape hatch `T3_PROXY_ALLOW_PRIVATE`. |
+| `device-proxy-discovered-only-17f0` | F25 | needs change | Target must be a literal IPv4, port fixed at 80, redirects off, host names / embedded ports / `x-device-port` removed, and the address must exist in `DEVICES`. **Gap:** `DEVICES` is writable by anonymous callers on current `main` (F3/F16); the allowlist only works once device-table writes require a credential (`require-auth-device-writes-5833` + `device-table-sql-injection-fix-0192`), otherwise insert a row and relay. |
+
+### 5.6 Cross-site scripting (front end)
+
+| Branch | Finding / PR | Verdict | Analysis |
+|---|---|---|---|
+| `escape-drawing-background-color-0377` | F26 | sound | `drawingToSvg` passes `backgroundColor` through the existing `escapeXml` before `fill="…"`; the attribute is double-quoted. |
+| `sanitize-project-markdown-0e9c` | F27 | sound | `sanitizeMarkdownHtml` parses in `createHTMLDocument()` and runs DOMPurify 3.2.6 with a formatting allowlist (`a`, `img` allowed; attributes `alt/class/href/id/src/title`; data- and ARIA- off; `href`/`src` must pass the safe-URL check which strips scheme-obfuscating chars); falls back to escaping when DOMPurify is unavailable. Used by the dashboard markdown widget, readme, docs browser and wizard; `openLink` allows only http/https/mailto. Protocol-relative URLs (`//host`) still pass the safe-URL check — links/images only, no script. |
+| `hvac-symbol-color-xss-fix-3e68` | F28 | sound | Built-in template parsed first; placeholder values written with `setAttribute`; `SetFillColor`/`SetStrokeColor` accept only `SanitizeColor` values (hex, rgb/rgba, hsl/hsla, local `url(#id)`, single keyword), opacity/width only finite numbers; invalid → template default. Both `src/lib/t3-hvac` and `src/lib/vue/T3000/Hvac` copies updated. `srcSymbolSvg` is still concatenated into the template before parsing (treated as built-in data — confirm it cannot come from a drawing). |
+| `clipboard-paste-xss-fix-612d` | F29 | sound | Pasted HTML parsed with `DOMParser` (no browsing context) instead of the jQuery HTML constructor; text written into clipboard HTML goes through `EscapeHTMLText` (`& < > " '`). Both copies of `T3Clipboard.ts` updated. |
+| `dashboard-table-xss-fix-bb29` | PR #132 | sound | New `eez-studio-shared/sanitize-tabulator.ts` (`sanitizeTabulatorHtml` / `sanitizeTabulatorOptions`) applied in the dashboard widget and the instrument history tabulator. |
+| `tabulator-print-header-xss-fix-018a` | PR #130 | sound | Print header/footer inserted as `textContent` and the print window markup sanitized (`src/lib/eez-studio/home/print.html`). **Conflict:** `tabulator.tsx` is also edited by `dashboard-table-xss-fix-bb29` (same two assignments). |
+| `dashboard-archive-limits-3b58` | PR #124 | sound | Bounds archive expansion in `open-projects-manager.ts` and refuses cross-origin project loads in `src/t3-eez-bridge/bridge/browser-polyfill.ts`. |
+
+### 5.7 Denial of service
+
+| Branch | Finding / PR | Verdict | Analysis |
+|---|---|---|---|
+| `bound-fdd-trend-history-load-f2a1` | F30 | needs change | Cap is right: `effective_range_hours()` clamps to 31 days; each point reads at most `MAX_SAMPLES_PER_POINT + 1` (2,881) rows and keeps 2,880, sets `samples_truncated`, response tells the client. **Gap:** the SQL is built with `format!` for parent id / timestamp / limit — `fdd-rules-sql-parameters-bd3e` edits the same function and replaces that concatenation with bound parameters without the `LIMIT`. Whichever merges second drops the other's change: take the parameterized query **and** the `LIMIT` + flag. |
+
+## 6. Draft-test branches (40)
+
+Written to **fail** on current `main`; they belong with their fix, not on their own.
+
+| Branch | Files | Rule / pair |
+|---|---|---|
+| `ai-settings-disclosure-tests-9a65` | `api/tests/ai_settings_disclosure.rs` | F15 / `hide-ai-provider-secrets-aa49` |
+| `auth-bypass-tests-42ed` | `api/tests/auth_bypass.rs` | F12 / `per-install-api-secret-47c3` |
+| `catalog-proxy-ssrf-tests-87db` (2 commits) | `api/tests/catalog_proxy_ssrf.rs` | F24 / `catalog-proxy-ssrf-fix-62f3` |
+| `client-shipped-api-secret-tests-9dee` | `api/tests/client_shipped_api_secret_harness/*` (7 files) | F13 regression for F12 (#67) |
+| `clipboard-paste-xss-tests-0277` | `test/security/clipboard-html-paste.*` | F29 / `clipboard-paste-xss-fix-612d` |
+| `config-route-auth-tests-6704` | `api/tests/config_authorization.rs`, `api/Cargo.toml` | F10 / `require-auth-config-routes-ace6` (PR #117) |
+| `dashboard-archive-expansion-tests-8271` | `test/vitest/__tests__/dashboard-archive-expansion.test.ts` | `dashboard-archive-limits-3b58` (PR #121) |
+| `dashboard-table-xss-tests-8da5` | `test/vitest/__tests__/dashboard-table-html-xss.test.tsx` + harness | `dashboard-table-xss-fix-bb29` (PR #127) |
+| `db-backend-auth-tests-e36e` | `api/tests/db_backend_auth.rs` | F10 |
+| `design-hub-background-xss-tests-801b` | `test/vitest/__tests__/design-hub-background-xss.test.tsx` | F26 / `escape-drawing-background-color-0377` |
+| `develop-log-clear-auth-tests-db71` | `api/tests/develop_log_clear_auth.rs` | F8 |
+| `develop-log-path-traversal-tests-5f99` | `api/log_traversal_tests/*` | F20 / `log-viewer-path-traversal-fix-ca3c` |
+| `develop-sql-console-tests-f27a` | `api/tests/develop_database_console.rs` | F7 / `lock-down-develop-sql-console-3b99` |
+| `device-proxy-ssrf-tests-1322` | `api/tests/device_rest_ssrf.rs` | F25 / `device-proxy-discovered-only-17f0` |
+| `device-route-auth-tests-be35` | `api/src/t3_device/device_control_auth_tests.rs` | F3 / `require-auth-device-writes-5833` |
+| `device-table-sqli-tests-f5c9` | `api/tests/device_table_sql_injection.rs` | F16 / `device-table-sql-injection-fix-0192` |
+| `docs-page-traversal-tests-24a0` | `api/tests/docs_page_path_traversal.rs` | F22 / `docs-page-traversal-fix-63ef` |
+| `eez-studio-exec-authz-tests-4d1d` | `api/tests/eez_studio_exec_authz.rs` | F1 / `remove-studio-exec-endpoint-a0ec` |
+| `fdd-route-auth-tests-e377` | `api/tests/fdd_route_auth.rs` | F6 / `fdd-routes-require-auth-34cf` |
+| `fdd-sql-injection-tests-e47c` | `api/tests/fdd_sql_injection.rs` | F18 / `fdd-rules-sql-parameters-bd3e` |
+| `fdd-unbounded-trend-load-tests-ee97` | `api/tests/fdd_unbounded_trend_load.rs` | F30 / `bound-fdd-trend-history-load-f2a1` |
+| `flow-log-clear-auth-tests-f725` | `api/tests/flow_log_clear_auth.rs` | F9 / `local-only-activity-log-wipe-8c6e` |
+| `flow-payload-path-tests-d4b1` | `api/tests/flow_payload_path_security.rs` | `flow-payload-path-containment-5ddf` (PR #118) |
+| `font-bitmap-oob-tests-fca1` | `api/tests/font_bitmap_oob/*` | `font-glyph-bitmap-oob-fix-f82c` (PR #125) |
+| `font-extract-bounds-tests-69f9` | `api/tests/font_extract_bounds.rs` | `bound-font-extract-codepoints-0601` (PR #119) |
+| `hostname-derived-db-key-tests-916a` | `api/tests/hostname_derived_db_key.rs` | F14 / `random-db-credential-key-d32d` |
+| `hvac-drawing-auth-tests-541e` | `api/tests/hvac_drawing_authorization.rs` | `/api/design-hub/hvac-drawings` auth (PR #122) |
+| `logging-switch-auth-tests-02bb` | `api/tests/logging_switch_auth.rs` | `protect-logging-switch-aef6` (PR #120) |
+| `markdown-xss-tests-95bc` | `test/vitest/__tests__/markdown-xss.vitest.test.tsx` + stubs | F27 / `sanitize-project-markdown-0e9c` |
+| `mcp-unauth-control-tests-2855` | `api/tests/mcp_unauthenticated_control.rs` | F2 / `require-mcp-auth-0437` |
+| `open-panel-route-auth-tests-adf1` | `api/tests/open_device_routes_auth.rs` | F5 / `require-auth-panel-secrets-reset-f31d` |
+| `ping-client-ssrf-tests-b990` | `api/tests/ping_client_ssrf.rs` | `restrict-client-ping-to-registered-clients-1713` (PR #123) |
+| `point-tag-sql-injection-tests-ff5c` | `api/tests/point_tag_sql_injection.rs` | F17 / `point-tag-sql-injection-fix-8003` |
+| `report-send-authz-tests-0c07` | `api/tests/report_send_authorization.rs` + `.sh` | F11 / `report-send-operator-key-a0b1` |
+| `store-sql-exec-tests-ec80` | `api/tests/eez_store_sql_guard.rs` | F19 / `store-sql-loopback-only-a864` |
+| `studio-path-traversal-tests-1f29` | `api/tests/eez_studio_path_traversal.rs` | F21 / `confine-studio-bridge-paths-04d2` |
+| `symbol-color-xss-tests-e0fc` | `test/vitest/__tests__/symbol-color-xss.test.ts` | F28 / `hvac-symbol-color-xss-fix-3e68` |
+| `tabulator-print-header-xss-tests-2118` | `test/vitest/__tests__/tabulator-print-header-xss.test.ts` + runner | `tabulator-print-header-xss-fix-018a` (PR #126) |
+| `upload-path-confinement-tests-2ca6` | `api/tests/upload_path_confinement.rs` | F23 / `upload-path-confinement-fix-aa71` |
+| `variable-update-auth-tests-efef` | `api/tests/variable_point_update_auth.rs` | F4 / `require-auth-device-writes-5833` |
+
+## 7. Cross-branch conflict map
+
+Files changed by more than one fix branch — these cannot be merged as independent pull requests:
+
+| File | Branches |
+|---|---|
+| `api/src/eez_studio/mod.rs` | `remove-studio-exec-endpoint-a0ec`, `confine-studio-bridge-paths-04d2`, `store-sql-loopback-only-a864`, `catalog-proxy-ssrf-fix-62f3`, `device-proxy-discovered-only-17f0`, `bound-font-extract-codepoints-0601` |
+| `api/src/auth.rs` | `per-install-api-secret-47c3`, `stop-shipped-api-key-bypass-d83a`, `require-auth-device-writes-5833`, `require-auth-panel-secrets-reset-f31d`, `protect-logging-switch-aef6` |
+| `api/src/server.rs` | `per-install-api-secret-47c3`, `store-sql-loopback-only-a864`, `local-only-activity-log-wipe-8c6e`, `restrict-log-deletion-to-local-operator-c524`, `restrict-client-ping-to-registered-clients-1713` |
+| `api/src/t3_develop/mod.rs` | `lock-down-develop-sql-console-3b99`, `local-only-activity-log-wipe-8c6e`, `restrict-log-deletion-to-local-operator-c524` |
+| `api/src/logging/flow_api.rs` | `local-only-activity-log-wipe-8c6e`, `restrict-log-deletion-to-local-operator-c524`, `flow-payload-path-containment-5ddf` |
+| `api/src/t3_device/routes.rs` | `device-table-sql-injection-fix-0192`, `require-auth-device-writes-5833`, `require-auth-panel-secrets-reset-f31d` |
+| `api/src/fdd/series.rs` | `fdd-rules-sql-parameters-bd3e`, `bound-fdd-trend-history-load-f2a1` |
+| `api/src/lib.rs` | `local-only-activity-log-wipe-8c6e`, `restrict-log-deletion-to-local-operator-c524` |
+| `api/src/local_operator.rs` | `local-only-activity-log-wipe-8c6e`, `restrict-log-deletion-to-local-operator-c524` (**two different modules with the same name**) |
+| `api/src/server_db/config_api.rs` | `protect-logging-switch-aef6`, `require-auth-config-routes-ace6` |
+| `src/lib/shared/utils/api.js`, `src/lib/vue/api.js`, `src/t3-vue/pages/ModbusRegister/IndexPage.vue` | `per-install-api-secret-47c3`, `stop-shipped-api-key-bypass-d83a` |
+| `src/lib/eez-studio/project-editor/flow/components/widgets/dashboard/tabulator.tsx` | `dashboard-table-xss-fix-bb29`, `tabulator-print-header-xss-fix-018a` |
+
+Two files also changed on `main` after the review base: `TrendChartContent.tsx` (overlap with
+`require-auth-config-routes-ace6`). `api/` has no changes since the review base.
+
+## 8. Gaps — no branch covers these
+
+| Gap | Where | Note |
+|---|---|---|
+| AI assistant SSRF | `api/src/ai/routes.rs` — MCP "test server" POST and caller-supplied assistant endpoints | No branch. Needs a decision: local LLM endpoints (Ollama) are a supported use case, so a plain private-range block would break them; alternatives — allow only operator-configured endpoints, or allow loopback/private only for a loopback caller. |
+| Screenshot path read | `api/src/support/routes.rs` — `write_screenshots` copies any path in `screenshot_paths` | No branch. `report-send-operator-key-a0b1` touches this file but not this path. |
+| Developer file browser | `GET /api/develop/files/list` and `/api/develop/files/read` (`api/src/t3_develop/file_browser/routes.rs`) | No branch; unauthenticated, reads the whole T3000 runtime tree (this is also what undermines a token file stored under `ai-assistant/`, F2). |
+| Follow-ups noted in the review | `GET /database/list` absolute paths; `reseed_standard_tags` quote-doubling; `srcSymbolSvg` concatenation; device table API still unauthenticated after F16 | Small, separate changes. |
+
+## 9. Non-cursor branches (untouched by the security work)
+
+| Branch | Last commit | State |
+|---|---|---|
+| `Security` | 2026-12-15 | 1 commit ahead of `main`: `docs/security/*.md` (the F1–F30 review). Docs only. |
+| `feature/t3-v2` | 2026-12-17 | merged into `main` (26.1217.01) |
+| `feature/lvgl-svg-renderer`, `feature/t3-eez-studio`, `feature/t3-hvac`, `feature/t3-was-web`, `feature/t3-mobile`, `feature/t3-netcore`, `feature/new-ui`, `feature/new-ui-test`, `feature/bug-fix-250304`, `feature/weld-tool` | 2025-04 … 2026-11 | behind `main` (0 ahead except `feature/t3-netcore` +5, `feature/new-ui-test` +24) |
+| `bak/t3-was-web-260319`, `-260605`, `-260814` | 2026-03 … 2026-08 | backups, behind `main` |
+| `dev` (2024-05), `alaa` (2025-07), `ThatOpen3D` (2025-01) | old | behind `main` |
+
+## 10. Suggested landing order
+
+1. `remove-studio-exec-endpoint-a0ec` + test `eez-studio-exec-authz-tests-4d1d` (F1).
+2. `per-install-api-secret-47c3` + `auth-bypass-tests-42ed` + `client-shipped-api-secret-tests-9dee` (F12, regression F13).
+3. Credential-dependent gates, after fixing their client half to the per-installation secret:
+   `require-auth-device-writes-5833` (F3/F4), `require-auth-panel-secrets-reset-f31d` (F5),
+   `fdd-routes-require-auth-34cf` (F6), `require-mcp-auth-0437` (F2, plus `current-device` + token placement),
+   `protect-logging-switch-aef6`, `require-auth-config-routes-ace6` (F10).
+4. Injection: `device-table-sql-injection-fix-0192`, `point-tag-sql-injection-fix-8003`,
+   `fdd-rules-sql-parameters-bd3e`, `store-sql-loopback-only-a864`, `lock-down-develop-sql-console-3b99`.
+5. `bound-fdd-trend-history-load-f2a1` **rebased onto** `fdd-rules-sql-parameters-bd3e` (parameters + cap).
+6. Path: `upload-path-confinement-fix-aa71`, `docs-page-traversal-fix-63ef`, `log-viewer-path-traversal-fix-ca3c`,
+   `flow-payload-path-containment-5ddf`; `confine-studio-bridge-paths-04d2` only after F1 **and** with the
+   picked-root loopback restriction.
+7. `catalog-proxy-ssrf-fix-62f3`; `device-proxy-discovered-only-17f0` after step 3/4 (allowlist must not be writable anonymously).
+8. `random-db-credential-key-d32d`, `hide-ai-provider-secrets-aa49`, `report-send-operator-key-a0b1`.
+9. XSS (independent of the API): `escape-drawing-background-color-0377`, `sanitize-project-markdown-0e9c`,
+   `hvac-symbol-color-xss-fix-3e68`, `clipboard-paste-xss-fix-612d`, `dashboard-table-xss-fix-bb29`,
+   `tabulator-print-header-xss-fix-018a`, `dashboard-archive-limits-3b58`.
+10. One `local_operator` module (from `local-only-activity-log-wipe-8c6e`), applied to log deletion as well;
+    `restrict-client-ping-to-registered-clients-1713`; font bounds; then the four gaps in §8.
