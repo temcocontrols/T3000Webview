@@ -1144,7 +1144,7 @@ lazy_static::lazy_static! {
             "properties": {
                 "serial_number": { "type": "integer", "description": "Device serial number" },
                 "equipment": { "type": "string", "description": "Optional: equipment name (e.g. AHU-1) for context" },
-                "range_hours": { "type": "integer", "description": "Optional: hours of history to analyze (default 24)" },
+                "range_hours": { "type": "integer", "description": "Optional: hours of history to analyze (default 24, max 744; newest 2880 samples per point)" },
                 "rules": {
                     "type": "array",
                     "items": { "type": "string" },
