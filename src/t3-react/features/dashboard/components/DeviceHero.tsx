@@ -15,6 +15,7 @@ import { useDeviceFaceplate } from '@t3-react/shared/hooks/useDeviceFaceplate';
 import {
   formatChannelMode,
   formatChannelValue,
+  formatHoaPosition,
 } from '@t3-react/shared/services/faceplateBinding';
 import type { ChannelState } from '@t3-react/shared/services/faceplateBinding';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
@@ -309,7 +310,7 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
     diag.isFallback ? '\n(default T3-BB layout — the device type was not resolved)' : ''
   }`;
   const diagWhyTitle = `${diag.detail}\nrule: ${diag.rule}${diag.isFallback ? ' (fallback counts)' : ''}`;
-  const diagMapTitle = `UI n → input row n-1 · DO n → output row n-1 · AO n → output row doCount+n-1\n${diag.channelMapSummary}`;
+  const diagMapTitle = `UI n → input row n-1 · DO n → output row n-1 · A(do+n) → output row do+n-1\n${diag.channelMapSummary}`;
   const diagPointsTitle = `input-points rows: ${diag.inputRows}${diag.inputRange ? ` (index ${diag.inputRange})` : ''}\noutput-points rows: ${diag.outputRows}${diag.outputRange ? ` (index ${diag.outputRange})` : ''}\nchannels with a point row: ${diag.channelsMatched}/${diag.channelsTotal}\n"—" = no reading / no point row`;
   const diagReadTitle = `last update: ${formatTime(diag.lastUpdated)}\n${online ? 'online' : 'offline'}${
     diag.loading ? ' · loading' : ''
@@ -572,7 +573,7 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
                     label="Point"
                     value={[
                       `${selected.pointType} row ${selected.index}`,
-                      `${selected.kind}${selected.pointNumber}`,
+                      selected.id,
                       selected.row?.inputId || selected.row?.outputId || '',
                     ]
                       .filter(Boolean)
@@ -611,6 +612,12 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
                           : 'Auto'
                     }
                   />
+                  {selected.kind === 'DO' && (
+                    <InfoRow
+                      label="HOA switch"
+                      value={`${formatHoaPosition(selected.hwSwitch)} (physical)`}
+                    />
+                  )}
                   <InfoRow
                     label="Write"
                     value={

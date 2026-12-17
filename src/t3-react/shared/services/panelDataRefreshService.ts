@@ -52,6 +52,8 @@ export interface RefreshResult {
   itemCount: number;
   savedCount: number;
   timestamp: string;
+  /** Raw Action 17 rows from the device — carries fields the database does not store (e.g. `hw_switch_status`). */
+  items?: Array<Record<string, any>>;
 }
 
 /** Backend error text returned when the device's panel data has not been loaded in T3000 yet. */
@@ -216,6 +218,7 @@ export class PanelDataRefreshService {
           itemCount: 0,
           savedCount: 0,
           timestamp,
+          items: [],
         };
       }
 
@@ -228,6 +231,7 @@ export class PanelDataRefreshService {
         itemCount: items.length,
         savedCount,
         timestamp,
+        items,
       };
 
     } catch (error) {

@@ -50,6 +50,16 @@ export interface FaceplatePointRow {
 /** Rocker position: MAN-OFF, AUTO (or program Manual), MAN-ON. */
 export type ChannelMode = 'auto' | 'manual' | 'hand' | 'off';
 
+/** Physical Hand-Off-Auto switch position (`hw_switch_status`: 0 Off, 1 Auto, 2 Hand). */
+export type HoaPosition = 'hand' | 'off' | 'auto';
+
+export function formatHoaPosition(position: HoaPosition | null | undefined): string {
+  if (position === 'hand') return 'Hand';
+  if (position === 'off') return 'Off';
+  if (position === 'auto') return 'Auto';
+  return 'not reported';
+}
+
 export interface ChannelState {
   id: string;
   kind: 'UI' | 'DO' | 'AO';
@@ -74,6 +84,8 @@ export interface ChannelState {
   /** Fault name from the firmware status (`decom`): input Open / Shorted, output Alarm. */
   faultText: string | null;
   mode: ChannelMode;
+  /** Physical HOA switch position from the point row (`hwSwitchStatus`); DO only, null when not reported. */
+  hwSwitch: HoaPosition | null;
   writable: boolean;
   readOnlyReason: string | null;
   hasRow: boolean;
@@ -207,6 +219,15 @@ function toChannelState(
 
   const shortLabel = String(row?.label ?? '').trim();
   const fullLabel = String(row?.fullLabel ?? '').trim();
+  const hwSwitchValue = toNumberOrNull(row?.hwSwitchStatus);
+  const hwSwitch: HoaPosition | null =
+    ref.kind === 'DO' && hwSwitchValue != null
+      ? hwSwitchValue === 2
+        ? 'hand'
+        : hwSwitchValue === 0
+          ? 'off'
+          : 'auto'
+      : null;
 
   return {
     id: ref.id,
@@ -226,6 +247,7 @@ function toChannelState(
     alarm,
     faultText,
     mode: resolveMode(ref, row, rawValue),
+    hwSwitch,
     // Only digital outputs are writable from the faceplate in v1 (AO stays read-only, D19).
     writable: ref.kind === 'DO' && readOnlyReason == null,
     readOnlyReason,
@@ -234,7 +256,7 @@ function toChannelState(
   };
 }
 
-/** Build the per-channel state map keyed by channel id (UI1, DO3, AO2 …). */
+/** Build the per-channel state map keyed by channel id (UI1, DO3, A13 …). */
 export function toChannelStates(
   channelMap: ChannelRef[],
   inputs: FaceplatePointRow[],

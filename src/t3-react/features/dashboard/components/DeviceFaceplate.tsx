@@ -1,26 +1,34 @@
 /**
  * DeviceFaceplate — the T3 controller faceplate drawing (native React DOM/CSS).
  *
- * No SVG artwork is loaded: every channel row, lamp, terminal, rocker and tag
- * cell is its own element, bound to the live channel state:
+ * Layout follows the T3-BB high-fidelity panel drawing: two channel columns that
+ * share the same top edge and row pitch —
+ *   - inputs  : terminal (2 screws) · status dot · label strip · value box     (1..N)
+ *   - outputs : label strip · value box · status dot · rocker · HOA · terminal (1..M)
+ * The port rows (ETH / COM1 / COM2 / RS232 / USB) hang below the output column;
+ * the WIFI OPTION panel, the status LED row (POWER / HEARTBEAT / FUSE) and the
+ * T3000 CONTROLLER / MODEL footer run across the bottom.
+ *
+ * No SVG artwork is loaded: every row, lamp, terminal, rocker and label strip is
+ * its own element, bound to the live channel state:
  *   - lamp    → .lampOn (value ON / healthy reading) or .lampAlarm (fault status)
  *   - rocker  → two-position switch: knob right when the output is ON, left when
  *               OFF; click writes the digital output (read-only when not writable)
- *   - tags    → two write-on tag columns carry the user's channel labels
+ *   - strip   → write-on label cell carrying the user's channel label
  *
- * This is the default faceplate for every device. The drawing follows the
- * resolved model's channel counts (inCount / doCount / aoCount): the T3-BB
- * sheet draws 32 UI / 12 DO / 12 AO, a TSTAT11 draws 10 UI / 5 DO / 2 AO, and
- * the row gap tightens when a model has more rows than the T3-BB slot.
- * Geometry is expressed on a 1040 × 1900 design canvas scaled to `height`.
+ * The drawing follows the resolved model's channel counts (inCount / doCount /
+ * aoCount): the T3-BB sheet draws 32 UI / 12 DO / 12 AO, a TSTAT11 draws 10 UI /
+ * 5 DO / 2 AO, and the row gap tightens when a model has more rows than the
+ * T3-BB slot. Geometry is expressed on a 1040 × 1996 design canvas scaled to
+ * `height`.
  */
 import React, { useMemo } from 'react';
 import { ErrorCircleRegular, InfoRegular } from '@fluentui/react-icons';
 import type { DeviceInfo } from '../../../shared/types/device';
 import { buildChannelMap, resolveDeviceModelFromRecord } from '../../../shared/services/deviceModel';
-import type { ChannelRef, DeviceModel } from '../../../shared/services/deviceModel';
-import { formatChannelMode, formatChannelValue } from '../../../shared/services/faceplateBinding';
-import type { ChannelState } from '../../../shared/services/faceplateBinding';
+import type { DeviceModel } from '../../../shared/services/deviceModel';
+import { formatChannelMode, formatChannelValue, formatHoaPosition } from '../../../shared/services/faceplateBinding';
+import type { ChannelState, HoaPosition } from '../../../shared/services/faceplateBinding';
 import type { PortActivityState } from '../../../shared/hooks/useDevicePortActivity';
 import styles from './DeviceFaceplate.module.css';
 
@@ -66,45 +74,66 @@ function rowClass(
 
 /** Design canvas — all geometry in the CSS module is in these px. */
 const DESIGN_WIDTH = 1040;
-const DESIGN_HEIGHT = 1900;
+const DESIGN_HEIGHT = 1996;
 const DEFAULT_HEIGHT = 900;
-/** Channel row height on the drawing (a tag cell is one row pitch tall). */
-const ROW_HEIGHT = 30;
+/** Channel row height on the drawing (row pitch = ROW_HEIGHT + the list gap). */
+const ROW_HEIGHT = 32;
+/** Default gap between two channel rows. */
+const ROW_GAP = 12;
 
-/** Height / width ratio of the drawing (1900 / 1040) — lets a host size it from its width. */
+/** Height / width ratio of the drawing (1996 / 1040) — lets a host size it from its width. */
 export const FACEPLATE_ASPECT = DESIGN_HEIGHT / DESIGN_WIDTH;
 
-/** First channel row (`uiList` / `outList` top in the CSS). */
-const LIST_TOP = 193;
-/** Bottom of the T3-BB list slot: 32 UI rows @ 30 px + 31 gaps @ 11 px. */
-const LIST_BOTTOM_FULL = LIST_TOP + 32 * ROW_HEIGHT + 31 * 11;
+/** First channel row (`inList` / `outList` top in the CSS) — both columns share it. */
+const LIST_TOP = 190;
+/** Input slot of the T3-BB list: 32 UI rows @ 32 px + 31 gaps @ 12 px. */
+const IN_SLOT_HEIGHT = 32 * ROW_HEIGHT + 31 * ROW_GAP;
+/** Output slot: 24 rows (12 DO + 12 AO) @ 32 px + 23 gaps @ 12 px. */
+const OUT_SLOT_HEIGHT = 24 * ROW_HEIGHT + 23 * ROW_GAP;
+/** Gap between the output list and the port rows below it. */
+const PORTS_GAP = 28;
+/** Port rows: pitch and block height (ETH, COM1, COM2, RS232, USB). */
+const PORTS_ROW_PITCH = 65;
+const PORTS_HEIGHT = 4 * PORTS_ROW_PITCH + 58;
+/** Lowest content row of the full T3-BB drawing (input column bottom). */
+const CONTENT_BOTTOM_FULL = Math.max(
+  LIST_TOP + IN_SLOT_HEIGHT,
+  LIST_TOP + OUT_SLOT_HEIGHT + PORTS_GAP + PORTS_HEIGHT
+);
 
 /** Row gaps + vertical compaction for a model. */
 export interface FaceplateGeometry {
   uiGap: number;
   outGap: number;
-  /** How far the bottom block (LCD, ports, footer) moves up on a short model. */
+  /** How far the bottom block (WIFI panel, status LEDs, footer) moves up on a short model. */
   shift: number;
-  /** Drawing height in design px (1900 for a full T3-BB, less for a TSTAT11 …). */
+  /** Top of the port rows — they follow the output list, not the input list. */
+  portsTop: number;
+  /** Drawing height in design px (1996 for a full T3-BB, less for a TSTAT11 …). */
   designHeight: number;
 }
 
 /**
- * Fewer rows → shorter drawing: the bottom block (LCD, ports, brand, status LEDs)
- * slides up by the unused rows and the whole canvas shrinks by the same amount.
+ * Fewer rows → shorter drawing: the port rows follow the output list, the bottom
+ * block slides up by the unused rows and the whole canvas shrinks by the same amount.
  */
 export function faceplateGeometry(model: DeviceModel | null): FaceplateGeometry {
   const inCount = model?.inCount ?? 0;
   const outCount = (model?.doCount ?? 0) + (model?.aoCount ?? 0);
   const uiGap =
-    inCount > 32 ? Math.max(0, Math.floor(1312 / Math.max(1, inCount)) - ROW_HEIGHT) : 11;
+    inCount > 32
+      ? Math.max(0, Math.floor(IN_SLOT_HEIGHT / Math.max(1, inCount)) - ROW_HEIGHT)
+      : ROW_GAP;
   const outGap =
-    outCount > 24 ? Math.max(0, Math.floor(1100 / Math.max(1, outCount)) - ROW_HEIGHT) : 11;
+    outCount > 24
+      ? Math.max(0, Math.floor(OUT_SLOT_HEIGHT / Math.max(1, outCount)) - ROW_HEIGHT)
+      : ROW_GAP;
   const uiHeight = inCount > 0 ? inCount * ROW_HEIGHT + (inCount - 1) * uiGap : 0;
   const outHeight = outCount > 0 ? outCount * ROW_HEIGHT + (outCount - 1) * outGap : 0;
-  const listBottom = LIST_TOP + Math.max(uiHeight, outHeight);
-  const shift = Math.max(0, LIST_BOTTOM_FULL - listBottom);
-  return { uiGap, outGap, shift, designHeight: DESIGN_HEIGHT - shift };
+  const portsTop = LIST_TOP + outHeight + PORTS_GAP;
+  const contentBottom = Math.max(LIST_TOP + uiHeight, portsTop + PORTS_HEIGHT);
+  const shift = Math.max(0, CONTENT_BOTTOM_FULL - contentBottom);
+  return { uiGap, outGap, shift, portsTop, designHeight: DESIGN_HEIGHT - shift };
 }
 
 /** Height / width ratio of the drawing for this model (used by the host to size it). */
@@ -115,13 +144,6 @@ export function faceplateAspectFor(model: DeviceModel | null): number {
 /** Blank design rows above the chassis (the body starts at y = 46) — trimmed so the unit sits at the top. */
 const DESIGN_TOP_TRIM = 40;
 
-const EARS = [
-  { left: 18, top: 96 },
-  { left: 948, top: 96 },
-  { left: 18, top: 1654 },
-  { left: 948, top: 1654 },
-];
-
 type FaceplatePort = {
   name: string;
   sub: string;
@@ -130,11 +152,11 @@ type FaceplatePort = {
 };
 
 const PORTS: FaceplatePort[] = [
-  { name: 'ETH1', sub: '10/100', kind: 'eth' },
+  { name: 'ETH', sub: 'ETHERNET 10/100', kind: 'eth' },
   { name: 'COM1', sub: 'RS485 MAIN', kind: 'com', comIndex: 0 },
   { name: 'COM2', sub: 'RS485 SUB', kind: 'com', comIndex: 1 },
-  { name: 'COM3', sub: 'RS232', kind: 'com', comIndex: 2 },
-  { name: 'USB', sub: 'OPTION', kind: 'usb' },
+  { name: 'RS232', sub: 'RS232', kind: 'com', comIndex: 2 },
+  { name: 'USB', sub: 'USB OPTION', kind: 'usb' },
 ];
 
 /** TX/RX lamp state + tooltip for one port. */
@@ -169,17 +191,30 @@ function portLampState(
   return { tx: false, rx: false, title: `${port.name} ${port.sub} — no traffic counters` };
 }
 
-/** Rocker knob x-position inside the 76 px track: OFF (left) / ON (right). */
+/** Rocker knob x-position inside the 44 px track: OFF (left) / ON (right). */
 const KNOB_LEFT_OFF = 2;
-const KNOB_LEFT_ON = 51;
+const KNOB_LEFT_ON = 21;
 
-const Terminal: React.FC<{ className?: string }> = ({ className }) => (
-  <span className={className ? `${styles.terminal} ${className}` : styles.terminal}>
-    <span className={styles.terminalFace}>
-      <span className={styles.terminalHole}>
-        <span className={styles.terminalSlot} />
-      </span>
-    </span>
+/** Two-screw terminal block (one per channel row). */
+const Terminal: React.FC = () => (
+  <span className={styles.terminal}>
+    <span className={styles.screwHole} />
+    <span className={styles.screwHole} />
+  </span>
+);
+
+/** Connector glyph of a port row: RJ45 socket, 3-screw terminal or USB slot. */
+const PortIcon: React.FC<{ kind: FaceplatePort['kind'] }> = ({ kind }) => (
+  <span className={styles.portIcon}>
+    {kind === 'eth' && <span className={styles.portSocket} />}
+    {kind === 'com' && (
+      <>
+        <span className={styles.portScrew} />
+        <span className={styles.portScrew} />
+        <span className={styles.portScrew} />
+      </>
+    )}
+    {kind === 'usb' && <span className={styles.portSlot} />}
   </span>
 );
 
@@ -198,54 +233,45 @@ function knobClassName(state: ChannelState | undefined): string {
   return state?.on ? styles.knobOn : styles.knobOff;
 }
 
+function valueClassName(base: string, state: ChannelState | undefined): string {
+  if (!state || !state.hasRow) return base;
+  return state.alarm ? `${base} ${styles.valueAlarm}` : base;
+}
+
 function channelTooltip(state: ChannelState | undefined, id: string): string {
   if (!state) return id;
   const name = state.fullLabel || state.shortLabel;
   const parts: string[] = [id];
   if (name) parts.push(name);
   parts.push(formatChannelValue(state));
-  if (state.kind === 'DO') parts.push(formatChannelMode(state.mode));
+  if (state.kind === 'DO') {
+    parts.push(formatChannelMode(state.mode));
+    parts.push(`HOA switch ${formatHoaPosition(state.hwSwitch)}`);
+  }
   if (state.alarm) parts.push(`fault: ${state.faultText ?? 'status'}`);
   if (state.readOnlyReason) parts.push(`read-only: ${state.readOnlyReason}`);
   return parts.join(' · ');
 }
 
-const TagColumn: React.FC<{
-  className: string;
-  cells: Array<ChannelRef | null>;
-  states: Record<string, ChannelState>;
-  /** Cell height = row pitch, so every cell lines up with its channel row. */
-  cellHeight: number;
-  selectedChannel?: string | null;
-  onSelectChannel?: (channelId: string) => void;
-}> = ({ className, cells, states, cellHeight, selectedChannel, onSelectChannel }) => (
-  <div className={`${styles.tagCol} ${className}`}>
-    <span className={styles.tagHead}>TAG</span>
-    <div className={styles.tagBody}>
-      {cells.map((ref, index) => {
-        const state = ref ? states[ref.id] : undefined;
-        return (
-          <span
-            key={ref?.id ?? `empty-${index}`}
-            className={ref ? rowClass(styles.tagCell, ref.id, selectedChannel, onSelectChannel) : styles.tagCell}
-            style={{ height: cellHeight }}
-            data-tag-row={index + 1}
-            data-channel={ref?.id}
-            data-selected={ref && selectedChannel === ref.id ? 'true' : undefined}
-            title={ref ? channelTooltip(state, ref.id) : undefined}
-            onClick={ref && onSelectChannel ? () => onSelectChannel(ref.id) : undefined}
-          >
-            {ref && state && (
-              <>
-                <span className={styles.tagId}>{ref.id}</span>
-                {state.label !== ref.id && <span className={styles.tagLabel}>{state.label}</span>}
-              </>
-            )}
-          </span>
-        );
-      })}
-    </div>
-  </div>
+/** Physical Hand-Off-Auto switch on the board (read-only; `hw_switch_status`: 0 Off, 1 Auto, 2 Hand). */
+const HoaSwitch: React.FC<{ id: string; position: HoaPosition | null }> = ({ id, position }) => (
+  <span
+    className={styles.hoaSwitch}
+    data-hoa={id}
+    data-hoa-pos={position ?? 'none'}
+    title={`HOA switch (hardware): ${formatHoaPosition(position)}`}
+  >
+    {(['hand', 'off', 'auto'] as const).map((pos) => (
+      <span
+        key={pos}
+        className={
+          position === pos ? `${styles.hoaCell} ${styles.hoaCellActive}` : styles.hoaCell
+        }
+      >
+        {pos === 'hand' ? 'H' : pos === 'off' ? 'O' : 'A'}
+      </span>
+    ))}
+  </span>
 );
 
 export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
@@ -270,12 +296,8 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
   const uiChannels = useMemo(() => channels.filter((ref) => ref.kind === 'UI'), [channels]);
   const doChannels = useMemo(() => channels.filter((ref) => ref.kind === 'DO'), [channels]);
   const aoChannels = useMemo(() => channels.filter((ref) => ref.kind === 'AO'), [channels]);
-  // Tag strips follow the rows: the left strip carries the inputs (one cell per
-  // UI row), the right strip the outputs (DO then AO, one cell per output row).
-  const tagColumns = useMemo(
-    () => [uiChannels, [...doChannels, ...aoChannels]],
-    [uiChannels, doChannels, aoChannels]
-  );
+  // Output rows are numbered continuously: DO1..DOn = 1..n, then AO = n+1.. (A13..A24 on a T3-BB).
+  const outputRows = useMemo(() => [...doChannels, ...aoChannels], [doChannels, aoChannels]);
   const geometry = useMemo(() => faceplateGeometry(model), [model]);
 
   if (!device) {
@@ -335,16 +357,11 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
     );
   }
 
-  const { uiGap, outGap, shift, designHeight } = geometry;
+  const { uiGap, outGap, shift, portsTop, designHeight } = geometry;
   const scale = height / designHeight;
   const visibleHeight = Math.max(1, height - Math.round(DESIGN_TOP_TRIM * scale));
-  const panel = device.panelId ?? device.panelNumber ?? 1;
-  const unit = device.panelNumber ?? device.panelId ?? 1;
   const anyAlarm = Object.values(states).some((state) => state.alarm);
-  const outRowCount = doChannels.length + aoChannels.length;
-  // Brand area carries the unit's own label (e.g. T3-BB), not the T3000 logo.
-  const unitLabel = (device.productName?.trim() || device.nameShowOnTree?.trim() || model.label || 'T3000').slice(0, 18);
-  const brandFontSize = unitLabel.length <= 6 ? 46 : unitLabel.length <= 10 ? 36 : 26;
+  const outputTotal = model.doCount + model.aoCount;
 
   return (
     <div className={styles.root}>
@@ -365,15 +382,6 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
             }
           >
             {/* Chassis */}
-            {EARS.map((ear, i) => (
-              <span
-                key={i}
-                className={styles.ear}
-                style={{ left: ear.left, top: ear.top >= 1600 ? ear.top - shift : ear.top }}
-              >
-                <span className={styles.screw} />
-              </span>
-            ))}
             <div className={styles.body} />
             <div className={styles.bevel} />
             <div className={styles.panel} />
@@ -382,56 +390,44 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
             <span className={`${styles.badge} ${styles.badgeInputs}`}>
               {`INPUTS 1-${model.inCount}`}
             </span>
-            <span className={`${styles.badge} ${styles.badgeOutputs}`}>OUTPUTS DO / AO</span>
+            <span className={`${styles.badge} ${styles.badgeOutputs}`}>
+              {outputTotal > 0 ? `OUTPUTS 1-${outputTotal}` : 'OUTPUTS DO / AO'}
+            </span>
 
-            {/* Inputs */}
-            <div className={styles.uiList} style={{ gap: uiGap }}>
-              {uiChannels.map((ref) => {
+            {/* Inputs — terminal · status dot · label strip · value box */}
+            <div className={styles.inList} style={{ gap: uiGap }}>
+              {uiChannels.map((ref, index) => {
                 const state = states[ref.id];
                 return (
                   <div
                     key={ref.id}
-                    className={rowClass(styles.uiRow, ref.id, selectedChannel, onSelectChannel)}
+                    className={rowClass(styles.inRow, ref.id, selectedChannel, onSelectChannel)}
                     data-channel={ref.id}
+                    data-tag-row={index + 1}
                     data-state={state?.on ? 'on' : 'off'}
                     data-selected={selectedChannel === ref.id ? 'true' : undefined}
                     title={channelTooltip(state, ref.id)}
                     onClick={onSelectChannel ? () => onSelectChannel(ref.id) : undefined}
                   >
-                    <span className={lampClassName(styles.uiLamp, state)} data-lamp={ref.id} />
                     <Terminal />
-                    <span className={styles.uiLabel}>{ref.id}</span>
+                    <span className={lampClassName(styles.inLamp, state)} data-lamp={ref.id} />
+                    <span className={styles.labelStrip}>
+                      <span className={styles.rowNo}>{index + 1}.</span>
+                      <span className={styles.rowText}>{state?.label ?? ref.id}</span>
+                    </span>
+                    <span className={valueClassName(styles.valueBox, state)}>
+                      {formatChannelValue(state)}
+                    </span>
                   </div>
                 );
               })}
             </div>
 
-            {/* Write-on tag columns — user channel labels, one cell per channel row */}
-            {tagColumns[0].length > 0 && (
-              <TagColumn
-                className={styles.tagColLeft}
-                cells={tagColumns[0]}
-                states={states}
-                cellHeight={ROW_HEIGHT + uiGap}
-                selectedChannel={selectedChannel}
-                onSelectChannel={onSelectChannel}
-              />
-            )}
-            {tagColumns[1].length > 0 && (
-              <TagColumn
-                className={styles.tagColRight}
-                cells={tagColumns[1]}
-                states={states}
-                cellHeight={ROW_HEIGHT + outGap}
-                selectedChannel={selectedChannel}
-                onSelectChannel={onSelectChannel}
-              />
-            )}
-
-            {/* Outputs: DO rockers + AO 0-10V */}
+            {/* Outputs — label strip · value box · status dot · switch · terminal */}
             <div className={styles.outList} style={{ gap: outGap }}>
-              {doChannels.map((ref) => {
+              {outputRows.map((ref, index) => {
                 const state = states[ref.id];
+                const isDo = ref.kind === 'DO';
                 const busy = writingChannel === ref.id;
                 const locked = !state || !state.writable || busy;
                 const rockerClass = [
@@ -444,137 +440,154 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
                     key={ref.id}
                     className={rowClass(styles.outRow, ref.id, selectedChannel, onSelectChannel)}
                     data-channel={ref.id}
+                    data-tag-row={index + 1}
                     data-state={state?.on ? 'on' : 'off'}
                     data-selected={selectedChannel === ref.id ? 'true' : undefined}
                     title={channelTooltip(state, ref.id)}
                     onClick={onSelectChannel ? () => onSelectChannel(ref.id) : undefined}
                   >
-                    <span className={styles.outLabel}>{ref.id}</span>
-                    <span
-                      className={rockerClass}
-                      data-rocker={ref.id}
-                      data-mode={state?.mode ?? 'auto'}
-                      role="button"
-                      tabIndex={0}
-                      aria-disabled={locked}
-                      aria-label={`${ref.id} ${state?.label ?? ''} ${
-                        state ? (state.on ? 'on' : 'off') : 'no data'
-                      }`}
-                      onClick={() => {
-                        if (!locked) onToggleChannel?.(ref.id);
-                      }}
-                      onKeyDown={(event) => {
-                        if (locked) return;
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          onToggleChannel?.(ref.id);
-                        }
-                      }}
-                    >
-                      <span
-                        className={`${styles.rockerKnob} ${knobClassName(state)}`}
-                        style={{ left: knobPosition(state) }}
-                      />
+                    <span className={styles.labelStrip}>
+                      <span className={styles.rowNo}>{index + 1}.</span>
+                      <span className={styles.rowText}>{state?.label ?? ref.id}</span>
                     </span>
-                    <Terminal className={styles.outTerminal} />
-                    <span className={lampClassName(styles.outLamp, state)} data-lamp={ref.id} />
-                  </div>
-                );
-              })}
-              {aoChannels.map((ref) => {
-                const state = states[ref.id];
-                return (
-                  <div
-                    key={ref.id}
-                    className={rowClass(styles.outRow, ref.id, selectedChannel, onSelectChannel)}
-                    data-channel={ref.id}
-                    data-state={state?.on ? 'on' : 'off'}
-                    data-selected={selectedChannel === ref.id ? 'true' : undefined}
-                    title={channelTooltip(state, ref.id)}
-                    onClick={onSelectChannel ? () => onSelectChannel(ref.id) : undefined}
-                  >
-                    <span className={styles.outLabel}>{ref.id}</span>
-                    <span className={styles.aoNote}>0-10V</span>
-                    <Terminal className={styles.outTerminal} />
-                    <span className={lampClassName(styles.outLamp, state)} data-lamp={ref.id} />
+                    <span className={valueClassName(styles.valueBox, state)}>
+                      {formatChannelValue(state)}
+                    </span>
+                    <span className={styles.switchZone}>
+                      <span className={lampClassName(styles.outLamp, state)} data-lamp={ref.id} />
+                      {isDo ? (
+                        <>
+                          <span
+                            className={rockerClass}
+                            data-rocker={ref.id}
+                            data-mode={state?.mode ?? 'auto'}
+                            role="button"
+                            tabIndex={0}
+                            aria-disabled={locked}
+                            aria-label={`${ref.id} ${state?.label ?? ''} ${
+                              state ? (state.on ? 'on' : 'off') : 'no data'
+                            }`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              if (!locked) onToggleChannel?.(ref.id);
+                            }}
+                            onKeyDown={(event) => {
+                              if (locked) return;
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                onToggleChannel?.(ref.id);
+                              }
+                            }}
+                          >
+                            <span
+                              className={`${styles.rockerKnob} ${knobClassName(state)}`}
+                              style={{ left: knobPosition(state) }}
+                            />
+                          </span>
+                          <HoaSwitch id={ref.id} position={state?.hwSwitch ?? null} />
+                        </>
+                      ) : (
+                        <span className={styles.aoNote}>0-10V</span>
+                      )}
+                    </span>
+                    <Terminal />
                   </div>
                 );
               })}
             </div>
 
-            {/* LCD + keypad */}
-            <div className={styles.lcdBezel}>
-              <div className={styles.lcdScreen}>
-                <span className={styles.lcdModel}>{model.label}</span>
-                <span className={styles.lcdLine}>{`PANEL ${panel}  UNIT ${unit}`}</span>
-                <span className={styles.lcdLine}>{`RUN   ${channels.length} CH`}</span>
-                <span className={styles.lcdLine}>{device.ipAddress || 'NO IP'}</span>
-              </div>
-              <div className={styles.keys}>
-                <span className={styles.key}>{'◀'}</span>
-                <span className={styles.key}>{'▶'}</span>
-                <span className={styles.key}>{'✓'}</span>
-              </div>
-            </div>
-            <span className={styles.bacnetText}>BACNET / MODBUS</span>
-
-            {/* Ports block */}
-            <div className={styles.portsPanel}>
+            {/* Port rows — follow the output column */}
+            <div className={styles.portsPanel} style={{ top: portsTop }}>
               {PORTS.map((port, i) => {
                 const lamp = portLampState(port, online, portActivity);
                 return (
                   <div
                     key={port.name}
-                    className={styles.portCard}
-                    style={{ top: 18 + i * 74 }}
+                    className={styles.portRow}
+                    style={{ top: i * PORTS_ROW_PITCH }}
                     title={lamp.title}
                   >
                     <span className={styles.portName}>{port.name}</span>
                     <span className={styles.portSub}>{port.sub}</span>
+                    <PortIcon kind={port.kind} />
                     <span
                       className={`${styles.portLamp} ${styles.portLampTx} ${
                         lamp.tx ? styles.lampOn : ''
                       }`}
                     />
+                    <span className={`${styles.portLampLabel} ${styles.portLabelTx}`}>TX</span>
                     <span
                       className={`${styles.portLamp} ${styles.portLampRx} ${
                         lamp.rx ? styles.lampOn : ''
                       }`}
                     />
-                    <span className={`${styles.portLampLabel} ${styles.portLabelTx}`}>TX</span>
                     <span className={`${styles.portLampLabel} ${styles.portLabelRx}`}>RX</span>
                   </div>
                 );
               })}
             </div>
 
+            {/* WIFI option panel */}
+            <div className={styles.wifiPanel}>
+              <span className={styles.wifiTitle}>WIFI OPTION</span>
+              <span className={styles.wifiText}>Optional WiFi module</span>
+              <span className={styles.wifiTextDim}>
+                Module status is not reported by this device
+              </span>
+              <span className={styles.wifiModule} />
+              <span className={styles.wifiLedRow} style={{ top: 46 }}>
+                <span className={styles.wifiLed} />
+                WIFI POWER
+              </span>
+              <span className={styles.wifiLedRow} style={{ top: 78 }}>
+                <span className={styles.wifiLed} />
+                LINK
+              </span>
+              <span className={styles.wifiLedRow} style={{ top: 110 }}>
+                <span className={styles.wifiLed} />
+                ALARM
+              </span>
+            </div>
+
+            {/* Status LED row */}
+            <div className={styles.statusRow}>
+              <span className={styles.powerGlyph} />
+              <span className={styles.statusItem}>
+                <span className={`${styles.statusLed} ${online ? styles.statusLedOn : ''}`} />
+                POWER
+              </span>
+              <span className={styles.statusItem}>
+                <span
+                  className={`${styles.statusLed} ${online ? styles.statusLedOn : ''} ${
+                    online ? styles.statusLedPulse : ''
+                  }`}
+                />
+                HEARTBEAT
+              </span>
+              <span className={styles.statusItem}>
+                <span
+                  className={`${styles.statusLed} ${
+                    anyAlarm ? styles.statusLedErr : styles.statusLedOn
+                  }`}
+                />
+                FUSE
+              </span>
+            </div>
+
             {/* Footer */}
             <span
               className={styles.brandTitle}
-              style={{ fontSize: brandFontSize }}
-              title={device.nameShowOnTree || device.productName || unitLabel}
+              title={device.nameShowOnTree || device.productName || model.label}
             >
-              {unitLabel}
+              T3000
             </span>
             <span className={styles.brandSub}>CONTROLLER</span>
             <span className={styles.modelLine}>{`MODEL:  ${model.label}`}</span>
             <span className={styles.chLine}>
               {`${channels.length} CH   ${model.inCount} UI / ${model.aoCount} AO / ${model.doCount} RO`}
             </span>
-            <div className={styles.statusRow}>
-              <span className={styles.statusItem}>
-                <span className={`${styles.statusLed} ${styles.statusLedOn}`} />
-                PWR
-              </span>
-              <span className={styles.statusItem}>
-                <span className={`${styles.statusLed} ${online ? styles.statusLedOn : ''}`} />
-                RUN
-              </span>
-              <span className={styles.statusItem}>
-                <span className={`${styles.statusLed} ${anyAlarm ? styles.statusLedErr : ''}`} />
-                ERR
-              </span>
-            </div>
+            <span className={styles.bacnetText}>BACnet / Modbus</span>
           </div>
         </div>
       </div>

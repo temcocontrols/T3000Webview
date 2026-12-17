@@ -1,6 +1,9 @@
 /* Device Faceplate — native DOM/CSS drawing of the T3 controller faceplate.
-   All geometry is expressed on a 1040 x 1900 design canvas that is scaled
-   to the requested pixel height by the component. */
+   All geometry is expressed on a 1040 x 1996 design canvas that is scaled
+   to the requested pixel height by the component. Layout follows the T3-BB
+   high-fidelity panel drawing: an input column (1..N) and an output column
+   (1..M) share the same top edge and row pitch; the port rows hang below the
+   output column; the WIFI panel, status LEDs and footer span the bottom. */
 
 .root {
   display: flex;
@@ -46,71 +49,51 @@
 
 /* ── Chassis ─────────────────────────────────────────────── */
 
-.ear {
-  position: absolute;
-  width: 74px;
-  height: 150px;
-  border-radius: 30px;
-  border: 2px solid #121315;
-  background: linear-gradient(90deg, #34383c 0%, #2a2d31 18%, #232629 55%, #1b1d1f 85%, #2c2f33 100%);
-}
-
-.screw {
-  position: absolute;
-  left: 22px;
-  top: 60px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: #0e0f10;
-  border: 2px solid #4a4e52;
-}
-
 .body {
   position: absolute;
-  left: 66px;
+  left: 44px;
   top: 46px;
-  width: 908px;
-  height: calc(1808px - var(--fp-shift, 0px));
-  border-radius: 44px;
-  border: 3px solid #101112;
-  background: linear-gradient(90deg, #34383c 0%, #2a2d31 18%, #232629 55%, #1b1d1f 85%, #2c2f33 100%);
-  box-shadow: 0 12px 20px rgba(0, 0, 0, 0.34);
+  width: 952px;
+  height: calc(1936px - var(--fp-shift, 0px));
+  border-radius: 52px;
+  border: 3px solid #0f1011;
+  background: linear-gradient(90deg, #33373b 0%, #2a2e31 16%, #232629 52%, #1b1d1f 84%, #2c2f33 100%);
+  box-shadow: 0 14px 22px rgba(0, 0, 0, 0.34);
 }
 
 .bevel {
   position: absolute;
-  left: 84px;
-  top: 64px;
-  width: 872px;
-  height: calc(1772px - var(--fp-shift, 0px));
-  border-radius: 34px;
-  border: 2px solid rgba(74, 78, 82, 0.55);
+  left: 62px;
+  top: 62px;
+  width: 916px;
+  height: calc(1904px - var(--fp-shift, 0px));
+  border-radius: 40px;
+  border: 2px solid rgba(74, 78, 82, 0.5);
 }
 
 .panel {
   position: absolute;
-  left: 108px;
-  top: 92px;
-  width: 824px;
-  height: calc(1716px - var(--fp-shift, 0px));
-  border-radius: 20px;
-  border: 2px solid #0d0e0f;
-  background: linear-gradient(180deg, #212428 0%, #16181a 100%);
+  left: 84px;
+  top: 88px;
+  width: 872px;
+  height: calc(1860px - var(--fp-shift, 0px));
+  border-radius: 22px;
+  border: 2px solid #0c0d0e;
+  background: linear-gradient(180deg, #202327 0%, #151719 100%);
 }
 
 /* ── Section headers ─────────────────────────────────────── */
 
 .badge {
   position: absolute;
-  top: 112px;
-  height: 38px;
-  border-radius: 6px;
-  background: #336699;
+  top: 78px;
+  height: 48px;
+  border-radius: 8px;
+  background: #2f5f9e;
   color: #ffffff;
-  font-size: 20px;
+  font-size: 23px;
   font-weight: 600;
-  letter-spacing: 1.2px;
+  letter-spacing: 1.8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -118,194 +101,215 @@
 }
 
 .badgeInputs {
-  left: 146px;
-  width: 196px;
+  left: 200px;
+  width: 214px;
 }
 
 .badgeOutputs {
-  left: 700px;
-  width: 216px;
+  left: 514px;
+  width: 200px;
 }
 
 /* ── Inputs (UI1..UI32) ──────────────────────────────────── */
 
-.uiList {
+/* ── Input rows (1..N) ───────────────────────────────────── */
+
+.inList {
   position: absolute;
-  left: 130px;
-  top: 193px;
+  left: 100px;
+  top: 190px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
 }
 
-.uiRow {
-  height: 30px;
+.inRow {
+  position: relative;
+  width: 414px;
+  height: 32px;
   display: flex;
   align-items: center;
-  align-self: flex-start;
-  padding-right: 10px;
   border-radius: 5px;
 }
 
-.uiLamp {
-  margin-left: 30px;
-  width: 12px;
-  height: 12px;
+.inLamp {
+  margin-left: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: #3f464c;
   flex-shrink: 0;
 }
 
-.uiLabel {
-  margin-left: 18px;
-  font-size: 26px;
-  font-weight: 600;
-  color: #e8eaec;
-  white-space: nowrap;
-}
-
 /* ── Screw terminal (shared by inputs and outputs) ───────── */
 
 .terminal {
-  position: relative;
-  width: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
   height: 30px;
   border-radius: 6px;
-  border: 1px solid #0f1011;
-  background: #3a3e42;
+  border: 1px solid #0d0e0f;
+  background: linear-gradient(180deg, #3d4246 0%, #26292c 100%);
   flex-shrink: 0;
 }
 
-.uiRow > .terminal {
-  margin-left: 14px;
+.inRow .terminal {
+  width: 102px;
 }
 
-.terminalFace {
-  position: absolute;
-  left: 5px;
-  top: 2px;
-  width: 40px;
-  height: 24px;
-  border-radius: 5px;
-  background: linear-gradient(180deg, #8a9096 0%, #5a6066 100%);
+.outRow .terminal {
+  width: 54px;
+  margin-left: 4px;
 }
 
-.terminalHole {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 14px;
-  height: 14px;
-  margin: -7px 0 0 -7px;
+.screwHole {
+  position: relative;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  background: #23262a;
+  border: 1.5px solid #15171a;
+  background: radial-gradient(circle at 38% 32%, #a2a8ae 0%, #6a7076 46%, #3c4045 100%);
 }
 
-.terminalSlot {
+.screwHole::after {
+  content: '';
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 10px;
+  width: 12px;
   height: 3px;
+  margin: -1.5px 0 0 -6px;
+  border-radius: 2px;
+  background: #1d2023;
+}
+
+.outRow .screwHole {
+  width: 22px;
+  height: 22px;
+}
+
+.outRow .screwHole::after {
+  width: 10px;
   margin: -1.5px 0 0 -5px;
-  border-radius: 1.5px;
-  background: #71777d;
 }
 
-/* ── Write-on tag columns ────────────────────────────────── */
+/* ── Label strip + value box (one pair per channel row) ──── */
 
-.tagCol {
-  position: absolute;
-  top: 170px;
-  width: 126px;
-  border-radius: 7px;
-  border: 1.5px solid #b4b4aa;
-  background: linear-gradient(180deg, #e9e9e1 0%, #d2d2c8 100%);
-  overflow: hidden;
+.labelStrip {
+  height: 30px;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  padding: 0 8px 0 6px;
+  border-radius: 4px;
+  border: 1px solid #8e8e84;
+  background: linear-gradient(180deg, #f7f7f0 0%, #e2e2d8 100%);
+  color: #26261f;
+  overflow: hidden;
 }
 
-.tagColLeft {
-  left: 330px;
+.inRow .labelStrip {
+  flex: 1;
+  margin-left: 10px;
 }
 
-.tagColRight {
-  left: 476px;
-}
-
-.tagHead {
-  height: 18px;
+.outRow .labelStrip {
+  width: 172px;
   flex-shrink: 0;
-  background: #cfcfc5;
-  color: #6e6e64;
-  font-size: 11px;
+}
+
+.rowNo {
+  margin-right: 5px;
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  color: #4a4a40;
+  flex-shrink: 0;
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: 1px;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.valueBox {
+  height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.tagBody {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.tagCell {
-  flex: none;
-  border-bottom: 1px solid #c6c6bc;
+  margin-left: 4px;
+  border-radius: 4px;
+  border: 1px solid #1d3b26;
+  background: #0b1510;
+  font-family: Consolas, 'Cascadia Mono', monospace;
   font-size: 16px;
-  color: #3a3a34;
-  padding: 0 8px;
-  display: flex;
-  align-items: center;
+  color: #5ef08a;
   white-space: nowrap;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
-.tagCell:last-child {
-  border-bottom: none;
+.inRow .valueBox {
+  width: 96px;
 }
 
-/* ── Outputs (DO1..DO12 + AO1..AO12) ─────────────────────── */
+.outRow .valueBox {
+  width: 88px;
+}
+
+.valueAlarm {
+  border-color: #6a2226;
+  background: #1a0b0c;
+  color: #ff6b6b;
+}
+
+/* ── Output rows (1..M: DO then AO) ──────────────────────── */
 
 .outList {
   position: absolute;
-  left: 620px;
-  top: 193px;
+  left: 518px;
+  top: 190px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
 }
 
 .outRow {
-  height: 30px;
+  position: relative;
+  width: 422px;
+  height: 32px;
   display: flex;
   align-items: center;
-  align-self: flex-start;
-  padding-right: 10px;
   border-radius: 5px;
 }
 
-.outLabel {
-  width: 122px;
-  text-align: right;
-  font-size: 26px;
-  font-weight: 600;
-  color: #e8eaec;
-  white-space: nowrap;
+.switchZone {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 96px;
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+
+.outLamp {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #3f464c;
   flex-shrink: 0;
 }
 
 .rocker {
   position: relative;
-  margin-left: 6px;
-  width: 76px;
-  height: 28px;
-  border-radius: 14px;
+  width: 44px;
+  height: 26px;
+  border-radius: 13px;
   border: 1.4px solid #5a6066;
   background: #0e1012;
   flex-shrink: 0;
@@ -315,9 +319,9 @@
   position: absolute;
   left: 2px;
   top: 2px;
-  width: 20px;
-  height: 22px;
-  border-radius: 11px;
+  width: 18px;
+  height: 20px;
+  border-radius: 9px;
   background: #4a5054;
   transition: left 120ms ease, background-color 120ms ease;
 }
@@ -327,28 +331,224 @@
   position: absolute;
   left: 3px;
   top: 3px;
-  width: 10px;
-  height: 8px;
+  width: 9px;
+  height: 7px;
   border-radius: 4px;
   background: #767e85;
   opacity: 0.85;
 }
 
 .aoNote {
-  margin-left: 6px;
-  width: 76px;
-  text-align: center;
-  font-size: 14px;
+  font-size: 10px;
+  letter-spacing: 0.3px;
   color: #8c9298;
+  white-space: nowrap;
+}
+
+/* Physical Hand-Off-Auto switch (read-only indicator, `hw_switch_status`). */
+.hoaSwitch {
+  display: inline-flex;
+  width: 30px;
+  height: 20px;
+  border-radius: 3px;
+  border: 1px solid #5a6066;
+  background: #0e1012;
+  overflow: hidden;
   flex-shrink: 0;
 }
 
-.outTerminal {
-  margin-left: 4px;
+.hoaCell {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #6e747a;
+  border-right: 1px solid #2a2e31;
 }
 
-.outLamp {
-  margin-left: 12px;
+.hoaCell:last-child {
+  border-right: none;
+}
+
+.hoaCellActive {
+  background: #1f6f3a;
+  color: #ffffff;
+}
+
+/* ── Port rows (below the output column) ─────────────────── */
+
+.portsPanel {
+  position: absolute;
+  left: 518px;
+  width: 422px;
+  height: 318px;
+  border-radius: 10px;
+  border: 2px solid #0d0e0f;
+  background: #1a1d20;
+}
+
+.portRow {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  height: 58px;
+}
+
+.portName {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #e8eaec;
+}
+
+.portSub {
+  position: absolute;
+  left: 0;
+  top: 28px;
+  font-size: 11.5px;
+  color: #8c9298;
+}
+
+.portIcon {
+  position: absolute;
+  left: 186px;
+  top: 6px;
+  width: 52px;
+  height: 46px;
+  border-radius: 6px;
+  border: 1px solid #454b50;
+  background: linear-gradient(180deg, #3a3f44 0%, #23272b 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.portScrew {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1px solid #15171a;
+  background: radial-gradient(circle at 38% 32%, #a8aeb4 0%, #6a7076 50%, #33373b 100%);
+}
+
+.portSocket {
+  width: 30px;
+  height: 22px;
+  border-radius: 3px;
+  border: 1px solid #4a5055;
+  background: #101214;
+}
+
+.portSlot {
+  width: 16px;
+  height: 28px;
+  border-radius: 2px;
+  border: 1px solid #4a5055;
+  background: #101214;
+}
+
+.portLamp {
+  position: absolute;
+  left: 300px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #3f464c;
+}
+
+.portLampTx {
+  top: 10px;
+}
+
+.portLampRx {
+  top: 34px;
+}
+
+.portLampLabel {
+  position: absolute;
+  left: 318px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  color: #8c9298;
+}
+
+.portLabelTx {
+  top: 10px;
+}
+
+.portLabelRx {
+  top: 34px;
+}
+
+/* ── WIFI option panel ───────────────────────────────────── */
+
+.wifiPanel {
+  position: absolute;
+  left: 216px;
+  top: calc(1606px - var(--fp-shift, 0px));
+  width: 724px;
+  height: 180px;
+  border-radius: 10px;
+  border: 2px solid #0d0e0f;
+  background: #1a1d20;
+}
+
+.wifiTitle {
+  position: absolute;
+  left: 24px;
+  top: 16px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #dfe3e6;
+}
+
+.wifiText {
+  position: absolute;
+  left: 24px;
+  top: 54px;
+  font-size: 12.5px;
+  color: #8c9298;
+}
+
+.wifiTextDim {
+  position: absolute;
+  left: 24px;
+  top: 74px;
+  font-size: 11.5px;
+  color: #6b7176;
+}
+
+.wifiModule {
+  position: absolute;
+  left: 430px;
+  top: 26px;
+  width: 64px;
+  height: 128px;
+  border-radius: 6px;
+  border: 1px solid #3f4549;
+  background: linear-gradient(180deg, #2b3033 0%, #171a1c 100%);
+}
+
+.wifiLedRow {
+  position: absolute;
+  left: 540px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.6px;
+  color: #8c9298;
+}
+
+.wifiLed {
   width: 12px;
   height: 12px;
   border-radius: 50%;
@@ -356,214 +556,93 @@
   flex-shrink: 0;
 }
 
-/* ── LCD and keypad ──────────────────────────────────────── */
-
-.lcdBezel {
-  position: absolute;
-  left: 380px;
-  top: calc(1530px - var(--fp-shift, 0px));
-  width: 272px;
-  height: 216px;
-  border-radius: 10px;
-  border: 2px solid #0d0e0f;
-  background: linear-gradient(180deg, #3a3e42 0%, #202225 100%);
-}
-
-.lcdScreen {
-  position: absolute;
-  left: 12px;
-  top: 12px;
-  width: 244px;
-  height: 160px;
-  border-radius: 6px;
-  border: 2px solid #5c7534;
-  background: linear-gradient(180deg, #9dbe63 0%, #8cb054 50%, #779a44 100%);
-  color: #2c3b16;
-  font-family: Consolas, monospace;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  overflow: hidden;
-  padding-top: 20px;
-}
-
-.lcdModel {
-  font-size: 22px;
-  letter-spacing: 1px;
-}
-
-.lcdLine {
-  margin-top: 9px;
-  font-size: 16px;
-  color: #33451b;
-}
-
-.keys {
-  position: absolute;
-  left: 20px;
-  top: 184px;
-  display: flex;
-  gap: 16px;
-}
-
-.key {
-  width: 52px;
-  height: 22px;
-  border-radius: 6px;
-  border: 1.5px solid #5a6066;
-  background: #2a2e31;
-  color: #c9ced2;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.bacnetText {
-  position: absolute;
-  left: 380px;
-  width: 272px;
-  top: calc(1754px - var(--fp-shift, 0px));
-  text-align: center;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 2.5px;
-  color: #7c8288;
-}
-
-/* ── Ports block ─────────────────────────────────────────── */
-
-.portsPanel {
-  position: absolute;
-  left: 700px;
-  top: calc(1396px - var(--fp-shift, 0px));
-  width: 196px;
-  height: 396px;
-  border-radius: 10px;
-  border: 2px solid #0d0e0f;
-  background: #1b1e21;
-}
-
-.portCard {
-  position: absolute;
-  left: 10px;
-  width: 172px;
-  height: 66px;
-  border-radius: 6px;
-  border: 1px solid #3c4247;
-  background: #26292c;
-  padding: 6px 0 0 9px;
-}
-
-.portName {
-  display: block;
-  font-size: 19px;
-  font-weight: 600;
-  color: #e8eaec;
-}
-
-.portSub {
-  display: block;
-  margin-top: 4px;
-  font-size: 13px;
-  color: #8c9298;
-}
-
-.portLamp {
-  position: absolute;
-  top: 14px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #3f464c;
-}
-
-.portLampTx {
-  left: 134px;
-}
-
-.portLampRx {
-  left: 152px;
-}
-
-.portLampLabel {
-  position: absolute;
-  top: 27px;
-  width: 24px;
-  text-align: center;
-  font-size: 10px;
-  color: #8c9298;
-}
-
-.portLabelTx {
-  left: 127px;
-}
-
-.portLabelRx {
-  left: 145px;
-}
-
 /* ── Footer: brand, model lines, status LEDs ─────────────── */
 
 .brandTitle {
   position: absolute;
-  left: 122px;
-  top: calc(1536px - var(--fp-shift, 0px));
+  left: 216px;
+  top: calc(1852px - var(--fp-shift, 0px));
   font-family: 'Arial Black', Arial, sans-serif;
-  font-size: 46px;
+  font-size: 54px;
   font-weight: 900;
-  letter-spacing: -2px;
-  color: #d6dadd;
+  letter-spacing: -1px;
+  color: #e2e6e9;
 }
 
 .brandSub {
   position: absolute;
-  left: 122px;
-  top: calc(1602px - var(--fp-shift, 0px));
-  font-size: 20px;
+  left: 220px;
+  top: calc(1918px - var(--fp-shift, 0px));
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 4px;
+  letter-spacing: 6px;
   color: #8c9298;
 }
 
 .modelLine {
   position: absolute;
-  left: 122px;
-  top: calc(1664px - var(--fp-shift, 0px));
+  left: 620px;
+  width: 320px;
+  top: calc(1862px - var(--fp-shift, 0px));
+  text-align: right;
   font-family: Consolas, monospace;
-  font-size: 20px;
-  color: #9aa0a6;
+  font-size: 18px;
+  color: #c3c9ce;
 }
 
 .chLine {
   position: absolute;
-  left: 122px;
-  top: calc(1694px - var(--fp-shift, 0px));
+  left: 620px;
+  width: 320px;
+  top: calc(1894px - var(--fp-shift, 0px));
+  text-align: right;
   font-family: Consolas, monospace;
-  font-size: 15px;
+  font-size: 13px;
+  color: #7c8388;
+}
+
+.bacnetText {
+  position: absolute;
+  left: 620px;
+  width: 320px;
+  top: calc(1922px - var(--fp-shift, 0px));
+  text-align: right;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
   color: #6e747a;
 }
 
 .statusRow {
   position: absolute;
-  left: 122px;
-  top: calc(1745px - var(--fp-shift, 0px));
+  left: 216px;
+  top: calc(1814px - var(--fp-shift, 0px));
   display: flex;
   align-items: center;
+  gap: 26px;
+}
+
+.powerGlyph {
+  width: 44px;
+  height: 34px;
+  border-radius: 5px;
+  border: 1px solid #454b50;
+  background: linear-gradient(180deg, #3a3f44 0%, #23272b 100%);
+  flex-shrink: 0;
 }
 
 .statusItem {
-  width: 80px;
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 16px;
+  gap: 8px;
+  font-size: 14px;
+  letter-spacing: 0.8px;
   color: #9aa0a6;
 }
 
 .statusLed {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   background: #3f464c;
   flex-shrink: 0;
@@ -571,6 +650,21 @@
 
 .statusLedOn {
   background: #35c05a;
+  box-shadow: 0 0 6px rgba(53, 192, 90, 0.7);
+}
+
+@keyframes statusPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.statusLedPulse {
+  animation: statusPulse 1.4s ease-in-out infinite;
 }
 
 .empty {
@@ -747,47 +841,14 @@
   cursor: pointer;
 }
 
-.uiRow.channelPick:hover,
+.inRow.channelPick:hover,
 .outRow.channelPick:hover {
   background-color: rgba(255, 255, 255, 0.08);
 }
 
-.uiRow.channelPick:hover .uiLabel,
-.outRow.channelPick:hover .outLabel {
-  color: #ffffff;
-}
-
 .channelSelected,
-.uiRow.channelPick.channelSelected:hover,
+.inRow.channelPick.channelSelected:hover,
 .outRow.channelPick.channelSelected:hover {
   background-color: rgba(76, 160, 255, 0.22);
   box-shadow: inset 0 0 0 1.5px rgba(76, 160, 255, 0.7);
-}
-
-.tagCell.channelPick:hover {
-  background-color: #f4f4ec;
-}
-
-.tagCell.channelSelected,
-.tagCell.channelPick.channelSelected:hover {
-  background-color: #cfe4f9;
-  box-shadow: inset 0 0 0 1.5px #0f6cbd;
-}
-
-/* ── Bound state: tag strips ─────────────────────────────── */
-
-.tagId {
-  font-size: 10px;
-  font-weight: 600;
-  color: #8a8a7c;
-  margin-right: 4px;
-  flex-shrink: 0;
-}
-
-.tagLabel {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

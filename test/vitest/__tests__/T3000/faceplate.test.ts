@@ -25,6 +25,7 @@ import {
 import {
   formatChannelMode,
   formatChannelValue,
+  formatHoaPosition,
   pointRowIndex,
   summarisePointRows,
   toChannelStates,
@@ -203,7 +204,7 @@ describe('deviceModel — channel map (B5, B6, B7)', () => {
     expect(map.filter((ref) => ref.kind === 'AO')).toHaveLength(12);
   });
 
-  it('maps UI n → input n-1, DO n → output n-1, AO n → output doCount+n-1', () => {
+  it('maps UI n → input n-1, DO n → output n-1, A(do+n) → output doCount+n-1', () => {
     expect(map.find((ref) => ref.id === 'UI1')).toMatchObject({
       kind: 'UI',
       pointType: 'input',
@@ -218,18 +219,18 @@ describe('deviceModel — channel map (B5, B6, B7)', () => {
       pointNumber: 1,
     });
     expect(map.find((ref) => ref.id === 'DO12')).toMatchObject({ index: 11, pointNumber: 12 });
-    expect(map.find((ref) => ref.id === 'AO1')).toMatchObject({
+    expect(map.find((ref) => ref.id === 'A13')).toMatchObject({
       kind: 'AO',
       pointType: 'output',
       index: 12,
       pointNumber: 13,
     });
-    expect(map.find((ref) => ref.id === 'AO12')).toMatchObject({ index: 23, pointNumber: 24 });
+    expect(map.find((ref) => ref.id === 'A24')).toMatchObject({ index: 23, pointNumber: 24 });
   });
 
   it('describes the map for the diagnostics card', () => {
     expect(describeChannelMap(bb)).toBe(
-      'UI1..UI32 → IN1..IN32 · DO1..DO12 → OUT1..OUT12 · AO1..AO12 → OUT13..OUT24'
+      'UI1..UI32 → IN1..IN32 · DO1..DO12 → OUT1..OUT12 · A13..A24 → OUT13..OUT24'
     );
   });
 });
@@ -249,7 +250,7 @@ describe('faceplateBinding — row → channel state', () => {
   ];
   const states = toChannelStates(channelMap, inputs, outputs, ONLINE);
 
-  it('binds rows by row index (UI n-1 / DO n-1 / AO doCount+n-1)', () => {
+  it('binds rows by row index (UI n-1 / DO n-1 / A(do+n) doCount+n-1)', () => {
     expect(states.UI1.hasRow).toBe(true);
     expect(states.UI1.rawValue).toBe(1000);
     expect(states.UI1.value).toBe(1);
@@ -257,9 +258,9 @@ describe('faceplateBinding — row → channel state', () => {
     expect(formatChannelValue(states.UI1)).toBe('ON');
     expect(states.DO1.hasRow).toBe(true);
     expect(states.DO12.hasRow).toBe(false);
-    expect(states.AO1.hasRow).toBe(true);
-    expect(states.AO1.rawValue).toBe(5000);
-    expect(formatChannelValue(states.AO1)).toBe('5.00');
+    expect(states.A13.hasRow).toBe(true);
+    expect(states.A13.rawValue).toBe(5000);
+    expect(formatChannelValue(states.A13)).toBe('5.00');
   });
 
   it('formats an analog input with its units (value = raw / 1000)', () => {
@@ -335,6 +336,25 @@ describe('faceplateBinding — row → channel state', () => {
     expect(formatChannelMode(s.DO1.mode)).toBe('MAN-OFF');
     expect(formatChannelMode(s.DO2.mode)).toBe('MAN-ON');
     expect(formatChannelMode(s.DO5.mode)).toBe('Auto');
+  });
+
+  it('exposes the physical HOA switch position from hwSwitchStatus', () => {
+    const rows: FaceplatePointRow[] = [
+      { outputIndex: 0, fValue: 0, hwSwitchStatus: 0 },
+      { outputIndex: 1, fValue: 0, hwSwitchStatus: 1 },
+      { outputIndex: 2, fValue: 0, hwSwitchStatus: 2 },
+      { outputIndex: 3, fValue: 0 },
+    ];
+    const s = toChannelStates(channelMap, [], rows, ONLINE);
+    expect(s.DO1.hwSwitch).toBe('off');
+    expect(s.DO2.hwSwitch).toBe('auto');
+    expect(s.DO3.hwSwitch).toBe('hand');
+    expect(s.DO4.hwSwitch).toBeNull();
+    expect(s.A13.hwSwitch).toBeNull(); // analog outputs have no HOA switch
+    expect(formatHoaPosition(s.DO3.hwSwitch)).toBe('Hand');
+    expect(formatHoaPosition(s.DO2.hwSwitch)).toBe('Auto');
+    expect(formatHoaPosition(s.DO1.hwSwitch)).toBe('Off');
+    expect(formatHoaPosition(null)).toBe('not reported');
   });
 
   it('marks an analog input as Manual when autoManual is set', () => {

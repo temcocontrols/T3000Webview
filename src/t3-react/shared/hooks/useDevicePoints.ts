@@ -67,6 +67,31 @@ async function loadRowsFromDb(serialNumber: number): Promise<PointRows> {
   };
 }
 
+/**
+ * Attach the physical HOA switch position (`hw_switch_status`) from the Action 17
+ * output rows — the database output table has no column for it.
+ */
+function withHwSwitch(
+  rows: FaceplatePointRow[],
+  deviceItems: Array<Record<string, any>> | undefined
+): FaceplatePointRow[] {
+  if (!deviceItems || deviceItems.length === 0) return rows;
+  const byIndex = new Map<number, string>();
+  for (const item of deviceItems) {
+    const index = Number(item.index ?? item.outputIndex);
+    const hw = item.hw_switch_status ?? item.hwSwitchStatus;
+    if (Number.isFinite(index) && hw !== undefined && hw !== null) {
+      byIndex.set(index, String(hw));
+    }
+  }
+  if (byIndex.size === 0) return rows;
+  return rows.map((row) => {
+    const index = pointRowIndex(row, 'output');
+    const hw = index != null ? byIndex.get(index) : undefined;
+    return hw != null ? { ...row, hwSwitchStatus: hw } : row;
+  });
+}
+
 export function useDevicePoints(
   device: DeviceInfo | null,
   options: UseDevicePointsOptions
@@ -128,7 +153,7 @@ export function useDevicePoints(
           // Read only the rows the faceplate draws (falls back to the full table).
           endIndex: endIndexRef.current.input,
         });
-        await PanelDataRefreshService.refreshFromDevice({
+        const outputRefresh = await PanelDataRefreshService.refreshFromDevice({
           ...base,
           type: 'output',
           endIndex: endIndexRef.current.output,
@@ -137,7 +162,7 @@ export function useDevicePoints(
         if (serialRef.current !== targetSerial) return;
         failUntilRef.current = 0;
         setInputs(rows.inputs);
-        setOutputs(rows.outputs);
+        setOutputs(withHwSwitch(rows.outputs, outputRefresh.items));
         setLastUpdated(new Date());
         setError(null);
       } catch (err) {

@@ -334,7 +334,7 @@ export function resolveDeviceModelFromRecord(device: DeviceInfo | null | undefin
 export type ChannelKind = 'UI' | 'DO' | 'AO';
 
 export interface ChannelRef {
-  /** Channel id drawn on the faceplate: UI1.., DO1.., AO1... */
+  /** Channel id drawn on the faceplate: UI1.., DO1.., A13.. (analog outputs continue the output numbering). */
   id: string;
   kind: ChannelKind;
   /** Point table the channel reads (and, for DO, writes). */
@@ -345,15 +345,19 @@ export interface ChannelRef {
   index: number;
 }
 
+/**
+ * Channel id: `UI1..UIn` for inputs, `DO1..DOn` for relay outputs, and
+ * `A(doCount+1)..A(doCount+aoCount)` for analog outputs (OUT13 = A13, OUT24 = A24).
+ */
 export function channelIdFor(kind: ChannelKind, position: number): string {
-  return `${kind}${position}`;
+  return kind === 'AO' ? `A${position}` : `${kind}${position}`;
 }
 
 /**
  * Channel map for a model:
  *   UI1..UIn → input  0..n-1
  *   DO1..DOn → output 0..do-1
- *   AO1..AOn → output do..do+ao-1
+ *   A(do+1)..A(do+ao) → output do..do+ao-1
  */
 export function buildChannelMap(model: DeviceModel): ChannelRef[] {
   const channels: ChannelRef[] = [];
@@ -366,7 +370,7 @@ export function buildChannelMap(model: DeviceModel): ChannelRef[] {
   for (let i = 0; i < model.aoCount; i++) {
     const index = model.doCount + i;
     channels.push({
-      id: channelIdFor('AO', i + 1),
+      id: channelIdFor('AO', index + 1),
       kind: 'AO',
       pointType: 'output',
       pointNumber: index + 1,
@@ -376,7 +380,7 @@ export function buildChannelMap(model: DeviceModel): ChannelRef[] {
   return channels;
 }
 
-/** Human-readable channel → point map, e.g. "UI1..UI10 → IN1..IN10 · DO1..DO5 → OUT1..OUT5 · AO1..AO2 → OUT6..OUT7". */
+/** Human-readable channel → point map, e.g. "UI1..UI10 → IN1..IN10 · DO1..DO5 → OUT1..OUT5 · A6..A7 → OUT6..OUT7". */
 export function describeChannelMap(model: DeviceModel): string {
   const parts: string[] = [];
   if (model.inCount > 0) {
@@ -394,8 +398,8 @@ export function describeChannelMap(model: DeviceModel): string {
     const last = model.doCount + model.aoCount;
     parts.push(
       model.aoCount === 1
-        ? `AO1 → OUT${first}`
-        : `AO1..AO${model.aoCount} → OUT${first}..OUT${last}`
+        ? `A${first} → OUT${first}`
+        : `A${first}..A${last} → OUT${first}..OUT${last}`
     );
   }
   return parts.join(' · ');
