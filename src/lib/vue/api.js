@@ -21,17 +21,29 @@ export const liveApi = ky.create({
   },
 });
 
-// Create a local API client with a secret key
+// The local API key is configured on the API server at runtime and entered by
+// the operator into this browser. It must never be compiled into the bundle,
+// since the bundle is served to anyone who can reach the API port.
+export const LOCAL_API_KEY_STORAGE = "localApiKey";
+
+export function getLocalApiKey() {
+  try {
+    return window.localStorage.getItem(LOCAL_API_KEY_STORAGE) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// Create a local API client authenticated with the operator's key
 export const localApi = ky.create({
   prefixUrl: process.env.LOCAL_API_URL, // Set the local API URL from environment variables
-  headers: { Authorization: process.env.LOCAL_API_SECRET_KEY || "secret" }, // Set the authorization header with the secret key from environment variables or a default value
   hooks: {
     beforeRequest: [
       (request) => {
-        request.headers.set(
-          "Authorization",
-          process.env.LOCAL_API_SECRET_KEY || "secret" // Set the authorization header again before each request with the secret key from environment variables or a default value
-        );
+        const key = getLocalApiKey();
+        if (key) {
+          request.headers.set("Authorization", key);
+        }
       },
     ],
     afterResponse: [

@@ -7,37 +7,40 @@ use axum::{
 
 use crate::error::{Error, Result};
 
+/// Name of the runtime environment variable holding the local API key.
+const API_SECRET_ENV: &str = "API_SECRET_KEY";
+
 /// Middleware function that requires authentication.
 ///
-/// This function checks the `Authorization` header of the request for a valid API secret key.
-/// If the header is not present or the secret key is incorrect, it returns a `Unauthorized` error.
-/// Otherwise, it calls the next middleware in the chain.
-///
-/// # Arguments
-///
-/// * `req` - The incoming request.
-/// * `next` - The next middleware in the chain.
-///
-/// # Returns
-///
-/// A `Result` containing the response from the next middleware in the chain, or a `Unauthorized` error.
+/// The `Authorization` header must equal the key in the `API_SECRET_KEY`
+/// environment variable, read at runtime (it may come from the API's `.env`).
+/// When no key is configured every request is refused: there is no built-in
+/// default, and the key is never compiled into the server or the web client.
 pub async fn require_auth(req: Request<Body>, next: Next) -> Result<Response> {
-    // Get the `Authorization` header from the request
-    let auth_header = req
+    let secret = match std::env::var(API_SECRET_ENV) {
+        Ok(value) if !value.trim().is_empty() => value,
+        _ => return Err(Error::Unauthorized),
+    };
+
+    let authorized = match req
         .headers()
         .get(http::header::AUTHORIZATION)
         .and_then(|header| header.to_str().ok())
-        .unwrap_or("");
+    {
+        Some(provided) => constant_time_eq(provided.as_bytes(), secret.as_bytes()),
+        None => false,
+    };
 
-    // Get the API secret key from the environment variable, or use a default value if not set
-    let secret = option_env!("API_SECRET_KEY").unwrap_or("secret");
-
-    // Check if the `Authorization` header matches the secret key
-    if auth_header != secret {
-        // If not, return a `Unauthorized` error
+    if !authorized {
         return Err(Error::Unauthorized);
     }
 
-    // If the `Authorization` header is correct, call the next middleware in the chain
     Ok(next.run(req).await)
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
