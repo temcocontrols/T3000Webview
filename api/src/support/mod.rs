@@ -10,8 +10,8 @@
 //!                      `/api/docs/*` (search, page).
 //!
 //! The client never needs a GitHub token. `send` uses `T3000_REPORT_GITHUB_TOKEN` when the
-//! operator configured one, and otherwise hands the page a prefilled URL to open in the
-//! default browser.
+//! operator configured one and the caller presents `T3000_REPORT_SEND_KEY`, and otherwise hands
+//! the page a prefilled URL to open in the default browser.
 
 pub mod docs_index;
 pub mod model;
