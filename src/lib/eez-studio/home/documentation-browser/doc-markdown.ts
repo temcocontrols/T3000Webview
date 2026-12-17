@@ -6,6 +6,7 @@ import { FSWatcher, watch } from "chokidar";
 import * as notification from "eez-studio-ui/notification";
 
 import { sourceRootDir } from "eez-studio-shared/util";
+import { sanitizeMarkdownHtml } from "eez-studio-shared/markdown-html";
 
 import { ComponentInfo, ParentComponentInfo } from "./component-info";
 import { getModel } from "./model";
@@ -95,7 +96,9 @@ export function markdownToHTML(markdown: string) {
     }
 
     return {
-        __html: markdownToHTML_converter.makeHtml(markdown)
+        __html: sanitizeMarkdownHtml(
+            markdownToHTML_converter.makeHtml(markdown)
+        )
     };
 }
 
