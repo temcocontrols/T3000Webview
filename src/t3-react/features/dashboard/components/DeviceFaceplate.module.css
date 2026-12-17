@@ -350,9 +350,10 @@
 }
 
 /* Physical Hand-Off-Auto switch on the board (read-only, `hw_switch_status`):
-   the metal peg (a fixed, centred illustration) with its position letter beside
-   it in the same black plate — 16 px H / O / A, green when reported. It sits
-   right next to the screw terminals. */
+   the dark slot plate spanning the switch area, with the metal peg at its real
+   detent — H left / O middle / A right, read against the printed H O A caption
+   above the column. Anything that is not Auto (Hand or Off) is red with a glow.
+   It sits right next to the screw terminals. */
 .hoaSwitch {
   position: relative;
   width: 50px;
@@ -360,43 +361,42 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 0 2px 0 1px;
+  padding: 0 1px;
   border-radius: 4px;
   border: 1px solid #565c61;
   background: linear-gradient(180deg, #1c1f22 0%, #0a0c0e 100%);
   flex-shrink: 0;
 }
 
+.hoaSwitchManual {
+  border-color: #d13438;
+  box-shadow: 0 0 8px rgba(209, 52, 56, 0.6);
+}
+
 .hoaGlyph {
   display: block;
-  width: 26px;
-  height: 17px;
+  width: 46px;
+  height: 18px;
   flex-shrink: 0;
 }
 
-.hoaLetter {
-  flex: 1;
-  text-align: center;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1;
-  color: #6e747a;
-}
-
-.hoaLetterActive {
-  color: #5ef08a;
-}
-
+/* Printed legend above the switch column, spread over the three detents. */
 .hoaHead {
   position: absolute;
   left: 772px;
   width: 50px;
   top: 158px;
+  display: flex;
+  align-items: center;
+}
+
+.hoaHeadLetter {
+  flex: 1;
   text-align: center;
   font-size: 13px;
   font-weight: 700;
-  letter-spacing: 1.5px;
+  letter-spacing: 1px;
+  line-height: 1;
   color: #8c9298;
 }
 

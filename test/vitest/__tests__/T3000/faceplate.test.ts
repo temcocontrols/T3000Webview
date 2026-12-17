@@ -319,23 +319,27 @@ describe('faceplateBinding — row → channel state', () => {
     expect(s.DO2.alarm).toBe(false);
   });
 
-  it('derives the output mode: HOA switch, then manual value (MAN-ON / MAN-OFF), else Auto', () => {
+  it('derives the software mode from autoManual only (MAN-ON / MAN-OFF when Manual, else Auto)', () => {
     const rows: FaceplatePointRow[] = [
-      { outputIndex: 0, fValue: 1000, hwSwitchStatus: 0, autoManual: 0 }, // HOA at MAN-OFF
-      { outputIndex: 1, fValue: 1000, hwSwitchStatus: 2, autoManual: 0 }, // HOA at MAN-ON
+      { outputIndex: 0, fValue: 1000, hwSwitchStatus: 0, autoManual: 0 }, // HOA MAN-OFF, software Auto
+      { outputIndex: 1, fValue: 1000, hwSwitchStatus: 2, autoManual: 0 }, // HOA MAN-ON, software Auto
       { outputIndex: 2, fValue: 1000, hwSwitchStatus: 1, autoManual: 1 }, // manual, value ON
       { outputIndex: 3, fValue: 0, hwSwitchStatus: 1, autoManual: 1 }, // manual, value OFF
       { outputIndex: 4, fValue: 1000, hwSwitchStatus: 1, autoManual: 0 }, // Auto, value ON
     ];
     const s = toChannelStates(channelMap, [], rows, ONLINE);
-    expect(s.DO1.mode).toBe('off');
-    expect(s.DO2.mode).toBe('hand');
+    expect(s.DO1.mode).toBe('auto'); // hwSwitchStatus does not move the software mode
+    expect(s.DO2.mode).toBe('auto');
     expect(s.DO3.mode).toBe('hand');
     expect(s.DO4.mode).toBe('off');
     expect(s.DO5.mode).toBe('auto');
-    expect(formatChannelMode(s.DO1.mode)).toBe('MAN-OFF');
-    expect(formatChannelMode(s.DO2.mode)).toBe('MAN-ON');
+    expect(formatChannelMode(s.DO4.mode)).toBe('MAN-OFF');
+    expect(formatChannelMode(s.DO3.mode)).toBe('MAN-ON');
     expect(formatChannelMode(s.DO5.mode)).toBe('Auto');
+    // …and the physical position stays in its own field
+    expect(s.DO1.hwSwitch).toBe('off');
+    expect(s.DO2.hwSwitch).toBe('hand');
+    expect(s.DO3.hwSwitch).toBe('auto');
   });
 
   it('exposes the physical HOA switch position from hwSwitchStatus', () => {
@@ -355,6 +359,16 @@ describe('faceplateBinding — row → channel state', () => {
     expect(formatHoaPosition(s.DO2.hwSwitch)).toBe('Auto');
     expect(formatHoaPosition(s.DO1.hwSwitch)).toBe('Off');
     expect(formatHoaPosition(null)).toBe('not reported');
+  });
+
+  it('exposes the software auto/manual flag (autoManual) separately from hwSwitchStatus', () => {
+    const rows: FaceplatePointRow[] = [
+      { outputIndex: 0, fValue: 0, hwSwitchStatus: 1, autoManual: 0 },
+      { outputIndex: 1, fValue: 1000, hwSwitchStatus: 1, autoManual: 1 },
+    ];
+    const s = toChannelStates(channelMap, [], rows, ONLINE);
+    expect(s.DO1.autoManual).toBe(false); // Auto
+    expect(s.DO2.autoManual).toBe(true); // Manual (software field, independent of hwSwitchStatus)
   });
 
   it('marks an analog input as Manual when autoManual is set', () => {

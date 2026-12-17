@@ -257,7 +257,7 @@ function channelTooltip(state: ChannelState | undefined, id: string): string {
   if (name) parts.push(name);
   parts.push(formatChannelValue(state));
   if (state.kind === 'DO') {
-    parts.push(formatChannelMode(state.mode));
+    parts.push(`Auto/Manual ${formatChannelMode(state.mode)}`);
     parts.push(`HOA switch ${formatHoaPosition(state.hwSwitch)}`);
   }
   if (state.alarm) parts.push(`fault: ${state.faultText ?? 'status'}`);
@@ -272,19 +272,19 @@ function channelTooltip(state: ChannelState | undefined, id: string): string {
  * photo samples lifted a little towards white:
  * top #ded7cd · front #c6bdb1 · side #a79d92 · groove #b8afa3 · slot #120e0d.
  *
- * The drawing is a fixed illustration of the hardware and is always centred in its
- * slot: no software toggle and no reported position moves or recolours it.
+ * The slot spans the whole switch plate, so the peg's three detents (left / middle /
+ * right) are visible: it sits where the switch really is.
  */
-const HoaSwitchGlyph: React.FC<{ className?: string }> = ({ className }) => (
+const HoaSwitchGlyph: React.FC<{ className?: string; knobX: number }> = ({ className, knobX }) => (
   <svg
     className={className ?? styles.hoaGlyph}
-    viewBox="0 0 28 18"
+    viewBox="0 0 46 18"
     aria-hidden="true"
     focusable="false"
   >
-    <rect x="0.5" y="6.6" width="27" height="10.8" rx="2.2" fill="#120e0d" stroke="#3a3532" strokeWidth="0.7" />
-    <rect x="1.5" y="7.2" width="25" height="1.9" rx="0.9" fill="#000000" opacity="0.55" />
-    <g transform="translate(7.1,0)">
+    <rect x="0.5" y="6.6" width="45" height="10.8" rx="2.2" fill="#120e0d" stroke="#3a3532" strokeWidth="0.7" />
+    <rect x="1.5" y="7.2" width="43" height="1.9" rx="0.9" fill="#000000" opacity="0.55" />
+    <g transform={`translate(${knobX},0)`}>
       <ellipse cx="5.8" cy="16" rx="6.2" ry="1" fill="#2b2220" opacity="0.75" />
       <polygon points="0.8,5.4 3,3 13,3 10.8,5.4" fill="#ded7cd" />
       <polygon points="10.8,5.4 13,3 13,13.2 10.8,15.6" fill="#a79d92" />
@@ -294,29 +294,29 @@ const HoaSwitchGlyph: React.FC<{ className?: string }> = ({ className }) => (
   </svg>
 );
 
-/** Letter printed next to the peg for the reported switch position. */
-const HOA_LETTER: Record<HoaPosition, string> = { hand: 'H', off: 'O', auto: 'A' };
+/** Where the peg really sits in the slot: Hand = left, Off = middle, Auto = right. */
+const HOA_KNOB_X: Record<HoaPosition, number> = { hand: 0.7, off: 16.1, auto: 31.5 };
 
 /**
- * Physical Hand-Off-Auto switch on the board (`hw_switch_status`): the metal peg
- * (always centred — it is a fixed illustration of the hardware) with its position
- * letter beside it, both inside the black switch plate.
+ * Physical Hand-Off-Auto switch on the board (`hw_switch_status`): the slot plate
+ * with the metal peg at its real detent — Hand (left) / Off (middle) / Auto (right),
+ * read against the printed H O A caption above the column. Anything that is not
+ * Auto is marked in red with a glow.
  */
-const HoaSwitch: React.FC<{ id: string; position: HoaPosition | null }> = ({ id, position }) => (
-  <span
-    className={styles.hoaSwitch}
-    data-hoa={id}
-    data-hoa-pos={position ?? 'none'}
-    title={`HOA switch on the board (hardware): ${formatHoaPosition(position)}`}
-  >
-    <HoaSwitchGlyph />
+const HoaSwitch: React.FC<{ id: string; position: HoaPosition | null }> = ({ id, position }) => {
+  const manual = position === 'hand' || position === 'off';
+  return (
     <span
-      className={position ? `${styles.hoaLetter} ${styles.hoaLetterActive}` : styles.hoaLetter}
+      className={manual ? `${styles.hoaSwitch} ${styles.hoaSwitchManual}` : styles.hoaSwitch}
+      data-hoa={id}
+      data-hoa-pos={position ?? 'none'}
+      data-hoa-manual={manual ? 'true' : undefined}
+      title={`HOA switch on the board (hardware): ${formatHoaPosition(position)}`}
     >
-      {position ? HOA_LETTER[position] : '–'}
+      <HoaSwitchGlyph knobX={position ? HOA_KNOB_X[position] : HOA_KNOB_X.off} />
     </span>
-  </span>
-);
+  );
+};
 
 export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
   device,
@@ -438,8 +438,15 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
               {outputTotal > 0 ? `OUTPUTS 1-${outputTotal}` : 'OUTPUTS DO / AO'}
             </span>
             {doChannels.length > 0 && (
-              <span className={styles.hoaHead} title="H = Hand · O = Off · A = Auto">
-                H/O/A
+              <span
+                className={styles.hoaHead}
+                title="H = Hand (MAN-ON) · O = Off (MAN-OFF) · A = Auto — the printed legend of the switch column"
+              >
+                {(['H', 'O', 'A'] as const).map((letter) => (
+                  <span key={letter} className={styles.hoaHeadLetter}>
+                    {letter}
+                  </span>
+                ))}
               </span>
             )}
 
@@ -509,6 +516,7 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
                             className={rockerClass}
                             data-rocker={ref.id}
                             data-mode={state?.mode ?? 'auto'}
+                            data-auto-manual={state?.autoManual ? 'manual' : 'auto'}
                             role="button"
                             tabIndex={0}
                             aria-disabled={locked}
