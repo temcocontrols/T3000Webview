@@ -22,22 +22,31 @@ use crate::error::{Error, Result};
 ///
 /// A `Result` containing the response from the next middleware in the chain, or a `Unauthorized` error.
 pub async fn require_auth(req: Request<Body>, next: Next) -> Result<Response> {
-    // Get the `Authorization` header from the request
-    let auth_header = req
-        .headers()
-        .get(http::header::AUTHORIZATION)
-        .and_then(|header| header.to_str().ok())
-        .unwrap_or("");
-
-    // Get the API secret key from the environment variable, or use a default value if not set
-    let secret = option_env!("API_SECRET_KEY").unwrap_or("secret");
-
-    // Check if the `Authorization` header matches the secret key
-    if auth_header != secret {
-        // If not, return a `Unauthorized` error
+    if !has_api_key(req.headers()) {
         return Err(Error::Unauthorized);
     }
 
     // If the `Authorization` header is correct, call the next middleware in the chain
     Ok(next.run(req).await)
+}
+
+/// Returns the API secret key: `API_SECRET_KEY` at build time, or the default value if not set.
+pub fn api_secret() -> &'static str {
+    option_env!("API_SECRET_KEY").unwrap_or("secret")
+}
+
+/// Whether the `Authorization` header carries the API secret key.
+pub fn has_api_key(headers: &http::HeaderMap) -> bool {
+    let auth_header = headers
+        .get(http::header::AUTHORIZATION)
+        .and_then(|header| header.to_str().ok())
+        .unwrap_or("");
+    constant_time_eq(auth_header.as_bytes(), api_secret().as_bytes())
+}
+
+pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }

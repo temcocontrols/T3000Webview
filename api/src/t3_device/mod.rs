@@ -60,6 +60,7 @@ pub mod arrays_refresh_routes;  // T3000 Arrays Refresh API Routes using GET_WEB
 pub mod conversion_tables_refresh_routes; // T3000 Conversion Tables Refresh (renamed from tables)
 pub mod users_refresh_routes;   // T3000 Users Refresh API Routes using GET_WEBVIEW_LIST (Action 17)
 pub mod custom_units_refresh_routes; // T3000 Custom Units Refresh API Routes using GET_WEBVIEW_LIST (Action 17)
+pub mod secret_route_guard;     // Auth for panel user / SMTP secret routes and reboot / factory reset
 pub mod email_settings_routes;  // T3000 Email Settings API Routes (DB-backed + FFI refresh stub entryType=50)
 pub mod expansion_io_routes;    // T3000 Expansion IO API Routes (DB-backed + FFI refresh stub entryType=51)
 pub mod point_sets_routes;      // Point Sets API routes (/api/point-sets/*)
