@@ -583,26 +583,76 @@ const PROXY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 /// Extension catalogs and model zips are big, but not unlimited.
 const PROXY_MAX_BYTES: usize = 32 * 1024 * 1024;
 
+const PROXY_MAX_REDIRECTS: usize = 10;
+
 lazy_static::lazy_static! {
+    // Host names are only ever resolved by `PublicOnlyResolver`, and the client
+    // connects to exactly the addresses it returns, so a name cannot be checked
+    // against one answer and then connected to another. A system proxy would
+    // resolve the name itself and skip that check, so none is used.
     static ref PROXY_CLIENT: reqwest::Client = reqwest::Client::builder()
         .timeout(PROXY_TIMEOUT)
+        .no_proxy()
+        .dns_resolver(std::sync::Arc::new(PublicOnlyResolver))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= PROXY_MAX_REDIRECTS {
+                attempt.error("too many redirects")
+            } else if !proxy_url_allowed(attempt.url()) {
+                warn!("proxy_fetch: refused redirect to {}", attempt.url());
+                attempt.error("redirect target not allowed")
+            } else {
+                attempt.follow()
+            }
+        }))
         .build()
-        .unwrap_or_default();
+        .expect("catalog proxy http client");
+}
+
+fn proxy_allow_private() -> bool {
+    std::env::var_os("T3_PROXY_ALLOW_PRIVATE").is_some()
+}
+
+struct PublicOnlyResolver;
+
+impl reqwest::dns::Resolve for PublicOnlyResolver {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let host = name.as_str().to_string();
+        Box::pin(async move {
+            let addrs: Vec<std::net::SocketAddr> =
+                tokio::net::lookup_host((host.as_str(), 0)).await?.collect();
+            if !proxy_allow_private() {
+                if let Some(bad) = addrs.iter().find(|a| is_blocked_ip(a.ip())) {
+                    warn!("proxy_fetch: {} resolves to blocked address {}", host, bad.ip());
+                    return Err(format!("{} resolves to a blocked address", host).into());
+                }
+            }
+            if addrs.is_empty() {
+                return Err(format!("{} did not resolve", host).into());
+            }
+            Ok(Box::new(addrs.into_iter()) as reqwest::dns::Addrs)
+        })
+    }
 }
 
 /// Loopback/link-local/private targets are reachable from the user's network but
 /// are not what an extension catalog download is for.
 fn proxy_target_allowed(url: &str) -> bool {
-    if std::env::var_os("T3_PROXY_ALLOW_PRIVATE").is_some() {
-        return true;
+    match reqwest::Url::parse(url) {
+        Ok(u) => proxy_url_allowed(&u),
+        Err(_) => false,
     }
-    let parsed = match reqwest::Url::parse(url) {
-        Ok(u) => u,
-        Err(_) => return false,
-    };
-    match parsed.host_str() {
-        // Bare IPs are classified; host names are resolved by DNS later, so they
-        // are left to the network layer.
+}
+
+/// Literal IP hosts never reach the resolver, so they are classified here; host
+/// names are classified by `PublicOnlyResolver` at connect time.
+fn proxy_url_allowed(url: &reqwest::Url) -> bool {
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+    if proxy_allow_private() {
+        return url.host().is_some();
+    }
+    match url.host_str() {
         Some(host) => match host
             .trim_start_matches('[')
             .trim_end_matches(']')
@@ -615,22 +665,52 @@ fn proxy_target_allowed(url: &str) -> bool {
     }
 }
 
+fn is_blocked_ipv4(v4: std::net::Ipv4Addr) -> bool {
+    let o = v4.octets();
+    v4.is_loopback()
+        || v4.is_private()
+        || v4.is_link_local()
+        || v4.is_unspecified()
+        || v4.is_broadcast()
+        || v4.is_documentation()
+        || v4.is_multicast()
+        || o[0] == 0
+        || (o[0] == 100 && (o[1] & 0xc0) == 64)
+        || (o[0] == 198 && (o[1] & 0xfe) == 18)
+        || o[0] >= 240
+}
+
 fn is_blocked_ip(ip: std::net::IpAddr) -> bool {
     match ip {
-        std::net::IpAddr::V4(v4) => {
-            v4.is_loopback()
-                || v4.is_private()
-                || v4.is_link_local()
-                || v4.is_unspecified()
-                || v4.is_broadcast()
-                || v4.is_documentation()
-        }
+        std::net::IpAddr::V4(v4) => is_blocked_ipv4(v4),
         std::net::IpAddr::V6(v6) => {
-            let first = v6.segments()[0];
+            let seg = v6.segments();
+            let first = seg[0];
+            // ::ffff:a.b.c.d (mapped), ::a.b.c.d (compatible) and 64:ff9b::a.b.c.d
+            // (NAT64) all reach the embedded IPv4 address.
+            let embedded_v4 = if seg[..5] == [0, 0, 0, 0, 0] && (seg[5] == 0 || seg[5] == 0xffff)
+                || seg[..6] == [0x64, 0xff9b, 0, 0, 0, 0]
+            {
+                Some(std::net::Ipv4Addr::new(
+                    (seg[6] >> 8) as u8,
+                    seg[6] as u8,
+                    (seg[7] >> 8) as u8,
+                    seg[7] as u8,
+                ))
+            } else {
+                None
+            };
+            if let Some(v4) = embedded_v4 {
+                if is_blocked_ipv4(v4) {
+                    return true;
+                }
+            }
             v6.is_loopback()
                 || v6.is_unspecified()
+                || v6.is_multicast()
                 || (first & 0xfe00) == 0xfc00
                 || (first & 0xffc0) == 0xfe80
+                || (first & 0xffc0) == 0xfec0
         }
     }
 }
