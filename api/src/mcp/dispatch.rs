@@ -4318,14 +4318,13 @@ pub async fn execute_tool(
 
             let doc_path = args.get("path").and_then(|v| v.as_str())
                 .ok_or_else(|| "path required".to_string())?;
-            // Sanitize: prevent directory traversal
-            let safe_path = doc_path.replace("..", "").replace("\\", "/").trim_matches('/').to_string();
+            let safe_path = crate::support::docs_index::relative_page_id(doc_path.trim_matches('/'))
+                .ok_or_else(|| format!("Doc not found: {}", doc_path))?;
             let md_filename = format!("{}.md", safe_path);
 
             // Try local filesystem first (dev mode)
             let docs_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("docs").join("t3000");
-            let local_path = docs_dir.join(&md_filename);
-            let content = if local_path.exists() {
+            let content = if let Some(local_path) = crate::support::docs_index::resolve_inside(&docs_dir, &md_filename) {
                 std::fs::read_to_string(&local_path)
                     .map_err(|e| format!("Failed to read {}: {}", local_path.display(), e))?
             } else {
