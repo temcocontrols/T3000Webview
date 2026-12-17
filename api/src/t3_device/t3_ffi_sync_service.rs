@@ -5022,3 +5022,7 @@ pub fn is_logging_service_running() -> bool {
         .map(|service| service.is_running())
         .unwrap_or(false)
 }
+
+#[cfg(test)]
+#[path = "device_control_auth_tests.rs"]
+mod device_control_auth_tests;
