@@ -23,10 +23,15 @@ import { transformToDeviceJson } from "project-editor/build/firmware-export";
 import {
     checkDeviceCompatibility,
     formatCompatFindings,
+    lvglVersionNewer,
     type CompatReport,
 } from "project-editor/build/device-compat";
 import { canonicalSignature, contentSignature, MANIFEST_HASH_VERSION } from "project-editor/build/deploy-manifest";
-import { chooseDeployStrategy, isBaselineStale } from "project-editor/build/deploy-strategy";
+import {
+    chooseDeployStrategy,
+    commitCountsMismatch,
+    isBaselineStale,
+} from "project-editor/build/deploy-strategy";
 import {
     restoreUntouchedScreens,
     NATIVE_STATE_FILE,
@@ -372,6 +377,29 @@ async function tryTransactionalDeploy(
         };
     }
 
+    // TC-169: the device activates whatever was staged and cannot tell a whole
+    // project from a slice of one. If its own counts are smaller than the set the
+    // studio exported, a partial set is live — say so instead of reporting success.
+    const mismatch = commitCountsMismatch(counts, commit);
+    if (mismatch) {
+        emitStep(
+            "txn-commit",
+            "Activated a partial set",
+            undefined,
+            "error",
+            `device reports ${mismatch}`
+        );
+        return {
+            deployed: 0,
+            imagesDeployed: 0,
+            ok: false,
+            message:
+                `Device activated a partial set (${mismatch}) — deploy the full project again.`,
+            revision: commit.revision,
+            slot: commit.active_slot,
+        };
+    }
+
     emitStep(
         "txn-commit",
         "Activated the new revision",
@@ -582,6 +610,38 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
         `${screenNames.length} screen JSONs${images.length > 0 ? ` + ${images.length} image PNGs` : ""}`
     );
 
+    // TC-046: a renamed image or screen leaves its old export file behind. Drop the
+    // stale ones so device-export/ matches the set that will be deployed and an old
+    // name can never be re-uploaded from the backup. Best effort — the manifest
+    // compare already routes a rename (removedImages / removedScreens) to a full,
+    // transactional deploy, which is what deletes the old file on the panel.
+    try {
+        const keptImages = new Set(images.map((img) => img.name));
+        for (const suffix of [".png", ".json"]) {
+            for (const old of await listStagingNames(imageDir, suffix)) {
+                if (keptImages.has(old)) continue;
+                await fetch(
+                    `/api/eez-studio/delete-file?path=${encodeURIComponent(
+                        imageDir + "\\" + old + suffix
+                    )}`,
+                    { method: "DELETE" }
+                );
+            }
+        }
+        const keptScreens = new Set(screenNames);
+        for (const old of await listStagingNames(deviceExportDir, ".json")) {
+            if (keptScreens.has(old) || old === "deploy-manifest") continue;
+            await fetch(
+                `/api/eez-studio/delete-file?path=${encodeURIComponent(
+                    deviceExportDir + "\\" + old + ".json"
+                )}`,
+                { method: "DELETE" }
+            );
+        }
+    } catch {
+        /* export cleanup is best-effort */
+    }
+
     // Diff against the last SUCCESSFUL deploy (manifest baseline). New/edited
     // screens and images are the ONLY things pushed — no manual selection.
     const previous = await readPreviousManifest(manifestPath);
@@ -769,6 +829,29 @@ export async function deployEezProject(opts: DeployEezOptions): Promise<DeployEe
                 "Connected to device REST API",
                 `${ip} (SN ${device.serialNumber})`
             );
+
+            // TC-062: the protocol only gates `schema`. Read what the panel reports and
+            // warn when the project targets an LVGL newer than the renderer — a widget
+            // or field the older renderer does not know is accepted and renders wrong.
+            try {
+                const info = await deviceClient.getDeviceInfo();
+                emitStep(
+                    "device-info",
+                    "Read panel firmware",
+                    `${info.firmware_version || "unknown firmware"} · LVGL ${info.lvgl_version || "?"}`
+                );
+                const target = String(project?.settings?.general?.lvglVersion ?? "").trim();
+                if (target && info.lvgl_version && lvglVersionNewer(target, info.lvgl_version)) {
+                    emitStep(
+                        "renderer-version",
+                        `Project targets LVGL ${target}, panel renders LVGL ${info.lvgl_version}`,
+                        "Widgets or fields newer than the panel's LVGL version may be ignored",
+                        "skipped"
+                    );
+                }
+            } catch {
+                /* older firmware without /device/info: nothing to compare */
+            }
 
             // Per-file cap: `images/push` and `screens/<name>` never report the
             // limit — they store a body that fits or answer 413 — so read it once

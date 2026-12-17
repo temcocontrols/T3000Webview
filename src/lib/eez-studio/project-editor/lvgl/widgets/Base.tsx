@@ -60,6 +60,8 @@ import { geometryGroup } from "project-editor/ui-components/PropertyGrid/groups"
 import { Property } from "project-editor/ui-components/PropertyGrid/Property";
 
 import { LVGLStylesDefinition } from "project-editor/lvgl/style-definition";
+import { findUndrawableChars } from "project-editor/build/device-compat";
+import { canonicalFontId } from "project-editor/build/firmware-export";
 import { LVGLStylesDefinitionProperty } from "project-editor/lvgl/LVGLStylesDefinitionProperty";
 import { LVGLPageRuntime } from "project-editor/lvgl/page-runtime";
 import type { LVGLBuild } from "project-editor/lvgl/build";
@@ -1370,6 +1372,46 @@ export class LVGLWidget extends Widget {
                         )
                     );
                 }
+            }
+
+            /*
+             * Characters the panel font has no glyph for (TC-086 / TC-143).
+             *
+             * INFO only — the deploy is not blocked: the device stores the text
+             * verbatim and the face paints anything outside its range as an empty
+             * box. The same rule runs at deploy time as a warning in the drawer.
+             */
+            const textWidget = widget as any;
+            const texts: unknown[] = [];
+            if (textWidget.textType !== "expression") {
+                texts.push(textWidget.text, textWidget.placeholder);
+            }
+            if (typeof textWidget.options === "string") {
+                for (const line of textWidget.options.split("\n")) texts.push(line);
+            }
+            const undrawable = findUndrawableChars(texts);
+            if (undrawable.length > 0) {
+                const namedStyle = widget.useStyle
+                    ? (findLvglStyle(projectStore.project, widget.useStyle) as any)
+                    : undefined;
+                const cleanFont: string | undefined =
+                    (widget.localStyles?.definition as any)?.MAIN?.DEFAULT?.text_font ??
+                    namedStyle?.definition?.MAIN?.DEFAULT?.text_font;
+                const face = cleanFont ? canonicalFontId(cleanFont) : "the panel font";
+                const sample =
+                    texts.find(
+                        (t): t is string =>
+                            typeof t === "string" && findUndrawableChars([t]).length > 0
+                    ) ?? "";
+                messages.push(
+                    new Message(
+                        MessageType.INFO,
+                        `Text "${sample}" contains ${undrawable
+                            .map(c => `"${c}"`)
+                            .join(", ")}, which ${face} has no glyph for - the panel draws empty boxes. Use ASCII or "°". Info only: the deploy is not blocked.`,
+                        widget
+                    )
+                );
             }
 
             widget.localStyles.check(messages);

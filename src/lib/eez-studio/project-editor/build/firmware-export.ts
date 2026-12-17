@@ -157,7 +157,7 @@ function resolveNativeKey(ident: string, allRaw: Set<string>): string {
 /** Reverse the loader's font-name cleaning:
  *  "MONTSERRAT_16" → "lv_font_montserrat_16" (built-in),
  *  "ARIAL80"       → "Arial80" (custom font). */
-function canonicalFontId(cleanName: string): string {
+export function canonicalFontId(cleanName: string): string {
     const m = /^MONTSERRAT_(\d+)$/.exec(cleanName || "");
     if (m) return `lv_font_montserrat_${m[1]}`;
     const c = /^([A-Z]+)(\d+)$/.exec(cleanName || "");
