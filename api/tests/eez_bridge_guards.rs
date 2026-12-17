@@ -86,28 +86,54 @@ fn resolve_path_caps_relative_traversal_at_the_root() {
     // Any number of `..` lands back on the root, never above it.
     assert_eq!(
         resolve_path(base, "../../evil.txt"),
-        PathBuf::from(base).join("evil.txt")
+        Some(PathBuf::from(base).join("evil.txt"))
     );
     assert_eq!(
-        resolve_path(base, "..\\..\\..\\..\\..\\Windows\\win.ini"),
-        PathBuf::from(base).join("Windows").join("win.ini")
+        resolve_path(base, "../../../../../Windows/win.ini"),
+        Some(PathBuf::from(base).join("Windows").join("win.ini"))
     );
     // A rooted-but-driveless path is also kept inside the root.
     assert_eq!(
-        resolve_path(base, "\\Windows\\win.ini"),
-        PathBuf::from(base).join("Windows").join("win.ini")
+        resolve_path(base, "/Windows/win.ini"),
+        Some(PathBuf::from(base).join("Windows").join("win.ini"))
     );
 }
 
 #[test]
-fn resolve_path_passes_drive_absolute_paths_through() {
-    // By design: the native pickers return absolute paths and the frontend feeds
-    // them straight back, so the bridge must accept them. Destructive calls are
-    // filtered by guard_destructive_target instead.
+fn resolve_path_never_leaves_the_root_for_an_unpicked_drive_path() {
+    let base = "C:\\T3000\\t3web\\t3-eez";
+    for attack in [
+        "D:\\Projects\\Demo\\Demo.eez-project",
+        "/D:/Projects/Demo/Demo.eez-project",
+        "\\D:\\Projects\\Demo\\Demo.eez-project",
+        "D:Demo.eez-project",
+        "project/D:/Projects/Demo.eez-project",
+        "project/D:Demo.eez-project",
+        "\\\\server\\share\\setting.ini",
+        "//?/D:/Projects/Demo.eez-project",
+    ] {
+        if let Some(resolved) = resolve_path(base, attack) {
+            assert!(
+                resolved.starts_with(base),
+                "{attack} resolved outside the root: {}",
+                resolved.display()
+            );
+        }
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn resolve_path_accepts_drive_paths_under_a_picked_folder() {
+    let picked = std::env::temp_dir().join("t3-picked-root-test");
+    t3_webview_api::eez_studio::remember_picked_root(&picked);
+    let inside = picked.join("Demo").join("Demo.eez-project");
     assert_eq!(
-        resolve_path("C:\\T3000\\t3web\\t3-eez", "D:\\Projects\\Demo\\Demo.eez-project"),
-        PathBuf::from("D:\\Projects\\Demo\\Demo.eez-project")
+        resolve_path("C:\\T3000\\t3web\\t3-eez", &inside.to_string_lossy()),
+        Some(inside.clone())
     );
+    let escape = format!("{}\\..\\..\\setting.ini", picked.display());
+    assert_eq!(resolve_path("C:\\T3000\\t3web\\t3-eez", &escape), None);
 }
 
 #[test]

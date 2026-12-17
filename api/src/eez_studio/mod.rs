@@ -95,39 +95,109 @@ struct DeleteFileQuery {
 // Helpers
 ////////////////////////////////////////////////////////////////////////////////
 
+lazy_static::lazy_static! {
+    /// Absolute folders the local user chose in a native picker dialog. The
+    /// bridge is reachable over the network, so a drive path is honoured only
+    /// when it lies under one of these.
+    static ref PICKED_ROOTS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+}
+
+/// Allow later bridge calls to reach `dir`, which the local user picked.
+pub fn remember_picked_root(dir: &FsPath) {
+    if !dir.is_absolute() || dir.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return;
+    }
+    let mut roots = PICKED_ROOTS.lock().unwrap_or_else(|e| e.into_inner());
+    if !roots.iter().any(|root| root == dir) {
+        roots.push(dir.to_path_buf());
+    }
+}
+
+fn is_picked_path(path: &FsPath) -> bool {
+    PICKED_ROOTS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .any(|root| path.starts_with(root))
+}
+
+/// A path component that `PathBuf::push` would treat as a new absolute or
+/// drive-relative path (e.g. `C:` on Windows), discarding everything before it.
+fn component_escapes(part: &std::ffi::OsStr) -> bool {
+    let as_path = FsPath::new(part);
+    as_path.has_root()
+        || as_path.is_absolute()
+        || (cfg!(windows) && part.to_string_lossy().contains(':'))
+}
+
 /// Resolve a user-supplied path to an absolute path under
-/// `ResourceFile/webview/t3web/t3-eez`.
+/// `ResourceFile/webview/t3web/t3-eez`, or `None` when it must be refused.
 ///
-/// `PathBuf::join` does NOT normalise `..` components, so we do it manually.
-/// Additionally, the LVGL WASM runtime prepends a virtual `/wasm/` prefix to
-/// paths — if `..` components would escape `data_root()`, we cap them so the
-/// result always stays within `data_root()`.
-pub fn resolve_path(base: &str, user_path: &str) -> PathBuf {
-    let cleaned = user_path.trim_start_matches('/').trim_start_matches('\\');
-    let joined = PathBuf::from(base).join(cleaned);
+/// Leading `/` and `\` are virtual-root markers and are stripped. `..` is
+/// capped at the root (the LVGL WASM runtime prepends a virtual `/wasm/`
+/// prefix). A drive or UNC path is accepted only when it lies under a folder
+/// the local user picked through a native dialog (`remember_picked_root`);
+/// every other result must stay under `base`.
+pub fn resolve_path(base: &str, user_path: &str) -> Option<PathBuf> {
+    use std::path::Component;
 
     let root = PathBuf::from(base);
-    let root_depth = root.components().count();
+    let cleaned = FsPath::new(user_path.trim_start_matches(['/', '\\']));
 
-    let mut normalized = PathBuf::new();
-    let mut depth: usize = 0;
-    for component in joined.components() {
-        match component {
-            std::path::Component::ParentDir => {
-                // Don't pop past data_root() — cap at the root boundary
-                if depth > root_depth {
-                    normalized.pop();
-                    depth -= 1;
+    if cleaned.has_root() || cleaned.components().any(|c| matches!(c, Component::Prefix(_))) {
+        // Drive-relative (`C:file`) and `..` forms are never valid here.
+        if !cleaned.is_absolute() {
+            return None;
+        }
+        let mut absolute = PathBuf::new();
+        for component in cleaned.components() {
+            match component {
+                Component::Prefix(_) | Component::RootDir => absolute.push(component),
+                Component::CurDir => {}
+                Component::ParentDir => return None,
+                Component::Normal(part) => {
+                    if component_escapes(part) {
+                        return None;
+                    }
+                    absolute.push(part);
                 }
             }
-            std::path::Component::CurDir => {}
-            other => {
-                normalized.push(other);
-                depth += 1;
+        }
+        return if is_picked_path(&absolute) { Some(absolute) } else { None };
+    }
+
+    let mut relative = PathBuf::new();
+    for component in cleaned.components() {
+        match component {
+            Component::ParentDir => {
+                relative.pop();
             }
+            Component::CurDir => {}
+            Component::Normal(part) => {
+                if component_escapes(part) {
+                    return None;
+                }
+                relative.push(part);
+            }
+            Component::Prefix(_) | Component::RootDir => return None,
         }
     }
-    normalized
+
+    let resolved = root.join(&relative);
+    if resolved.starts_with(&root) {
+        Some(resolved)
+    } else {
+        None
+    }
+}
+
+/// `resolve_path` against `data_root()`.
+fn resolve_in_data_root(user_path: &str) -> Option<PathBuf> {
+    let resolved = resolve_path(&data_root().to_string_lossy(), user_path);
+    if resolved.is_none() {
+        warn!("refusing bridge path outside the design root: {}", user_path);
+    }
+    resolved
 }
 
 /// Data root for the EEZ Studio bridge: `<T3000 root>/ResourceFile/webview/t3web/t3-eez`.
@@ -349,7 +419,7 @@ pub async fn write_atomic(full_path: &FsPath, bytes: &[u8]) -> std::io::Result<(
 async fn read_text_file(
     Query(q): Query<PathQuery>,
 ) -> Result<String, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let full_path = resolve_in_data_root(&q.path).ok_or(StatusCode::FORBIDDEN)?;
     info!("read_text_file: raw={} → resolved={}", q.path, full_path.display());
     match fs::read_to_string(&full_path).await {
         Ok(content) => Ok(content),
@@ -363,7 +433,7 @@ async fn read_text_file(
 async fn read_file(
     Query(q): Query<PathQuery>,
 ) -> Result<(axum::http::HeaderMap, Vec<u8>), StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let full_path = resolve_in_data_root(&q.path).ok_or(StatusCode::FORBIDDEN)?;
     match fs::read(&full_path).await {
         Ok(data) => {
             let mime = mime_guess::from_path(&full_path).first_or_octet_stream();
@@ -385,7 +455,7 @@ async fn write_file(
     Query(q): Query<PathQuery>,
     body: axum::body::Bytes,
 ) -> Result<StatusCode, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let full_path = resolve_in_data_root(&q.path).ok_or(StatusCode::FORBIDDEN)?;
     match write_atomic(&full_path, &body).await {
         Ok(_) => {
             info!("write_file: {} ({} bytes)", full_path.display(), body.len());
@@ -402,7 +472,7 @@ async fn write_text_file(
     Query(q): Query<PathQuery>,
     body: String,
 ) -> Result<StatusCode, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let full_path = resolve_in_data_root(&q.path).ok_or(StatusCode::FORBIDDEN)?;
     match write_atomic(&full_path, body.as_bytes()).await {
         Ok(_) => {
             info!("write_text_file: {} ({} chars)", full_path.display(), body.len());
@@ -419,7 +489,7 @@ async fn make_folder(
     Json(body): Json<MakeFolderBody>,
 ) -> Result<StatusCode, StatusCode> {
     info!("bridge_api::make_folder called: path={}", body.path);
-    let full_path = resolve_path(&data_root().to_string_lossy(), &body.path);
+    let full_path = resolve_in_data_root(&body.path).ok_or(StatusCode::FORBIDDEN)?;
     match fs::create_dir_all(&full_path).await {
         Ok(_) => {
             info!("make_folder: {}", full_path.display());
@@ -435,7 +505,9 @@ async fn make_folder(
 async fn file_exists(
     Query(q): Query<PathQuery>,
 ) -> Json<FileExistsResponse> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let Some(full_path) = resolve_in_data_root(&q.path) else {
+        return Json(FileExistsResponse { exists: false });
+    };
     let exists = fs::metadata(&full_path).await.map(|m| m.is_file() || m.is_dir()).unwrap_or(false);
     Json(FileExistsResponse { exists })
 }
@@ -443,7 +515,8 @@ async fn file_exists(
 async fn delete_file(
     Query(q): Query<DeleteFileQuery>,
 ) -> Result<StatusCode, (StatusCode, String)> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let full_path = resolve_in_data_root(&q.path)
+        .ok_or((StatusCode::FORBIDDEN, "path is outside the design folder".to_string()))?;
     guard_destructive_target(&full_path)?;
     guard_project_delete(&full_path, q.allow_project)?;
     // Try file first, then empty directory
@@ -478,7 +551,7 @@ async fn delete_file(
 async fn list_files(
     Query(q): Query<PathQuery>,
 ) -> Result<Json<Vec<String>>, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let full_path = resolve_in_data_root(&q.path).ok_or(StatusCode::FORBIDDEN)?;
     let mut entries = Vec::new();
     if let Ok(mut dir) = fs::read_dir(&full_path).await {
         while let Ok(Some(entry)) = dir.next_entry().await {
@@ -493,7 +566,7 @@ async fn list_files(
 async fn file_size(
     Query(q): Query<PathQuery>,
 ) -> Result<Json<FileSizeResponse>, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let full_path = resolve_in_data_root(&q.path).ok_or(StatusCode::FORBIDDEN)?;
     match fs::metadata(&full_path).await {
         Ok(meta) => Ok(Json(FileSizeResponse { size: meta.len() })),
         Err(_) => Err(StatusCode::NOT_FOUND),
@@ -503,7 +576,7 @@ async fn file_size(
 async fn list_files_detailed(
     Query(q): Query<PathQuery>,
 ) -> Result<Json<ListFilesDetailedResponse>, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let full_path = resolve_in_data_root(&q.path).ok_or(StatusCode::FORBIDDEN)?;
     let mut entries = Vec::new();
     if let Ok(mut dir) = fs::read_dir(&full_path).await {
         while let Ok(Some(entry)) = dir.next_entry().await {
@@ -519,7 +592,8 @@ async fn list_files_detailed(
 async fn delete_recursive(
     Query(q): Query<DeleteRecursiveQuery>,
 ) -> Result<StatusCode, (StatusCode, String)> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let full_path = resolve_in_data_root(&q.path)
+        .ok_or((StatusCode::FORBIDDEN, "path is outside the design folder".to_string()))?;
     // Never remove project data by accident: the caller has to say it means to (see `guard_project_delete`).
     guard_destructive_target(&full_path)?;
     guard_project_delete(&full_path, q.allow_project)?;
@@ -546,7 +620,9 @@ async fn delete_recursive(
 async fn stat_file(
     Query(q): Query<PathQuery>,
 ) -> Json<StatResponse> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let Some(full_path) = resolve_in_data_root(&q.path) else {
+        return Json(StatResponse { exists: false, size: 0, is_directory: false });
+    };
     match fs::metadata(&full_path).await {
         Ok(meta) => Json(StatResponse {
             exists: true,
@@ -564,7 +640,9 @@ async fn stat_file(
 async fn is_directory(
     Query(q): Query<PathQuery>,
 ) -> Json<IsDirectoryResponse> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let Some(full_path) = resolve_in_data_root(&q.path) else {
+        return Json(IsDirectoryResponse { is_directory: false });
+    };
     let is_dir = fs::metadata(&full_path).await.map(|m| m.is_dir()).unwrap_or(false);
     Json(IsDirectoryResponse { is_directory: is_dir })
 }
@@ -1046,12 +1124,19 @@ fn run_with_timeout(cmd: &mut Command) -> std::io::Result<std::process::Output> 
 async fn exec_command(Json(req): Json<ExecRequest>) -> Json<ExecResponse> {
     // `std::process::Command` is blocking, and a docker build can run for
     // minutes — keep it off the async worker threads.
-    let cwd = req
-        .cwd
-        .as_ref()
-        // Relative paths resolve through data_root() (like the other bridge
-        // endpoints); absolute paths (e.g. from Electron) pass through unchanged.
-        .map(|cwd| resolve_path(&data_root().to_string_lossy(), cwd));
+    // Same confinement as the file endpoints: relative to data_root(), or under
+    // a folder the local user picked.
+    let cwd = match req.cwd.as_deref().map(resolve_in_data_root) {
+        None => None,
+        Some(Some(dir)) => Some(dir),
+        Some(None) => {
+            return Json(ExecResponse {
+                status: -1,
+                stdout: String::new(),
+                stderr: "cwd is outside the design folder".to_string(),
+            });
+        }
+    };
 
     let name = req.cmd.clone();
     let result = tokio::task::spawn_blocking(move || {
@@ -1104,7 +1189,7 @@ struct ShowItemInFolderResponse {
 async fn show_item_in_folder(
     Json(body): Json<ShowItemInFolderBody>,
 ) -> Result<Json<ShowItemInFolderResponse>, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &body.path);
+    let full_path = resolve_in_data_root(&body.path).ok_or(StatusCode::FORBIDDEN)?;
 
     // On Windows, use "explorer /select,<path>" to select the file in Explorer.
     // On macOS, use "open -R <path>".
@@ -1261,6 +1346,9 @@ async fn pick_open_file(
 
     match result {
         Some(path) => {
+            if let Some(parent) = path.parent() {
+                remember_picked_root(parent);
+            }
             let path_str = path.to_string_lossy().to_string();
             info!("pick_open_file: selected {}", path_str);
             Ok(Json(PickFileResponse {
@@ -1311,6 +1399,9 @@ async fn pick_save_file(
 
     match result {
         Some(path) => {
+            if let Some(parent) = path.parent() {
+                remember_picked_root(parent);
+            }
             let path_str = path.to_string_lossy().to_string();
             info!("pick_save_file: selected {}", path_str);
             Ok(Json(PickFileResponse {
@@ -1352,6 +1443,7 @@ async fn pick_directory(
 
     match result {
         Some(path) => {
+            remember_picked_root(&path);
             let path_str = path.to_string_lossy().to_string();
             info!("pick_directory: selected {}", path_str);
             Ok(Json(PickFileResponse {
@@ -1383,7 +1475,7 @@ struct VacuumResponse {
 async fn vacuum_database(
     Json(body): Json<ShowItemInFolderBody>,
 ) -> Result<Json<VacuumResponse>, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &body.path);
+    let full_path = resolve_in_data_root(&body.path).ok_or(StatusCode::FORBIDDEN)?;
 
     info!("vacuum_database: vacuuming {}", full_path.display());
 
