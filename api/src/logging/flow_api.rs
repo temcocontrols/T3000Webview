@@ -15,6 +15,7 @@
 use axum::{
     extract::{Path, Query, State},
     http::{header, StatusCode},
+    middleware,
     response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
@@ -23,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use sea_orm::{ConnectionTrait, Statement};
 
 use crate::app_state::T3AppState;
+use crate::local_operator::require_local_operator;
 
 // ---------------------------------------------------------------------------
 // Shared helper: get local SQLite connection from state
@@ -631,8 +633,8 @@ pub fn flow_routes() -> Router<T3AppState> {
     Router::new()
         .route("/api/flows",                               get(list_flows))
         .route("/api/flows/types",                         get(list_flow_types))
-        .route("/api/flows/purge",                         post(purge_flows))
-        .route("/api/flows/clear-all",                     post(clear_all_flows))
+        .route("/api/flows/purge",                         post(purge_flows).route_layer(middleware::from_fn(require_local_operator)))
+        .route("/api/flows/clear-all",                     post(clear_all_flows).route_layer(middleware::from_fn(require_local_operator)))
         .route("/api/flows/frontend-start",                post(frontend_start_flow))
         .route("/api/flows/:flow_id",                      get(get_flow))
         .route("/api/flows/:flow_id/payload/:seq",         get(get_payload))
