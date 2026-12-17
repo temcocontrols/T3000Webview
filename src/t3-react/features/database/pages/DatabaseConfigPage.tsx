@@ -109,26 +109,26 @@ const useStyles = makeStyles({
     border: '1px solid #c7dff7',
   },
   introBannerIcon: {
-    fontSize: '28px',
+    fontSize: '22px',
     color: '#0f6cbd',
     flexShrink: 0,
-    marginTop: '2px',
+    marginTop: '1px',
   },
   introBannerBody: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '6px',
+    gap: '4px',
   },
   introBannerTitle: {
-    fontSize: '15px',
+    fontSize: '13px',
     fontWeight: 600,
     color: '#0f6cbd',
     margin: 0,
   },
   introBannerText: {
-    fontSize: '13px',
+    fontSize: '12px',
     color: '#323130',
-    lineHeight: '1.5',
+    lineHeight: '1.45',
     margin: 0,
   },
   infoBanner: {
@@ -681,7 +681,14 @@ export const DatabaseConfigPage: React.FC = () => {
   const styles = useStyles();
   const navigate = useNavigate();
   const location = useLocation();
-  const fromDashboard = new URLSearchParams(location.search).get('from') === 'dashboard';
+  // Where the back button returns: the page that opened this one (`from=…`).
+  const fromParam = new URLSearchParams(location.search).get('from');
+  const backTarget =
+    fromParam === 'trend-dashboard'
+      ? { path: '/t3000/trend-dashboard', label: 'Back to Trend Dashboard' }
+      : fromParam === 'dashboard'
+        ? { path: '/t3000/dashboard', label: 'Back to Dashboard' }
+        : null;
 
   // Data
   const [configs, setConfigs] = useState<BackendConfigResponse[]>([]);
@@ -995,15 +1002,15 @@ export const DatabaseConfigPage: React.FC = () => {
   return (
     <div className={styles.container}>
       <div className={styles.scrollArea}>
-      {/* ── Back to Dashboard ── */}
-      {fromDashboard && (
+      {/* ── Back to the page that opened this one ── */}
+      {backTarget && (
         <div className={styles.backButtonBar}>
           <Button
             appearance="subtle"
             icon={<ArrowLeftRegular />}
-            onClick={() => navigate('/t3000/dashboard')}
+            onClick={() => navigate(backTarget.path)}
           >
-            Back to Dashboard
+            {backTarget.label}
           </Button>
         </div>
       )}

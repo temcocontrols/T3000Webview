@@ -435,6 +435,44 @@ export function assertStorableName(name: string, hint: "image" | "screen" = "ima
 }
 
 /**
+ * Files of the set that are not in the transaction (TC-169).
+ *
+ * The device cannot tell a partial, self-consistent set from a whole project —
+ * it activates whatever was staged — so the studio is the only side that can
+ * refuse a partial commit: every file of the export has to be staged first.
+ */
+export function findUnstagedFiles(
+    all: { path: string }[],
+    staged: string[]
+): string[] {
+    const have = new Set(staged);
+    return all.filter((f) => !have.has(f.path)).map((f) => f.path);
+}
+
+/**
+ * Turn a refused `deploy/begin` into a message that says what to do.
+ *
+ * Measured (TC-062): an older firmware answers 422
+ * `{"error":"schema_unsupported","supported":[1]}` — the studio only sends
+ * schema 1, so that refusal means the panel firmware is older than the studio.
+ */
+export function describeBeginRefusal(status: number, body: string): string {
+    try {
+        const parsed = JSON.parse(body);
+        if (parsed?.error === "schema_unsupported") {
+            const supported = Array.isArray(parsed.supported) ? parsed.supported.join(", ") : "?";
+            return (
+                `This panel firmware accepts deploy schema ${supported} only, but the studio ` +
+                `deploys schema 1 — update the panel firmware or use the matching studio version.`
+            );
+        }
+    } catch {
+        /* not JSON: fall back to the raw answer */
+    }
+    return `begin failed: ${status} ${body}`.trim();
+}
+
+/**
  * An HTTP answer from the device, carrying the status so the deploy path can
  * tell "the device said no" (rejected: fix and retry from scratch) from "the
  * wire broke" (the staged files are still on the device: the transaction can be
@@ -959,7 +997,7 @@ export class DeviceRestClient {
             const detail = await response.text().catch(() => "");
             throw new DeviceHttpError(
                 response.status,
-                `begin failed: ${response.status} ${detail}`.trim()
+                describeBeginRefusal(response.status, detail)
             );
         }
         return response.json();
@@ -1175,6 +1213,21 @@ export class DeviceRestClient {
                 total: all.length,
                 label: "validating and activating",
             });
+
+            /* TC-169: the device has no idea what the whole project is — a one-screen,
+               self-consistent set would be activated and every other screen lost. Refuse
+               to commit unless every exported file is in the transaction. */
+            const missing = findUnstagedFiles(all, staged);
+            if (missing.length > 0) {
+                /* No resume: the set itself is incomplete. The catch below aborts the slot. */
+                this.openDeploy = null;
+                throw new Error(
+                    `Refusing to commit a partial set: ${missing.length} of ${all.length} ` +
+                        `files were not staged (${missing.slice(0, 5).join(", ")}` +
+                        `${missing.length > 5 ? " …" : ""})`
+                );
+            }
+
             const commit = await this.commitDeploy(begin.deploy_id);
 
             /* 200 means persisted; the panel paints on the next LCD iteration.

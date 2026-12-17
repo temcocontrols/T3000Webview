@@ -59,6 +59,30 @@ export function chooseDeployStrategy(diff: DeployDiffCounts): DeployStrategy {
 }
 
 /**
+ * Is the commit reply describing the set that was staged (TC-169)?
+ *
+ * The device activates whatever was staged — it cannot tell a whole project from
+ * a slice of one — so a smaller count in the reply means a partial set is live.
+ * `undefined` (older firmware that does not report counts) is "unknown" and
+ * passes; only a reported number that differs is a mismatch.
+ *
+ * Returns a human description of the mismatch, or null when it matches.
+ */
+export function commitCountsMismatch(
+    expected: { screens: number; images: number },
+    actual: { screens?: number; images?: number }
+): string | null {
+    const parts: string[] = [];
+    if (typeof actual.screens === "number" && actual.screens !== expected.screens) {
+        parts.push(`${actual.screens} of ${expected.screens} screens`);
+    }
+    if (typeof actual.images === "number" && actual.images !== expected.images) {
+        parts.push(`${actual.images} of ${expected.images} images`);
+    }
+    return parts.length > 0 ? parts.join(", ") : null;
+}
+
+/**
  * Is the recorded baseline still describing the panel?
  *
  * Change detection is local (project vs manifest), so it cannot see a panel

@@ -14,6 +14,7 @@
 import { T3Transport } from '../../../../lib/t3-transport/core/T3Transport';
 import { API_BASE_URL } from '../../../config/constants';
 import LogUtil from '../../../../lib/t3-hvac/Util/LogUtil';
+import { getMiniTypeDisplayName } from '../../../shared/services/deviceModel';
 
 /**
  * Settings data structure matching C++ Str_Setting_Info EXACTLY
@@ -378,36 +379,8 @@ export class SettingsRefreshApi {
       return result;
     };
 
-    // Helper to get device name from mini_type
-    const getMiniTypeName = (miniType: number): string => {
-      const mapping: { [key: number]: string } = {
-        0: 'CM5',
-        1: 'T3-BB',
-        2: 'T3-LB',
-        3: 'T3-TB',
-        4: 'T3-TB',
-        5: 'T3-BB',      // MINIPANELARM
-        6: 'T3-LB',      // MINIPANELARM_LB
-        7: 'T3-TB',      // MINIPANELARM_TB
-        8: 'T3-Nano',    // MINIPANELARM_NB
-        9: 'TSTAT10',
-        11: 'T3-OEM',
-        12: 'T3-TB-11I',
-        13: 'T3-FAN-MODULE',
-        14: 'T3-OEM-12I',
-        15: 'T3-AIRLAB',
-        16: 'T3-ESP-TRANSDUCER',
-        17: 'T3-ESP-TSTAT9',
-        18: 'T3-ESP-SAUTER',
-        19: 'T3-RMC',
-        21: 'T3-ESP-LW',
-        22: 'T3-NG2',
-        26: 'T3-3IIC',
-        43: 'T322AI',
-        44: 'T38AI8AO6DO',
-      };
-      return mapping[miniType] || `Unknown (${miniType})`;
-    };
+    // Device name for mini_type — one shared table (deviceModel.ts mirrors Getminitypename).
+    const getMiniTypeName = getMiniTypeDisplayName;
 
     // Parse all fields according to C++ structure (see SETTINGS_FIELD_MAPPING.md)
     LogUtil.Info(`[Parse] ========== Starting 400-byte Settings Parsing ==========`);
@@ -418,7 +391,7 @@ export class SettingsRefreshApi {
     LogUtil.Info(`  [8-11]  = Gateway (4 bytes)`);
     LogUtil.Info(`  [12-17] = MAC Address (6 bytes)`);
     LogUtil.Info(`  [18]    = TCP Type (1 byte: 0=STATIC, 1=DHCP)`);
-    LogUtil.Info(`  [19]    = Mini Type / Device Type (1 byte: 0=T3-8O, 5=T3-BB, 6=T3-TB, etc.)`);
+    LogUtil.Info(`  [19]    = Mini Type / Device Type (1 byte: PRODUCT_* enum — 1=T3-BB, 2=T3-LB, 3=T3-TB, …)`);
     LogUtil.Info(`  [20]    = Panel Type (1 byte)`);
     LogUtil.Info(`  [21-37] = Str_Pro_Info (17 bytes: HW version, firmware versions)`);
     LogUtil.Info(`  [52-71] = Panel Name (20 bytes string)`);
@@ -448,18 +421,10 @@ export class SettingsRefreshApi {
       // Device Info
       mini_type: (() => {
         const rawValue = all[19] ?? 0;
-        const deviceType = rawValue & 0x3F; // Lower 6 bits
-        const mcuType = (rawValue & 0xC0) >>> 6; // Upper 2 bits
-        const deviceNames: { [key: number]: string } = {
-          0: 'T3-8O', 1: 'T3-32I', 2: 'T3-8I13O', 3: 'T3-16I/O',
-          4: 'T3-BBA', 5: 'T3-BB', 6: 'T3-TB', 7: 'T3-LC',
-          8: 'T3-LB', 9: 'T3-3I0A', 10: 'T3-4O', 11: 'T3-SV6',
-          12: 'T3-6I/O', 13: 'T3-MUR1'
-        };
+        const mcuType = (rawValue & 0xC0) >>> 6; // Upper 2 bits — logging only, the firmware uses the raw byte
         const mcuNames = ['', '(GD)', '(APM)', ''];
-        LogUtil.Info(`[Parse] Mini Type [19]: rawByte=${rawValue} → deviceType=${deviceType} (${deviceNames[deviceType] || 'Unknown'}), MCU=${mcuType} ${mcuNames[mcuType]}`);
-        LogUtil.Info(`  ✓ Byte[0]=${all[0]} is NOT mini_type, it's the first octet of IP!`);
-        LogUtil.Info(`  ✓ Byte[19]=${all[19]} is mini_type = ${deviceNames[deviceType] || 'Unknown'}`);
+        LogUtil.Info(`[Parse] Mini Type [19]: rawByte=${rawValue} → ${getMiniTypeDisplayName(rawValue)} (MCU=${mcuType} ${mcuNames[mcuType]})`);
+        LogUtil.Info(`  ✓ Byte[19]=${all[19]} is mini_type = ${getMiniTypeDisplayName(rawValue)}`);
         return rawValue;
       })(),
       panel_type: all[51] ?? 0,                        // offset 51

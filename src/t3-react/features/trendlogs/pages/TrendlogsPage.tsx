@@ -41,7 +41,6 @@ import {
   ChevronUpRegular,
   ChevronDownRegular,
   ArrowRightRegular,
-  OpenRegular,
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { TrendlogRefreshApi } from '../services/trendlogRefreshApi';
@@ -152,7 +151,7 @@ const EMPTY_POINT_SYNC_SUMMARY: DevicePointSyncSummary = {
 
 const TRACKED_POINT_SYNC_TYPES = ['INPUTS', 'OUTPUTS', 'VARIABLES'] as const;
 
-type TrendCenterTab = 'overview' | 'default' | 'point-sets' | 'chart' | 'backend';
+type TrendCenterTab = 'default' | 'point-sets' | 'chart' | 'backend';
 
 interface PointSetPointItem {
   key: string;
@@ -190,7 +189,7 @@ interface PromptDialogState {
 const TREND_POLICY_STORAGE_KEY = 't3000.trend.policy.state.v2';
 
 const isTrendCenterTab = (value: string | null): value is TrendCenterTab => {
-  return value === 'overview' || value === 'default' || value === 'point-sets' || value === 'chart' || value === 'backend';
+  return value === 'default' || value === 'point-sets' || value === 'chart' || value === 'backend';
 };
 
 export const TrendLogsPage: React.FC = () => {
@@ -1222,54 +1221,10 @@ const syncSourceLabel = devicePointSyncSummary.lastSyncMethod === 'FFI_BACKEND'
   : devicePointSyncSummary.lastSyncMethod === 'UI_REFRESH'
     ? 'Manual Refresh'
     : (pointSummaryLoading ? '...' : 'Unknown');
-const formatSeconds = (totalSeconds: number | null) => {
-  if (totalSeconds == null) return 'N/A';
-  const h = Math.floor(totalSeconds / 3600);
-  const m = Math.floor((totalSeconds % 3600) / 60);
-  const s = totalSeconds % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-};
 const handleChartBack = useCallback(() => {
   setActiveTab(isPointSetChartMode ? 'point-sets' : 'default');
 }, [isPointSetChartMode, setActiveTab]);
 
-const coverageRows = [
-  {
-    key: 'inputs',
-    label: 'Inputs',
-    total: devicePointSyncSummary.inputs,
-    tracked: devicePointSyncSummary.trackedInputs,
-    records: devicePointSyncSummary.inputDataPoints,
-    lastSyncAt: devicePointSyncSummary.inputLastSyncAt,
-    lastSyncFmt: devicePointSyncSummary.inputLastSyncFmt,
-  },
-  {
-    key: 'outputs',
-    label: 'Outputs',
-    total: devicePointSyncSummary.outputs,
-    tracked: devicePointSyncSummary.trackedOutputs,
-    records: devicePointSyncSummary.outputDataPoints,
-    lastSyncAt: devicePointSyncSummary.outputLastSyncAt,
-    lastSyncFmt: devicePointSyncSummary.outputLastSyncFmt,
-  },
-  {
-    key: 'variables',
-    label: 'Variables',
-    total: devicePointSyncSummary.variables,
-    tracked: devicePointSyncSummary.trackedVariables,
-    records: devicePointSyncSummary.variableDataPoints,
-    lastSyncAt: devicePointSyncSummary.variableLastSyncAt,
-    lastSyncFmt: devicePointSyncSummary.variableLastSyncFmt,
-  },
-];
-
-const getCoverageAgeStatus = (syncAt: number | null): 'fresh' | 'warning' | 'stale' => {
-  if (!syncAt) return 'stale';
-  const diffMin = Math.floor((Date.now() / 1000 - syncAt) / 60);
-  if (diffMin < 5) return 'fresh';
-  if (diffMin <= 15) return 'warning';
-  return 'stale';
-};
 const selectedMonitorItemData = selectedMonitor
   ? {
     title: selectedMonitorTitle,
@@ -1849,12 +1804,6 @@ const headerActionsTarget = document.getElementById('page-header-actions');
 const trendTabs = (
   <div className={styles.headerTabBar}>
     <button
-      className={`${styles.tabButton} ${activeTab === 'overview' ? styles.tabButtonActive : ''}`}
-      onClick={() => setActiveTab('overview')}
-    >
-      Overview
-    </button>
-    <button
       className={`${styles.tabButton} ${activeTab === 'default' ? styles.tabButtonActive : ''}`}
       onClick={() => setActiveTab('default')}
     >
@@ -2361,341 +2310,23 @@ return (
               </div>
             )}
 
-            {activeTab === 'overview' && (
-              <div className={styles.overviewWrap}>
-
-                {/* ── Device / sync context bar ── */}
-                <div className={styles.overviewContextBar}>
-                  <div className={styles.overviewContextLeft}>
-                    <span className={styles.overviewDeviceName}>
-                      {selectedDevice?.nameShowOnTree || selectedDevice?.productName || 'No device selected'}
-                    </span>
-                    {selectedDevice && (
-                      <span className={styles.overviewDeviceMeta}>
-                        SN {selectedDevice.serialNumber} · Panel {selectedDevice.panelId || 'N/A'}
-                      </span>
-                    )}
-                  </div>
-                  {selectedDevice && (
-                    <div className={styles.overviewContextRight}>
-                      {(() => {
-                        const rawTs = trendlogLastSyncedAt ?? devicePointSyncSummary.lastSyncedAt;
-                        const diffH = rawTs ? Math.floor((Date.now() / 1000 - rawTs) / 3600) : null;
-                        const dotCls = diffH == null ? styles.syncDotUnknown : diffH < 1 ? styles.syncDotGreen : diffH < 24 ? styles.syncDotYellow : styles.syncDotRed;
-                        return <span className={`${styles.syncDot} ${dotCls}`} title={`Last synced: ${lastSyncedFmt || 'unknown'}`} />;
-                      })()}
-                      <span className={styles.overviewSyncLabel}>
-                        {pointSummaryLoading ? 'Syncing…' : `Last synced ${lastSyncedAgo}`}
-                      </span>
-                      <span className={styles.overviewSyncSep}>·</span>
-                      <span className={styles.overviewSyncSource}>{syncSourceLabel}</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* ── 3-column stat cards ── */}
-                <div className={styles.overviewStatGrid}>
-
-                  {/* Monitors */}
-                  {/* <div className={styles.overviewStatCard}>
-                      <div className={styles.overviewStatHeader}>
-                        <span className={styles.overviewStatLabel}>Configured Monitors</span>
-                        <Tooltip content="Total monitors detected from database/device sync. ON/OFF shows runtime state split." relationship="description">
-                          <button type="button" className={styles.metricInfoButton} aria-label="Configured Monitors info">
-                            <InfoRegular className={styles.metricInfoIcon} />
-                          </button>
-                        </Tooltip>
-                      </div>
-                      <span className={styles.overviewStatValue}>{trendLogs.length}</span>
-                      <div className={styles.overviewStatMeta}>
-                        <span className={styles.overviewStatSlots}>{trendLogs.length}/12 slots</span>
-                        <Badge color="success" appearance="tint" size="small">{activeMonitorCount} ON</Badge>
-                        <Badge color="subtle" appearance="tint" size="small">{Math.max(trendLogs.length - activeMonitorCount, 0)} OFF</Badge>
-                        {avgIntervalSeconds != null && (
-                          <span className={styles.overviewStatSlots}>avg {formatSeconds(avgIntervalSeconds)}</span>
-                        )}
-                      </div>
-                    </div> */}
-
-                  {/* Sensor Inventory */}
-                  <div className={styles.overviewStatCard}>
-                    <div className={styles.overviewStatHeader}>
-                      <span className={styles.overviewStatLabel}>Sensor Points</span>
-                      <Tooltip content="Total input, output, and variable points synced from this device." relationship="description">
-                        <button type="button" className={styles.metricInfoButton} aria-label="Sensor Points info">
-                          <InfoRegular className={styles.metricInfoIcon} />
-                        </button>
-                      </Tooltip>
-                    </div>
-                    <span className={styles.overviewStatValue}>
-                      {pointSummaryLoading ? '…' : devicePointSyncSummary.inputs + devicePointSyncSummary.outputs + devicePointSyncSummary.variables}
-                    </span>
-                    <div className={styles.overviewStatMeta}>
-                      <button
-                        type="button"
-                        className={styles.overviewInventoryPillLink}
-                        onClick={() => navigate(`/t3000/inputs?backTo=${encodeURIComponent(location.pathname + location.search)}`)}
-                        title="Go to Inputs"
-                      >
-                        IN {pointSummaryLoading ? '…' : devicePointSyncSummary.inputs} <OpenRegular style={{ fontSize: 10 }} />
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.overviewInventoryPillLink}
-                        onClick={() => navigate(`/t3000/outputs?backTo=${encodeURIComponent(location.pathname + location.search)}`)}
-                        title="Go to Outputs"
-                      >
-                        OUT {pointSummaryLoading ? '…' : devicePointSyncSummary.outputs} <OpenRegular style={{ fontSize: 10 }} />
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.overviewInventoryPillLink}
-                        onClick={() => navigate(`/t3000/variables?backTo=${encodeURIComponent(location.pathname + location.search)}`)}
-                        title="Go to Variables"
-                      >
-                        VAR {pointSummaryLoading ? '…' : devicePointSyncSummary.variables} <OpenRegular style={{ fontSize: 10 }} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Sync Health */}
-                  <div className={styles.overviewStatCard}>
-                    <div className={styles.overviewStatHeader}>
-                      <span className={styles.overviewStatLabel}>Sync Health</span>
-                      <Tooltip content="Total trend values stored and time of last successful sync." relationship="description">
-                        <button type="button" className={styles.metricInfoButton} aria-label="Sync Health info">
-                          <InfoRegular className={styles.metricInfoIcon} />
-                        </button>
-                      </Tooltip>
-                    </div>
-                    <span className={styles.overviewStatValue}>
-                      {pointSummaryLoading ? '…' : devicePointSyncSummary.trendlogDetailCount == null ? 'N/A' : devicePointSyncSummary.trendlogDetailCount.toLocaleString()}
-                    </span>
-                    <div className={styles.overviewStatMeta}>
-                      <span className={styles.overviewStatSlots}>stored values</span>
-                      {!pointSummaryLoading && lastSyncedFmt && (
-                        <span className={styles.overviewStatTimestamp}>· {lastSyncedFmt}</span>
-                      )}
-                      {selectedDevice && (
-                        <div className={styles.overviewStatActions}>
-                          <button
-                            type="button"
-                            className={styles.overviewStatAction}
-                            onClick={() => setVerifyDrawerOpen(true)}
-                          >
-                            Verify Data →
-                          </button>
-                          <button
-                            type="button"
-                            className={styles.overviewStatAction}
-                            onClick={() => setActiveTab('backend')}
-                          >
-                            Detail →
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* ── Logging Coverage Health ── */}
-                {selectedDevice && (
-                  <div className={styles.overviewCoverageCard}>
-                    <div className={styles.overviewDetailHeader}>
-                      <span className={styles.overviewDetailTitle}>Logging Coverage Health</span>
-                      <div className={styles.overviewCoverageHeaderRight}>
-                        {!pointSummaryLoading && (
-                          <span className={styles.overviewCoverageSub}>
-                            Legend: Age &lt;5m = Fresh, 5–15m = Warning, &gt;15m = Stale
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    {pointSummaryLoading && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '16px 0' }}>
-                        <Spinner size="tiny" />
-                        <Text size={200}>Loading…</Text>
-                      </div>
-                    )}
-                    {!pointSummaryLoading && (
-                      <div className={styles.coverageHealthTableWrap}>
-                        <div className={styles.coverageHealthTableHeader}>
-                          <span>Type</span>
-                          <span>Coverage</span>
-                          <span>Tracked / Total</span>
-                          <span>Records</span>
-                          <span>Last Sync Time</span>
-                          <span>Age</span>
-                        </div>
-                        {coverageRows.map((row) => {
-                          const total = Math.max(0, row.total || 0);
-                          const tracked = Math.max(0, Math.min(total, row.tracked || 0));
-                          const pct = total > 0 ? Math.round((tracked / total) * 100) : 0;
-                          const ageStatus = getCoverageAgeStatus(row.lastSyncAt);
-
-                          return (
-                            <div key={row.key} className={styles.coverageHealthTableRow}>
-                              <span className={styles.coverageHealthType}>{row.label}</span>
-                              <div className={styles.coverageHealthBarCell}>
-                                <div className={styles.coverageHealthBarTrack}>
-                                  <div className={styles.coverageHealthBarFill} style={{ width: `${pct}%` }} />
-                                </div>
-                                <span className={styles.coverageHealthPercent}>{pct}%</span>
-                              </div>
-                              <span className={styles.coverageHealthMetric}>{tracked} / {total}</span>
-                              <span className={styles.coverageHealthMetric}>{(row.records || 0).toLocaleString()}</span>
-                              <span className={styles.coverageHealthTime}>{row.lastSyncFmt || 'N/A'}</span>
-                              <span className={`${styles.coverageHealthAge} ${ageStatus === 'fresh' ? styles.coverageHealthAgeFresh : ageStatus === 'warning' ? styles.coverageHealthAgeWarning : styles.coverageHealthAgeStale}`}>
-                                {formatTimeAgo(row.lastSyncAt)}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* ── 2-column bottom row ── */}
-                <div className={styles.overviewBottomRow}>
-
-                  {/* Monitor Snapshot */}
-                  <div className={styles.overviewDetailCard}>
-                    <div className={styles.overviewDetailHeader}>
-                      <span className={styles.overviewDetailTitle}>Current Monitor Snapshot</span>
-                      {selectedMonitor && (
-                        <Badge appearance="outline" color="informative">
-                          {selectedMonitor.trendlogId || selectedMonitor.trendlogIndex} · {selectedMonitor.trendlogLabel || 'No label'}
-                        </Badge>
-                      )}
-                    </div>
-                    {loadingInputs && selectedMonitor ? (
-                      <div className={styles.snapshotLoadingState}>
-                        <Spinner size="tiny" />
-                        <Text size={200}>Loading…</Text>
-                      </div>
-                    ) : selectedMonitor ? (
-                      <div className={styles.overviewSnapshotGrid}>
-                        <div className={styles.overviewSnapshotTile}>
-                          <span className={styles.overviewSnapshotKey}>Status</span>
-                          <span className={`${styles.overviewStatusChip} ${(selectedMonitor.status || '').toUpperCase() === 'ON' ? styles.overviewStatusOn : styles.overviewStatusOff}`}>
-                            {(selectedMonitor.status || 'OFF').toUpperCase()}
-                          </span>
-                        </div>
-                        <div className={styles.overviewSnapshotTile}>
-                          <span className={styles.overviewSnapshotKey}>Interval</span>
-                          <span className={styles.overviewSnapshotVal}>{formatSeconds(selectedMonitor.intervalSeconds ?? null)}</span>
-                        </div>
-                        <div className={styles.overviewSnapshotTile}>
-                          <span className={styles.overviewSnapshotKey}>Inputs</span>
-                          <span className={styles.overviewSnapshotVal}>
-                            {monitorInputs.length}
-                            {monitorInputs.length > 0 && (
-                              <Tooltip
-                                content={
-                                  <div style={{ maxHeight: 200, overflowY: 'auto', fontSize: 11, lineHeight: '18px' }}>
-                                    {monitorInputs.map((input, i) => {
-                                      const ptShort =
-                                        input.pointType === 'INPUT' ? 'IN' :
-                                          input.pointType === 'OUTPUT' ? 'OUT' :
-                                            input.pointType === 'VARIABLE' ? 'VAR' :
-                                              input.pointType;
-                                      const pointId = input.pointPanel
-                                        ? `${input.pointPanel}${ptShort}${input.pointIndex}`
-                                        : `${ptShort}${input.pointIndex}`;
-                                      const label = input.pointLabel || '-';
-                                      return (
-                                        <div key={i}>{label} — {pointId}</div>
-                                      );
-                                    })}
-                                  </div>
-                                }
-                                relationship="label"
-                              >
-                                <InfoRegular className={styles.overviewInfoIcon} />
-                              </Tooltip>
-                            )}
-                          </span>
-                        </div>
-                        <div className={styles.overviewSnapshotTile}>
-                          <span className={styles.overviewSnapshotKey}>Label</span>
-                          <span className={styles.overviewSnapshotVal}>
-                            {selectedMonitor.trendlogId || 'N/A'}
-                            {selectedMonitor.trendlogLabel?.trim() ? ` - ${selectedMonitor.trendlogLabel.trim()}` : ''}
-                          </span>
-                        </div>
-                        {((): React.ReactNode => {
-                          const dataKb = parseFloat(selectedMonitor.dataSizeKb || '0');
-                          const intervalSec = selectedMonitor.intervalSeconds || 0;
-                          const inputsCount = monitorInputs.length;
-                          const recordsPerDay = intervalSec > 0 ? Math.round(86400 / intervalSec) : 0;
-                          const kbPerRecord = inputsCount > 0 && recordsPerDay > 0
-                            ? Math.max(0.2, dataKb / Math.max(recordsPerDay, 1))
-                            : 0.5;
-                          const kbPerDay = recordsPerDay * kbPerRecord;
-                          const kbPerDayFmt = kbPerDay >= 1024
-                            ? `${(kbPerDay / 1024).toFixed(1)} MB/day`
-                            : `${kbPerDay.toFixed(1)} KB/day`;
-                          const rpdStr = recordsPerDay > 0 ? `~${recordsPerDay} records/day` : 'N/A';
-                          return (
-                            <div className={`${styles.overviewSnapshotTile} ${styles.overviewSnapshotTileFull}`}>
-                              <span className={styles.overviewSnapshotKey}>
-                                Resources
-                                <Tooltip
-                                  content={
-                                    <div style={{ fontSize: 11, lineHeight: '16px' }}>
-                                      <div>{rpdStr} ({inputsCount} input{inputsCount !== 1 ? 's' : ''})</div>
-                                      <div>~{kbPerRecord.toFixed(1)} KB per record</div>
-                                      <div style={{ marginTop: 4, color: '#8a8886' }}>Increase interval to reduce rate</div>
-                                    </div>
-                                  }
-                                  relationship="label"
-                                >
-                                  <InfoRegular className={styles.overviewInfoIcon} />
-                                </Tooltip>
-                              </span>
-                              <div className={styles.overviewSnapshotRich}>
-                                <div className={styles.overviewSnapshotRichLine}>
-                                  Data: {selectedMonitor.dataSizeKb != null ? `${selectedMonitor.dataSizeKb} KB` : '0 KB'}
-                                  {inputsCount > 0 ? ` | ${inputsCount} pt${inputsCount !== 1 ? 's' : ''}` : ''}
-                                </div>
-                                <div className={styles.overviewSnapshotRichLine}>
-                                  Rate: {recordsPerDay > 0 ? `${kbPerDayFmt} | ${rpdStr}` : 'N/A'}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })()}
-                      </div>
-                    ) : (
-                      <Text size={200} style={{ color: '#8a8886' }}>Select a monitor in the Default tab to see its snapshot here.</Text>
-                    )}
-                  </div>
-
-                  {/* Device Stats */}
-                  <div className={styles.overviewDetailCard}>
-                    <div className={styles.overviewDetailHeader}>
-                      <span className={styles.overviewDetailTitle}>Device Stats</span>
-                    </div>
-                    <div className={styles.overviewSnapshotGrid}>
-                      <div className={styles.overviewSnapshotTile}>
-                        <span className={styles.overviewSnapshotKey}>Last synced</span>
-                        <span className={styles.overviewSnapshotVal}>{pointSummaryLoading ? '…' : lastSyncedAgo}</span>
-                      </div>
-                      <div className={styles.overviewSnapshotTile}>
-                        <span className={styles.overviewSnapshotKey}>Sync source</span>
-                        <span className={styles.overviewSnapshotVal}>{pointSummaryLoading ? '…' : syncSourceLabel}</span>
-                      </div>
-                      <div className={styles.overviewSnapshotTile}>
-                        <span className={styles.overviewSnapshotKey}>Sync time</span>
-                        <span className={`${styles.overviewSnapshotVal} ${styles.overviewSnapshotValSm}`}>{pointSummaryLoading ? '…' : (lastSyncedFmt || 'N/A')}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                </div>
-              </div>
-            )}
+            {/* ── Storage mode info bar (Standalone vs Center DB) ── */}
+            <div className={styles.modeInfoBar} role="note">
+              <InfoRegular className={styles.modeInfoIcon} />
+              <span className={styles.modeInfoText}>
+                <strong>Trend log storage</strong> — <strong>Standalone</strong>: trend logs are saved on this PC in its
+                local SQLite database (no network needed). <strong>Center DB</strong>: trend logs go to the shared
+                central database, so several T3000 PCs read and write the same logs. Mode, storage size and sync
+                status are on the Trend Dashboard.
+              </span>
+              <button
+                type="button"
+                className={styles.modeInfoAction}
+                onClick={() => navigate('/t3000/trend-dashboard')}
+              >
+                Trend Dashboard →
+              </button>
+            </div>
 
             {/* ── Backend tab ── */}
             {activeTab === 'backend' && (

@@ -416,6 +416,16 @@ const OutputsPageDesktop: React.FC = () => {
   ) => {
     try {
 
+      const isDigital = parseInt(String(currentOutput.digitalAnalog || '0'), 10) === 0;
+      // `control` is the on/off state the firmware applies (Str_out_point, 0=off, 1=on).
+      // Editing a digital value must flip it with the value, otherwise the output stays off.
+      const nextControl =
+        field === 'fValue' && isDigital
+          ? parseFloat(newValue || '0') >= 0.5
+            ? 1
+            : 0
+          : parseInt(String(currentOutput.control || '0'), 10);
+
       // Build FFI message for UPDATE_WEBVIEW_LIST (Action 16)
       const ffiMessage = {
         action: 16, // UPDATE_WEBVIEW_LIST
@@ -423,7 +433,7 @@ const OutputsPageDesktop: React.FC = () => {
         serialNumber: serialNumber,
         entryType: 0, // BAC_OUT (OUTPUT)
         entryIndex: parseInt(outputIndex, 10),
-        control: parseInt(String(currentOutput.control || '0'), 10),
+        control: nextControl,
         value: field === 'fValue' ? parseFloat(newValue || '0') : parseFloat(currentOutput.fValue || '0') / 1000,
         description: field === 'fullLabel' ? newValue : (currentOutput.fullLabel || ''),
         label: currentOutput.label || '',
@@ -468,10 +478,20 @@ const OutputsPageDesktop: React.FC = () => {
   ) => {
     try {
 
+      const isDigital = parseInt(String(currentOutput.digitalAnalog || '0'), 10) === 0;
+      const nextControl =
+        field === 'fValue' && isDigital
+          ? parseFloat(newValue || '0') >= 0.5
+            ? 1
+            : 0
+          : parseInt(String(currentOutput.control || '0'), 10);
+
       const payload = {
         fullLabel: field === 'fullLabel' ? newValue : (currentOutput.fullLabel || ''),
         label: currentOutput.label || '',
-        value: field === 'fValue' ? parseFloat(newValue || '0') : parseFloat(currentOutput.fValue || '0') / 1000,
+        // The database row keeps the firmware's internal value (× 1000) — the
+        // device payload above is the engineering value (C++ multiplies by 1000).
+        value: field === 'fValue' ? parseFloat(newValue || '0') * 1000 : parseFloat(currentOutput.fValue || '0'),
         range: parseInt(currentOutput.rangeField || currentOutput.range || '0', 10),
         autoManual: parseInt(currentOutput.autoManual || '0', 10),
         digitalAnalog: parseInt(currentOutput.digitalAnalog || '0', 10),
@@ -480,7 +500,7 @@ const OutputsPageDesktop: React.FC = () => {
         calibrationSign: parseInt(String(currentOutput.calibrationSign || '0'), 10),
         calibrationH: parseInt(String(currentOutput.calibrationH || '0'), 10),
         calibrationL: parseInt(String(currentOutput.calibrationL || '0'), 10),
-        control: parseInt(String(currentOutput.control || '0'), 10),
+        control: nextControl,
       };
 
       const response = await fetch(

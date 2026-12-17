@@ -60,6 +60,8 @@ import { geometryGroup } from "project-editor/ui-components/PropertyGrid/groups"
 import { Property } from "project-editor/ui-components/PropertyGrid/Property";
 
 import { LVGLStylesDefinition } from "project-editor/lvgl/style-definition";
+import { DEVICE_FONTS, findUndrawableChars } from "project-editor/build/device-compat";
+import { canonicalFontId } from "project-editor/build/firmware-export";
 import { LVGLStylesDefinitionProperty } from "project-editor/lvgl/LVGLStylesDefinitionProperty";
 import { LVGLPageRuntime } from "project-editor/lvgl/page-runtime";
 import type { LVGLBuild } from "project-editor/lvgl/build";
@@ -1370,6 +1372,67 @@ export class LVGLWidget extends Widget {
                         )
                     );
                 }
+            }
+
+            /*
+             * Text font (TC-053) and the characters the panel font has no glyph
+             * for (TC-086 / TC-143).
+             *
+             * The deploy-time compatibility check runs the same two rules
+             * (`font-unknown`, `glyph-missing`); here they are shown per widget
+             * while the screen is edited.
+             *
+             * The glyph check is INFO only — the deploy is not blocked: the device
+             * stores the text verbatim and the face paints anything outside its
+             * range as an empty box. The font check is a WARNING: the panel firmware
+             * ships a fixed set of faces (DEVICE_FONTS) and cannot draw any other one.
+             */
+            const textWidget = widget as any;
+            const namedStyle = widget.useStyle
+                ? (findLvglStyle(projectStore.project, widget.useStyle) as any)
+                : undefined;
+            const cleanFont: string | undefined =
+                (widget.localStyles?.definition as any)?.MAIN?.DEFAULT?.text_font ??
+                namedStyle?.definition?.MAIN?.DEFAULT?.text_font;
+            const face = cleanFont ? canonicalFontId(cleanFont) : "the panel font";
+
+            if (cleanFont && !DEVICE_FONTS.includes(canonicalFontId(cleanFont))) {
+                messages.push(
+                    new Message(
+                        MessageType.WARNING,
+                        `Text font "${cleanFont}" (${canonicalFontId(
+                            cleanFont
+                        )}) is not a face the panel firmware ships - the panel cannot draw it. Use one of: ${DEVICE_FONTS.join(
+                            ", "
+                        )}.`,
+                        widget
+                    )
+                );
+            }
+
+            const texts: unknown[] = [];
+            if (textWidget.textType !== "expression") {
+                texts.push(textWidget.text, textWidget.placeholder);
+            }
+            if (typeof textWidget.options === "string") {
+                for (const line of textWidget.options.split("\n")) texts.push(line);
+            }
+            const undrawable = findUndrawableChars(texts);
+            if (undrawable.length > 0) {
+                const sample =
+                    texts.find(
+                        (t): t is string =>
+                            typeof t === "string" && findUndrawableChars([t]).length > 0
+                    ) ?? "";
+                messages.push(
+                    new Message(
+                        MessageType.INFO,
+                        `Text "${sample}" contains ${undrawable
+                            .map(c => `"${c}"`)
+                            .join(", ")}, which ${face} has no glyph for - the panel draws empty boxes. Use ASCII or "°". Info only: the deploy is not blocked.`,
+                        widget
+                    )
+                );
             }
 
             widget.localStyles.check(messages);

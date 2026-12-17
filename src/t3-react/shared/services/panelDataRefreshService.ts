@@ -23,6 +23,12 @@ export interface RefreshOptions {
   type: PointType;
   index?: number;
   /**
+   * Last row index to read for a full refresh (0-based, inclusive). Omit for all
+   * rows. The faceplate passes the device's own channel count so a poll only
+   * reads the rows it draws.
+   */
+  endIndex?: number;
+  /**
    * Panel id and BACnet object instance of the device.
    *
    * Pass both whenever the caller knows them (the selected device in the tree
@@ -33,6 +39,11 @@ export interface RefreshOptions {
   panelId?: number;
   objectInstance?: number;
   onLoadingChange?: (loading: boolean) => void;
+  /**
+   * Skip the console error log on failure. Polling callers (the Home faceplate)
+   * surface the error in the UI/status bar instead of logging it every interval.
+   */
+  quiet?: boolean;
 }
 
 export interface RefreshResult {
@@ -41,22 +52,30 @@ export interface RefreshResult {
   itemCount: number;
   savedCount: number;
   timestamp: string;
+  /** Raw Action 17 rows from the device — carries fields the database does not store (e.g. `hw_switch_status`). */
+  items?: Array<Record<string, any>>;
 }
 
 /** Backend error text returned when the device's panel data has not been loaded in T3000 yet. */
 const SERIAL_MISMATCH_ERROR = 'serial number does not match the panel';
 
-const SERIAL_MISMATCH_HINT =
-  " T3000 hasn't loaded this device yet — double-click the device in the T3000 device tree to open it, then try again.";
+const SERIAL_MISMATCH_HINT = " T3000 hasn't loaded this device yet.";
+
+/** True when the message is the "device not loaded in T3000 yet" panel-mismatch error. */
+export function isSerialMismatchMessage(message: string | null | undefined): boolean {
+  return !!message && message.toLowerCase().includes(SERIAL_MISMATCH_ERROR);
+}
 
 /**
  * Append the recovery hint to the serial/panel mismatch error so users know
  * they must open the device in T3000 first (that is what loads the panel data
- * Action 17 needs). All other error messages are returned unchanged.
+ * Action 17 needs). The status bar shows a "How to refresh" link next to this
+ * message (`isSerialMismatchMessage`) which opens the step-by-step drawer.
+ * All other error messages are returned unchanged.
  */
 function withSerialMismatchHint(message: string): string {
-  if (!message.toLowerCase().includes(SERIAL_MISMATCH_ERROR)) return message;
-  if (message.includes('double-click')) return message;
+  if (!isSerialMismatchMessage(message)) return message;
+  if (message.includes("hasn't loaded this device yet")) return message;
   return `${message}${SERIAL_MISMATCH_HINT}`;
 }
 
@@ -114,13 +133,14 @@ export class PanelDataRefreshService {
       LogUtil.Debug(`[PanelDataRefreshService] Calling Action 17 (GET_WEBVIEW_LIST) for ${type} (entryType=${entryType}${index !== undefined ? `, index=${index}` : ''})`);
 
       // Call Action 17: GET_WEBVIEW_LIST
+      const endIndex = options.endIndex ?? -1;
       let response;
       if (index !== undefined) {
         // Single item refresh
         response = await transport.refreshDeviceRecords(serialNumber, entryType, index, index, target);
       } else {
-        // All items refresh - refreshDeviceRecords will set correct start/end indexes
-        response = await transport.refreshDeviceRecords(serialNumber, entryType, 0, -1, target);
+        // All items refresh - -1 lets refreshDeviceRecords pick the type's default range
+        response = await transport.refreshDeviceRecords(serialNumber, entryType, 0, endIndex, target);
       }
 
       // C++ can occasionally return transient serial/panel mismatch even with correct payload.
@@ -133,7 +153,7 @@ export class PanelDataRefreshService {
           if (index !== undefined) {
             response = await transport.refreshDeviceRecords(serialNumber, entryType, index, index, target);
           } else {
-            response = await transport.refreshDeviceRecords(serialNumber, entryType, 0, -1, target);
+            response = await transport.refreshDeviceRecords(serialNumber, entryType, 0, endIndex, target);
           }
         }
       }
@@ -198,6 +218,7 @@ export class PanelDataRefreshService {
           itemCount: 0,
           savedCount: 0,
           timestamp,
+          items: [],
         };
       }
 
@@ -210,12 +231,17 @@ export class PanelDataRefreshService {
         itemCount: items.length,
         savedCount,
         timestamp,
+        items,
       };
 
     } catch (error) {
       // Set loading state to false on error
       onLoadingChange?.(false);
-      LogUtil.Error(`[PanelDataRefreshService] Refresh failed:`, error);
+      if (options.quiet) {
+        LogUtil.Debug(`[PanelDataRefreshService] Refresh failed (quiet):`, error);
+      } else {
+        LogUtil.Error(`[PanelDataRefreshService] Refresh failed:`, error);
+      }
       throw error;
     }
   }

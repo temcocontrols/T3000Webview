@@ -121,6 +121,7 @@ const REFRESHABLE_PATHS = [
   '/t3000/trendlogs', '/t3000/alarms', '/t3000/settings', '/t3000/network',
   '/t3000/array', '/t3000/tables', '/t3000/users', '/t3000/custom-units',
   '/t3000/discover', '/t3000/buildings',
+  '/t3000/dashboard', '/t3000/trend-dashboard',
 ];
 
 const useStyles = makeStyles({

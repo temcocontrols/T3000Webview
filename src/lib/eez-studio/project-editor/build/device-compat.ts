@@ -59,6 +59,88 @@ const ACTIONS = new Set(["screen_change", "flag_modify", "call"]);
 const SCREEN_SIZE_WARN_BYTES = 400 * 1024;
 
 /**
+ * Faces the panel firmware compiles into the renderer (TC-053 / TC-165).
+ *
+ * Measured on a T3-TSTAT11-ESP (SN 1028): `device/info.fonts` reports only
+ * 10/16/18/30/36/40 + Arial80 while `montserrat_12/14/20` also render, so the
+ * device's list is incomplete and cannot be the truth. The studio owns this
+ * list — freeze it with the firmware build; `context.fonts` (the device list)
+ * is unioned in so a newer firmware reporting more faces does not warn.
+ */
+export const DEVICE_FONTS: readonly string[] = [
+    "lv_font_montserrat_10",
+    "lv_font_montserrat_12",
+    "lv_font_montserrat_14",
+    "lv_font_montserrat_16",
+    "lv_font_montserrat_18",
+    "lv_font_montserrat_20",
+    "lv_font_montserrat_30",
+    "lv_font_montserrat_36",
+    "lv_font_montserrat_40",
+    "Arial80",
+];
+
+/**
+ * Characters the shipped `lv_font_montserrat_*` faces can draw (TC-086 / TC-143).
+ *
+ * Measured on the panel: printable ASCII and `°` draw, while `—`, `Ω`, `€`,
+ * CJK and emoji draw as empty boxes. Whitespace controls are not glyphs.
+ */
+function glyphDrawable(ch: string): boolean {
+    const cp = ch.codePointAt(0) ?? 0;
+    if (cp === 0x09 || cp === 0x0a || cp === 0x0d) return true;
+    if (cp >= 0x20 && cp <= 0x7e) return true;
+    return ch === "°";
+}
+
+/** Fields that carry text the renderer paints. */
+const TEXT_FIELDS = ["obj_text", "placeholder", "text"] as const;
+
+/**
+ * Unique characters of `texts` that the shipped panel faces have no glyph for
+ * (TC-086 / TC-143). Exported so the editor's Checks panel runs the same rule as
+ * the deploy-time compatibility check.
+ */
+export function findUndrawableChars(texts: unknown[]): string[] {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const s of texts) {
+        if (typeof s !== "string" || !s) continue;
+        for (const ch of s) {
+            if (seen.has(ch) || glyphDrawable(ch)) continue;
+            seen.add(ch);
+            out.push(ch);
+        }
+    }
+    return out;
+}
+
+/** Unique characters of a widget's text that the panel font has no glyph for. */
+function undrawableChars(w: Record<string, any>): string[] {
+    const texts: unknown[] = [];
+    for (const f of TEXT_FIELDS) texts.push(w[f]);
+    if (Array.isArray(w.options)) for (const o of w.options) texts.push(o);
+    return findUndrawableChars(texts);
+}
+
+/**
+ * True when `projectVersion` is numerically newer than `deviceVersion`
+ * ("9.5.0" > "9.1.0") — the studio targets an LVGL newer than the panel
+ * renders (TC-062: the protocol gates `schema` only).
+ */
+export function lvglVersionNewer(projectVersion: string, deviceVersion: string): boolean {
+    const p = String(projectVersion || "").split(".").map((n) => parseInt(n, 10) || 0);
+    const d = String(deviceVersion || "").split(".").map((n) => parseInt(n, 10) || 0);
+    if (p.every((n) => n === 0) || d.every((n) => n === 0)) return false;
+    for (let i = 0; i < Math.max(p.length, d.length); i++) {
+        const a = p[i] ?? 0;
+        const b = d[i] ?? 0;
+        if (a !== b) return a > b;
+    }
+    return false;
+}
+
+/**
  * Per-file limit for one staged JSON body.
  *
  * Measured on a T3-TSTAT11-ESP (SN 1028): a 262,144 B body is accepted and
@@ -132,6 +214,8 @@ export interface CompatContext {
     stagedImages?: { name?: unknown; data_base64?: string }[];
     /** Per-file cap in bytes; pass `storage/capacity.max_file` when known. */
     maxFile?: number;
+    /** Font names the device reports (`device/info.fonts`) — unioned with DEVICE_FONTS. */
+    fonts?: string[];
 }
 
 const SIZE_FIELDS = ["src", "img_released", "img_pressed", "img_disabled"];
@@ -140,7 +224,8 @@ function walkWidgets(
     widgets: Record<string, any>,
     screen: string,
     out: CompatFinding[],
-    screenNames?: Set<string>
+    screenNames?: Set<string>,
+    deviceFonts?: Set<string>
 ): void {
     for (const [key, w] of Object.entries(widgets || {})) {
         if (!w || typeof w !== "object") continue;
@@ -180,6 +265,31 @@ function walkWidgets(
             out.push({
                 level: "warning", screen, widget: key, code: "image-button-empty",
                 message: `"${key}" is an image button with no image.`,
+            });
+        }
+
+        // Font name (TC-053 / TC-165): the renderer accepts any name and the device
+        // cannot say which faces it compiled, so the studio's own list decides.
+        if (deviceFonts && typeof w.text_font === "string" && w.text_font && !deviceFonts.has(w.text_font)) {
+            out.push({
+                level: "warning", screen, widget: key, code: "font-unknown",
+                message:
+                    `"${key}" uses font "${w.text_font}", which the panel firmware does not ship — ` +
+                    `the renderer falls back to its default face. Available: ${[...deviceFonts].join(", ")}.`,
+            });
+        }
+
+        // Glyph coverage (TC-086 / TC-143): the device stores the text verbatim and
+        // the face draws anything outside its range as an empty box.
+        const undrawable = undrawableChars(w);
+        if (undrawable.length > 0) {
+            const face =
+                typeof w.text_font === "string" && w.text_font ? w.text_font : "the panel font";
+            out.push({
+                level: "warning", screen, widget: key, code: "glyph-missing",
+                message:
+                    `"${key}" contains ${undrawable.map((c) => `"${c}"`).join(", ")}, which ${face} has ` +
+                    `no glyph for — the panel draws empty boxes. Use ASCII or "°".`,
             });
         }
 
@@ -232,7 +342,7 @@ function walkWidgets(
             }
         }
 
-        if (w.children) walkWidgets(w.children, screen, out, screenNames);
+        if (w.children) walkWidgets(w.children, screen, out, screenNames, deviceFonts);
     }
 }
 
@@ -276,6 +386,13 @@ export function checkDeviceCompatibility(
 
     const screenNames = new Set(Object.keys(screens || {}));
 
+    // Fonts the panel can draw: the studio's registry + whatever the device
+    // reported (a newer firmware that lists more faces must not be flagged).
+    const deviceFonts = new Set<string>([
+        ...DEVICE_FONTS,
+        ...(context?.fonts ?? []).filter((f): f is string => typeof f === "string" && !!f),
+    ]);
+
     for (const [screen, body] of Object.entries(screens || {})) {
         if (!body || typeof body !== "object") continue;
 
@@ -284,7 +401,7 @@ export function checkDeviceCompatibility(
         );
         const widgets = body.widgets || {};
 
-        walkWidgets(widgets, screen, findings, screenNames);
+        walkWidgets(widgets, screen, findings, screenNames, deviceFonts);
 
         // Referenced-but-undeclared images (they would render blank on the panel).
         const referenced = new Set<string>();
@@ -336,12 +453,10 @@ export function checkDeviceCompatibility(
             });
         }
 
-        // Fonts are deliberately not checked. Measured on SN 1028: the renderer
-        // accepts any name (`lv_font_montserrat_99` on 22 labels still reports
-        // `build_ok=true`, `last_error=""`) and `device/info.fonts` lists only 7
-        // faces while the panel renders `montserrat_12/14/20` correctly — so a
-        // font list cannot separate "missing" from "unreported". The panel is the
-        // only witness; see TC-053 / TC-123.
+        // Fonts used to be skipped here (N3): the renderer accepts any name and
+        // `device/info.fonts` is incomplete. The name check now runs against the
+        // studio's own DEVICE_FONTS registry (walkWidgets, `font-unknown`) and text
+        // is checked for glyphs the faces cannot draw (`glyph-missing`).
     }
 
     // Per-file cap, checked once per image rather than per referencing screen.

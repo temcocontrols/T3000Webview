@@ -6,6 +6,7 @@
 // Home/Dashboard
 export { HomePage } from '../../features/dashboard/pages/HomePage';
 export { DashboardPage } from '../../features/dashboard/pages/DashboardPage';
+export { TrendDashboardPage } from '../../features/dashboard/pages/TrendDashboardPage';
 
 // Device Points
 export { InputsPage } from '../../features/inputs/pages/InputsPage';

@@ -10,6 +10,7 @@ import { createResponsiveRoute } from '@t3-shared/core/router/ViewRouter';
 // Lazy load page components for code splitting
 const HomePage = lazy(() => import('../pages').then(m => ({ default: m.HomePage })));
 const DashboardPage = lazy(() => import('../pages').then(m => ({ default: m.DashboardPage })));
+const TrendDashboardPage = lazy(() => import('../pages').then(m => ({ default: m.TrendDashboardPage })));
 const ProgramsPage = lazy(() => import('../pages').then(m => ({ default: m.ProgramsPage })));
 const PIDLoopsPage = lazy(() => import('../pages').then(m => ({ default: m.PIDLoopsPage })));
 const GraphicsPage = lazy(() => import('../pages').then(m => ({ default: m.GraphicsPage })));
@@ -118,6 +119,11 @@ export const t3000Routes: T3000Route[] = [
     element: DashboardPage,
     title: 'Dashboard',
     windowId: 0, // WINDOW_DASHBOARD
+  },
+  {
+    path: '/t3000/trend-dashboard',
+    element: TrendDashboardPage,
+    title: 'Trend Dashboard',
   },
   {
     path: '/t3000/inputs',

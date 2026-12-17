@@ -21,6 +21,8 @@ import {
     DeviceHttpError,
     DeviceRestClient,
     assertStorableName,
+    describeBeginRefusal,
+    findUnstagedFiles,
 } from "../../../src/lib/eez-studio/project-editor/build/device-rest-client";
 import { firmwareToProject } from "../../../src/lib/eez-studio/project-editor/build/firmware-loader";
 
@@ -273,6 +275,42 @@ describe("DeviceRestClient.deployTransactional", () => {
         expect(String(err.message)).toMatch(/has 3000 B usable/);
         // Refused before a slot was opened, so nothing has to be cleaned up.
         expect(device.begins).toBe(0);
+    });
+});
+
+describe("partial set guard (TC-169)", () => {
+    // The device activates whatever was staged — a self-consistent slice of the
+    // project looks exactly like a small project to it. The studio is the only
+    // side that knows the whole set, so it refuses to commit until every file of
+    // the export is in the transaction.
+    const files = [{ path: "images/icon" }, { path: "screens/a" }, { path: "screens/b" }];
+
+    it("is empty when every file of the set was staged", () => {
+        expect(findUnstagedFiles(files, ["images/icon", "screens/a", "screens/b"])).toEqual([]);
+    });
+
+    it("names the files that are missing from the transaction", () => {
+        expect(findUnstagedFiles(files, ["screens/a"])).toEqual(["images/icon", "screens/b"]);
+    });
+
+    it("catches a completely empty transaction", () => {
+        expect(findUnstagedFiles(files, [])).toHaveLength(3);
+    });
+});
+
+describe("schema refusal message (TC-062)", () => {
+    // An older firmware answers 422 schema_unsupported before any slot opens.
+    it("turns schema_unsupported into an actionable message", () => {
+        const msg = describeBeginRefusal(
+            422,
+            '{"error":"schema_unsupported","supported":[1]}'
+        );
+        expect(msg).toContain("accepts deploy schema 1 only");
+        expect(msg).toContain("update the panel firmware");
+    });
+
+    it("keeps the raw answer for anything else", () => {
+        expect(describeBeginRefusal(500, "storage_io")).toBe("begin failed: 500 storage_io");
     });
 });
 

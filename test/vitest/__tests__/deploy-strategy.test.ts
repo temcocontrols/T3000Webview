@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import {
     chooseDeployStrategy,
+    commitCountsMismatch,
     isBaselineStale,
     type DeployDiffCounts
 } from "../../../src/lib/eez-studio/project-editor/build/deploy-strategy";
@@ -78,6 +79,31 @@ describe("deploy strategy", () => {
         expect(
             chooseDeployStrategy(diff({ baselineSource: "device-import", changedScreens: 1 }))
         ).toBe("incremental");
+    });
+});
+
+describe("commit counts (TC-169)", () => {
+    // The device activates whatever was staged and cannot tell a whole project
+    // from a slice of one; the studio owns the set, so a smaller count in the
+    // commit reply means a partial set is live.
+    it("accepts a reply that reports the whole set", () => {
+        expect(commitCountsMismatch({ screens: 15, images: 17 }, { screens: 15, images: 17 })).toBeNull();
+    });
+
+    it("reports a partial activation", () => {
+        expect(commitCountsMismatch({ screens: 15, images: 17 }, { screens: 1, images: 0 })).toBe(
+            "1 of 15 screens, 0 of 17 images"
+        );
+    });
+
+    it("treats missing counts (older firmware) as unknown, not a mismatch", () => {
+        expect(commitCountsMismatch({ screens: 15, images: 17 }, {})).toBeNull();
+    });
+
+    it("catches an image-only mismatch", () => {
+        expect(commitCountsMismatch({ screens: 15, images: 17 }, { screens: 15, images: 2 })).toBe(
+            "2 of 17 images"
+        );
     });
 });
 

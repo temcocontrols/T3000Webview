@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
     checkDeviceCompatibility,
+    DEVICE_FONTS,
     DEVICE_MAX_FILE_BYTES,
+    findUndrawableChars,
+    lvglVersionNewer,
 } from "../../../src/lib/eez-studio/project-editor/build/device-compat";
 
 const label = (extra: Record<string, any> = {}) => ({
@@ -349,15 +352,14 @@ describe("checkDeviceCompatibility �?image closure", () => {
     });
 });
 
-// ── Fonts are not checked (N3, withdrawn) ────────────────────────────
+// ── Fonts: the studio's registry decides (TC-053 / TC-165) ─────────────────
 //
-// This suite used to assert a `font-missing` warning built from `device/info.fonts`.
-// Measured on SN 1028 it was wrong in both directions: the renderer accepts any
-// name (22 labels set to `lv_font_montserrat_99` still report `build_ok=true`,
-// `last_error=""`) and the reported list omits faces the panel does draw
-// (`montserrat_12/14/20`). A font list therefore cannot tell "missing" from
-// "unreported", so the rule was removed rather than left crying wolf; the panel
-// itself is the only witness (TC-053 / TC-123).
+// `device/info.fonts` is incomplete (it omits montserrat_12/14/20, which the
+// panel does draw) and the renderer accepts any name (22 labels set to
+// `lv_font_montserrat_99` still report `build_ok=true`), so the device cannot
+// answer the question. The studio owns the list of faces the firmware compiles
+// (DEVICE_FONTS) and warns on a widget that asks for anything else; the device's
+// own list is unioned in so a firmware that reports more is not flagged.
 
 const withFonts = (fonts: [string, number][]) => ({
     ...screen({ L1: label() }),
@@ -365,7 +367,7 @@ const withFonts = (fonts: [string, number][]) => ({
 });
 
 describe("checkDeviceCompatibility — fonts", () => {
-    it("reports nothing for a screen whose fonts the panel may not have", () => {
+    it("does not validate the screen-level fonts list", () => {
         const r = checkDeviceCompatibility({
             home_screen: withFonts([
                 ["lv_font_montserrat_12", 12],
@@ -375,6 +377,106 @@ describe("checkDeviceCompatibility — fonts", () => {
         });
         expect(r.findings).toEqual([]);
         expect(r.ok).toBe(true);
+    });
+
+    it("warns on a widget font the firmware does not ship", () => {
+        const r = checkDeviceCompatibility({
+            home_screen: screen({ L1: label({ text_font: "lv_font_montserrat_99" }) }),
+        });
+        expect(r.findings.map((f) => f.code)).toEqual(["font-unknown"]);
+        expect(r.findings[0].level).toBe("warning");
+        expect(r.findings[0].widget).toBe("L1");
+        expect(r.findings[0].message).toContain("lv_font_montserrat_99");
+        expect(r.findings[0].message).toContain("lv_font_montserrat_18");
+        expect(r.ok).toBe(true);
+    });
+
+    it("accepts every face of the registry", () => {
+        for (const face of DEVICE_FONTS) {
+            const r = checkDeviceCompatibility({
+                home_screen: screen({ L1: label({ text_font: face }) }),
+            });
+            expect(r.findings).toEqual([]);
+        }
+    });
+
+    it("accepts a face the device reported even when the registry lacks it", () => {
+        const r = checkDeviceCompatibility(
+            { home_screen: screen({ L1: label({ text_font: "lv_font_montserrat_48" }) }) },
+            { fonts: ["lv_font_montserrat_48"] }
+        );
+        expect(r.findings).toEqual([]);
+    });
+});
+
+// ── Glyph coverage (TC-086 / TC-143) ─────────────────────────────────
+//
+// The panel stores the text verbatim and draws anything outside the face's
+// range as an empty box: `°C` draws, while `—`, `Ω`, `€`, CJK and emoji do not.
+
+describe("checkDeviceCompatibility — glyphs", () => {
+    it("accepts ASCII and the degree sign", () => {
+        const r = checkDeviceCompatibility({
+            home_screen: screen({ L1: label({ obj_text: "21.5 °C / OK" }) }),
+        });
+        expect(r.findings).toEqual([]);
+        expect(r.ok).toBe(true);
+    });
+
+    it("warns on characters the montserrat faces cannot draw", () => {
+        const r = checkDeviceCompatibility({
+            home_screen: screen({
+                Label28: label({ obj_text: "°C — Ω €", text_font: "lv_font_montserrat_18" }),
+            }),
+        });
+        expect(r.findings.map((f) => f.code)).toEqual(["glyph-missing"]);
+        expect(r.findings[0].level).toBe("warning");
+        expect(r.findings[0].widget).toBe("Label28");
+        expect(r.findings[0].message).toContain("—");
+        expect(r.findings[0].message).toContain("Ω");
+        expect(r.findings[0].message).toContain("€");
+        expect(r.ok).toBe(true);
+    });
+
+    it("warns on CJK and emoji", () => {
+        const r = checkDeviceCompatibility({
+            home_screen: screen({ L1: label({ obj_text: "温度 °C 🌡" }) }),
+        });
+        expect(r.findings.map((f) => f.code)).toEqual(["glyph-missing"]);
+    });
+
+    it("checks placeholders and option lists too", () => {
+        const r = checkDeviceCompatibility({
+            home_screen: screen({
+                T: { type: "Widget", sub_type: "textarea", placeholder: "—" },
+                D: { type: "Widget", sub_type: "dropdown", options: ["A", "Ω"] },
+            }),
+        });
+        expect(r.findings.map((f) => f.widget).sort()).toEqual(["D", "T"]);
+        expect(r.findings.every((f) => f.code === "glyph-missing")).toBe(true);
+    });
+
+    it("collects the undrawable characters once across texts (shared helper)", () => {
+        expect(findUndrawableChars(["21.5 °C", "Å", "°C — Ω €", "—"])).toEqual(["Å", "—", "Ω", "€"]);
+        expect(findUndrawableChars(["", null, undefined, 42, "OK"])).toEqual([]);
+    });
+});
+
+// ── LVGL target vs renderer (TC-062) ─────────────────────────────────
+
+describe("lvglVersionNewer", () => {
+    it("warns when the project targets an LVGL newer than the panel renders", () => {
+        expect(lvglVersionNewer("9.5.0", "9.1.0")).toBe(true);
+    });
+
+    it("is quiet when the panel is the same or newer", () => {
+        expect(lvglVersionNewer("9.1.0", "9.1.0")).toBe(false);
+        expect(lvglVersionNewer("9.1.0", "9.5.0")).toBe(false);
+    });
+
+    it("treats an unknown version as nothing to compare", () => {
+        expect(lvglVersionNewer("", "9.1.0")).toBe(false);
+        expect(lvglVersionNewer("9.5.0", "")).toBe(false);
     });
 });
 

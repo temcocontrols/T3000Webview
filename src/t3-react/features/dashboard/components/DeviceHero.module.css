@@ -1,0 +1,545 @@
+/* Virtual Device hero — faceplate drawing + device state panel on Home */
+
+.section {
+  margin: 0 12px 2px;
+  background-color: transparent;
+}
+
+.sectionFirst {
+  margin-top: 6px;
+}
+
+/* Device switcher — icon button beside the device name */
+
+.devicePicker {
+  position: relative;
+  display: inline-flex;
+}
+
+.devicePickerIconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #d1d1d1;
+  border-radius: 3px;
+  background-color: #ffffff;
+  color: #605e5c;
+  cursor: pointer;
+}
+
+.devicePickerIconBtn:hover,
+.devicePickerIconBtn[aria-expanded='true'] {
+  border-color: #0f6cbd;
+  color: #0f6cbd;
+}
+
+.devicePickerLabelBtn {
+  margin-top: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid #c7dff7;
+  border-radius: 3px;
+  background-color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  color: #0f6cbd;
+  cursor: pointer;
+}
+
+.devicePickerLabelBtn:hover {
+  background-color: #f0f6ff;
+}
+
+.devicePickerBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  cursor: default;
+}
+
+.devicePickerMenu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid #d1d1d1;
+  border-radius: 4px;
+  background-color: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+
+.devicePickerItem {
+  display: block;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  font-family: inherit;
+  font-size: 12px;
+  color: #323130;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.devicePickerItem:hover {
+  background-color: #f0f6ff;
+}
+
+.devicePickerItemActive {
+  background-color: #e8f2fc;
+  font-weight: 600;
+}
+
+.body {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+.plateCol {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  box-sizing: border-box;
+  padding: 4px 12px 12px;
+  border: 1px solid #edebe9;
+  border-radius: 4px;
+  background-color: #ffffff;
+  overflow: hidden;
+}
+
+.resizer {
+  flex: 0 0 8px;
+  position: relative;
+  cursor: col-resize;
+  outline: none;
+}
+
+.resizer::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 2px;
+  background: #e1dfdd;
+  transition: background-color 0.15s ease;
+}
+
+.resizer:hover::before,
+.resizer:active::before,
+.resizer:focus-visible::before {
+  background: #0078d4;
+}
+
+.stateCol {
+  flex: 1 1 300px;
+  min-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 12px 16px 16px;
+  border: 1px solid #edebe9;
+  border-radius: 4px;
+  background-color: #ffffff;
+}
+
+.deviceHead {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.deviceTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.deviceName {
+  font-size: 16px;
+  font-weight: 700;
+  color: #323130;
+  line-height: 1.2;
+}
+
+.modelChip {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #0f6cbd;
+  background-color: #e8f2fc;
+  border: 1px solid #b3d4f0;
+  white-space: nowrap;
+}
+
+.deviceMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: #605e5c;
+}
+
+.metaSep {
+  color: #c8c6c4;
+}
+
+.stateCard {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #edebe9;
+  border-radius: 4px;
+  background-color: #ffffff;
+  overflow: hidden;
+}
+
+.stateCardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 12px;
+  background-color: #f5f5f5;
+  border-bottom: 1px solid #edebe9;
+}
+
+.stateCardTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: #323130;
+}
+
+.stateBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
+
+.stateDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.stateDotOnline {
+  background: #107c10;
+  box-shadow: 0 0 0 2px #dff6dd;
+}
+
+.stateDotOffline {
+  background: #a19f9d;
+}
+
+.stateOnlineLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: #323130;
+}
+
+.stateUpdated {
+  margin-left: auto;
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  color: #605e5c;
+}
+
+.stateRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 12px;
+}
+
+.stateKey {
+  width: 78px;
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #a19f9d;
+}
+
+.stateValue {
+  font-size: 13px;
+  font-weight: 700;
+  color: #323130;
+  white-space: nowrap;
+}
+
+.stateSub {
+  font-size: 11px;
+  color: #605e5c;
+}
+
+.onChips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.onChip {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  border: 1px solid #b3d4f0;
+  background-color: #e8f2fc;
+  color: #0f6cbd;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.onChipMore {
+  font-size: 10.5px;
+  color: #605e5c;
+}
+
+.valueGreen {
+  color: #107c10;
+}
+
+.valueRed {
+  color: #d13438;
+}
+
+.valueMuted {
+  color: #a19f9d;
+}
+
+
+.emptyWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 14px;
+}
+
+.empty {
+  padding: 28px 16px;
+  font-size: 13px;
+  color: #605e5c;
+  text-align: center;
+}
+
+.notice {
+  padding: 6px 9px;
+  border: 1px solid #f0c7c8;
+  border-radius: 4px;
+  background-color: #fdf3f3;
+  font-size: 11.5px;
+  color: #a4262c;
+}
+
+.diag {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #edebe9;
+  border-radius: 4px;
+  background-color: #ffffff;
+  overflow: hidden;
+}
+
+.diagHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 12px;
+  background-color: #f5f5f5;
+  border-bottom: 1px solid #edebe9;
+}
+
+.diagTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: #323130;
+}
+
+.diagHint {
+  margin-left: auto;
+  font-size: 11px;
+  color: #a19f9d;
+}
+
+.diagBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+}
+
+.diagRow {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 6px;
+  align-items: baseline;
+}
+
+.diagKey {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #605e5c;
+  white-space: nowrap;
+}
+
+.diagVal {
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #323130;
+  overflow-wrap: anywhere;
+}
+
+/* Channel info card — opened by clicking a channel on the faceplate */
+
+.channelCard {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #edebe9;
+  border-radius: 4px;
+  background-color: #ffffff;
+  overflow: hidden;
+}
+
+.channelCardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px 0 12px;
+  background-color: #f5f5f5;
+  border-bottom: 1px solid #edebe9;
+}
+
+.channelTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: #323130;
+}
+
+.channelKind {
+  font-size: 11.5px;
+  color: #a19f9d;
+}
+
+.channelClose {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background-color: transparent;
+  color: #605e5c;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.channelClose:hover {
+  border-color: #d1d1d1;
+  background-color: #f5f5f5;
+  color: #0f6cbd;
+}
+
+.channelBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+}
+
+.channelRow {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 6px;
+  align-items: baseline;
+}
+
+.channelKey {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #605e5c;
+  white-space: nowrap;
+}
+
+.channelVal {
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #323130;
+  overflow-wrap: anywhere;
+}
+
+/* Refresh button in the device title row */
+
+.refreshBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #d1d1d1;
+  border-radius: 3px;
+  background-color: #ffffff;
+  color: #605e5c;
+  cursor: pointer;
+}
+
+.refreshBtn:hover:not(:disabled) {
+  border-color: #0f6cbd;
+  color: #0f6cbd;
+}
+
+.refreshBtn:disabled {
+  cursor: progress;
+  color: #0f6cbd;
+  border-color: #c7dff7;
+}
+
+@keyframes refreshSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.refreshSpin {
+  animation: refreshSpin 0.9s linear infinite;
+}
