@@ -97,16 +97,44 @@ pub async fn ensure_schema(db: &sea_orm::DatabaseConnection) -> Result<(), Strin
     // Idempotent per-rule seeding: always INSERT OR IGNORE so existing DBs
     // (e.g. those seeded with the Phase-1 3-rule catalog) pick up new rules.
     for (id, name, cat, desc, kind, roles, params, severity) in SEED {
-        let sql = format!(
+        let values: Vec<sea_orm::Value> = [id, name, cat, desc, kind, roles, params, severity]
+            .iter()
+            .map(|v| (**v).into())
+            .collect();
+        db.execute(stmt(
             "INSERT OR IGNORE INTO FDD_RULES (rule_id, rule_name, category, description, rule_kind, required_roles, params_json, severity) \
-             VALUES ('{}','{}','{}','{}','{}','{}','{}','{}')",
-            id, name, cat, desc, kind, roles, params, severity
-        );
-        db.execute(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, sql))
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            values,
+        ))
             .await
             .map_err(|e| format!("FDD seed error: {}", e))?;
     }
     Ok(())
+}
+
+fn stmt(sql: impl Into<String>, values: Vec<sea_orm::Value>) -> sea_orm::Statement {
+    sea_orm::Statement::from_sql_and_values(sea_orm::DatabaseBackend::Sqlite, sql, values)
+}
+
+const INSERT_RULE_SQL: &str =
+    "INSERT INTO FDD_RULES (rule_id, rule_name, category, description, rule_kind, required_roles, params_json, severity, enabled) \
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+fn insert_rule_stmt(rule: &Rule) -> sea_orm::Statement {
+    stmt(
+        INSERT_RULE_SQL,
+        vec![
+            rule.rule_id.clone().into(),
+            rule.rule_name.clone().into(),
+            rule.category.clone().into(),
+            rule.description.clone().unwrap_or_default().into(),
+            rule.rule_kind.clone().into(),
+            serde_json::to_string(&rule.required_roles).unwrap_or_else(|_| "[]".into()).into(),
+            serde_json::to_string(&rule.params).unwrap_or_else(|_| "{}".into()).into(),
+            rule.severity.clone().into(),
+            (rule.enabled as i64).into(),
+        ],
+    )
 }
 
 const SELECT_COLS: &str =
@@ -117,15 +145,21 @@ pub async fn list_rules(
     db: &sea_orm::DatabaseConnection,
     category: Option<&str>,
 ) -> Result<Vec<Rule>, String> {
-    let sql = match category {
-        Some(cat) => format!(
-            "SELECT {} FROM FDD_RULES WHERE category = '{}' ORDER BY category, rule_id",
-            SELECT_COLS, cat
+    let statement = match category {
+        Some(cat) => stmt(
+            format!(
+                "SELECT {} FROM FDD_RULES WHERE category = ? ORDER BY category, rule_id",
+                SELECT_COLS
+            ),
+            vec![cat.into()],
         ),
-        None => format!("SELECT {} FROM FDD_RULES ORDER BY category, rule_id", SELECT_COLS),
+        None => stmt(
+            format!("SELECT {} FROM FDD_RULES ORDER BY category, rule_id", SELECT_COLS),
+            vec![],
+        ),
     };
     let rows = db
-        .query_all(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, sql))
+        .query_all(statement)
         .await
         .map_err(|e| format!("FDD list error: {}", e))?;
     rows.iter().map(row_to_rule).collect()
@@ -186,13 +220,9 @@ fn row_to_rule(r: &sea_orm::QueryResult) -> Result<Rule, String> {
 
 /// Get a single rule by ID regardless of enabled state (for admin/update flows).
 pub async fn get_rule_any(db: &sea_orm::DatabaseConnection, rule_id: &str) -> Result<Option<Rule>, String> {
-    let sql = format!(
-        "SELECT {} FROM FDD_RULES WHERE rule_id = '{}' LIMIT 1",
-        SELECT_COLS,
-        rule_id.replace('\'', "''")
-    );
+    let sql = format!("SELECT {} FROM FDD_RULES WHERE rule_id = ? LIMIT 1", SELECT_COLS);
     let rows = db
-        .query_all(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, sql))
+        .query_all(stmt(sql, vec![rule_id.into()]))
         .await
         .map_err(|e| format!("FDD get_rule_any error: {}", e))?;
     match rows.first() {
@@ -203,20 +233,7 @@ pub async fn get_rule_any(db: &sea_orm::DatabaseConnection, rule_id: &str) -> Re
 
 /// Insert a new rule. Fails if rule_id already exists (use `update_rule`).
 pub async fn create_rule(db: &sea_orm::DatabaseConnection, rule: &Rule) -> Result<(), String> {
-    let sql = format!(
-        "INSERT INTO FDD_RULES (rule_id, rule_name, category, description, rule_kind, required_roles, params_json, severity, enabled) \
-         VALUES ('{}','{}','{}','{}','{}','{}','{}','{}',{})",
-        rule.rule_id.replace('\'', "''"),
-        rule.rule_name.replace('\'', "''"),
-        rule.category.replace('\'', "''"),
-        rule.description.clone().unwrap_or_default().replace('\'', "''"),
-        rule.rule_kind.replace('\'', "''"),
-        serde_json::to_string(&rule.required_roles).unwrap_or_else(|_| "[]".into()),
-        serde_json::to_string(&rule.params).unwrap_or_else(|_| "{}".into()),
-        rule.severity.replace('\'', "''"),
-        if rule.enabled { 1 } else { 0 },
-    );
-    db.execute(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, sql))
+    db.execute(insert_rule_stmt(rule))
         .await
         .map_err(|e| format!("FDD create error: {}", e))?;
     Ok(())
@@ -237,30 +254,27 @@ pub async fn update_rule(
         None => return Ok(None),
     };
 
-    let mut sets: Vec<String> = Vec::new();
-    if let Some(v) = changes.get("rule_name").and_then(|v| v.as_str()) {
-        sets.push(format!("rule_name = '{}'", v.replace('\'', "''")));
-    }
-    if let Some(v) = changes.get("category").and_then(|v| v.as_str()) {
-        sets.push(format!("category = '{}'", v.replace('\'', "''")));
-    }
-    if let Some(v) = changes.get("description").and_then(|v| v.as_str()) {
-        sets.push(format!("description = '{}'", v.replace('\'', "''")));
-    }
-    if let Some(v) = changes.get("rule_kind").and_then(|v| v.as_str()) {
-        sets.push(format!("rule_kind = '{}'", v.replace('\'', "''")));
-    }
-    if let Some(v) = changes.get("severity").and_then(|v| v.as_str()) {
-        sets.push(format!("severity = '{}'", v.replace('\'', "''")));
+    let mut sets: Vec<&str> = Vec::new();
+    let mut values: Vec<sea_orm::Value> = Vec::new();
+    for (key, clause) in [
+        ("rule_name", "rule_name = ?"),
+        ("category", "category = ?"),
+        ("description", "description = ?"),
+        ("rule_kind", "rule_kind = ?"),
+        ("severity", "severity = ?"),
+    ] {
+        if let Some(v) = changes.get(key).and_then(|v| v.as_str()) {
+            sets.push(clause);
+            values.push(v.into());
+        }
     }
     if let Some(v) = changes.get("enabled").and_then(|v| v.as_bool()) {
-        sets.push(format!("enabled = {}", if v { 1 } else { 0 }));
+        sets.push("enabled = ?");
+        values.push((v as i64).into());
     }
     if let Some(v) = changes.get("required_roles").and_then(|v| v.as_array()) {
-        sets.push(format!(
-            "required_roles = '{}'",
-            serde_json::to_string(v).unwrap_or_else(|_| "[]".into())
-        ));
+        sets.push("required_roles = ?");
+        values.push(serde_json::to_string(v).unwrap_or_else(|_| "[]".into()).into());
     }
     if let Some(v) = changes.get("params").and_then(|v| v.as_object()) {
         // Merge into existing params so partial tuning works.
@@ -270,22 +284,17 @@ pub async fn update_rule(
                 obj.insert(k.clone(), val.clone());
             }
         }
-        sets.push(format!(
-            "params_json = '{}'",
-            serde_json::to_string(&merged).unwrap_or_else(|_| "{}".into())
-        ));
+        sets.push("params_json = ?");
+        values.push(serde_json::to_string(&merged).unwrap_or_else(|_| "{}".into()).into());
     }
     if sets.is_empty() {
         return Ok(Some(current));
     }
-    sets.push("updated_at = datetime('now')".to_string());
+    sets.push("updated_at = datetime('now')");
+    values.push(rule_id.into());
 
-    let sql = format!(
-        "UPDATE FDD_RULES SET {} WHERE rule_id = '{}'",
-        sets.join(", "),
-        rule_id.replace('\'', "''")
-    );
-    db.execute(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, sql))
+    let sql = format!("UPDATE FDD_RULES SET {} WHERE rule_id = ?", sets.join(", "));
+    db.execute(stmt(sql, values))
         .await
         .map_err(|e| format!("FDD update error: {}", e))?;
     get_rule_any(db, rule_id).await
@@ -302,21 +311,10 @@ pub async fn toggle_rule(
 
 /// Delete a rule by ID (also removes persisted findings for that rule).
 pub async fn delete_rule(db: &sea_orm::DatabaseConnection, rule_id: &str) -> Result<(), String> {
-    let del = format!(
-        "DELETE FROM FDD_RULES WHERE rule_id = '{}'",
-        rule_id.replace('\'', "''")
-    );
-    db.execute(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, del))
+    db.execute(stmt("DELETE FROM FDD_RULES WHERE rule_id = ?", vec![rule_id.into()]))
         .await
         .map_err(|e| format!("FDD delete error: {}", e))?;
-    let del_findings = format!(
-        "DELETE FROM FDD_FINDINGS WHERE rule_id = '{}'",
-        rule_id.replace('\'', "''")
-    );
-    db.execute(sea_orm::Statement::from_string(
-        sea_orm::DatabaseBackend::Sqlite,
-        del_findings,
-    ))
+    db.execute(stmt("DELETE FROM FDD_FINDINGS WHERE rule_id = ?", vec![rule_id.into()]))
     .await
     .map_err(|e| format!("FDD delete findings error: {}", e))?;
     Ok(())
@@ -356,24 +354,10 @@ pub async fn import_rules(db: &sea_orm::DatabaseConnection, rules: &[Value]) -> 
             continue;
         }
         // Upsert: delete any existing row with the same rule_id, then insert.
-        let del_sql = format!("DELETE FROM FDD_RULES WHERE rule_id = '{}'", rule.rule_id.replace('\'', "''"));
-        db.execute(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, del_sql))
+        db.execute(stmt("DELETE FROM FDD_RULES WHERE rule_id = ?", vec![rule.rule_id.clone().into()]))
             .await
             .map_err(|e| format!("FDD import delete error: {}", e))?;
-        let ins_sql = format!(
-            "INSERT INTO FDD_RULES (rule_id, rule_name, category, description, rule_kind, required_roles, params_json, severity, enabled) \
-             VALUES ('{}','{}','{}','{}','{}','{}','{}','{}',{})",
-            rule.rule_id.replace('\'', "''"),
-            rule.rule_name.replace('\'', "''"),
-            rule.category.replace('\'', "''"),
-            rule.description.clone().unwrap_or_default().replace('\'', "''"),
-            rule.rule_kind.replace('\'', "''"),
-            serde_json::to_string(&rule.required_roles).unwrap_or_else(|_| "[]".into()),
-            serde_json::to_string(&rule.params).unwrap_or_else(|_| "{}".into()),
-            rule.severity.replace('\'', "''"),
-            if rule.enabled { 1 } else { 0 },
-        );
-        db.execute(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, ins_sql))
+        db.execute(insert_rule_stmt(&rule))
             .await
             .map_err(|e| format!("FDD import insert error: {}", e))?;
         count += 1;
@@ -392,18 +376,19 @@ pub async fn persist_finding(
     fault_hours: f64,
     evidence: &Value,
 ) -> Result<(), String> {
-    let sql = format!(
+    db.execute(stmt(
         "INSERT INTO FDD_FINDINGS (device_serial, equipment, rule_id, rule_name, severity, fault_hours, evidence) \
-         VALUES ({}, '{}', '{}', '{}', '{}', {}, '{}')",
-        serial,
-        equipment.replace('\'', "''"),
-        rule_id.replace('\'', "''"),
-        rule_name.replace('\'', "''"),
-        severity.replace('\'', "''"),
-        fault_hours,
-        serde_json::to_string(evidence).unwrap_or_else(|_| "{}".into()).replace('\'', "''"),
-    );
-    db.execute(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, sql))
+         VALUES (?, ?, ?, ?, ?, ?, ?)",
+        vec![
+            serial.into(),
+            equipment.into(),
+            rule_id.into(),
+            rule_name.into(),
+            severity.into(),
+            fault_hours.into(),
+            serde_json::to_string(evidence).unwrap_or_else(|_| "{}".into()).into(),
+        ],
+    ))
         .await
         .map_err(|e| format!("FDD persist finding error: {}", e))?;
     Ok(())
@@ -419,21 +404,25 @@ pub async fn list_findings(
     let mut sql = String::from(
         "SELECT id, device_serial, equipment, rule_id, rule_name, severity, fault_hours, evidence, created_at FROM FDD_FINDINGS",
     );
-    let mut conds: Vec<String> = Vec::new();
+    let mut conds: Vec<&str> = Vec::new();
+    let mut values: Vec<sea_orm::Value> = Vec::new();
     if let Some(s) = serial {
-        conds.push(format!("device_serial = {}", s));
+        conds.push("device_serial = ?");
+        values.push(s.into());
     }
     if let Some(r) = rule_id {
-        conds.push(format!("rule_id = '{}'", r.replace('\'', "''")));
+        conds.push("rule_id = ?");
+        values.push(r.into());
     }
     if !conds.is_empty() {
         sql.push_str(&format!(" WHERE {}", conds.join(" AND ")));
     }
     sql.push_str(" ORDER BY created_at DESC");
-    sql.push_str(&format!(" LIMIT {}", limit));
+    sql.push_str(" LIMIT ?");
+    values.push((limit.min(i64::MAX as u64) as i64).into());
 
     let rows = db
-        .query_all(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, sql))
+        .query_all(stmt(sql, values))
         .await
         .map_err(|e| format!("FDD findings query error: {}", e))?;
     Ok(rows

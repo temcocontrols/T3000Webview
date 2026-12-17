@@ -34,12 +34,12 @@ pub async fn load_series(
 
     for (role, point) in role_map {
         // Locate the TRENDLOG_DATA parent row for this point.
-        let parent_sql = format!(
-            "SELECT id FROM TRENDLOG_DATA WHERE SerialNumber = {} AND PointType = '{}' AND PointIndex = {} LIMIT 1",
-            serial, point.point_type, point.point_index
-        );
         let parent_rows = db
-            .query_all(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, parent_sql))
+            .query_all(sea_orm::Statement::from_sql_and_values(
+                sea_orm::DatabaseBackend::Sqlite,
+                "SELECT id FROM TRENDLOG_DATA WHERE SerialNumber = ? AND PointType = ? AND PointIndex = ? LIMIT 1",
+                vec![serial.into(), point.point_type.clone().into(), point.point_index.into()],
+            ))
             .await
             .map_err(|e| format!("Trendlog parent query failed: {}", e))?;
         let Some(parent_row) = parent_rows.first() else { continue };
@@ -48,12 +48,12 @@ pub async fn load_series(
             .map_err(|e| format!("Trendlog parent id error: {}", e))?;
 
         // Pull the history for this point.
-        let detail_sql = format!(
-            "SELECT Value, LoggingTime_Fmt FROM TRENDLOG_DATA_DETAIL WHERE ParentId = {} AND LoggingTime_Fmt >= '{}' ORDER BY LoggingTime_Fmt",
-            parent_id, start
-        );
         let detail_rows = db
-            .query_all(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, detail_sql))
+            .query_all(sea_orm::Statement::from_sql_and_values(
+                sea_orm::DatabaseBackend::Sqlite,
+                "SELECT Value, LoggingTime_Fmt FROM TRENDLOG_DATA_DETAIL WHERE ParentId = ? AND LoggingTime_Fmt >= ? ORDER BY LoggingTime_Fmt",
+                vec![parent_id.into(), start.clone().into()],
+            ))
             .await
             .map_err(|e| format!("Trendlog detail query failed: {}", e))?;
 
