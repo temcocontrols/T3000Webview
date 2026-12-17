@@ -986,106 +986,6 @@ async fn health() -> Json<HealthResponse> {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Command execution — proxies child_process calls from browser to real OS
-////////////////////////////////////////////////////////////////////////////////
-
-#[derive(Debug, Deserialize)]
-struct ExecRequest {
-    cmd: String,
-    args: Vec<String>,
-    #[serde(default)]
-    cwd: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-struct ExecResponse {
-    status: i32,
-    stdout: String,
-    stderr: String,
-}
-
-/// How long a child process may run before it is killed.
-///
-/// `Command::output()` waits forever, so one wedged `docker build` kept a
-/// blocking thread (and the request) alive indefinitely.
-fn exec_timeout() -> std::time::Duration {
-    std::env::var("T3_EXEC_TIMEOUT_SECS")
-        .ok()
-        .and_then(|s| s.parse::<u64>().ok())
-        .map(std::time::Duration::from_secs)
-        .unwrap_or(std::time::Duration::from_secs(15 * 60))
-}
-
-fn run_with_timeout(cmd: &mut Command) -> std::io::Result<std::process::Output> {
-    use std::process::Stdio;
-    use std::time::Instant;
-
-    let mut child = cmd
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
-
-    let deadline = Instant::now() + exec_timeout();
-    loop {
-        if child.try_wait()?.is_some() {
-            return child.wait_with_output();
-        }
-        if Instant::now() >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::TimedOut,
-                format!("timed out after {:?}", exec_timeout()),
-            ));
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-}
-
-async fn exec_command(Json(req): Json<ExecRequest>) -> Json<ExecResponse> {
-    // `std::process::Command` is blocking, and a docker build can run for
-    // minutes — keep it off the async worker threads.
-    let cwd = req
-        .cwd
-        .as_ref()
-        // Relative paths resolve through data_root() (like the other bridge
-        // endpoints); absolute paths (e.g. from Electron) pass through unchanged.
-        .map(|cwd| resolve_path(&data_root().to_string_lossy(), cwd));
-
-    let name = req.cmd.clone();
-    let result = tokio::task::spawn_blocking(move || {
-        let mut cmd = Command::new(&req.cmd);
-        cmd.args(&req.args);
-        if let Some(dir) = cwd {
-            cmd.current_dir(dir);
-        }
-        run_with_timeout(&mut cmd)
-    })
-    .await;
-
-    let failed = |stderr: String| Json(ExecResponse {
-        status: -1,
-        stdout: String::new(),
-        stderr,
-    });
-
-    let joined = match result {
-        Ok(joined) => joined,
-        Err(e) => return failed(format!("Failed to run {}: {}", name, e)),
-    };
-
-    match joined {
-        Ok(output) => Json(ExecResponse {
-            status: output.status.code().unwrap_or(-1),
-            stdout: String::from_utf8_lossy(&output.stdout).to_string(),
-            stderr: String::from_utf8_lossy(&output.stderr).to_string(),
-        }),
-        Err(e) => failed(format!("Failed to execute: {}", e)),
-    }
-}
-
-////////////////////////////////////////////////////////////////////////////////
 // Show item in folder — opens OS file explorer at the given path
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -1937,7 +1837,6 @@ pub fn bridge_routes(router: Router<T3AppState>) -> Router<T3AppState> {
     info!("bridge_api: registering /api/eez-studio/* routes");
     router
         .route("/api/eez-studio/health", get(health))
-        .route("/api/eez-studio/exec", post(exec_command))
         .route("/api/eez-studio/detect-python", get(detect_python))
         .route("/api/eez-studio/show-item-in-folder", post(show_item_in_folder))
         .route("/api/eez-studio/pick-open-file", post(pick_open_file))

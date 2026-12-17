@@ -1,6 +1,7 @@
 // Browser implementation of Node.js 'child_process' API.
-// Routes commands through the Rust backend (`POST /api/eez-studio/exec`).
-// If backend is unreachable, falls back to static failure messages.
+// The backend does not run programs on behalf of the browser: its HTTP API is
+// reachable from the network and from any web page, so every call reports
+// that the command is not available.
 interface SpawnResult {
     status: number;
     stdout: string;
@@ -24,31 +25,17 @@ const UNAVAILABLE: Record<string, string> = {
     emcc: "Emscripten is not available.",
 };
 
-async function runViaBackend(cmd: string, args: string[], cwd?: string): Promise<SpawnResult> {
-    try {
-        const resp = await fetch("/api/eez-studio/exec", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cmd, args, cwd: cwd || null }),
-        });
-        if (resp.ok) return await resp.json() as SpawnResult;
-    } catch {}
+function unavailable(cmd: string): SpawnResult {
     const msg = UNAVAILABLE[cmd] || `${cmd}: command not available`;
     return { status: 1, stdout: "", stderr: msg };
 }
 
-function runSync(cmd: string, args: string[] = [], cwd?: string): SpawnResult {
-    try {
-        const xhr = new XMLHttpRequest();
-        xhr.open("POST", "/api/eez-studio/exec", false); // false = synchronous
-        xhr.setRequestHeader("Content-Type", "application/json");
-        xhr.send(JSON.stringify({ cmd, args, cwd: cwd || null }));
-        if (xhr.status === 200) {
-            return JSON.parse(xhr.responseText) as SpawnResult;
-        }
-    } catch {}
-    const msg = UNAVAILABLE[cmd] || `${cmd}: command not available`;
-    return { status: 1, stdout: "", stderr: msg };
+async function runViaBackend(cmd: string, _args: string[], _cwd?: string): Promise<SpawnResult> {
+    return unavailable(cmd);
+}
+
+function runSync(cmd: string, _args: string[] = [], _cwd?: string): SpawnResult {
+    return unavailable(cmd);
 }
 
 export function spawn(cmd: string, args?: string[], opts?: any): SpawnProcess {
