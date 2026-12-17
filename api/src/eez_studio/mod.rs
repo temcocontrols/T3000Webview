@@ -986,37 +986,146 @@ async fn health() -> Json<HealthResponse> {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Command execution — proxies child_process calls from browser to real OS
+// LVGL "Full Sim" — the only program the studio may ask the backend to run
 ////////////////////////////////////////////////////////////////////////////////
+//
+// `/api/eez-studio/exec` ran whatever program the browser named (no auth, LAN +
+// CORS-any reachable). The one feature that used it is the LVGL "Full Sim"
+// Docker build, so it gets its own endpoint here: the caller supplies Docker
+// arguments only — never a program name — only the Docker subcommands the build
+// needs are accepted, the working directory and `docker cp` sources must stay
+// inside the T3000 data folder, and the request must come from this machine
+// (loopback peer + loopback Host and Origin).
 
 #[derive(Debug, Deserialize)]
-struct ExecRequest {
-    cmd: String,
+struct SimExecRequest {
     args: Vec<String>,
     #[serde(default)]
     cwd: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
-struct ExecResponse {
+struct SimExecResponse {
     status: i32,
     stdout: String,
     stderr: String,
 }
 
-/// How long a child process may run before it is killed.
-///
-/// `Command::output()` waits forever, so one wedged `docker build` kept a
-/// blocking thread (and the request) alive indefinitely.
-fn exec_timeout() -> std::time::Duration {
-    std::env::var("T3_EXEC_TIMEOUT_SECS")
-        .ok()
-        .and_then(|s| s.parse::<u64>().ok())
-        .map(std::time::Duration::from_secs)
-        .unwrap_or(std::time::Duration::from_secs(15 * 60))
+const SIM_DOCKER_SUBCOMMANDS: &[&str] = &["compose", "exec", "cp", "stop", "ps", "--version"];
+const SIM_DOCKER_COMPOSE_SUBCOMMANDS: &[&str] =
+    &["build", "down", "run", "up", "ps", "stop", "logs", "exec"];
+const SIM_DOCKER_FLAGS: &[&str] = &[
+    "-c", "-d", "-f", "-p", "-rf", "--rm", "--remove-orphans", "--version",
+];
+
+fn sim_host_is_loopback(host: &str) -> bool {
+    let trimmed = host.trim();
+    let name = if let Some(rest) = trimmed.strip_prefix('[') {
+        match rest.split_once(']') {
+            Some((inner, _)) => inner,
+            None => return false,
+        }
+    } else {
+        trimmed.rsplit_once(':').map(|(h, _)| h).unwrap_or(trimmed)
+    };
+    if name.eq_ignore_ascii_case("localhost") {
+        return true;
+    }
+    name.parse::<std::net::IpAddr>()
+        .map(|ip| ip.is_loopback())
+        .unwrap_or(false)
 }
 
-fn run_with_timeout(cmd: &mut Command) -> std::io::Result<std::process::Output> {
+fn sim_caller_is_local(peer: Option<std::net::SocketAddr>, headers: &HeaderMap) -> bool {
+    let Some(peer) = peer else { return false };
+    if !peer.ip().is_loopback() {
+        return false;
+    }
+    let host_ok = headers
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .map(sim_host_is_loopback)
+        .unwrap_or(false);
+    if !host_ok {
+        return false;
+    }
+    match headers.get(header::ORIGIN) {
+        None => true,
+        Some(value) => value
+            .to_str()
+            .map(|origin| {
+                let rest = origin
+                    .strip_prefix("http://")
+                    .or_else(|| origin.strip_prefix("https://"))
+                    .unwrap_or("");
+                !rest.is_empty() && !rest.contains('/') && sim_host_is_loopback(rest)
+            })
+            .unwrap_or(false),
+    }
+}
+
+/// Resolve `path_text` (relative to the data root, or absolute) and accept it
+/// only when the canonical path stays inside the canonical data root.
+fn sim_path_inside_data_root(path_text: &str) -> Option<PathBuf> {
+    let root = data_root().canonicalize().ok()?;
+    let candidate = FsPath::new(path_text).to_path_buf();
+    let candidate = if candidate.is_absolute() {
+        candidate
+    } else {
+        data_root().join(candidate)
+    };
+    let canonical = candidate.canonicalize().ok()?;
+    if canonical.starts_with(&root) {
+        Some(canonical)
+    } else {
+        None
+    }
+}
+
+fn sim_args_allowed(req: &SimExecRequest) -> Result<(), String> {
+    if req.args.is_empty() || req.args.len() > 64 {
+        return Err("Full Sim: expected between 1 and 64 docker arguments".to_string());
+    }
+    for arg in &req.args {
+        if arg.len() > 8192 || arg.contains('\0') || arg.contains('\n') || arg.contains('\r') {
+            return Err("Full Sim: invalid docker argument".to_string());
+        }
+    }
+    let first = req.args[0].as_str();
+    if !SIM_DOCKER_SUBCOMMANDS.contains(&first) {
+        return Err(format!("Full Sim: 'docker {}' is not allowed", first));
+    }
+    if first == "compose" {
+        let ok = req
+            .args
+            .get(1)
+            .map(|s| SIM_DOCKER_COMPOSE_SUBCOMMANDS.contains(&s.as_str()))
+            .unwrap_or(false);
+        if !ok {
+            return Err("Full Sim: 'docker compose' subcommand is not allowed".to_string());
+        }
+    }
+    for arg in &req.args {
+        if arg.starts_with('-') && !SIM_DOCKER_FLAGS.contains(&arg.as_str()) {
+            return Err(format!("Full Sim: docker flag '{}' is not allowed", arg));
+        }
+    }
+    if first == "cp" {
+        let source = req
+            .args
+            .get(1)
+            .map(|s| s.trim_matches('"'))
+            .unwrap_or("");
+        if sim_path_inside_data_root(source).is_none() {
+            return Err(
+                "Full Sim: docker cp source must be inside the T3000 data folder".to_string(),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn sim_run_with_timeout(cmd: &mut Command) -> std::io::Result<std::process::Output> {
     use std::process::Stdio;
     use std::time::Instant;
 
@@ -1026,7 +1135,7 @@ fn run_with_timeout(cmd: &mut Command) -> std::io::Result<std::process::Output> 
         .stderr(Stdio::piped())
         .spawn()?;
 
-    let deadline = Instant::now() + exec_timeout();
+    let deadline = Instant::now() + std::time::Duration::from_secs(15 * 60);
     loop {
         if child.try_wait()?.is_some() {
             return child.wait_with_output();
@@ -1036,53 +1145,69 @@ fn run_with_timeout(cmd: &mut Command) -> std::io::Result<std::process::Output> 
             let _ = child.wait();
             return Err(std::io::Error::new(
                 std::io::ErrorKind::TimedOut,
-                format!("timed out after {:?}", exec_timeout()),
+                "docker command timed out",
             ));
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
 }
 
-async fn exec_command(Json(req): Json<ExecRequest>) -> Json<ExecResponse> {
-    // `std::process::Command` is blocking, and a docker build can run for
-    // minutes — keep it off the async worker threads.
-    let cwd = req
-        .cwd
-        .as_ref()
-        // Relative paths resolve through data_root() (like the other bridge
-        // endpoints); absolute paths (e.g. from Electron) pass through unchanged.
-        .map(|cwd| resolve_path(&data_root().to_string_lossy(), cwd));
+async fn lvgl_sim_exec(
+    connect_info: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
+    Json(req): Json<SimExecRequest>,
+) -> Response {
+    if !sim_caller_is_local(connect_info.map(|ci| ci.0), &headers) {
+        return (
+            StatusCode::FORBIDDEN,
+            "Full Sim commands are only accepted from the T3000 host machine",
+        )
+            .into_response();
+    }
+    if let Err(reason) = sim_args_allowed(&req) {
+        return (StatusCode::BAD_REQUEST, reason).into_response();
+    }
 
-    let name = req.cmd.clone();
+    let cwd = match req.cwd.as_deref().map(|c| c.trim_matches('"')) {
+        Some(dir) if !dir.is_empty() => match sim_path_inside_data_root(dir) {
+            Some(path) => Some(path),
+            None => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    "Full Sim: working directory is outside the T3000 data folder",
+                )
+                    .into_response();
+            }
+        },
+        _ => None,
+    };
+
+    let args = req.args.clone();
     let result = tokio::task::spawn_blocking(move || {
-        let mut cmd = Command::new(&req.cmd);
-        cmd.args(&req.args);
+        let mut cmd = Command::new("docker");
+        cmd.args(&args);
         if let Some(dir) = cwd {
             cmd.current_dir(dir);
         }
-        run_with_timeout(&mut cmd)
+        sim_run_with_timeout(&mut cmd)
     })
     .await;
 
-    let failed = |stderr: String| Json(ExecResponse {
-        status: -1,
-        stdout: String::new(),
-        stderr,
-    });
-
-    let joined = match result {
-        Ok(joined) => joined,
-        Err(e) => return failed(format!("Failed to run {}: {}", name, e)),
+    let (status, stdout, stderr) = match result {
+        Ok(Ok(output)) => (
+            output.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&output.stdout).to_string(),
+            String::from_utf8_lossy(&output.stderr).to_string(),
+        ),
+        Ok(Err(e)) => (-1, String::new(), format!("Failed to run docker: {e}")),
+        Err(e) => (-1, String::new(), format!("Failed to run docker: {e}")),
     };
-
-    match joined {
-        Ok(output) => Json(ExecResponse {
-            status: output.status.code().unwrap_or(-1),
-            stdout: String::from_utf8_lossy(&output.stdout).to_string(),
-            stderr: String::from_utf8_lossy(&output.stderr).to_string(),
-        }),
-        Err(e) => failed(format!("Failed to execute: {}", e)),
-    }
+    Json(SimExecResponse {
+        status,
+        stdout,
+        stderr,
+    })
+    .into_response()
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1937,7 +2062,8 @@ pub fn bridge_routes(router: Router<T3AppState>) -> Router<T3AppState> {
     info!("bridge_api: registering /api/eez-studio/* routes");
     router
         .route("/api/eez-studio/health", get(health))
-        .route("/api/eez-studio/exec", post(exec_command))
+        // LVGL "Full Sim" Docker commands — the generic /exec route was removed (F1).
+        .route("/api/eez-studio/lvgl-sim/exec", post(lvgl_sim_exec))
         .route("/api/eez-studio/detect-python", get(detect_python))
         .route("/api/eez-studio/show-item-in-folder", post(show_item_in_folder))
         .route("/api/eez-studio/pick-open-file", post(pick_open_file))

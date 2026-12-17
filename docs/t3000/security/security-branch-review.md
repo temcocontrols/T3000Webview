@@ -323,3 +323,25 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
    `tabulator-print-header-xss-fix-018a`, `dashboard-archive-limits-3b58`.
 10. One `local_operator` module (from `local-only-activity-log-wipe-8c6e`), applied to log deletion as well;
     `restrict-client-ping-to-registered-clients-1713`; font bounds; then the four gaps in §8.
+
+## 11. Applied on `review/security-bot-branches`
+
+### F1 / PR #95 — `remove-studio-exec-endpoint-a0ec`
+
+Applied as in the branch: the `/api/eez-studio/exec` route and `exec_command` / `ExecRequest` /
+`run_with_timeout` are removed from `api/src/eez_studio/mod.rs`, and the client stub no longer calls the backend.
+
+Follow-up added so the one affected business feature keeps working:
+
+- **`POST /api/eez-studio/lvgl-sim/exec`** (`api/src/eez_studio/mod.rs`) — the LVGL **Full Sim** Docker build.
+  Docker only: `args[0]` in `compose | exec | cp | stop | ps | --version`; `compose` subcommand in
+  `build | down | run | up | ps | stop | logs | exec`; flags limited to
+  `-c -d -f -p -rf --rm --remove-orphans --version`; `cwd` and the `docker cp` source must resolve inside the
+  T3000 data root; the caller must be loopback (peer + loopback `Host` + loopback/absent `Origin`); 15-minute
+  timeout. No program name is ever taken from the caller.
+- `api/src/server.rs` — served with `into_make_service_with_connect_info` so the peer address is available.
+- `src/t3-eez-bridge/stubs/child-process.ts` — forwards only `docker` to the new endpoint; every other command
+  still reports "not available" (the "Execute Command" flow action and the yarn extension install are gone on
+  purpose — the action was a second path to the same RCE).
+
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no regressions*.
