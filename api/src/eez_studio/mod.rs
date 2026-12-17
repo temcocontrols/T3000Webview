@@ -8,7 +8,7 @@ pub mod lvgl_img_extract;
 
 use axum::{
     body::Bytes,
-    extract::{Path, Query},
+    extract::{ConnectInfo, Path, Query},
     http::{header, HeaderMap, Method, StatusCode},
     response::{IntoResponse, Response},
     routing::{any, delete, get, patch, post, put},
@@ -17,6 +17,7 @@ use axum::{
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::net::SocketAddr;
 use std::path::{Path as FsPath, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
@@ -1430,6 +1431,7 @@ lazy_static::lazy_static! {
         info!("store_db: opening {}", db_path.display());
         match rusqlite::Connection::open(&db_path) {
             Ok(conn) => {
+                forbid_attach(&conn);
                 if conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;").is_err() {
                     warn!("store_db: failed to set pragmas, continuing");
                 }
@@ -1442,6 +1444,14 @@ lazy_static::lazy_static! {
             }
         }
     };
+}
+
+/// The store runs SQL written by the studio frontend; with no attach slots that
+/// SQL can only ever reach storage.db, never another file on the machine.
+fn forbid_attach(conn: &rusqlite::Connection) {
+    unsafe {
+        rusqlite::ffi::sqlite3_limit(conn.handle(), rusqlite::ffi::SQLITE_LIMIT_ATTACHED, 0);
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -1495,8 +1505,15 @@ fn bind_params_inner(stmt: &mut rusqlite::Statement, params: &[Value]) -> Result
 }
 
 async fn store_handler(
+    connect_info: Option<ConnectInfo<SocketAddr>>,
+    headers: HeaderMap,
     Json(req): Json<StoreRequest>,
 ) -> Result<Json<Value>, StatusCode> {
+    let peer = connect_info.map(|ConnectInfo(addr)| addr);
+    if !store_caller_is_local(peer, &headers) {
+        warn!("store: refused request from {:?}", peer);
+        return Err(StatusCode::FORBIDDEN);
+    }
     // rusqlite is synchronous and the connection lives behind a std Mutex, so the
     // whole action runs on a blocking thread instead of stalling the runtime.
     match tokio::task::spawn_blocking(move || store_run(req)).await {
@@ -1508,17 +1525,49 @@ async fn store_handler(
     }
 }
 
-fn store_run(req: StoreRequest) -> Result<Json<Value>, StatusCode> {
-    // A script that ATTACHes another database can read and write any SQLite file
-    // on the machine, so every action is checked before it reaches SQLite.
-    let touches_other_databases = store_exec_refused(&req.sql)
-        || req.statements.iter().any(|s| store_exec_refused(&s.sql))
-        || req.prefix.as_deref().map(store_exec_refused).unwrap_or(false);
-    if touches_other_databases {
-        warn!("store: refused ATTACH/DETACH script");
-        return Err(StatusCode::BAD_REQUEST);
+/// The store executes raw SQL from the studio frontend, which is served by this
+/// same process to a browser on this machine. The server listens on every
+/// interface, so only loopback peers are accepted, and a browser request must
+/// come from a loopback origin so other websites cannot drive it cross-site.
+fn store_caller_is_local(peer: Option<SocketAddr>, headers: &HeaderMap) -> bool {
+    let Some(peer) = peer else {
+        return false;
+    };
+    if !peer.ip().to_canonical().is_loopback() {
+        return false;
     }
+    match headers.get(header::ORIGIN) {
+        None => true,
+        Some(origin) => origin.to_str().map(origin_is_loopback).unwrap_or(false),
+    }
+}
 
+fn origin_is_loopback(origin: &str) -> bool {
+    let Some(authority) = origin
+        .strip_prefix("http://")
+        .or_else(|| origin.strip_prefix("https://"))
+    else {
+        return false;
+    };
+    if authority.contains(['/', '@', '?', '#']) {
+        return false;
+    }
+    let host = if let Some(rest) = authority.strip_prefix('[') {
+        match rest.split_once(']') {
+            Some((h, _)) => h,
+            None => return false,
+        }
+    } else {
+        authority.split(':').next().unwrap_or("")
+    };
+    host.eq_ignore_ascii_case("localhost")
+        || host
+            .parse::<std::net::IpAddr>()
+            .map(|ip| ip.to_canonical().is_loopback())
+            .unwrap_or(false)
+}
+
+fn store_run(req: StoreRequest) -> Result<Json<Value>, StatusCode> {
     info!("store: action={} sql={:.80}", req.action, req.sql);
     let store = STORE_DB.as_ref().ok_or_else(|| {
         warn!("store: DB not available");
@@ -1646,15 +1695,6 @@ fn store_run(req: StoreRequest) -> Result<Json<Value>, StatusCode> {
         }
         _ => Err(StatusCode::BAD_REQUEST),
     }
-}
-
-/// True when a store script would reach outside the project database.
-///
-/// Matching is textual on purpose: `execute_batch` runs whatever it is given, so
-/// the check has to happen before the script reaches SQLite.
-fn store_exec_refused(sql: &str) -> bool {
-    let upper = sql.to_uppercase();
-    upper.contains("ATTACH") || upper.contains("DETACH")
 }
 
 fn value_to_json(v: rusqlite::types::Value) -> serde_json::Value {
@@ -2030,3 +2070,57 @@ pub fn bridge_routes(router: Router<T3AppState>) -> Router<T3AppState> {
 ////////////////////////////////////////////////////////////////////////////////
 // Data-loss guard — tests
 ////////////////////////////////////////////////////////////////////////////////
+
+#[cfg(test)]
+mod store_guard_tests {
+    use super::*;
+
+    fn origin(value: &str) -> HeaderMap {
+        let mut h = HeaderMap::new();
+        h.insert(header::ORIGIN, value.parse().unwrap());
+        h
+    }
+
+    #[test]
+    fn store_refuses_non_loopback_or_cross_site_callers() {
+        let local: SocketAddr = "127.0.0.1:50000".parse().unwrap();
+        let mapped: SocketAddr = "[::ffff:127.0.0.1]:50000".parse().unwrap();
+        let remote: SocketAddr = "192.168.1.20:50000".parse().unwrap();
+
+        assert!(store_caller_is_local(Some(local), &HeaderMap::new()));
+        assert!(store_caller_is_local(Some(mapped), &HeaderMap::new()));
+        assert!(store_caller_is_local(Some(local), &origin("http://localhost:9103")));
+        assert!(store_caller_is_local(Some(local), &origin("http://127.0.0.1:9103")));
+        assert!(store_caller_is_local(Some(local), &origin("http://[::1]:9103")));
+
+        assert!(!store_caller_is_local(None, &HeaderMap::new()));
+        assert!(!store_caller_is_local(Some(remote), &HeaderMap::new()));
+        assert!(!store_caller_is_local(Some(remote), &origin("http://localhost:9103")));
+        assert!(!store_caller_is_local(Some(local), &origin("https://example.com")));
+        assert!(!store_caller_is_local(Some(local), &origin("http://localhost.example.com")));
+        assert!(!store_caller_is_local(Some(local), &origin("http://localhost@example.com")));
+        assert!(!store_caller_is_local(Some(local), &origin("null")));
+    }
+
+    #[test]
+    fn store_connection_cannot_attach_other_files() {
+        let dir = std::env::temp_dir().join(format!("t3-store-attach-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let other = dir.join("other.db");
+        let _ = std::fs::remove_file(&other);
+        let conn = rusqlite::Connection::open(dir.join("store.db")).unwrap();
+        forbid_attach(&conn);
+        let path = other.to_string_lossy().replace('\'', "''");
+        for sql in [
+            format!("ATTACH DATABASE '{path}' AS x"),
+            format!("ATT/**/ACH DATABASE '{path}' AS x"),
+            format!("attach '{path}' as x"),
+            format!("SELECT 1; ATTACH '{path}' AS x"),
+        ] {
+            let _ = conn.execute_batch(&sql);
+            let _ = conn.prepare(&sql).and_then(|mut s| s.execute([]));
+        }
+        assert!(conn.execute_batch(&format!("ATTACH DATABASE '{path}' AS x")).is_err());
+        assert!(!other.exists());
+    }
+}
