@@ -6,6 +6,9 @@ node_modules
 .quasar
 /dist
 
+# Bundles the markdown XSS tests compile from the current sources
+test/vitest/generated/
+
 # Rust build artifacts
 /target
 
