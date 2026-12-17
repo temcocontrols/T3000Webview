@@ -191,9 +191,9 @@ function portLampState(
   return { tx: false, rx: false, title: `${port.name} ${port.sub} — no traffic counters` };
 }
 
-/** Rocker knob x-position inside the 44 px track: OFF (left) / ON (right). */
+/** Rocker knob x-position inside the 40 px track: OFF (left) / ON (right). */
 const KNOB_LEFT_OFF = 2;
-const KNOB_LEFT_ON = 21;
+const KNOB_LEFT_ON = 17;
 
 /** Two-screw terminal block (one per channel row). */
 const Terminal: React.FC = () => (
@@ -253,24 +253,59 @@ function channelTooltip(state: ChannelState | undefined, id: string): string {
   return parts.join(' · ');
 }
 
-/** Physical Hand-Off-Auto switch on the board (read-only; `hw_switch_status`: 0 Off, 1 Auto, 2 Hand). */
+/**
+ * SVG abstraction of the metal Hand-Off-Auto switch on the board: a warm-grey peg
+ * standing proud of a dark slot — the top face (depth 2.2) and the right side face
+ * make it read as a 3D block from the front, as in the panel photo. Colours are the
+ * photo samples lifted a little towards white:
+ * top #ded7cd · front #c6bdb1 · side #a79d92 · groove #b8afa3 · slot #120e0d.
+ *
+ * The drawing is a fixed illustration of the hardware and is always centred in its
+ * slot: no software toggle and no reported position moves or recolours it.
+ */
+const HoaSwitchGlyph: React.FC<{ className?: string }> = ({ className }) => (
+  <svg
+    className={className ?? styles.hoaGlyph}
+    viewBox="0 0 28 18"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <rect x="0.5" y="6.6" width="27" height="10.8" rx="2.2" fill="#120e0d" stroke="#3a3532" strokeWidth="0.7" />
+    <rect x="1.5" y="7.2" width="25" height="1.9" rx="0.9" fill="#000000" opacity="0.55" />
+    <g transform="translate(7.1,0)">
+      <ellipse cx="5.8" cy="16" rx="6.2" ry="1" fill="#2b2220" opacity="0.75" />
+      <polygon points="0.8,5.4 3,3 13,3 10.8,5.4" fill="#ded7cd" />
+      <polygon points="10.8,5.4 13,3 13,13.2 10.8,15.6" fill="#a79d92" />
+      <rect x="0.8" y="5.4" width="10" height="10.2" rx="1.1" fill="#c6bdb1" />
+      <rect x="4.5" y="6.8" width="2.6" height="6.4" rx="0.9" fill="#b8afa3" />
+    </g>
+  </svg>
+);
+
+/**
+ * Physical Hand-Off-Auto switch on the board (`hw_switch_status`): the metal switch
+ * glyph above the printed H / O / A legend, whose reported letter is lit.
+ */
 const HoaSwitch: React.FC<{ id: string; position: HoaPosition | null }> = ({ id, position }) => (
   <span
     className={styles.hoaSwitch}
     data-hoa={id}
     data-hoa-pos={position ?? 'none'}
-    title={`HOA switch (hardware): ${formatHoaPosition(position)}`}
+    title={`HOA switch on the board (hardware): ${formatHoaPosition(position)}`}
   >
-    {(['hand', 'off', 'auto'] as const).map((pos) => (
-      <span
-        key={pos}
-        className={
-          position === pos ? `${styles.hoaCell} ${styles.hoaCellActive}` : styles.hoaCell
-        }
-      >
-        {pos === 'hand' ? 'H' : pos === 'off' ? 'O' : 'A'}
-      </span>
-    ))}
+    <HoaSwitchGlyph />
+    <span className={styles.hoaLegendRow}>
+      {(['hand', 'off', 'auto'] as const).map((pos) => (
+        <span
+          key={pos}
+          className={
+            position === pos ? `${styles.hoaLegend} ${styles.hoaLegendActive}` : styles.hoaLegend
+          }
+        >
+          {pos === 'hand' ? 'H' : pos === 'off' ? 'O' : 'A'}
+        </span>
+      ))}
+    </span>
   </span>
 );
 
@@ -393,6 +428,11 @@ export const DeviceFaceplate: React.FC<DeviceFaceplateProps> = ({
             <span className={`${styles.badge} ${styles.badgeOutputs}`}>
               {outputTotal > 0 ? `OUTPUTS 1-${outputTotal}` : 'OUTPUTS DO / AO'}
             </span>
+            {doChannels.length > 0 && (
+              <span className={styles.hoaHead} title="H = Hand · O = Off · A = Auto">
+                H/O/A
+              </span>
+            )}
 
             {/* Inputs — terminal · status dot · label strip · value box */}
             <div className={styles.inList} style={{ gap: uiGap }}>
