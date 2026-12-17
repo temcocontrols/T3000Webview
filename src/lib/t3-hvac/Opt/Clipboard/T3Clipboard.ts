@@ -990,7 +990,7 @@ class T3Clipboard {
     let clipboardContent = "";
 
     if (T3Gv.opt.header.ClipboardType === T3Constant.ClipboardType.Text && T3Gv.opt.textClipboard) {
-      clipboardContent += T3Gv.opt.textClipboard ? T3Gv.opt.textClipboard.text : "";
+      clipboardContent += T3Gv.opt.textClipboard ? T3Clipboard.EscapeHTMLText(T3Gv.opt.textClipboard.text) : "";
     }
 
     const clipboardHeader = {
@@ -1027,11 +1027,32 @@ class T3Clipboard {
    * Cleans HTML string by removing comment tags and wraps it in proper HTML structure
    *
    * @param {string} htmlString - The HTML string to parse
-   * @returns {JQuery<HTMLElement>} jQuery object containing the parsed HTML
+   * @returns {JQuery<Node>} jQuery object containing the parsed HTML
    */
   static GetHTMLAsObject(htmlString: string) {
     const cleanedHtml = htmlString?.replace("<!--", "")?.replace("-->", "");
-    return $("<html><body>" + cleanedHtml + "</body></html>");
+    // Clipboard HTML comes from outside the app. It must never be parsed in the live document (as the jQuery
+    // HTML constructor does), where its event handlers would run; a DOMParser document has no browsing context.
+    const inertDocument = new DOMParser().parseFromString(
+      "<html><body>" + cleanedHtml + "</body></html>",
+      "text/html"
+    );
+    return $(Array.from(inertDocument.body.childNodes));
+  }
+
+  /**
+   * Escapes text so it is inserted into HTML as text, never as markup
+   *
+   * @param {string} text - The text to escape
+   * @returns {string} The escaped text
+   */
+  static EscapeHTMLText(text: string) {
+    return String(text ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   /**
