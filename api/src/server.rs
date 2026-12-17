@@ -263,7 +263,8 @@ pub async fn create_app(app_state: AppState) -> Result<Router, Box<dyn Error>> {
                 .merge(user_routes())
                 .merge(file_routes())
                 .merge(crate::log::log_routes())
-                .route("/health", get(health_check_handler)),
+                .route("/health", get(health_check_handler))
+                .route("/auth/local-token", get(crate::auth::local_token)),
         )
         .with_state(app_state)
         .fallback_service(routes_static())
@@ -294,6 +295,7 @@ pub async fn create_t3_app(app_state: T3AppState) -> Result<Router, Box<dyn Erro
                 .merge(file_routes())
                 .merge(crate::log::log_routes())
                 .route("/health", get(health_check_handler))
+                .route("/auth/local-token", get(crate::auth::local_token))
                 .with_state(original_state)
                 .merge(
                     // Data Sync Metadata API routes with T3AppState
@@ -551,7 +553,10 @@ pub async fn server_start(
     debug_log(&format!("   Open http://localhost:{} in your browser", server_port));
 
     // Start the server with graceful shutdown
-    match axum::serve(listener, app)
+    match axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
         .with_graceful_shutdown(shutdown_signal_t3(state))
         .await {
         Ok(_) => {
