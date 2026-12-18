@@ -130,9 +130,9 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 18 |
-| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F21 §11.20, F22 §11.11, F23 §11.10, F24 §11.19, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 15 |
+| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F21 §11.20, F22 §11.11, F23 §11.10, F24 §11.19, F25 §11.21, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 16 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
-| needs change | 2 |
+| needs change (none left — F21 §11.20 and F25 §11.21 were applied with the change) | 0 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
 | reject | 1 |
 | duplicate (one `local_operator` module to keep) | 1 |
@@ -197,7 +197,7 @@ issue or by design is classified in **§3**.
 | Branch | Finding / PR | Verdict | Analysis |
 |---|---|---|---|
 | `catalog-proxy-ssrf-fix-62f3` | F24 | **applied (§11.19)** | Dedicated client: `no_proxy`, custom `PublicOnlyResolver` (refuses the connect if any resolved address is blocked), literal IPs classified before the resolver; blocked ranges include loopback, private, link-local, unspecified, broadcast, multicast, documentation, `0.0.0.0/8`, `100.64.0.0/10`, `198.18.0.0/15`, `240/4` + IPv6 equivalents and IPv4 embedded in IPv6 (mapped, compatible, NAT64); redirects followed only when the next target passes the same check, max 10; 32 MiB body cap unchanged. Operator escape hatch `T3_PROXY_ALLOW_PRIVATE`. |
-| `device-proxy-discovered-only-17f0` | F25 | needs change | Target must be a literal IPv4, port fixed at 80, redirects off, host names / embedded ports / `x-device-port` removed, and the address must exist in `DEVICES`. **Gap:** `DEVICES` is writable by anonymous callers on current `main` (F3/F16); the allowlist only works once device-table writes require a credential (`require-auth-device-writes-5833` + `device-table-sql-injection-fix-0192`), otherwise insert a row and relay. |
+| `device-proxy-discovered-only-17f0` | F25 | **applied (§11.21, residual noted)** | Target must be a literal IPv4, port fixed at 80, redirects off, host names / embedded ports / `x-device-port` removed, and the address must exist in `DEVICES`. **Residual:** `DEVICES` is still writable by anonymous callers (F3/F4 skipped; F16 only parameterised the SQL), so the allowlist is only as strong as the device table — loopback/link-local/multicast and every port other than 80 stay blocked regardless. |
 
 ### 5.6 Cross-site scripting (front end)
 
@@ -236,7 +236,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `develop-log-clear-auth-tests-db71` | `api/tests/develop_log_clear_auth.rs` | F8 (duplicate — covered by F9 §11.14) |
 | `develop-log-path-traversal-tests-5f99` | `api/log_traversal_tests/*` | F20 / `log-viewer-path-traversal-fix-ca3c` (not used — F20 applied §11.12) |
 | `develop-sql-console-tests-f27a` | `api/tests/develop_database_console.rs` | F7 / `lock-down-develop-sql-console-3b99` |
-| `device-proxy-ssrf-tests-1322` | `api/tests/device_rest_ssrf.rs` | F25 / `device-proxy-discovered-only-17f0` |
+| `device-proxy-ssrf-tests-1322` | `api/tests/device_rest_ssrf.rs` | F25 / `device-proxy-discovered-only-17f0` (not taken — the branch's own `api/tests/eez_studio/main.rs` covers it, §11.21) |
 | `device-route-auth-tests-be35` | `api/src/t3_device/device_control_auth_tests.rs` | F3 / `require-auth-device-writes-5833` (not used — F3/F4 skipped) |
 | `device-table-sqli-tests-f5c9` | `api/tests/device_table_sql_injection.rs` | F16 / `device-table-sql-injection-fix-0192` |
 | `docs-page-traversal-tests-24a0` | `api/tests/docs_page_path_traversal.rs` | F22 / `docs-page-traversal-fix-63ef` |
@@ -318,7 +318,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
    (bound parameters + 744 h clamp + newest-2,880 `LIMIT`), plus the amber hint on the FDD page.
 6. Path: **`upload-path-confinement-fix-aa71` applied (§11.10)**, **`docs-page-traversal-fix-63ef` applied (§11.11)**,
    **`log-viewer-path-traversal-fix-ca3c` applied (§11.12)**, **`flow-payload-path-containment-5ddf` applied (§11.13)**, **`confine-studio-bridge-paths-04d2` applied (§11.20, picked folder is host-only)**.
-7. **`catalog-proxy-ssrf-fix-62f3` applied (§11.19)**; `device-proxy-discovered-only-17f0` after step 3/4 (allowlist must not be writable anonymously).
+7. **`catalog-proxy-ssrf-fix-62f3` applied (§11.19)**, **`device-proxy-discovered-only-17f0` applied (§11.21, device-table write auth still open)**.
 8. **`random-db-credential-key-d32d` applied (§11.16)**, **`hide-ai-provider-secrets-aa49` applied (§11.17)**, **`report-send-operator-key-a0b1` applied (§11.18)**.
 9. XSS (independent of the API): `escape-drawing-background-color-0377`, `sanitize-project-markdown-0e9c`,
    `hvac-symbol-color-xss-fix-3e68`, `clipboard-paste-xss-fix-612d`, `dashboard-table-xss-fix-bb29`,
@@ -964,5 +964,34 @@ untouched. A `T3_PROXY_ALLOW_PRIVATE`-style bypass was deliberately not added he
 `api/tests/eez_bridge_guards.rs` was updated to the branch's version (the assertions now expect `Option<PathBuf>`
 and cover the picked-root path). `studio-path-traversal-tests-1f29` (`api/tests/eez_studio_path_traversal.rs`) was
 not taken.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.21 Applied — F25 `device-proxy-discovered-only-17f0` (residual noted)
+
+Merged into `api/src/eez_studio/mod.rs` by hand (the file carries F1/F19/F21/F24). `api/tests/eez_studio/main.rs`
+comes from the branch (it was untouched on our side).
+
+- `device_ip` must parse as a bare `Ipv4Addr`; host names, `<ip>:port` and the `x-device-port` header are no longer
+  accepted.
+- `device_ip_eligible(ip)` refuses loopback, link-local, unspecified, broadcast and multicast.
+- `is_discovered_device(&state, ip)` requires the address to be a row in the `DEVICES` table (the state connection,
+  or a fresh device DB connection).
+- Target is `http://{ip}:80/` + path + original query (`DEVICE_REST_PORT` fixed at 80); the client does not follow
+  redirects (`Policy::none()`), `no_proxy` and the 120 s budget are kept.
+- Refusals: 400 "device proxy target must be a device IPv4 address", 403 "device proxy target is not a discovered
+  device".
+
+Normal deploy/import/reset from Design Hub unchanged — `device-rest-client.ts:290` already sends a bare device IP
+from the device list on port 80. Refused: host names, embedded ports, `x-device-port`, loopback/link-local targets,
+and IPs that are not device rows.
+
+Residual (the review's "needs change" point): `DEVICES` is still writable by an anonymous caller through the generic
+device-table API (`get_valid_table_names()` includes `"DEVICES"`, and the F3/F4 auth gate was skipped), so an
+attacker could add a device row and relay to that IP on port 80. Loopback/link-local/multicast, redirects and every
+other port stay blocked regardless.
+
+Paired test branch `device-proxy-ssrf-tests-1322` (`api/tests/device_rest_ssrf.rs`) was not taken; the branch's
+`api/tests/eez_studio/main.rs` covers the new behaviour.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.
