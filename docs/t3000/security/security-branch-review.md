@@ -81,7 +81,7 @@ Against that, the findings fall into four groups.
 | F12 / F13 compiled credential | LAN + web page | `secret` is a public constant → every `require_auth` route is open. This is what makes all the others easy. **Skipped — accepted risk (§11.2):** the UI is served on `0.0.0.0:9103` and is opened from other PCs / phones on the LAN, so a per-installation secret that any LAN client can fetch is not a boundary. |
 | F15 AI settings | LAN + web page | Returns the operator's model API key and MCP server keys. The UI only needs "key is set". |
 | F16 / F17 / F18 SQL concatenation | LAN + web page | Device tables, Haystack tags and FDD rules; the same DB holds controller passwords. **F16 applied (§11.4), F17 applied (§11.5), F18 applied (§11.6).** |
-| F20 log viewer traversal | LAN + web page | Reads files outside the log tree. |
+| F20 log viewer traversal | LAN + web page | Reads files outside the log tree. **Applied (§11.12):** `date` must be `YYYY-MM/MMDD`, `file` a bare `*.txt` name, and the resolved folder/file must stay inside the canonical log root — the log page's own requests are unaffected. |
 | F21 studio bridge paths | LAN + web page | Read/write/delete outside the design folder; the picked-root half lets a network caller into any folder the operator chose. |
 | F22 docs reader | LAN + web page | Page id escapes the docs root → arbitrary file read as the service user. **Applied (§11.11)**, and the reader now answers a page that is not on disk with its GitHub link — an installed copy ships no docs folder, so the leak only existed where a `docs` tree (or `T3000_DOCS_ROOT`) is present. |
 | F25 device REST proxy | LAN + web page | Open relay from the T3000 PC to any host/port (including loopback services on the PC). |
@@ -130,7 +130,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 18 |
-| applied (F16 §11.4, F17 §11.5, F18 §11.6, F22 §11.11, F23 §11.10, F30 §11.9) | 6 |
+| applied (F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F30 §11.9) | 7 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change | 2 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -188,7 +188,7 @@ issue or by design is classified in **§3**.
 
 | Branch | Finding / PR | Verdict | Analysis |
 |---|---|---|---|
-| `log-viewer-path-traversal-fix-ca3c` | F20 | sound | `date` must be `YYYY-MM/MMDD` digits; `file` a single `*.txt` name (no separators / drive prefix / dot segment); day dir resolved only if every component is a real dir (not a link) and the canonical path stays under the canonical log root; file opened only if `symlink_metadata` says regular file and the opened handle's identity matches (Windows: length + timestamps, weaker but the allowlist is the control); `clear_logs` uses `file_type()` (no link following). Does not authenticate the reader (F8). |
+| `log-viewer-path-traversal-fix-ca3c` | F20 | **applied (§11.12)** | `date` must be `YYYY-MM/MMDD` digits; `file` a single `*.txt` name (no separators / drive prefix / dot segment); day dir resolved only if every component is a real dir (not a link) and the canonical path stays under the canonical log root; file opened only if `symlink_metadata` says regular file and the opened handle's identity matches (Windows: length + timestamps, weaker but the allowlist is the control); `clear_logs` uses `file_type()` (no link following). Does not authenticate the reader (F8). |
 | `docs-page-traversal-fix-63ef` | F22 | **applied (§11.11)** | `relative_page_id` (no slash / backslash / colon / control chars / trailing dot or space, so `..` fails) + `resolve_inside` (canonical docs root, rejects symlink escape) used by the HTTP docs reader **and** the MCP docs tool (`api/src/mcp/dispatch.rs`). On top of the branch: a page that is not on disk returns its GitHub link instead of 404/error (installed copies ship no docs folder; the web app already reads markdown from GitHub raw), and `DOCS_CONFIG.githubRawUrl` now points at `main` instead of the stale `feature/lvgl-svg-renderer` branch. |
 | `upload-path-confinement-fix-aa71` | F23 | **applied (§11.10)** | `safe_sub_dir` accepts only normal components (parent/root/prefix → error before any `create_dir_all`); `create_sub_dirs` creates one level at a time and reuses an entry only when `symlink_metadata` says real dir; file opened with `create_new`. Route still behind `require_auth` (real credential only after F12). |
 
@@ -234,7 +234,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `db-backend-auth-tests-e36e` | `api/tests/db_backend_auth.rs` | F10 (gate skipped — §11.2) |
 | `design-hub-background-xss-tests-801b` | `test/vitest/__tests__/design-hub-background-xss.test.tsx` | F26 / `escape-drawing-background-color-0377` |
 | `develop-log-clear-auth-tests-db71` | `api/tests/develop_log_clear_auth.rs` | F8 |
-| `develop-log-path-traversal-tests-5f99` | `api/log_traversal_tests/*` | F20 / `log-viewer-path-traversal-fix-ca3c` |
+| `develop-log-path-traversal-tests-5f99` | `api/log_traversal_tests/*` | F20 / `log-viewer-path-traversal-fix-ca3c` (not used — F20 applied §11.12) |
 | `develop-sql-console-tests-f27a` | `api/tests/develop_database_console.rs` | F7 / `lock-down-develop-sql-console-3b99` |
 | `device-proxy-ssrf-tests-1322` | `api/tests/device_rest_ssrf.rs` | F25 / `device-proxy-discovered-only-17f0` |
 | `device-route-auth-tests-be35` | `api/src/t3_device/device_control_auth_tests.rs` | F3 / `require-auth-device-writes-5833` (not used — F3/F4 skipped) |
@@ -317,7 +317,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 5. ~~`bound-fdd-trend-history-load-f2a1`~~ — **applied (§11.9)**: merged onto the F18 parameterized `load_series`
    (bound parameters + 744 h clamp + newest-2,880 `LIMIT`), plus the amber hint on the FDD page.
 6. Path: **`upload-path-confinement-fix-aa71` applied (§11.10)**, **`docs-page-traversal-fix-63ef` applied (§11.11)**,
-   `log-viewer-path-traversal-fix-ca3c`, `flow-payload-path-containment-5ddf`; `confine-studio-bridge-paths-04d2` only after
+   **`log-viewer-path-traversal-fix-ca3c` applied (§11.12)**, `flow-payload-path-containment-5ddf`; `confine-studio-bridge-paths-04d2` only after
    F1 **and** with the picked-root loopback restriction.
 7. `catalog-proxy-ssrf-fix-62f3`; `device-proxy-discovered-only-17f0` after step 3/4 (allowlist must not be writable anonymously).
 8. `random-db-credential-key-d32d`, `hide-ai-provider-secrets-aa49`, `report-send-operator-key-a0b1`.
@@ -682,5 +682,37 @@ the old code answered 404 for every page instead of pointing anywhere:
   (5 traversal ids → 400).
 
 Paired test branch `docs-page-traversal-tests-24a0` (`api/tests/docs_page_path_traversal.rs`) was not taken.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.12 Applied — F20 `log-viewer-path-traversal-fix-ca3c`
+
+Taken from the branch as-is (`api/src/t3_develop/system_logs/routes.rs` is untouched by this review, so no
+merge was needed).
+
+- `parse_date_param(date)` — only `YYYY-MM/MMDD` (a 7-char `YYYY-MM` dir name plus a 4-digit day); the shape
+  `get_dates` emits. Anything else → **400** on `/logs/files`.
+- `is_log_file_name(file)` — a bare `*.txt` name (`len > 4`, not starting with `.`, only alphanumerics and
+  `- _ . space`), so no separators, drive prefixes or dot segments.
+- `is_real_dir` + `resolve_day_dir` — both `YYYY-MM` and `MMDD` must be real directories (not a symlink or
+  junction) and the canonical day directory must start with the canonical log root.
+- `open_log_file` + `file_identity` — `symlink_metadata` must say regular file, and the opened handle's identity
+  (unix `dev`+`ino`; Windows length + modified/created) must match what was checked, so a component swapped for a
+  link between the check and the open is refused instead of followed. `get_content` reads through that handle.
+- `get_files` and `clear_logs` now use `entry.file_type()` (does not follow links), so a linked directory is never
+  listed into and never recursed into by the clear button.
+
+Why the UI keeps working — verified against the only callers (`FileLogsTab.tsx` lines 127/149/174 for
+`/dates`, `/files?date=`, `/content?date=&file=`; `LogsPage.tsx:736` for `POST /clear`):
+
+- `date` is the `path` field of the `/dates` response, which `get_dates` builds as `format!("{}/{}", year_month, day)`
+  from an `is_year_month_dir` match plus 4 digits — exactly what `parse_date_param` accepts.
+- `file` is a name returned by `get_files`, which only ever lists `*.txt`; generated names are
+  `T3_Webview_API_HHHH.txt` / `T3_Webview_Initialize_HHHH.txt` (`api/src/logger.rs`) and `<uuid>_<seq>.txt`
+  (`api/src/logging/flow.rs`) — all inside the allowlist.
+- A bare `date=YYYY-MM` is now rejected, but nothing produces it. When a request fails, the tab shows an empty
+  list (it only checks `response.ok`), so there is no error box.
+
+Paired test branch `develop-log-path-traversal-tests-5f99` (`api/log_traversal_tests/*`) was not taken.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.
