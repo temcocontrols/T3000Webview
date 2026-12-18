@@ -1,6 +1,7 @@
 import React from "react";
 // ES import (not require) — Vite bundles real showdown; polyfill stub returns raw text
 import showdown from "showdown";
+import { sanitizeMarkdownHtml } from "eez-studio-shared/markdown-html";
 
 import {
     registerClass,
@@ -76,7 +77,9 @@ export class MarkdownWidget extends Widget {
         height: number
     ): React.ReactNode {
         const converter = new showdown.Converter();
-        const html = { __html: converter.makeHtml(this.text || "") };
+        const html = {
+            __html: sanitizeMarkdownHtml(converter.makeHtml(this.text || ""))
+        };
         return (
             <>
                 <div dangerouslySetInnerHTML={html} />

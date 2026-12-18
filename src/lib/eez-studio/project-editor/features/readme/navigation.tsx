@@ -13,6 +13,7 @@ import { ProjectContext } from "project-editor/project/context";
 import { EditorComponent } from "project-editor/project/ui/EditorComponent";
 import { IPanel } from "project-editor/store";
 import { readTextFile } from "eez-studio-shared/util-electron";
+import { sanitizeMarkdownHtml } from "eez-studio-shared/markdown-html";
 
 export const ReadmeEditor = observer(
     class ReadmeEditor extends EditorComponent implements IPanel {
@@ -130,7 +131,11 @@ export const ReadmeEditor = observer(
             if (this.context.project.readme.readmeFile && this.text) {
                 const showdown = require("showdown");
                 const converter = new showdown.Converter();
-                html = { __html: converter.makeHtml(this.text || "") };
+                html = {
+                    __html: sanitizeMarkdownHtml(
+                        converter.makeHtml(this.text || "")
+                    )
+                };
             } else {
                 html = { __html: "" };
                 style.height = "100%";
@@ -151,6 +156,9 @@ export const ReadmeEditor = observer(
 );
 
 function openLink(url: string) {
+    if (typeof url != "string" || !/^(https?|mailto):/i.test(url)) {
+        return;
+    }
     const { shell } = require("electron");
     shell.openExternal(url);
 }

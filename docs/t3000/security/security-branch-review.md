@@ -130,7 +130,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 18 |
-| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F21 §11.20, F22 §11.11, F23 §11.10, F24 §11.19, F25 §11.21, F26 §11.22, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 17 |
+| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F21 §11.20, F22 §11.11, F23 §11.10, F24 §11.19, F25 §11.21, F26 §11.22, F27 §11.23, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 18 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change (none left — F21 §11.20 and F25 §11.21 were applied with the change) | 0 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -204,7 +204,7 @@ issue or by design is classified in **§3**.
 | Branch | Finding / PR | Verdict | Analysis |
 |---|---|---|---|
 | `escape-drawing-background-color-0377` | F26 | **applied (§11.22)** | `drawingToSvg` passes `backgroundColor` through the existing `escapeXml` before `fill="…"`; the attribute is double-quoted. |
-| `sanitize-project-markdown-0e9c` | F27 | sound | `sanitizeMarkdownHtml` parses in `createHTMLDocument()` and runs DOMPurify 3.2.6 with a formatting allowlist (`a`, `img` allowed; attributes `alt/class/href/id/src/title`; data- and ARIA- off; `href`/`src` must pass the safe-URL check which strips scheme-obfuscating chars); falls back to escaping when DOMPurify is unavailable. Used by the dashboard markdown widget, readme, docs browser and wizard; `openLink` allows only http/https/mailto. Protocol-relative URLs (`//host`) still pass the safe-URL check — links/images only, no script. |
+| `sanitize-project-markdown-0e9c` | F27 | **applied (§11.23)** | `sanitizeMarkdownHtml` parses in `createHTMLDocument()` and runs DOMPurify 3.2.6 with a formatting allowlist (`a`, `img` allowed; attributes `alt/class/href/id/src/title`; data- and ARIA- off; `href`/`src` must pass the safe-URL check which strips scheme-obfuscating chars); falls back to escaping when DOMPurify is unavailable. Used by the dashboard markdown widget, readme, docs browser and wizard; `openLink` allows only http/https/mailto. Protocol-relative URLs (`//host`) still pass the safe-URL check — links/images only, no script. |
 | `hvac-symbol-color-xss-fix-3e68` | F28 | sound | Built-in template parsed first; placeholder values written with `setAttribute`; `SetFillColor`/`SetStrokeColor` accept only `SanitizeColor` values (hex, rgb/rgba, hsl/hsla, local `url(#id)`, single keyword), opacity/width only finite numbers; invalid → template default. Both `src/lib/t3-hvac` and `src/lib/vue/T3000/Hvac` copies updated. `srcSymbolSvg` is still concatenated into the template before parsing (treated as built-in data — confirm it cannot come from a drawing). |
 | `clipboard-paste-xss-fix-612d` | F29 | sound | Pasted HTML parsed with `DOMParser` (no browsing context) instead of the jQuery HTML constructor; text written into clipboard HTML goes through `EscapeHTMLText` (`& < > " '`). Both copies of `T3Clipboard.ts` updated. |
 | `dashboard-table-xss-fix-bb29` | PR #132 | sound | New `eez-studio-shared/sanitize-tabulator.ts` (`sanitizeTabulatorHtml` / `sanitizeTabulatorOptions`) applied in the dashboard widget and the instrument history tabulator. |
@@ -251,7 +251,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `hostname-derived-db-key-tests-916a` | `api/tests/hostname_derived_db_key.rs` | F14 / `random-db-credential-key-d32d` — taken with the fix (§11.16) |
 | `hvac-drawing-auth-tests-541e` | `api/tests/hvac_drawing_authorization.rs` | `/api/design-hub/hvac-drawings` auth (PR #122) |
 | `logging-switch-auth-tests-02bb` | `api/tests/logging_switch_auth.rs` | `protect-logging-switch-aef6` (PR #120) — not used, gate skipped |
-| `markdown-xss-tests-95bc` | `test/vitest/__tests__/markdown-xss.vitest.test.tsx` + stubs | F27 / `sanitize-project-markdown-0e9c` |
+| `markdown-xss-tests-95bc` | `test/vitest/__tests__/markdown-xss.vitest.test.tsx` + stubs | F27 / `sanitize-project-markdown-0e9c` — taken with the fix (§11.23) |
 | `mcp-unauth-control-tests-2855` | `api/tests/mcp_unauthenticated_control.rs` | F2 / `require-mcp-auth-0437` (not used — F2 skipped) |
 | `open-panel-route-auth-tests-adf1` | `api/tests/open_device_routes_auth.rs` | F5 / `require-auth-panel-secrets-reset-f31d` (guard half skipped — §11.3) |
 | `ping-client-ssrf-tests-b990` | `api/tests/ping_client_ssrf.rs` | `restrict-client-ping-to-registered-clients-1713` (PR #123) — taken with the fix (§11.15) |
@@ -320,7 +320,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
    **`log-viewer-path-traversal-fix-ca3c` applied (§11.12)**, **`flow-payload-path-containment-5ddf` applied (§11.13)**, **`confine-studio-bridge-paths-04d2` applied (§11.20, picked folder is host-only)**.
 7. **`catalog-proxy-ssrf-fix-62f3` applied (§11.19)**, **`device-proxy-discovered-only-17f0` applied (§11.21, device-table write auth still open)**.
 8. **`random-db-credential-key-d32d` applied (§11.16)**, **`hide-ai-provider-secrets-aa49` applied (§11.17)**, **`report-send-operator-key-a0b1` applied (§11.18)**.
-9. XSS (independent of the API): **`escape-drawing-background-color-0377` applied (§11.22)**, `sanitize-project-markdown-0e9c`,
+9. XSS (independent of the API): **`escape-drawing-background-color-0377` applied (§11.22)**, **`sanitize-project-markdown-0e9c` applied (§11.23)**,
    `hvac-symbol-color-xss-fix-3e68`, `clipboard-paste-xss-fix-612d`, `dashboard-table-xss-fix-bb29`,
    `tabulator-print-header-xss-fix-018a`, `dashboard-archive-limits-3b58`.
 10. **`local-only-activity-log-wipe-8c6e` applied (§11.14)** — one `local_operator` module, also on `/api/develop/logs/clear` and
@@ -1009,4 +1009,27 @@ text; valid colours (`#ffffff`, `rgb(...)`, `transparent`) are byte-identical.
 
 Paired test branch `design-hub-background-xss-tests-801b`
 (`test/vitest/__tests__/design-hub-background-xss.test.tsx`) was **taken** with the fix.
+Compile state: `npm run typecheck` → *no regressions*.
+
+### 11.23 Applied — F27 `sanitize-project-markdown-0e9c`
+
+Taken from the branch: new `src/lib/eez-studio/eez-studio-shared/markdown-html.ts` and the four call sites
+(`doc-markdown.ts`, readme `navigation.tsx`, dashboard `markdown.tsx`, `Wizard.tsx`). All five files were untouched
+on this branch; `dompurify` 3.2.6 was already a dependency.
+
+- `sanitizeMarkdownHtml(html)` — parses in `document.implementation.createHTMLDocument("")` (no browsing context),
+  then DOMPurify with a formatting allowlist (`a b blockquote br code del div em h1-h6 hr i img li ol p pre s span
+  strong sub sup table tbody td th thead tr u ul`; attributes `alt class href id src title`; data- and ARIA
+  attributes off). `href`/`src` must pass `isSafeUrl` after stripping the characters browsers ignore inside a scheme,
+  so `javascript:` (also obfuscated) is dropped. Falls back to HTML-escaping when DOMPurify is unavailable.
+- readme `openLink` only forwards `https?:` / `mailto:` to `shell.openExternal`.
+- All four Showdown call sites wrap the converted HTML.
+
+Why: Showdown keeps raw HTML, and the converted string was inserted with `dangerouslySetInnerHTML` — an
+`<img src=x onerror=…>` in a dashboard Markdown widget or a project readme ran script in whoever opened the project.
+Visible change: a `style="…"` attribute in hand-written markdown HTML is now stripped (not in the allowlist);
+formatting, links and images are unchanged.
+
+Paired test branch `markdown-xss-tests-95bc` (`test/vitest/__tests__/markdown-xss.vitest.test.tsx` + `test/vitest/stubs/*`
++ the `.gitignore` entry for `test/vitest/generated/`) was **taken** with the fix.
 Compile state: `npm run typecheck` → *no regressions*.
