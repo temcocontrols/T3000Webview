@@ -130,7 +130,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 18 |
-| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F21 §11.20, F22 §11.11, F23 §11.10, F24 §11.19, F25 §11.21, F26 §11.22, F27 §11.23, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 18 |
+| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F21 §11.20, F22 §11.11, F23 §11.10, F24 §11.19, F25 §11.21, F26 §11.22, F27 §11.23, F28 §11.24, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 19 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change (none left — F21 §11.20 and F25 §11.21 were applied with the change) | 0 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -205,7 +205,7 @@ issue or by design is classified in **§3**.
 |---|---|---|---|
 | `escape-drawing-background-color-0377` | F26 | **applied (§11.22)** | `drawingToSvg` passes `backgroundColor` through the existing `escapeXml` before `fill="…"`; the attribute is double-quoted. |
 | `sanitize-project-markdown-0e9c` | F27 | **applied (§11.23)** | `sanitizeMarkdownHtml` parses in `createHTMLDocument()` and runs DOMPurify 3.2.6 with a formatting allowlist (`a`, `img` allowed; attributes `alt/class/href/id/src/title`; data- and ARIA- off; `href`/`src` must pass the safe-URL check which strips scheme-obfuscating chars); falls back to escaping when DOMPurify is unavailable. Used by the dashboard markdown widget, readme, docs browser and wizard; `openLink` allows only http/https/mailto. Protocol-relative URLs (`//host`) still pass the safe-URL check — links/images only, no script. |
-| `hvac-symbol-color-xss-fix-3e68` | F28 | sound | Built-in template parsed first; placeholder values written with `setAttribute`; `SetFillColor`/`SetStrokeColor` accept only `SanitizeColor` values (hex, rgb/rgba, hsl/hsla, local `url(#id)`, single keyword), opacity/width only finite numbers; invalid → template default. Both `src/lib/t3-hvac` and `src/lib/vue/T3000/Hvac` copies updated. `srcSymbolSvg` is still concatenated into the template before parsing (treated as built-in data — confirm it cannot come from a drawing). |
+| `hvac-symbol-color-xss-fix-3e68` | F28 | **applied (§11.24)** | Built-in template parsed first; placeholder values written with `setAttribute`; `SetFillColor`/`SetStrokeColor` accept only `SanitizeColor` values (hex, rgb/rgba, hsl/hsla, local `url(#id)`, single keyword), opacity/width only finite numbers; invalid → template default. Both `src/lib/t3-hvac` and `src/lib/vue/T3000/Hvac` copies updated. `srcSymbolSvg` is still concatenated into the template before parsing — it comes from `ToolSvgData.GetSvgDataString(symbolName)`, a fixed `switch` over built-in SVG strings, so no drawing data reaches it. |
 | `clipboard-paste-xss-fix-612d` | F29 | sound | Pasted HTML parsed with `DOMParser` (no browsing context) instead of the jQuery HTML constructor; text written into clipboard HTML goes through `EscapeHTMLText` (`& < > " '`). Both copies of `T3Clipboard.ts` updated. |
 | `dashboard-table-xss-fix-bb29` | PR #132 | sound | New `eez-studio-shared/sanitize-tabulator.ts` (`sanitizeTabulatorHtml` / `sanitizeTabulatorOptions`) applied in the dashboard widget and the instrument history tabulator. |
 | `tabulator-print-header-xss-fix-018a` | PR #130 | sound | Print header/footer inserted as `textContent` and the print window markup sanitized (`src/lib/eez-studio/home/print.html`). **Conflict:** `tabulator.tsx` is also edited by `dashboard-table-xss-fix-bb29` (same two assignments). |
@@ -259,7 +259,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `report-send-authz-tests-0c07` | `api/tests/report_send_authorization.rs` + `.sh` | F11 / `report-send-operator-key-a0b1` (not used — applied §11.18) |
 | `store-sql-exec-tests-ec80` | `api/tests/eez_store_sql_guard.rs` | F19 / `store-sql-loopback-only-a864` |
 | `studio-path-traversal-tests-1f29` | `api/tests/eez_studio_path_traversal.rs` | F21 / `confine-studio-bridge-paths-04d2` (not used — applied §11.20) |
-| `symbol-color-xss-tests-e0fc` | `test/vitest/__tests__/symbol-color-xss.test.ts` | F28 / `hvac-symbol-color-xss-fix-3e68` |
+| `symbol-color-xss-tests-e0fc` | `test/vitest/__tests__/symbol-color-xss.test.ts` | F28 / `hvac-symbol-color-xss-fix-3e68` — taken with the fix (§11.24) |
 | `tabulator-print-header-xss-tests-2118` | `test/vitest/__tests__/tabulator-print-header-xss.test.ts` + runner | `tabulator-print-header-xss-fix-018a` (PR #126) |
 | `upload-path-confinement-tests-2ca6` | `api/tests/upload_path_confinement.rs` | F23 / `upload-path-confinement-fix-aa71` |
 | `variable-update-auth-tests-efef` | `api/tests/variable_point_update_auth.rs` | F4 / `require-auth-device-writes-5833` (not used — F3/F4 skipped) |
@@ -320,7 +320,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
    **`log-viewer-path-traversal-fix-ca3c` applied (§11.12)**, **`flow-payload-path-containment-5ddf` applied (§11.13)**, **`confine-studio-bridge-paths-04d2` applied (§11.20, picked folder is host-only)**.
 7. **`catalog-proxy-ssrf-fix-62f3` applied (§11.19)**, **`device-proxy-discovered-only-17f0` applied (§11.21, device-table write auth still open)**.
 8. **`random-db-credential-key-d32d` applied (§11.16)**, **`hide-ai-provider-secrets-aa49` applied (§11.17)**, **`report-send-operator-key-a0b1` applied (§11.18)**.
-9. XSS (independent of the API): **`escape-drawing-background-color-0377` applied (§11.22)**, **`sanitize-project-markdown-0e9c` applied (§11.23)**,
+9. XSS (independent of the API): **`escape-drawing-background-color-0377` applied (§11.22)**, **`sanitize-project-markdown-0e9c` applied (§11.23)**, **`hvac-symbol-color-xss-fix-3e68` applied (§11.24)**,
    `hvac-symbol-color-xss-fix-3e68`, `clipboard-paste-xss-fix-612d`, `dashboard-table-xss-fix-bb29`,
    `tabulator-print-header-xss-fix-018a`, `dashboard-archive-limits-3b58`.
 10. **`local-only-activity-log-wipe-8c6e` applied (§11.14)** — one `local_operator` module, also on `/api/develop/logs/clear` and
@@ -1032,4 +1032,27 @@ formatting, links and images are unchanged.
 
 Paired test branch `markdown-xss-tests-95bc` (`test/vitest/__tests__/markdown-xss.vitest.test.tsx` + `test/vitest/stubs/*`
 + the `.gitignore` entry for `test/vitest/generated/`) was **taken** with the fix.
+Compile state: `npm run typecheck` → *no regressions*.
+
+### 11.24 Applied — F28 `hvac-symbol-color-xss-fix-3e68`
+
+Taken from the branch: both copies of `Basic/B.Symbol.ts` (`src/lib/t3-hvac` and `src/lib/vue/T3000/Hvac`).
+
+- `RebuildSymbol` parses the built-in template first and then runs `Symbol.ApplyPlaceholders(root, groups)`, which
+  replaces placeholders inside already-parsed attribute values with `setAttributeNS` — the colour is attribute data,
+  never markup. `srcSymbolSvg` still comes from `ToolSvgData.GetSvgDataString(symbolName)` (a fixed switch over
+  built-in SVG strings; unknown name → `""`), so no drawing data reaches the template.
+- `Symbol.SanitizeColor` accepts `#hex` (3–8), `rgb()/rgba()`, `hsl()/hsla()` with numeric arguments, `url(#id)` and
+  a single keyword (`red`, `none`, `currentColor`, `transparent`); `Symbol.SanitizeNumber` requires a finite number.
+  Invalid values fall back to the placeholder default from the template.
+- `ReplacePlaceholder` uses `split().join()` instead of `new RegExp(placeholder)`.
+- `SetFillColor` also applies the colour to `solidFills` only when the sanitized value starts with `#`, as before.
+
+Why: fill/stroke colours and opacities come from the drawing and were spliced into the SVG string before
+`DOMParser` parsed it — a quote in a colour (`"#ff0000\" onload=\"…"`) added an event handler that ran when the
+drawing was displayed. Visible change: only values that are not a recognised colour syntax fall back to the
+symbol's default colour.
+
+Paired test branch `symbol-color-xss-tests-e0fc` (`test/vitest/__tests__/symbol-color-xss.test.ts`) was **taken**
+with the fix.
 Compile state: `npm run typecheck` → *no regressions*.
