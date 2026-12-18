@@ -19,7 +19,9 @@ pub struct Model {
     pub email_address: Option<String>,
     #[sea_orm(column_name = "User_Name")]
     pub user_name: Option<String>,
+    // Write-only: never returned to API clients.
     #[sea_orm(column_name = "Password")]
+    #[serde(skip_serializing)]
     pub password: Option<String>,
     #[sea_orm(column_name = "Secure_Connection_Type")]
     pub secure_connection_type: Option<i32>,

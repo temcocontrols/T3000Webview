@@ -72,13 +72,13 @@ Against that, the findings fall into four groups.
 | Finding | Reachability | Why it is real |
 |---|---|---|
 | F1 studio `exec` (critical) | LAN + web page | Runs an arbitrary program with caller args/cwd. No business case for a web page to start local tools. |
-| F2 MCP anonymous (critical) | LAN + web page | `/api/mcp` tools reboot, factory-reset and delete controllers. The MCP feature is meant for an MCP client the operator runs, with its own token. |
-| F3 / F4 device writes, variable updates | LAN + web page | Writing setpoints/points *is* the product's core data; `GET` staying open is acceptable, writes are not. |
-| F5 panel user / SMTP passwords, reboot, reset | LAN + web page | Responses return stored passwords. No business need to echo a password back to a browser — only "is set". |
+| F2 MCP anonymous (critical) | LAN + web page | `/api/mcp` tools reboot, factory-reset and delete controllers. The MCP feature is meant for an MCP client the operator runs, with its own token. **Skipped — accepted risk (§11.2):** external MCP tools are in use and must keep calling it without a header. |
+| F3 / F4 device writes, variable updates | LAN + web page | Writing setpoints/points *is* the product's core data; `GET` staying open is acceptable, writes are not. **Skipped — accepted risk (§11.2):** with the shared `secret` still in the bundle the header gate blocks only blind callers (CORS `Any` lets a web page send it, LAN clients can read it from the served JS). |
+| F5 panel user / SMTP passwords, reboot, reset | LAN + web page | Responses return stored passwords. No business need to echo a password back to a browser — only "is set". **Partly applied (§11.3):** the password echo is removed; the header/admin-key guard is skipped. |
 | F6 FDD routes | LAN + web page | Rule edits and analysis; integrity of diagnostics, not a compromise — medium. |
 | F7 developer SQL console | LAN + web page | Runs arbitrary SQL over any SQLite file the process can open. A debugging aid, not a network feature. |
 | F10 shared-DB configuration | LAN + web page | Can read and repoint the shared database (incl. its password) at another server. |
-| F12 / F13 compiled credential | LAN + web page | `secret` is a public constant → every `require_auth` route is open. This is what makes all the others easy. |
+| F12 / F13 compiled credential | LAN + web page | `secret` is a public constant → every `require_auth` route is open. This is what makes all the others easy. **Skipped — accepted risk (§11.2):** the UI is served on `0.0.0.0:9103` and is opened from other PCs / phones on the LAN, so a per-installation secret that any LAN client can fetch is not a boundary. |
 | F15 AI settings | LAN + web page | Returns the operator's model API key and MCP server keys. The UI only needs "key is set". |
 | F16 / F17 / F18 SQL concatenation | LAN + web page | Device tables, Haystack tags and FDD rules; the same DB holds controller passwords. |
 | F20 log viewer traversal | LAN + web page | Reads files outside the log tree. |
@@ -111,8 +111,8 @@ Against that, the findings fall into four groups.
 
 | Change | Product question |
 |---|---|
-| F12 / F13 — per-installation secret, handed out **only on loopback** (`GET /auth/local-token`) | Today any PC on the LAN can open the UI in a browser. After the fix that browser cannot obtain the credential. Supported scenario or not? If yes, an explicit "allow remote UI" opt-in or a pairing code is needed; otherwise the loopback-only rule is correct. |
-| F3/F4/F6/F10 gates + client half | They assume the local UI is the caller and that the client fetches the secret. Anything else that calls the API (a script, an integration, the C++ host) must be reviewed — the compiled-secret contract disappears. |
+| F12 / F13 — per-installation secret, handed out **only on loopback** (`GET /auth/local-token`) | **Decided — skipped (§11.2).** The UI is reached from other PCs and phones on the LAN (`0.0.0.0:9103`), so loopback-only breaks remote login/logout/Modbus writes, and letting the token endpoint answer LAN callers makes the token self-serve — no protection either. Protecting a LAN-open UI needs a user login, not a shared secret. |
+| F3/F4/F6/F10 gates + client half | **Decided for F3/F4 — skipped (§11.2).** The other gates follow the same shared-secret argument. Wherever a gate is kept, anything else that calls the API (a script, an integration, the C++ host) has to send the header too.
 | `protect-logging-switch-aef6` — `log.*` keys refused on the generic config writers | The generic config API can no longer write log policy; any client still doing so has to move to the dedicated `/api/logs/*` routes. |
 | `local-only-activity-log-wipe-8c6e` / `lock-down-develop-sql-console-3b99` | Assumes a single operator at the host; true for a desktop tool, must be confirmed for any RDP / multi-user install. |
 
@@ -129,8 +129,10 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 |---|---|
 | Fix branches | 37 |
 | Draft-test branches | 40 |
-| sound | 26 |
-| needs change | 9 |
+| sound | 25 |
+| partly applied (F5 secret-hiding half, §11.3) | 1 |
+| needs change | 6 |
+| skipped — accepted risk | 3 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`) |
 | reject | 1 |
 | duplicate (one `local_operator` module to keep) | 1 |
 | branches without a PR | 4 |
@@ -147,11 +149,11 @@ issue or by design is classified in **§3**.
 | Branch | Finding / PR | Verdict | Analysis |
 |---|---|---|---|
 | `remove-studio-exec-endpoint-a0ec` | F1 (critical) | sound | Removes `POST /api/eez-studio/exec`, `exec_command`, `ExecRequest/ExecResponse` (`Command::new(&req.cmd)` with caller args + cwd, no auth) and the `/api/eez-studio/exec` route in `api/src/eez_studio/mod.rs`; `src/t3-eez-bridge/stubs/child-process.ts` stops calling the backend (`runViaBackend` / synchronous-XHR `runSync` now return "command not available"). An allowlist would not close it — the removed route is the right fix. **Rebase the other `eez_studio/mod.rs` patches on this one.** |
-| `per-install-api-secret-47c3` | F12 | sound | Deletes `option_env!("API_SECRET_KEY")` + its fallback and the workflow env entries; first use writes 32 random bytes (hex) to `webview_api_secret.key` beside the webview DB (`0600` on Unix; refuses all authenticated calls when it cannot be created); constant-time compare; bundled UI fetches it from `GET /auth/local-token` (loopback peer + loopback `Host` + loopback or absent `Origin`); client `LocalApiSecretPromise`, `src/lib/vue/api.js`, Modbus upload headers updated. Behaviour change: a browser on another PC can no longer obtain the credential. |
+| `per-install-api-secret-47c3` | F12 | **skipped — accepted risk** | Not applied: the server is opened from LAN browsers other than the host, and a token handed out to LAN callers protects nothing (§11.2). Technical content for the record: deletes `option_env!("API_SECRET_KEY")` + its fallback and the workflow env entries; first use writes 32 random bytes (hex) to `webview_api_secret.key` beside the webview DB (`0600` on Unix; refuses all authenticated calls when it cannot be created); constant-time compare; bundled UI fetches it from `GET /auth/local-token` (loopback peer + loopback `Host` + loopback or absent `Origin`); client `LocalApiSecretPromise`, `src/lib/vue/api.js`, Modbus upload headers updated. Behaviour change: a browser on another PC can no longer obtain the credential. |
 | `stop-shipped-api-key-bypass-d83a` | F13 | **reject** | Removes the bundled key but stores the operator key in `localStorage` (`localApiKey`) with **no UI to enter it**, and rewrites the same `auth.rs` + client files as `per-install-api-secret-47c3`. Keep the test branch `client-shipped-api-secret-tests-9dee` as the regression for F12 instead. |
-| `require-mcp-auth-0437` | F2 (critical) | needs change | Bearer token (`T3000_MCP_TOKEN` or `ai-assistant/mcp_access_token`) with constant-time compare, fails closed. **Gaps:** (a) the middleware is `route_layer` registered before `.route("/api/mcp/current-device", …)` — in Axum that layer does not cover routes added later, so `POST /api/mcp/current-device` (which writes `ui_device` into the shared device-context file) stays anonymous; (b) the token file is created under the runtime tree that `/api/develop/files/list|read` can read (and on Windows has no restrictive ACL). Length of the token is observable (returns before compare when lengths differ) — minor. |
-| `require-auth-device-writes-5833` | F3 + F4 | needs change | `require_auth_for_writes` (GET/HEAD/OPTIONS pass, everything else `require_auth`) on `t3_device_routes()`, `require_auth` on the native `POST /api/t3000/ffi/call`; `quasar.config.js` boots `api-auth`, which patches `window.fetch` + `XMLHttpRequest` to add the header for those two paths. **Gap:** `api-auth.ts` sends `process.env.LOCAL_API_SECRET_KEY \|\| "secret"` — the compiled credential from F12/F13; gating writes on a value shipped in the bundle does not change who can call the route. Must send the per-installation secret after F12. Also `GET` stays open (F5 covers reads). |
-| `require-auth-panel-secrets-reset-f31d` | F5 | needs change | Sound parts: `password` dropped from the email-alarm serializer, user responses return `has_password` + empty password, blank password keeps the stored value, users-refresh payload drops `password`, generic table paths naming `users`/`email` refused unless the dedicated route, reboot/reset need `T3_DEVICE_ADMIN_KEY` (`x-t3-device-admin-key`) which is rejected if it equals the API credential. **Gaps:** `has_api_key` still compares against the compiled `api_secret()`; the router is mounted with `.nest("/api/t3_device", …)` and there is no HTTP test through the nest (its `classify` is only unit-tested with pre-stripped paths `/users/42`). |
+| `require-mcp-auth-0437` | F2 (critical) | **skipped — accepted risk** | Not applied: external MCP clients (VS Code, `mcp-remote`, operator scripts) call `/api/mcp` directly, so a token requirement would break them until every config gains an `Authorization` header (see §11.2). Technical content for the record: Bearer token (`T3000_MCP_TOKEN` or `ai-assistant/mcp_access_token`) with constant-time compare, fails closed. **Gaps:** (a) the middleware is `route_layer` registered before `.route("/api/mcp/current-device", …)` — in Axum that layer does not cover routes added later, so `POST /api/mcp/current-device` (which writes `ui_device` into the shared device-context file) stays anonymous; (b) the token file is created under the runtime tree that `/api/develop/files/list|read` can read (and on Windows has no restrictive ACL). Length of the token is observable (returns before compare when lengths differ) — minor. |
+| `require-auth-device-writes-5833` | F3 + F4 | **skipped — accepted risk** | Not applied (§11.2). Technical content for the record: `require_auth_for_writes` (GET/HEAD/OPTIONS pass, everything else `require_auth`) on `t3_device_routes()`,`require_auth` on the native `POST /api/t3000/ffi/call`; `quasar.config.js` boots `api-auth`, which patches `window.fetch` + `XMLHttpRequest` to add the header for those two paths. **Gap:** `api-auth.ts` sends `process.env.LOCAL_API_SECRET_KEY \|\| "secret"` — the compiled credential from F12/F13; gating writes on a value shipped in the bundle does not change who can call the route. Must send the per-installation secret after F12. Also `GET` stays open (F5 covers reads). |
+| `require-auth-panel-secrets-reset-f31d` | F5 | **partly applied (§11.3)** | Applied: `password` dropped from the email-alarm serializer, user responses return `has_password` + empty password, blank password keeps the stored value, users-refresh payload drops `password` and the 500 no longer echoes the C++ body. Skipped: the `secret_route_guard` middleware (generic paths naming `users`/`email` refused unless the dedicated route — F16's table allow-list covers that; reboot/reset need `T3_DEVICE_ADMIN_KEY`, which would disable reboot for everybody). Original analysis for the record: Sound parts: `password` dropped from the email-alarm serializer, user responses return `has_password` + empty password, blank password keeps the stored value, users-refresh payload drops `password`, generic table paths naming `users`/`email` refused unless the dedicated route, reboot/reset need `T3_DEVICE_ADMIN_KEY` (`x-t3-device-admin-key`) which is rejected if it equals the API credential. **Gaps:** `has_api_key` still compares against the compiled `api_secret()`; the router is mounted with `.nest("/api/t3_device", …)` and there is no HTTP test through the nest (its `classify` is only unit-tested with pre-stripped paths `/users/42`). |
 | `fdd-routes-require-auth-34cf` | F6 | needs change | `require_auth` as `route_layer` on `create_fdd_routes` (right shape). Client half `src/t3-react/features/fdd/services/fddApi.ts` sets `Authorization` from the shipped `LOCAL_API_SECRET_KEY` — must use the per-installation secret. No pull request. |
 | `protect-logging-switch-aef6` | (new batch, no PR) | needs change | Gates `PUT /api/logs/settings`, `POST /api/logs/profile/apply\|disable`, `PUT /api/logs/enabled` and blocks `log.*` keys on the generic config writers. **Gap:** introduces `configured_secret()` that reads `API_SECRET_KEY` from the env **or falls back to `option_env!`** — the compiled credential again, duplicating the auth module. Should reuse `require_auth` (per-installation secret). |
 | `require-auth-config-routes-ace6` | F10 | needs change | `require_auth` on `/api/config/*` (`server_db/config_api.rs`) and 7 client callers switched to a new `localApiFetch()` helper. **Gap:** `localApiFetch` sends `LOCAL_API_SECRET_KEY \|\| 'secret'`; must send the per-installation secret. One textual conflict with current `main`: `TrendChartContent.tsx` (import line). |
@@ -234,7 +236,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `develop-log-path-traversal-tests-5f99` | `api/log_traversal_tests/*` | F20 / `log-viewer-path-traversal-fix-ca3c` |
 | `develop-sql-console-tests-f27a` | `api/tests/develop_database_console.rs` | F7 / `lock-down-develop-sql-console-3b99` |
 | `device-proxy-ssrf-tests-1322` | `api/tests/device_rest_ssrf.rs` | F25 / `device-proxy-discovered-only-17f0` |
-| `device-route-auth-tests-be35` | `api/src/t3_device/device_control_auth_tests.rs` | F3 / `require-auth-device-writes-5833` |
+| `device-route-auth-tests-be35` | `api/src/t3_device/device_control_auth_tests.rs` | F3 / `require-auth-device-writes-5833` (not used — F3/F4 skipped) |
 | `device-table-sqli-tests-f5c9` | `api/tests/device_table_sql_injection.rs` | F16 / `device-table-sql-injection-fix-0192` |
 | `docs-page-traversal-tests-24a0` | `api/tests/docs_page_path_traversal.rs` | F22 / `docs-page-traversal-fix-63ef` |
 | `eez-studio-exec-authz-tests-4d1d` | `api/tests/eez_studio_exec_authz.rs` | F1 / `remove-studio-exec-endpoint-a0ec` |
@@ -249,8 +251,8 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `hvac-drawing-auth-tests-541e` | `api/tests/hvac_drawing_authorization.rs` | `/api/design-hub/hvac-drawings` auth (PR #122) |
 | `logging-switch-auth-tests-02bb` | `api/tests/logging_switch_auth.rs` | `protect-logging-switch-aef6` (PR #120) |
 | `markdown-xss-tests-95bc` | `test/vitest/__tests__/markdown-xss.vitest.test.tsx` + stubs | F27 / `sanitize-project-markdown-0e9c` |
-| `mcp-unauth-control-tests-2855` | `api/tests/mcp_unauthenticated_control.rs` | F2 / `require-mcp-auth-0437` |
-| `open-panel-route-auth-tests-adf1` | `api/tests/open_device_routes_auth.rs` | F5 / `require-auth-panel-secrets-reset-f31d` |
+| `mcp-unauth-control-tests-2855` | `api/tests/mcp_unauthenticated_control.rs` | F2 / `require-mcp-auth-0437` (not used — F2 skipped) |
+| `open-panel-route-auth-tests-adf1` | `api/tests/open_device_routes_auth.rs` | F5 / `require-auth-panel-secrets-reset-f31d` (guard half skipped — §11.3) |
 | `ping-client-ssrf-tests-b990` | `api/tests/ping_client_ssrf.rs` | `restrict-client-ping-to-registered-clients-1713` (PR #123) |
 | `point-tag-sql-injection-tests-ff5c` | `api/tests/point_tag_sql_injection.rs` | F17 / `point-tag-sql-injection-fix-8003` |
 | `report-send-authz-tests-0c07` | `api/tests/report_send_authorization.rs` + `.sh` | F11 / `report-send-operator-key-a0b1` |
@@ -259,7 +261,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `symbol-color-xss-tests-e0fc` | `test/vitest/__tests__/symbol-color-xss.test.ts` | F28 / `hvac-symbol-color-xss-fix-3e68` |
 | `tabulator-print-header-xss-tests-2118` | `test/vitest/__tests__/tabulator-print-header-xss.test.ts` + runner | `tabulator-print-header-xss-fix-018a` (PR #126) |
 | `upload-path-confinement-tests-2ca6` | `api/tests/upload_path_confinement.rs` | F23 / `upload-path-confinement-fix-aa71` |
-| `variable-update-auth-tests-efef` | `api/tests/variable_point_update_auth.rs` | F4 / `require-auth-device-writes-5833` |
+| `variable-update-auth-tests-efef` | `api/tests/variable_point_update_auth.rs` | F4 / `require-auth-device-writes-5833` (not used — F3/F4 skipped) |
 
 ## 7. Cross-branch conflict map
 
@@ -305,11 +307,13 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 ## 10. Suggested landing order
 
 1. `remove-studio-exec-endpoint-a0ec` + test `eez-studio-exec-authz-tests-4d1d` (F1).
-2. `per-install-api-secret-47c3` + `auth-bypass-tests-42ed` + `client-shipped-api-secret-tests-9dee` (F12, regression F13).
-3. Credential-dependent gates, after fixing their client half to the per-installation secret:
-   `require-auth-device-writes-5833` (F3/F4), `require-auth-panel-secrets-reset-f31d` (F5),
-   `fdd-routes-require-auth-34cf` (F6), `require-mcp-auth-0437` (F2, plus `current-device` + token placement),
-   `protect-logging-switch-aef6`, `require-auth-config-routes-ace6` (F10).
+2. ~~`per-install-api-secret-47c3`~~ — **skipped (§11.2)**. The shared credential stays as it is; the gates
+   below still send it from the client and are a speed bump, not a lock.
+3. Gates — **F3/F4 skipped** (§11.2). Remaining candidates, same shared-secret caveat:
+   `require-auth-panel-secrets-reset-f31d` — **secret-hiding half applied (§11.3)**, guard skipped.
+   Remaining candidates, same shared-secret caveat: `fdd-routes-require-auth-34cf` (F6), `protect-logging-switch-aef6`,
+   `require-auth-config-routes-ace6` (F10).
+   (`require-mcp-auth-0437` / F2 is skipped — §11.2.)
 4. Injection: `device-table-sql-injection-fix-0192`, `point-tag-sql-injection-fix-8003`,
    `fdd-rules-sql-parameters-bd3e`, `store-sql-loopback-only-a864`, `lock-down-develop-sql-console-3b99`.
 5. `bound-fdd-trend-history-load-f2a1` **rebased onto** `fdd-rules-sql-parameters-bd3e` (parameters + cap).
@@ -344,4 +348,105 @@ Follow-up added so the one affected business feature keeps working:
   still reports "not available" (the "Execute Command" flow action and the yarn extension install are gone on
   purpose — the action was a second path to the same RCE).
 
-Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no regressions*.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no regressions*.### 11.2 Skipped — accepted risk
+
+#### F2 / PR #74 — `require-mcp-auth-0437`
+
+**Decision: not applied.** `/api/mcp` stays unauthenticated, so external MCP clients (VS Code, Claude via
+`mcp-remote`, operator scripts) keep working with the config they already have. A bearer token would require
+every one of them to add an `Authorization` header first.
+
+Accepted exposure: any PC on the LAN — and any web page open in a browser on the T3000 host (CORS is `Any`) —
+can call `/api/mcp` and therefore the destructive tools (`t3000_device_control` reboot / `reset_defaults`,
+`t3000_device_delete`, `t3000_point_write`, …) and rewrite `/api/mcp/current-device`.
+
+If this is ever revisited, the branch content is sound (token in `T3000_MCP_TOKEN` or
+`ai-assistant/mcp_access_token`, constant-time compare, fails closed) but needs three fixes first:
+(a) move the `/api/mcp/current-device` routes **above** the `route_layer` — today the layer is registered
+before them so they would stay open; (b) accept the local API secret as well as the bearer token (the T3000 UI
+posts to `/api/mcp/current-device` from `deviceTreeStore.ts:1169/1194` without any header), and add that
+header to those two fetches; (c) the token file sits under the runtime tree that the unauthenticated developer
+file browser (`/api/develop/files/*`, §8) can read — that gap has to close first. A cheaper alternative that
+needs no client change is the loopback/`Host`/`Origin` gate used for Full Sim in §11.1, which blocks web pages
+and other PCs but keeps local MCP clients working.
+
+#### F12 / PR #92 — `per-install-api-secret-47c3`
+
+**Decision: not applied.** Deployment fact that settles it: the bundled UI is started by T3000 as a Rust server
+on `localhost:9103` and is opened **from this PC, from other PCs on the LAN and from phones** at
+`http://<pc>:9103`. A per-installation secret is only worth something if it can be obtained locally; the moment
+`GET /api/auth/local-token` answers LAN callers (needed, or remote browsers lose `localApi`), anyone on the LAN
+can fetch the same token and the gate equals today's. So the branch can keep the LAN working or keep the token
+meaningful — never both.
+
+What the loopback-only version would have broken on remote browsers: legacy `LoginPage.vue`
+(`POST /api/login`, `POST /api/user`), `UserTopBar.vue` (`POST /api/logout`) and
+`ModbusRegister/IndexPage.vue` — Modbus register create/delete/settings writes and the Modbus file upload
+(`Authorization` is `null` until the token resolves). Everything else (device tables, trend, FDD, EEZ studio,
+mobile) is not behind `require_auth` on main and would be unaffected.
+
+Kept for the record: the branch itself is sound (32 random bytes from `OsRng`, `webview_api_secret.key` beside
+the webview DB with `create_new`, `0600` on Unix, constant-time compare, fails closed, `GET
+/api/auth/local-token` gated on loopback peer + loopback `Host` + loopback/absent `Origin`, plus an unrelated
+hardening of `POST /api/login` so `open::that` only accepts the configured `REMOTE_API_URL`). The
+`allowed_login_url` fix is worth taking separately.
+
+What replaces it, per §3.2 and §3.4: loopback (`local_operator`) gates on the features that are local tools
+(developer SQL console F7, log deletion F8/F9, studio store SQL F19, Full Sim — done), an `Origin`/`Host`
+guard on state-changing routes so a foreign web page cannot drive `localhost:9103` (the real vector in the
+F12 row, since CORS is `Any`), and a real user login if protection against other LAN users is ever needed.
+The shared `secret` credential stays as it is; the gate branches still send it from the client wherever they are applied, so they remain a speed bump rather than a lock.
+
+#### F3 + F4 — `require-auth-device-writes-5833` (no PR)
+
+**Decision: not applied.** The branch itself is sound: `require_auth_for_writes` (GET/HEAD/OPTIONS pass,
+everything else `require_auth`) as a `route_layer` at the end of `t3_device_routes()`, `require_auth` on
+`POST /api/t3000/ffi/call`, and `src/boot/api-auth.ts` (booted right after `eez-polyfill`) which monkey-patches
+`window.fetch` + `XMLHttpRequest` to add `Authorization: <LOCAL_API_SECRET_KEY || "secret">` for URLs on
+`window.location.hostname | localhost | 127.0.0.1` port 9103 whose path is `/api/t3_device…` or
+`/api/t3000/ffi/call`. Every gated write in `src/` uses an absolute `hostname:9103` URL, so the patch would
+have covered this PC, other PCs and phones.
+
+Why it is skipped anyway: with F12 skipped the value it checks is still the compiled constant, and the two
+callers that matter pass it trivially — a foreign web page can set the header because CORS is
+`allow_origin(Any) + allow_methods(Any) + allow_headers(Any)` (`api/src/server.rs:254-257`; the preflight is
+answered by the `CorsLayer` before the route), and a LAN client can read `"secret"` out of the JS bundle the
+same server hands out. What the gate does block is only blind callers (scanners, a curl/Postman user with the
+URL), at the cost of breaking any external script that POSTs to `/api/t3_device` or `/api/t3000/ffi/call`, of
+documenting a header in `docs/t3000/api-reference/*.md`, and of a 93-line global fetch/XHR patch in the app
+boot path.
+
+If it is ever revisited: `api-auth.ts` also needs `url.port === window.location.port` (any UI served from
+another port/proxy would otherwise get 401), and the test branches
+`device-route-auth-tests-be35` / `variable-update-auth-tests-efef` stay unused.
+
+### 11.3 Applied — F5 / PR #94 `require-auth-panel-secrets-reset-f31d` (secret-hiding half only)
+
+Taken from the branch (4 files, no auth, no client half needed):
+
+- `api/src/entity/t3_device/email_alarms.rs` — `#[serde(skip_serializing)]` on `password`: the SMTP password is
+  never serialized again (`GET /devices/:sn/settings/email`, `email-alarms`).
+- `api/src/t3_device/email_settings_routes.rs` — an empty password on update means "keep the stored one".
+- `api/src/t3_device/users_update_routes.rs` — `GET /users/:serial` returns `password: ""` plus
+  `has_password: bool`; `update_user_full` treats a blank password for a named user as "keep stored" (blank
+  name still clears the slot, so delete works).
+- `api/src/t3_device/users_refresh_routes.rs` — `password` removed from the FFI refresh items, and the 500
+  error no longer echoes the whole C++ response body (`Full response: …`).
+- `src/t3-react/features/settings/components/EmailSettingsTab.tsx` — placeholder "Leave blank to keep current" on
+  the two password inputs (the field is no longer pre-filled).
+
+Not taken: `secret_route_guard.rs` (`Authorization` on the dedicated users/email routes, `x-t3-device-admin-key`
+for reboot / reset-defaults, 403 for generic table paths naming users/email) and the `auth.rs` helper refactor.
+Reasons: the shared-secret caveat (§11.2), the UI sends no `Authorization` on those saves, and the admin-key
+requirement would refuse every reboot while `T3_DEVICE_ADMIN_KEY` is unset. The generic-table path to the
+`USERS`/`EMAIL_ALARMS` tables is closed by F16 (`device-table-sql-injection-fix-0192`) instead: every generic
+handler validates the table against `get_valid_table_names()`, which contains neither.
+
+Behaviour notes: the email-settings and panel-user password boxes now show empty (typing sets a new password,
+leaving blank keeps the stored one); an existing panel user goes straight to "Type new password" because the
+current password can no longer be verified client-side; a refresh-saved **new** user row is stored with
+`password: None` (`users_refresh_routes.rs`, `save_users_to_db`). `refresh_email_settings` still passes the C++
+items through unstripped (C++ side not implemented yet). `has_password` is returned but not yet used by the UI.
+
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
