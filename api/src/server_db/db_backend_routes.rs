@@ -600,6 +600,7 @@ async fn load_full_config_for_type(
 ) -> Result<db_backend_config::BackendConfig, DbErr> {
     use crate::entity::db_backend_config as entity;
 
+    db_backend_config::migrate_legacy_secrets_logged(local_conn).await;
     let row = entity::Entity::find()
         .filter(entity::Column::BackendType.eq(backend_type))
         .one(local_conn)

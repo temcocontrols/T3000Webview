@@ -130,7 +130,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 18 |
-| applied (F9 §11.14, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 10 |
+| applied (F9 §11.14, F14 §11.16, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 11 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change | 2 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -169,7 +169,7 @@ issue or by design is classified in **§3**.
 
 | Branch | Finding / PR | Verdict | Analysis |
 |---|---|---|---|
-| `random-db-credential-key-d32d` | F14 | sound | Replaces the hostname-derived AES key with a random 32-byte key stored per user outside the runtime folder (DPAPI-wrapped `db_credential_key.dpapi` on Windows; `0600` `db_credential_key.bin` elsewhere); decryption tries the new key and falls back to the hostname key only to re-encrypt legacy rows (`migrate_legacy_encrypted_secrets`); race on creation reads the winner. Does not authenticate the config API (F10). |
+| `random-db-credential-key-d32d` | F14 | **applied (§11.16)** | Replaces the hostname-derived AES key with a random 32-byte key stored per user outside the runtime folder (DPAPI-wrapped `db_credential_key.dpapi` on Windows; `0600` `db_credential_key.bin` elsewhere); decryption tries the new key and falls back to the hostname key only to re-encrypt legacy rows (`migrate_legacy_encrypted_secrets`); race on creation reads the winner. Does not authenticate the config API (F10). |
 | `hide-ai-provider-secrets-aa49` | F15 | sound | `GET /api/ai/settings` returns `api_key_set` instead of `api_key`; MCP server list returns `has_api_key`; `PUT` keeps the stored key only when the new key is omitted **and** provider + endpoint are unchanged (so a partial body cannot retarget a key); log line no longer prints the settings object; chat panel keeps its own copy per provider/endpoint. The routes remain unauthenticated (they no longer disclose keys). |
 | `report-send-operator-key-a0b1` | F11 | sound | `POST /api/report/send` uses `T3000_REPORT_GITHUB_TOKEN` only when the caller also presents `T3000_REPORT_SEND_KEY` as a bearer token (constant-time); when unset it returns a browser URL instead of filing. Key is an env var, never in the bundle. |
 
@@ -248,7 +248,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `flow-payload-path-tests-d4b1` | `api/tests/flow_payload_path_security.rs` | `flow-payload-path-containment-5ddf` (PR #118) (not used — applied §11.13) |
 | `font-bitmap-oob-tests-fca1` | `api/tests/font_bitmap_oob/*` | `font-glyph-bitmap-oob-fix-f82c` (PR #125) |
 | `font-extract-bounds-tests-69f9` | `api/tests/font_extract_bounds.rs` | `bound-font-extract-codepoints-0601` (PR #119) |
-| `hostname-derived-db-key-tests-916a` | `api/tests/hostname_derived_db_key.rs` | F14 / `random-db-credential-key-d32d` |
+| `hostname-derived-db-key-tests-916a` | `api/tests/hostname_derived_db_key.rs` | F14 / `random-db-credential-key-d32d` — taken with the fix (§11.16) |
 | `hvac-drawing-auth-tests-541e` | `api/tests/hvac_drawing_authorization.rs` | `/api/design-hub/hvac-drawings` auth (PR #122) |
 | `logging-switch-auth-tests-02bb` | `api/tests/logging_switch_auth.rs` | `protect-logging-switch-aef6` (PR #120) — not used, gate skipped |
 | `markdown-xss-tests-95bc` | `test/vitest/__tests__/markdown-xss.vitest.test.tsx` + stubs | F27 / `sanitize-project-markdown-0e9c` |
@@ -320,7 +320,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
    **`log-viewer-path-traversal-fix-ca3c` applied (§11.12)**, **`flow-payload-path-containment-5ddf` applied (§11.13)**; `confine-studio-bridge-paths-04d2` only after
    F1 **and** with the picked-root loopback restriction.
 7. `catalog-proxy-ssrf-fix-62f3`; `device-proxy-discovered-only-17f0` after step 3/4 (allowlist must not be writable anonymously).
-8. `random-db-credential-key-d32d`, `hide-ai-provider-secrets-aa49`, `report-send-operator-key-a0b1`.
+8. **`random-db-credential-key-d32d` applied (§11.16)**; `hide-ai-provider-secrets-aa49`, `report-send-operator-key-a0b1`.
 9. XSS (independent of the API): `escape-drawing-background-color-0377`, `sanitize-project-markdown-0e9c`,
    `hvac-symbol-color-xss-fix-3e68`, `clipboard-paste-xss-fix-612d`, `dashboard-table-xss-fix-bb29`,
    `tabulator-print-header-xss-fix-018a`, `dashboard-archive-limits-3b58`.
@@ -806,5 +806,35 @@ No in-repo caller of `POST /api/database/server/heartbeat` exists (it is the leg
 use); a client must now report its own address, which is what it sends today.
 
 Paired test branch `ping-client-ssrf-tests-b990` (`api/tests/ping_client_ssrf.rs`) was **taken** with the fix.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.16 Applied — F14 `random-db-credential-key-d32d`
+
+Taken from the branch (`api/src/server_db/db_backend_config.rs`, `db_backend_routes.rs`, `api/Cargo.toml`).
+
+The defect: `derive_encryption_key()` built the AES-256 key by repeating the machine hostname to 32 bytes, so
+`DB_BACKEND_CONFIG.password` / `connection_url` (the customer's SQL Server / MySQL / Postgres password) could be
+decrypted from any copy of the local database — the hostname is published by `GET /api/database/server/registry`
+and is guessable on the LAN anyway.
+
+The fix:
+
+- `credential_key()` — random 32 bytes from `OsRng`, cached in a `OnceLock`, created with `create_new` so two
+  processes racing end up with the same key.
+- Stored outside the runtime tree: Windows `%LOCALAPPDATA%\T3000\db_credential_key.dpapi` wrapped with DPAPI
+  (`CryptProtectData`, `CRYPTPROTECT_UI_FORBIDDEN`); Unix `$XDG_CONFIG_HOME/T3000/db_credential_key.bin` (or
+  `~/.config/...`), mode `0600`. Requires the `dpapi` + `wincrypt` winapi features in `api/Cargo.toml`.
+- `decrypt_password` tries the new key first, then the legacy hostname key; `migrate_legacy_encrypted_secrets`
+  (called from `load_full_config_for_type`) re-encrypts any row that still decrypts with the hostname key.
+- A row that decrypts with neither key is left untouched, as before.
+
+Operational consequence: the stored credential is now bound to the user profile. Copying the DB to another PC, or
+running the API under a different Windows account than the one that saved the config, no longer decrypts — the
+operator re-types the password on the Database Configuration page (`/t3000/database/config`). Only
+`db_backend_config.rs` / `db_backend_routes.rs` read those columns.
+
+Paired test branch `hostname-derived-db-key-tests-916a` (`api/tests/hostname_derived_db_key.rs`) was **taken**
+with the fix, including its 8 dev-dependency entries in `api/Cargo.toml`.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.
