@@ -86,7 +86,7 @@ Against that, the findings fall into four groups.
 | F22 docs reader | LAN + web page | Page id escapes the docs root → arbitrary file read as the service user. |
 | F25 device REST proxy | LAN + web page | Open relay from the T3000 PC to any host/port (including loopback services on the PC). |
 | F26 – F29 XSS | stored content | Shared projects/drawings/readmes are an engineer-to-engineer workflow, so stored XSS is plausible; with CORS-wide-open the script can drive the API. |
-| F30 FDD trend load DoS | LAN + web page | The API is a 32-bit process: one request can load a device's whole history and take the UI down. |
+| F30 FDD trend load DoS | LAN + web page | The API is a 32-bit process: one request can load a device's whole history and take the UI down. **Applied (§11.9):** 744 h clamp + newest 2,880 samples per point (`LIMIT`), `samples_truncated` returned and shown in the FDD panel. |
 
 ### 3.2 Real, but low severity — and the local-operator rule is the right shape
 
@@ -130,9 +130,9 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 20 |
-| applied (F16 §11.4, F17 §11.5, F18 §11.6) | 3 |
+| applied (F16 §11.4, F17 §11.5, F18 §11.6, F30 §11.9) | 4 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
-| needs change | 3 |
+| needs change | 2 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
 | reject | 1 |
 | duplicate (one `local_operator` module to keep) | 1 |
@@ -215,7 +215,7 @@ issue or by design is classified in **§3**.
 
 | Branch | Finding / PR | Verdict | Analysis |
 |---|---|---|---|
-| `bound-fdd-trend-history-load-f2a1` | F30 | needs change | Cap is right: `effective_range_hours()` clamps to 31 days; each point reads at most `MAX_SAMPLES_PER_POINT + 1` (2,881) rows and keeps 2,880, sets `samples_truncated`, response tells the client. **Gap:** the SQL is built with `format!` for parent id / timestamp / limit — `fdd-rules-sql-parameters-bd3e` edits the same function and replaces that concatenation with bound parameters without the `LIMIT`. Whichever merges second drops the other's change: take the parameterized query **and** the `LIMIT` + flag. |
+| `bound-fdd-trend-history-load-f2a1` | F30 | **applied (§11.9)** | Cap is right: `effective_range_hours()` clamps to 31 days; each point reads at most `MAX_SAMPLES_PER_POINT + 1` (2,881) rows and keeps 2,880, sets `samples_truncated`, response tells the client. **Gap:** the SQL is built with `format!` for parent id / timestamp / limit — `fdd-rules-sql-parameters-bd3e` edits the same function and replaces that concatenation with bound parameters without the `LIMIT`. Whichever merges second drops the other's change: take the parameterized query **and** the `LIMIT` + flag. |
 
 ## 6. Draft-test branches (40)
 
@@ -314,7 +314,8 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
    (F2, F12, F3/F4, F6, F10, `protect-logging-switch-aef6`) are skipped (§11.2).
 4. Injection: **`device-table-sql-injection-fix-0192` applied (§11.4)**, **`point-tag-sql-injection-fix-8003` applied (§11.5)**,
    **`fdd-rules-sql-parameters-bd3e` applied (§11.6)**, `store-sql-loopback-only-a864` **partly applied (§11.7 — ATTACH limit only)**, `lock-down-develop-sql-console-3b99` **partly applied (§11.8 — read-only console kept)**.
-5. `bound-fdd-trend-history-load-f2a1` **rebased onto** `fdd-rules-sql-parameters-bd3e` (parameters + cap).
+5. ~~`bound-fdd-trend-history-load-f2a1`~~ — **applied (§11.9)**: merged onto the F18 parameterized `load_series`
+   (bound parameters + 744 h clamp + newest-2,880 `LIMIT`), plus the amber hint on the FDD page.
 6. Path: `upload-path-confinement-fix-aa71`, `docs-page-traversal-fix-63ef`, `log-viewer-path-traversal-fix-ca3c`,
    `flow-payload-path-containment-5ddf`; `confine-studio-bridge-paths-04d2` only after F1 **and** with the
    picked-root loopback restriction.
@@ -607,5 +608,24 @@ front-end change, route still registered, no auth/loopback change (remote PCs ke
 
 New integration test `api/tests/develop_database_viewer_guard.rs` (resolver + read-only statement guard).
 Paired test branch `develop-sql-console-tests-f27a` (`api/tests/develop_database_console.rs`) was not taken.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.9 Applied — F30 `bound-fdd-trend-history-load-f2a1` (+ FDD truncation hint)
+
+Merged by hand onto the F18-parameterized `load_series` (the branch was cut from main before F18):
+
+- `api/src/fdd/series.rs`
+  - `MAX_RANGE_HOURS = 744` (31 days), `MAX_SAMPLES_PER_POINT = 2880`, `effective_range_hours()`, `Series { samples, truncated }`
+  - parent query unchanged (F18 bindings)
+  - detail query: `SELECT Value, LoggingTime_Fmt FROM (SELECT … WHERE ParentId = ? AND LoggingTime_Fmt >= ? ORDER BY LoggingTime_Fmt DESC LIMIT ?) ORDER BY LoggingTime_Fmt`, values `[parent_id, start, MAX_SAMPLES_PER_POINT + 1]` — newest 2,880 kept, the extra row sets `truncated`
+  - `(ParentId, LoggingTime_Fmt DESC)` (`IDX_TRENDLOG_DETAIL_PARENT_TIME`) means SQLite stops after the LIMIT rows, so a 30-day window is cheap once the LIMIT is there — the 31-day range clamp is a sanity bound, not the performance driver (answer to the "should we downsize to 15 days" question: no, 30 days is fine).
+- `api/src/fdd/mod.rs` and `api/src/mcp/tools.rs` taken from the branch: `analyze()` clamps the window, returns `samples_truncated` and `max_samples_per_point`; MCP tool description updated.
+- `src/t3-react/features/fdd/services/fddApi.ts` — `AnalyzeResult` gains `samples_truncated?` / `max_samples_per_point?`.
+- `src/t3-react/features/fdd/pages/FddPage.tsx` — when `samples_truncated` is true the device panel shows an amber line: "Trend history was cut to the newest N samples per point (about 2 days at 1-minute logging) — the analysis covers a shorter window than the selected X h."
+
+Behaviour: FDD page ranges 24/48/72/168/720 h unchanged and no clamp applies (all ≤ 744). Same DB (`webview_t3_device.db`, TRENDLOG_DATA / TRENDLOG_DATA_DETAIL). Requests asking for more than 31 days are clamped; a point with more than 2,880 samples in the window keeps the newest 2,880 and the response/UI say so.
+
+Paired test branch `fdd-unbounded-trend-load-tests-ee97` (`api/tests/fdd_unbounded_trend_load.rs`) was not taken.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.

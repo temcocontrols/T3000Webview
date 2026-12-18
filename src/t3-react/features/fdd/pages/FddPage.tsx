@@ -491,6 +491,16 @@ const DeviceAnalysisPanel: React.FC<{ r: AnalyzeResult; deviceName?: string }> =
                 </div>
             )}
 
+            {r.samples_truncated && (
+                <div className={`${styles.analysisBanner} ${styles.bannerAmber}`}>
+                    <WarningRegular style={{ fontSize: 14, flexShrink: 0 }} />
+                    <span>
+                        Trend history was cut to the newest {r.max_samples_per_point?.toLocaleString() ?? '2,880'} samples per
+                        point (about 2 days at 1-minute logging) — the analysis covers a shorter window than the selected {r.range_hours} h.
+                    </span>
+                </div>
+            )}
+
             {roles > 0 && samples === 0 && r.roles_found.length > 0 && (
                 <div className={styles.taggedRoles}>
                     <div className={styles.taggedRolesTitle}>Tagged roles ({roles}) — mapped points:</div>

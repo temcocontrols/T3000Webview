@@ -45,6 +45,9 @@ export interface AnalyzeResult {
   range_hours: number;
   roles_found: RoleFound[];
   sample_count: number;
+  /** true when a point had more than `max_samples_per_point` samples in the window */
+  samples_truncated?: boolean;
+  max_samples_per_point?: number;
   findings: AnalyzeFinding[];
 }
 
