@@ -130,7 +130,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 18 |
-| applied (F9 §11.14, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F30 §11.9, flow payload §11.13) | 9 |
+| applied (F9 §11.14, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 10 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change | 2 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -163,7 +163,7 @@ issue or by design is classified in **§3**.
 | `lock-down-develop-sql-console-3b99` | F7 | **partly applied (§11.8)** | Applied: `resolve_database_file()` (one bare file name with a database extension, regular file, no symlink, inside the DB folder), read-only open flags, `prepare_read_only()` (`stmt.readonly()`). The `POST /api/develop/database/query` route and the SQL console are **kept** — the console only runs read-only statements now. Original analysis for the record: Removes `POST /api/develop/database/query` and `execute_query`; `list_tables` accepts only one normal file name with a DB extension, refuses symlinks, opens read-only with `SQLITE_OPEN_NOFOLLOW`. Left open (schema disclosure only): `GET /database/list` returns absolute paths and `GET /database/tables` returns names + row counts. |
 | `confine-studio-bridge-paths-04d2` | F21 | needs change | Relative half is sound: `resolve_path` returns `None` unless the result stays under the design root, `..` popped, drive/UNC components rejected, call sites return 403. **Gaps:** (a) a folder picked in the native dialog (`PICKED_ROOTS`) is honoured for **any** caller — network caller can read/write/delete under it once the operator opens the picker; (b) the diff still contains `exec_command` → merging it on top of `remove-studio-exec-endpoint-a0ec` by keeping its side re-adds the RCE route. |
 | `store-sql-loopback-only-a864` | F19 | **partly applied (§11.7)** | Applied: `SQLITE_LIMIT_ATTACHED = 0` on the store connection (with its unit test), so `ATTACH` fails in SQLite instead of in the textual `store_exec_refused` filter. Skipped: the loopback peer / `Origin` refusal on `store_handler` (`EEZ Studio` is edited from other PCs). Original analysis for the record: `store_handler` requires a loopback peer and loopback `Origin` (missing peer = refusal), and sets `SQLITE_LIMIT_ATTACHED = 0` on the store connection so `ATTACH` fails in SQLite instead of in a text filter; listener records peer addresses. Residual (by design): a loopback caller can still run SQL against `storage.db`. |
-| `restrict-client-ping-to-registered-clients-1713` | PR #133 | sound | `/api/...` client ping only dials addresses present in the registered-client table (`registry_service.rs`), on the webview port; edits the same listener block in `server.rs` as F8/F9/F12. |
+| `restrict-client-ping-to-registered-clients-1713` | PR #133 | **applied (§11.15)** | `/api/...` client ping only dials addresses present in the registered-client table (`registry_service.rs`), on the webview port, and the legacy heartbeat only accepts an `ip_address` matching the sender's socket address.
 
 ### 5.2 Secrets and key management
 
@@ -254,7 +254,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `markdown-xss-tests-95bc` | `test/vitest/__tests__/markdown-xss.vitest.test.tsx` + stubs | F27 / `sanitize-project-markdown-0e9c` |
 | `mcp-unauth-control-tests-2855` | `api/tests/mcp_unauthenticated_control.rs` | F2 / `require-mcp-auth-0437` (not used — F2 skipped) |
 | `open-panel-route-auth-tests-adf1` | `api/tests/open_device_routes_auth.rs` | F5 / `require-auth-panel-secrets-reset-f31d` (guard half skipped — §11.3) |
-| `ping-client-ssrf-tests-b990` | `api/tests/ping_client_ssrf.rs` | `restrict-client-ping-to-registered-clients-1713` (PR #123) |
+| `ping-client-ssrf-tests-b990` | `api/tests/ping_client_ssrf.rs` | `restrict-client-ping-to-registered-clients-1713` (PR #123) — taken with the fix (§11.15) |
 | `point-tag-sql-injection-tests-ff5c` | `api/tests/point_tag_sql_injection.rs` | F17 / `point-tag-sql-injection-fix-8003` |
 | `report-send-authz-tests-0c07` | `api/tests/report_send_authorization.rs` + `.sh` | F11 / `report-send-operator-key-a0b1` |
 | `store-sql-exec-tests-ec80` | `api/tests/eez_store_sql_guard.rs` | F19 / `store-sql-loopback-only-a864` |
@@ -326,7 +326,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
    `tabulator-print-header-xss-fix-018a`, `dashboard-archive-limits-3b58`.
 10. **`local-only-activity-log-wipe-8c6e` applied (§11.14)** — one `local_operator` module, also on `/api/develop/logs/clear` and
     `/api/develop/database/query` (F8 is its duplicate, not taken).
-    `restrict-client-ping-to-registered-clients-1713`; font bounds; then the four gaps in §8.
+    **`restrict-client-ping-to-registered-clients-1713` applied (§11.15)**; font bounds; then the four gaps in §8.
 
 ## 11. Applied on `review/security-bot-branches`
 
@@ -779,5 +779,32 @@ branch's one-line server change was not needed.
 `api/tests/local_operator_guard.rs` comes from the branch (HTTP-level: network peer → 403, loopback → 200,
 plus unit tests for authorities, origins and own-address handling).
 F8 `restrict-log-deletion-to-local-operator-c524` is the weaker duplicate of this module and was not taken.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.15 Applied — `restrict-client-ping-to-registered-clients-1713` (PR #133)
+
+Taken from the branch as-is (`api/src/server_db/registry_service.rs` was untouched on this branch; the
+`server.rs` part of the branch — `into_make_service_with_connect_info` — is already there from F1).
+
+- `registered_client_addr(state, q)` — refuses unless `server_db_enabled`, refuses any `port` other than
+  `CLIENT_WEBVIEW_PORT = 9103`, parses `q.ip` as an IP address, requires that IP to exist in
+  `SERVER_CLIENT_REGISTRY` (MSSQL `mssql_find_ips` or the SeaORM query), and builds the `SocketAddr` from the
+  **stored** IP plus 9103 — no DNS lookup and nothing caller-supplied is dialled.
+- `ping_client` returns `(StatusCode, Json<PingClientResponse>)`: not registered → **403** "Target is not a
+  registered client"; a failed connect → generic "Not reachable" instead of the OS error text.
+- `receive_heartbeat` takes `Option<ConnectInfo<SocketAddr>>` and requires the claimed `ip_address` to equal
+  the peer address (`to_canonical()`, so an IPv4-mapped IPv6 peer matches), otherwise **403** — so a caller
+  cannot plant a target in the registry for the ping route.
+
+Reachability today: the route is unauthenticated and CORS is `Any`, so any LAN client or visited web page could
+use the T3000 PC as a TCP port scanner (`?ip=<internal host>&port=<any>`) and read the connect result.
+
+UI: the Ping button on Network Topology (`NetworkTopologyWidget.tsx:728-742`) calls `pingClient(entry.ip_address)`
+— a registry entry, port 9103 — so it keeps working. A non-2xx answer is caught and shown as a failed ping.
+No in-repo caller of `POST /api/database/server/heartbeat` exists (it is the legacy endpoint external clients
+use); a client must now report its own address, which is what it sends today.
+
+Paired test branch `ping-client-ssrf-tests-b990` (`api/tests/ping_client_ssrf.rs`) was **taken** with the fix.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.
