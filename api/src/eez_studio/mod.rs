@@ -583,26 +583,127 @@ const PROXY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 /// Extension catalogs and model zips are big, but not unlimited.
 const PROXY_MAX_BYTES: usize = 32 * 1024 * 1024;
 
+const PROXY_MAX_REDIRECTS: usize = 10;
+
 lazy_static::lazy_static! {
+    // Redirects are followed by `proxy_get`, one checked hop at a time, so the
+    // client itself never follows them. The system proxy is left enabled: a proxy
+    // resolves the name itself, so `proxy_check_resolved` resolves and checks the
+    // host before each request, and `PublicOnlyResolver` is the second gate for
+    // the direct (no-proxy) case.
     static ref PROXY_CLIENT: reqwest::Client = reqwest::Client::builder()
         .timeout(PROXY_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
+        .dns_resolver(std::sync::Arc::new(PublicOnlyResolver))
         .build()
-        .unwrap_or_default();
+        .expect("catalog proxy http client");
 }
 
-/// Loopback/link-local/private targets are reachable from the user's network but
-/// are not what an extension catalog download is for.
-fn proxy_target_allowed(url: &str) -> bool {
-    if std::env::var_os("T3_PROXY_ALLOW_PRIVATE").is_some() {
-        return true;
+fn proxy_allow_private() -> bool {
+    std::env::var_os("T3_PROXY_ALLOW_PRIVATE").is_some()
+}
+
+struct PublicOnlyResolver;
+
+impl reqwest::dns::Resolve for PublicOnlyResolver {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let host = name.as_str().to_string();
+        Box::pin(async move {
+            let addrs: Vec<std::net::SocketAddr> =
+                tokio::net::lookup_host((host.as_str(), 0)).await?.collect();
+            if !proxy_allow_private() {
+                if let Some(bad) = addrs.iter().find(|a| is_blocked_ip(a.ip())) {
+                    warn!("proxy_fetch: {} resolves to blocked address {}", host, bad.ip());
+                    return Err(format!("{} resolves to a blocked address", host).into());
+                }
+            }
+            if addrs.is_empty() {
+                return Err(format!("{} did not resolve", host).into());
+            }
+            Ok(Box::new(addrs.into_iter()) as reqwest::dns::Addrs)
+        })
     }
-    let parsed = match reqwest::Url::parse(url) {
-        Ok(u) => u,
-        Err(_) => return false,
+}
+
+/// Resolve the host ourselves before sending, so a name that points at a private
+/// address is refused even when the request goes through a system proxy — behind
+/// a proxy the client never sees the address it actually connects to.
+async fn proxy_check_resolved(url: &reqwest::Url) -> Result<(), StatusCode> {
+    if proxy_allow_private() {
+        return Ok(());
+    }
+    let Some(host) = url.host_str() else {
+        return Err(StatusCode::FORBIDDEN);
     };
-    match parsed.host_str() {
-        // Bare IPs are classified; host names are resolved by DNS later, so they
-        // are left to the network layer.
+    if host.parse::<std::net::IpAddr>().is_ok() {
+        return Ok(()); // literal IPs are classified by `proxy_url_allowed`
+    }
+    let port = url.port_or_known_default().unwrap_or(80);
+    match tokio::net::lookup_host((host, port)).await {
+        Ok(iter) => {
+            let addrs: Vec<std::net::SocketAddr> = iter.collect();
+            if addrs.is_empty() {
+                warn!("proxy_fetch: {} did not resolve", host);
+                return Err(StatusCode::BAD_GATEWAY);
+            }
+            if let Some(bad) = addrs.iter().find(|a| is_blocked_ip(a.ip())) {
+                warn!("proxy_fetch: {} resolves to blocked address {}", host, bad.ip());
+                return Err(StatusCode::FORBIDDEN);
+            }
+            Ok(())
+        }
+        Err(e) => {
+            warn!("proxy_fetch: {} could not be resolved: {}", host, e);
+            Err(StatusCode::BAD_GATEWAY)
+        }
+    }
+}
+
+/// One catalog fetch, checking the target and every redirect hop before it is
+/// sent — the same rules whether the request goes direct or through the proxy.
+async fn proxy_get(url: &str) -> Result<reqwest::Response, StatusCode> {
+    let mut current = reqwest::Url::parse(url).map_err(|_| StatusCode::FORBIDDEN)?;
+    for _ in 0..=PROXY_MAX_REDIRECTS {
+        if !proxy_url_allowed(&current) {
+            warn!("proxy_fetch: refused target {}", current);
+            return Err(StatusCode::FORBIDDEN);
+        }
+        proxy_check_resolved(&current).await?;
+        let resp = PROXY_CLIENT.get(current.clone()).send().await.map_err(|e| {
+            error!("proxy_fetch failed: {} — {:?}", current, e);
+            StatusCode::BAD_GATEWAY
+        })?;
+        if resp.status().is_redirection() {
+            let next = resp
+                .headers()
+                .get(reqwest::header::LOCATION)
+                .and_then(|v| v.to_str().ok());
+            if let Some(next) = next {
+                match current.join(next) {
+                    Ok(target) => {
+                        current = target;
+                        continue;
+                    }
+                    Err(_) => return Err(StatusCode::BAD_GATEWAY),
+                }
+            }
+        }
+        return Ok(resp);
+    }
+    warn!("proxy_fetch: too many redirects for {}", url);
+    Err(StatusCode::BAD_GATEWAY)
+}
+
+/// Literal IP hosts are classified here; host names by `proxy_check_resolved`
+/// (and `PublicOnlyResolver` when the connection is direct).
+fn proxy_url_allowed(url: &reqwest::Url) -> bool {
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+    if proxy_allow_private() {
+        return url.host().is_some();
+    }
+    match url.host_str() {
         Some(host) => match host
             .trim_start_matches('[')
             .trim_end_matches(']')
@@ -615,22 +716,52 @@ fn proxy_target_allowed(url: &str) -> bool {
     }
 }
 
+fn is_blocked_ipv4(v4: std::net::Ipv4Addr) -> bool {
+    let o = v4.octets();
+    v4.is_loopback()
+        || v4.is_private()
+        || v4.is_link_local()
+        || v4.is_unspecified()
+        || v4.is_broadcast()
+        || v4.is_documentation()
+        || v4.is_multicast()
+        || o[0] == 0
+        || (o[0] == 100 && (o[1] & 0xc0) == 64)
+        || (o[0] == 198 && (o[1] & 0xfe) == 18)
+        || o[0] >= 240
+}
+
 fn is_blocked_ip(ip: std::net::IpAddr) -> bool {
     match ip {
-        std::net::IpAddr::V4(v4) => {
-            v4.is_loopback()
-                || v4.is_private()
-                || v4.is_link_local()
-                || v4.is_unspecified()
-                || v4.is_broadcast()
-                || v4.is_documentation()
-        }
+        std::net::IpAddr::V4(v4) => is_blocked_ipv4(v4),
         std::net::IpAddr::V6(v6) => {
-            let first = v6.segments()[0];
+            let seg = v6.segments();
+            let first = seg[0];
+            // ::ffff:a.b.c.d (mapped), ::a.b.c.d (compatible) and 64:ff9b::a.b.c.d
+            // (NAT64) all reach the embedded IPv4 address.
+            let embedded_v4 = if seg[..5] == [0, 0, 0, 0, 0] && (seg[5] == 0 || seg[5] == 0xffff)
+                || seg[..6] == [0x64, 0xff9b, 0, 0, 0, 0]
+            {
+                Some(std::net::Ipv4Addr::new(
+                    (seg[6] >> 8) as u8,
+                    seg[6] as u8,
+                    (seg[7] >> 8) as u8,
+                    seg[7] as u8,
+                ))
+            } else {
+                None
+            };
+            if let Some(v4) = embedded_v4 {
+                if is_blocked_ipv4(v4) {
+                    return true;
+                }
+            }
             v6.is_loopback()
                 || v6.is_unspecified()
+                || v6.is_multicast()
                 || (first & 0xfe00) == 0xfc00
                 || (first & 0xffc0) == 0xfe80
+                || (first & 0xffc0) == 0xfec0
         }
     }
 }
@@ -668,11 +799,7 @@ async fn read_body_capped(res: reqwest::Response) -> Result<Vec<u8>, StatusCode>
 async fn proxy_fetch(
     Query(q): Query<ProxyFetchQuery>,
 ) -> Result<String, StatusCode> {
-    if !proxy_target_allowed(&q.url) {
-        warn!("proxy_fetch: refused target {}", q.url);
-        return Err(StatusCode::FORBIDDEN);
-    }
-    match PROXY_CLIENT.get(&q.url).send().await {
+    match proxy_get(&q.url).await {
         Ok(resp) => match read_body_capped(resp).await {
             Ok(body) => Ok(String::from_utf8_lossy(&body).into_owned()),
             Err(status) => {
@@ -680,21 +807,14 @@ async fn proxy_fetch(
                 Err(status)
             }
         },
-        Err(e) => {
-            error!("proxy_fetch failed: {} — {:?}", q.url, e);
-            Err(StatusCode::BAD_GATEWAY)
-        }
+        Err(status) => Err(status),
     }
 }
 
 async fn proxy_fetch_binary(
     Query(q): Query<ProxyFetchQuery>,
 ) -> Result<Vec<u8>, StatusCode> {
-    if !proxy_target_allowed(&q.url) {
-        warn!("proxy_fetch_binary: refused target {}", q.url);
-        return Err(StatusCode::FORBIDDEN);
-    }
-    match PROXY_CLIENT.get(&q.url).send().await {
+    match proxy_get(&q.url).await {
         Ok(resp) => match read_body_capped(resp).await {
             Ok(body) => Ok(body),
             Err(status) => {
@@ -702,10 +822,7 @@ async fn proxy_fetch_binary(
                 Err(status)
             }
         },
-        Err(e) => {
-            error!("proxy_fetch_binary failed: {} — {:?}", q.url, e);
-            Err(StatusCode::BAD_GATEWAY)
-        }
+        Err(status) => Err(status),
     }
 }
 

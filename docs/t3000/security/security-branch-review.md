@@ -130,7 +130,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 18 |
-| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 13 |
+| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F24 §11.19, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 14 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change | 2 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -149,7 +149,7 @@ issue or by design is classified in **§3**.
 
 | Branch | Finding / PR | Verdict | Analysis |
 |---|---|---|---|
-| `remove-studio-exec-endpoint-a0ec` | F1 (critical) | sound | Removes `POST /api/eez-studio/exec`, `exec_command`, `ExecRequest/ExecResponse` (`Command::new(&req.cmd)` with caller args + cwd, no auth) and the `/api/eez-studio/exec` route in `api/src/eez_studio/mod.rs`; `src/t3-eez-bridge/stubs/child-process.ts` stops calling the backend (`runViaBackend` / synchronous-XHR `runSync` now return "command not available"). An allowlist would not close it — the removed route is the right fix. **Rebase the other `eez_studio/mod.rs` patches on this one.** |
+| `remove-studio-exec-endpoint-a0ec` | F1 (critical) | **applied (§11.1, loopback-gated variant)** | Removes `POST /api/eez-studio/exec`, `exec_command`, `ExecRequest/ExecResponse` (`Command::new(&req.cmd)` with caller args + cwd, no auth) and the `/api/eez-studio/exec` route in `api/src/eez_studio/mod.rs`; `src/t3-eez-bridge/stubs/child-process.ts` stops calling the backend (`runViaBackend` / synchronous-XHR `runSync` now return "command not available"). An allowlist would not close it — the removed route is the right fix. **Rebase the other `eez_studio/mod.rs` patches on this one.** Applied as the loopback-gated Full Sim (`lvgl_sim_exec`): host-only caller + docker argument allowlist instead of deleting the feature. |
 | `per-install-api-secret-47c3` | F12 | **skipped — accepted risk** | Not applied: the server is opened from LAN browsers other than the host, and a token handed out to LAN callers protects nothing (§11.2). Technical content for the record: deletes `option_env!("API_SECRET_KEY")` + its fallback and the workflow env entries; first use writes 32 random bytes (hex) to `webview_api_secret.key` beside the webview DB (`0600` on Unix; refuses all authenticated calls when it cannot be created); constant-time compare; bundled UI fetches it from `GET /auth/local-token` (loopback peer + loopback `Host` + loopback or absent `Origin`); client `LocalApiSecretPromise`, `src/lib/vue/api.js`, Modbus upload headers updated. Behaviour change: a browser on another PC can no longer obtain the credential. |
 | `stop-shipped-api-key-bypass-d83a` | F13 | **reject** | Removes the bundled key but stores the operator key in `localStorage` (`localApiKey`) with **no UI to enter it**, and rewrites the same `auth.rs` + client files as `per-install-api-secret-47c3`. Keep the test branch `client-shipped-api-secret-tests-9dee` as the regression for F12 instead. |
 | `require-mcp-auth-0437` | F2 (critical) | **skipped — accepted risk** | Not applied: external MCP clients (VS Code, `mcp-remote`, operator scripts) call `/api/mcp` directly, so a token requirement would break them until every config gains an `Authorization` header (see §11.2). Technical content for the record: Bearer token (`T3000_MCP_TOKEN` or `ai-assistant/mcp_access_token`) with constant-time compare, fails closed. **Gaps:** (a) the middleware is `route_layer` registered before `.route("/api/mcp/current-device", …)` — in Axum that layer does not cover routes added later, so `POST /api/mcp/current-device` (which writes `ui_device` into the shared device-context file) stays anonymous; (b) the token file is created under the runtime tree that `/api/develop/files/list|read` can read (and on Windows has no restrictive ACL). Length of the token is observable (returns before compare when lengths differ) — minor. |
@@ -196,7 +196,7 @@ issue or by design is classified in **§3**.
 
 | Branch | Finding / PR | Verdict | Analysis |
 |---|---|---|---|
-| `catalog-proxy-ssrf-fix-62f3` | F24 | sound | Dedicated client: `no_proxy`, custom `PublicOnlyResolver` (refuses the connect if any resolved address is blocked), literal IPs classified before the resolver; blocked ranges include loopback, private, link-local, unspecified, broadcast, multicast, documentation, `0.0.0.0/8`, `100.64.0.0/10`, `198.18.0.0/15`, `240/4` + IPv6 equivalents and IPv4 embedded in IPv6 (mapped, compatible, NAT64); redirects followed only when the next target passes the same check, max 10; 32 MiB body cap unchanged. Operator escape hatch `T3_PROXY_ALLOW_PRIVATE`. |
+| `catalog-proxy-ssrf-fix-62f3` | F24 | **applied (§11.19)** | Dedicated client: `no_proxy`, custom `PublicOnlyResolver` (refuses the connect if any resolved address is blocked), literal IPs classified before the resolver; blocked ranges include loopback, private, link-local, unspecified, broadcast, multicast, documentation, `0.0.0.0/8`, `100.64.0.0/10`, `198.18.0.0/15`, `240/4` + IPv6 equivalents and IPv4 embedded in IPv6 (mapped, compatible, NAT64); redirects followed only when the next target passes the same check, max 10; 32 MiB body cap unchanged. Operator escape hatch `T3_PROXY_ALLOW_PRIVATE`. |
 | `device-proxy-discovered-only-17f0` | F25 | needs change | Target must be a literal IPv4, port fixed at 80, redirects off, host names / embedded ports / `x-device-port` removed, and the address must exist in `DEVICES`. **Gap:** `DEVICES` is writable by anonymous callers on current `main` (F3/F16); the allowlist only works once device-table writes require a credential (`require-auth-device-writes-5833` + `device-table-sql-injection-fix-0192`), otherwise insert a row and relay. |
 
 ### 5.6 Cross-site scripting (front end)
@@ -225,7 +225,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 |---|---|---|
 | `ai-settings-disclosure-tests-9a65` | `api/tests/ai_settings_disclosure.rs` | F15 / `hide-ai-provider-secrets-aa49` — taken with the fix (§11.17) |
 | `auth-bypass-tests-42ed` | `api/tests/auth_bypass.rs` | F12 / `per-install-api-secret-47c3` |
-| `catalog-proxy-ssrf-tests-87db` (2 commits) | `api/tests/catalog_proxy_ssrf.rs` | F24 / `catalog-proxy-ssrf-fix-62f3` |
+| `catalog-proxy-ssrf-tests-87db` (2 commits) | `api/tests/catalog_proxy_ssrf.rs` | F24 / `catalog-proxy-ssrf-fix-62f3` — taken with the fix (§11.19) |
 | `client-shipped-api-secret-tests-9dee` | `api/tests/client_shipped_api_secret_harness/*` (7 files) | F13 regression for F12 (#67) |
 | `clipboard-paste-xss-tests-0277` | `test/security/clipboard-html-paste.*` | F29 / `clipboard-paste-xss-fix-612d` |
 | `config-route-auth-tests-6704` | `api/tests/config_authorization.rs`, `api/Cargo.toml` | F10 / `require-auth-config-routes-ace6` (PR #117) — not used, gate skipped |
@@ -319,7 +319,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 6. Path: **`upload-path-confinement-fix-aa71` applied (§11.10)**, **`docs-page-traversal-fix-63ef` applied (§11.11)**,
    **`log-viewer-path-traversal-fix-ca3c` applied (§11.12)**, **`flow-payload-path-containment-5ddf` applied (§11.13)**; `confine-studio-bridge-paths-04d2` only after
    F1 **and** with the picked-root loopback restriction.
-7. `catalog-proxy-ssrf-fix-62f3`; `device-proxy-discovered-only-17f0` after step 3/4 (allowlist must not be writable anonymously).
+7. **`catalog-proxy-ssrf-fix-62f3` applied (§11.19)**; `device-proxy-discovered-only-17f0` after step 3/4 (allowlist must not be writable anonymously).
 8. **`random-db-credential-key-d32d` applied (§11.16)**, **`hide-ai-provider-secrets-aa49` applied (§11.17)**, **`report-send-operator-key-a0b1` applied (§11.18)**.
 9. XSS (independent of the API): `escape-drawing-background-color-0377`, `sanitize-project-markdown-0e9c`,
    `hvac-symbol-color-xss-fix-3e68`, `clipboard-paste-xss-fix-612d`, `dashboard-table-xss-fix-bb29`,
@@ -892,5 +892,46 @@ account. No file in this repository sets that token — it is an operator/deploy
 server-side" to "browser URL opens", which is the intended trade-off.
 
 Paired test branch `report-send-authz-tests-0c07` (`api/tests/report_send_authorization.rs` + `.sh`) was not taken.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.19 Applied — F24 `catalog-proxy-ssrf-fix-62f3` (checks kept, system proxy stays usable)
+
+Merged into `api/src/eez_studio/mod.rs` by hand (that file also carries F1). The branch's changes:
+
+- `PublicOnlyResolver` (`reqwest::dns::Resolve`) — resolves the host, refuses when **any** answer is a blocked
+  address, and returns the checked addresses so the client connects to exactly those (no check-then-connect gap).
+- `proxy_url_allowed(url)` — scheme must be `http`/`https`; literal IPs are classified there, host names by the
+  resolver.
+- Redirect policy re-checks every hop with `proxy_url_allowed`, max 10 hops (replaced below by the manual
+  `proxy_get` loop so the resolved-address check also runs on each hop).
+- `is_blocked_ipv4` / `is_blocked_ip` extended: `0.0.0.0/8`, `100.64/10`, `198.18/15`, `240/4`, multicast,
+  `fec0::/10`, and IPv4 embedded in IPv6 (mapped `::ffff:`, compatible `::`, NAT64 `64:ff9b::`).
+
+Added on top of the branch: the **system proxy stays enabled** (the branch set `.no_proxy()` unconditionally, which
+would have broken catalog / examples / extension downloads on a PC that reaches the internet only through an HTTP
+proxy — this dev machine: `127.0.0.1:7892`). Because a proxy resolves host names itself, the checks moved in front
+of the request:
+
+- `proxy_get(url)` — the client no longer follows redirects (`Policy::none()`); each hop is checked with
+  `proxy_url_allowed` (scheme + literal IP) and `proxy_check_resolved`, which resolves the host with
+  `tokio::net::lookup_host` and refuses when **any** address is blocked. Max `PROXY_MAX_REDIRECTS = 10` hops,
+  `Location` resolved relative to the current URL.
+- `PublicOnlyResolver` stays installed as the second gate for the direct (no-proxy) case.
+- `T3_PROXY_ALLOW_PRIVATE` remains the operator escape hatch: it skips the blocked-address checks (LAN mirror,
+  dev Gitea) and is the only way a private target is allowed.
+
+So both paths work out of the box: a PC with direct internet connects directly (resolver-checked), a PC behind a
+system proxy goes through the proxy (pre-resolved and checked), and a private target is refused in both.
+
+Reachability: `/api/eez-studio/proxy-fetch` and `/proxy-fetch-binary` are unauthenticated, the server listens on
+`0.0.0.0:9103` and CORS is `Any`, so any LAN client or visited web page could ask T3000 to fetch an internal URL
+(`http://nas.local:5000/…`, `http://169.254.169.254/…`) and read the body back.
+
+Business impact: GitHub / `envox.hr` catalog, examples, extension downloads unchanged; an internal mirror or dev
+Gitea is refused (403) unless `T3_PROXY_ALLOW_PRIVATE` is set; `proxy_device_rest` is untouched (it builds its
+own `no_proxy` client already).
+
+Paired test branch `catalog-proxy-ssrf-tests-87db` (`api/tests/catalog_proxy_ssrf.rs`) was **taken** with the fix.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.
