@@ -698,11 +698,16 @@ async fn frontend_done_flow(
 // ---------------------------------------------------------------------------
 
 pub fn flow_routes() -> Router<T3AppState> {
-    Router::new()
-        .route("/api/flows",                               get(list_flows))
-        .route("/api/flows/types",                         get(list_flow_types))
+    // Wiping flows and their payload files is a host-only operator action.
+    let operator_only = Router::new()
         .route("/api/flows/purge",                         post(purge_flows))
         .route("/api/flows/clear-all",                     post(clear_all_flows))
+        .route_layer(axum::middleware::from_fn(crate::local_operator::require_local_operator));
+
+    Router::new()
+        .merge(operator_only)
+        .route("/api/flows",                               get(list_flows))
+        .route("/api/flows/types",                         get(list_flow_types))
         .route("/api/flows/frontend-start",                post(frontend_start_flow))
         .route("/api/flows/:flow_id",                      get(get_flow))
         .route("/api/flows/:flow_id/payload/:seq",         get(get_payload))

@@ -114,7 +114,7 @@ Against that, the findings fall into four groups.
 | F12 / F13 — per-installation secret, handed out **only on loopback** (`GET /auth/local-token`) | **Decided — skipped (§11.2).** The UI is reached from other PCs and phones on the LAN (`0.0.0.0:9103`), so loopback-only breaks remote login/logout/Modbus writes, and letting the token endpoint answer LAN callers makes the token self-serve — no protection either. Protecting a LAN-open UI needs a user login, not a shared secret. |
 | F3/F4/F6/F10 gates + client half | **Decided for F3/F4 — skipped (§11.2).** The other gates follow the same shared-secret argument. Wherever a gate is kept, anything else that calls the API (a script, an integration, the C++ host) has to send the header too.
 | `protect-logging-switch-aef6` — `log.*` keys refused on the generic config writers | **Decided — skipped (§11.2).** The non-auth part (the generic config writer no longer writes log policy) is worth taking later if a client still writes those keys through the generic API. |
-| `local-only-activity-log-wipe-8c6e` / `lock-down-develop-sql-console-3b99` | Assumes a single operator at the host; true for a desktop tool, must be confirmed for any RDP / multi-user install. |
+| `local-only-activity-log-wipe-8c6e` / `lock-down-develop-sql-console-3b99` | **Decided — applied for F9 (§11.14)**. Same PC only, where "same PC" includes the machine's own LAN address so the host can browse via `http://<pc-ip>:9103`; other PCs keep every read route and lose the clear / purge / raw-SQL routes. |
 
 **Bottom line.** Of the 30 findings in the Security review, **23 are real defects in the normal
 deployment** (§3.1 — the "no auth" family is real here, not scanner noise, because of `0.0.0.0` +
@@ -130,7 +130,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 18 |
-| applied (F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F30 §11.9, flow payload §11.13) | 8 |
+| applied (F9 §11.14, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F30 §11.9, flow payload §11.13) | 9 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change | 2 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -158,8 +158,8 @@ issue or by design is classified in **§3**.
 | `fdd-routes-require-auth-34cf` | F6 | **skipped — accepted risk** | Not applied (§11.2). Technical content for the record: `require_auth` as `route_layer` on `create_fdd_routes` (right shape), and the single client helper `src/t3-react/features/fdd/services/fddApi.ts::req()` adds `Authorization: process.env.LOCAL_API_SECRET_KEY ?? ''` — that fallback is a bug too (empty header vs the `"secret"` server default → 401 in local builds; should be `|| 'secret'`). No pull request. |
 | `protect-logging-switch-aef6` | (new batch, no PR) | **skipped — accepted risk** | Not applied (§11.2). Technical content for the record: gates `PUT /api/logs/settings`, `POST /api/logs/profile/apply\|disable`, `PUT /api/logs/enabled` and blocks `log.*` keys on the generic config writers. **Gap:** introduces `configured_secret()` that reads `API_SECRET_KEY` from the env **or falls back to `option_env!`** — the compiled credential again, duplicating the auth module. Should reuse `require_auth` (per-installation secret). |
 | `require-auth-config-routes-ace6` | F10 | **skipped — accepted risk** | Not applied (§11.2). Technical content for the record: `require_auth` on `/api/config/*` (`server_db/config_api.rs`) and 7 client callers switched to a new `localApiFetch()` helper. **Gap:** `localApiFetch` sends `LOCAL_API_SECRET_KEY \|\| 'secret'`; must send the per-installation secret. One textual conflict with current `main`: `TrendChartContent.tsx` (import line). |
-| `local-only-activity-log-wipe-8c6e` | F9 | sound (merge with F8) | New `api/src/local_operator.rs`: loopback TCP peer (`ConnectInfo`, fails closed when absent) **and** loopback `Host` **and** loopback-or-absent `Origin`; `route_layer` on its own router for `/api/flows/clear-all` + `/api/flows/purge`; listener switched to `into_make_service_with_connect_info`. Also wires `t3_develop` routes to the same module. |
-| `restrict-log-deletion-to-local-operator-c524` | F8 | duplicate | Adds a **second** `api/src/local_operator.rs` (peer + `Origin`, **no `Host` check**) and wraps `/api/develop/logs/clear` plus `/api/flows/purge\|clear-all`. Do not merge both: take the F9 module and apply it to the log-deletion route. |
+| `local-only-activity-log-wipe-8c6e` | F9 | **applied (§11.14)** | New `api/src/local_operator.rs`: peer address must be this machine (loopback **or** one of the PC's own interface addresses), `Host` must be loopback / our host name / an own address, `Origin` loopback or absent; `route_layer` on its own router for `/api/flows/clear-all` + `/api/flows/purge` and for `/api/develop/logs/clear` + `/api/develop/database/query`; listener already serves `into_make_service_with_connect_info` (from F1). |
+| `restrict-log-deletion-to-local-operator-c524` | F8 | duplicate | Adds a **second** `api/src/local_operator.rs` (peer + `Origin`, **no** `Host` check) and wraps `/api/develop/logs/clear` plus `/api/flows/purge\|clear-all`. Not taken — its routes are already covered by F9 (§11.14). |
 | `lock-down-develop-sql-console-3b99` | F7 | **partly applied (§11.8)** | Applied: `resolve_database_file()` (one bare file name with a database extension, regular file, no symlink, inside the DB folder), read-only open flags, `prepare_read_only()` (`stmt.readonly()`). The `POST /api/develop/database/query` route and the SQL console are **kept** — the console only runs read-only statements now. Original analysis for the record: Removes `POST /api/develop/database/query` and `execute_query`; `list_tables` accepts only one normal file name with a DB extension, refuses symlinks, opens read-only with `SQLITE_OPEN_NOFOLLOW`. Left open (schema disclosure only): `GET /database/list` returns absolute paths and `GET /database/tables` returns names + row counts. |
 | `confine-studio-bridge-paths-04d2` | F21 | needs change | Relative half is sound: `resolve_path` returns `None` unless the result stays under the design root, `..` popped, drive/UNC components rejected, call sites return 403. **Gaps:** (a) a folder picked in the native dialog (`PICKED_ROOTS`) is honoured for **any** caller — network caller can read/write/delete under it once the operator opens the picker; (b) the diff still contains `exec_command` → merging it on top of `remove-studio-exec-endpoint-a0ec` by keeping its side re-adds the RCE route. |
 | `store-sql-loopback-only-a864` | F19 | **partly applied (§11.7)** | Applied: `SQLITE_LIMIT_ATTACHED = 0` on the store connection (with its unit test), so `ATTACH` fails in SQLite instead of in the textual `store_exec_refused` filter. Skipped: the loopback peer / `Origin` refusal on `store_handler` (`EEZ Studio` is edited from other PCs). Original analysis for the record: `store_handler` requires a loopback peer and loopback `Origin` (missing peer = refusal), and sets `SQLITE_LIMIT_ATTACHED = 0` on the store connection so `ATTACH` fails in SQLite instead of in a text filter; listener records peer addresses. Residual (by design): a loopback caller can still run SQL against `storage.db`. |
@@ -233,7 +233,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `dashboard-table-xss-tests-8da5` | `test/vitest/__tests__/dashboard-table-html-xss.test.tsx` + harness | `dashboard-table-xss-fix-bb29` (PR #127) |
 | `db-backend-auth-tests-e36e` | `api/tests/db_backend_auth.rs` | F10 (gate skipped — §11.2) |
 | `design-hub-background-xss-tests-801b` | `test/vitest/__tests__/design-hub-background-xss.test.tsx` | F26 / `escape-drawing-background-color-0377` |
-| `develop-log-clear-auth-tests-db71` | `api/tests/develop_log_clear_auth.rs` | F8 |
+| `develop-log-clear-auth-tests-db71` | `api/tests/develop_log_clear_auth.rs` | F8 (duplicate — covered by F9 §11.14) |
 | `develop-log-path-traversal-tests-5f99` | `api/log_traversal_tests/*` | F20 / `log-viewer-path-traversal-fix-ca3c` (not used — F20 applied §11.12) |
 | `develop-sql-console-tests-f27a` | `api/tests/develop_database_console.rs` | F7 / `lock-down-develop-sql-console-3b99` |
 | `device-proxy-ssrf-tests-1322` | `api/tests/device_rest_ssrf.rs` | F25 / `device-proxy-discovered-only-17f0` |
@@ -244,7 +244,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `fdd-route-auth-tests-e377` | `api/tests/fdd_route_auth.rs` | F6 / `fdd-routes-require-auth-34cf` (not used — F6 skipped) |
 | `fdd-sql-injection-tests-e47c` | `api/tests/fdd_sql_injection.rs` | F18 / `fdd-rules-sql-parameters-bd3e` |
 | `fdd-unbounded-trend-load-tests-ee97` | `api/tests/fdd_unbounded_trend_load.rs` | F30 / `bound-fdd-trend-history-load-f2a1` |
-| `flow-log-clear-auth-tests-f725` | `api/tests/flow_log_clear_auth.rs` | F9 / `local-only-activity-log-wipe-8c6e` |
+| `flow-log-clear-auth-tests-f725` | `api/tests/flow_log_clear_auth.rs` | F9 / `local-only-activity-log-wipe-8c6e` (not used — applied §11.14) |
 | `flow-payload-path-tests-d4b1` | `api/tests/flow_payload_path_security.rs` | `flow-payload-path-containment-5ddf` (PR #118) (not used — applied §11.13) |
 | `font-bitmap-oob-tests-fca1` | `api/tests/font_bitmap_oob/*` | `font-glyph-bitmap-oob-fix-f82c` (PR #125) |
 | `font-extract-bounds-tests-69f9` | `api/tests/font_extract_bounds.rs` | `bound-font-extract-codepoints-0601` (PR #119) |
@@ -324,7 +324,8 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 9. XSS (independent of the API): `escape-drawing-background-color-0377`, `sanitize-project-markdown-0e9c`,
    `hvac-symbol-color-xss-fix-3e68`, `clipboard-paste-xss-fix-612d`, `dashboard-table-xss-fix-bb29`,
    `tabulator-print-header-xss-fix-018a`, `dashboard-archive-limits-3b58`.
-10. One `local_operator` module (from `local-only-activity-log-wipe-8c6e`), applied to log deletion as well;
+10. **`local-only-activity-log-wipe-8c6e` applied (§11.14)** — one `local_operator` module, also on `/api/develop/logs/clear` and
+    `/api/develop/database/query` (F8 is its duplicate, not taken).
     `restrict-client-ping-to-registered-clients-1713`; font bounds; then the four gaps in §8.
 
 ## 11. Applied on `review/security-bot-branches`
@@ -742,5 +743,41 @@ page is unchanged. Normal payloads (written by `write_detail_file`, always under
 in `deleted_payloads`.
 
 Paired test branch `flow-payload-path-tests-d4b1` (`api/tests/flow_payload_path_security.rs`) was not taken.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.14 Applied — F9 `local-only-activity-log-wipe-8c6e` (+ the `local_operator` module)
+
+New `api/src/local_operator.rs` with `require_local_operator`, used as a `route_layer` over its own
+`Router::new()` that is merged into the route table, so only these four routes are gated:
+
+| Route | Where |
+|---|---|
+| `POST /api/flows/clear-all`, `POST /api/flows/purge` | `api/src/logging/flow_api.rs` `flow_routes()` |
+| `POST /api/develop/logs/clear`, `POST /api/develop/database/query` | `api/src/t3_develop/mod.rs` `create_develop_routes()` |
+
+The rule (differs from the branch, see below):
+
+- **peer** (`ConnectInfo<SocketAddr>`) must be this machine — loopback (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`)
+  **or** one of the PC's own interface addresses (`own_interface_addrs`: the routing address of an unconnected
+  UDP socket — binding sends nothing — plus the addresses the machine name resolves to);
+- **`Host`** must be `localhost`, the machine's own host name, or one of those addresses (port optional);
+- **`Origin`**, when present, must be `http://`/`https://` with the same authority; `null` and any other host
+  are refused.
+
+Why the change from the branch: the branch accepted loopback only, so an operator on the **host** who opens
+the UI through the PC's own LAN address (`http://192.168.1.50:9103`) would have been refused as "another PC" —
+that connection's peer is the host's own address, while a real other PC connects with *its* address, which is
+not ours, so the peer check still refuses it. DNS rebinding and cross-site posts stay blocked by the `Host`
+and `Origin` checks.
+
+Effect: viewing logs, listing flows, reading payloads and the database viewer's list/tables stay open to the
+LAN as before; clear logs / clear flows / purge / raw SQL answer **403** from any other PC (they merely
+printed the error before). `server.rs` already served `into_make_service_with_connect_info` from F1, so the
+branch's one-line server change was not needed.
+
+`api/tests/local_operator_guard.rs` comes from the branch (HTTP-level: network peer → 403, loopback → 200,
+plus unit tests for authorities, origins and own-address handling).
+F8 `restrict-log-deletion-to-local-operator-c524` is the weaker duplicate of this module and was not taken.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.
