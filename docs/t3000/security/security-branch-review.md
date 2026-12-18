@@ -130,7 +130,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 18 |
-| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F24 §11.19, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 14 |
+| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F21 §11.20, F22 §11.11, F23 §11.10, F24 §11.19, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 15 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change | 2 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -161,7 +161,7 @@ issue or by design is classified in **§3**.
 | `local-only-activity-log-wipe-8c6e` | F9 | **applied (§11.14)** | New `api/src/local_operator.rs`: peer address must be this machine (loopback **or** one of the PC's own interface addresses), `Host` must be loopback / our host name / an own address, `Origin` loopback or absent; `route_layer` on its own router for `/api/flows/clear-all` + `/api/flows/purge` and for `/api/develop/logs/clear` + `/api/develop/database/query`; listener already serves `into_make_service_with_connect_info` (from F1). |
 | `restrict-log-deletion-to-local-operator-c524` | F8 | duplicate | Adds a **second** `api/src/local_operator.rs` (peer + `Origin`, **no** `Host` check) and wraps `/api/develop/logs/clear` plus `/api/flows/purge\|clear-all`. Not taken — its routes are already covered by F9 (§11.14). |
 | `lock-down-develop-sql-console-3b99` | F7 | **partly applied (§11.8)** | Applied: `resolve_database_file()` (one bare file name with a database extension, regular file, no symlink, inside the DB folder), read-only open flags, `prepare_read_only()` (`stmt.readonly()`). The `POST /api/develop/database/query` route and the SQL console are **kept** — the console only runs read-only statements now. Original analysis for the record: Removes `POST /api/develop/database/query` and `execute_query`; `list_tables` accepts only one normal file name with a DB extension, refuses symlinks, opens read-only with `SQLITE_OPEN_NOFOLLOW`. Left open (schema disclosure only): `GET /database/list` returns absolute paths and `GET /database/tables` returns names + row counts. |
-| `confine-studio-bridge-paths-04d2` | F21 | needs change | Relative half is sound: `resolve_path` returns `None` unless the result stays under the design root, `..` popped, drive/UNC components rejected, call sites return 403. **Gaps:** (a) a folder picked in the native dialog (`PICKED_ROOTS`) is honoured for **any** caller — network caller can read/write/delete under it once the operator opens the picker; (b) the diff still contains `exec_command` → merging it on top of `remove-studio-exec-endpoint-a0ec` by keeping its side re-adds the RCE route. |
+| `confine-studio-bridge-paths-04d2` | F21 | **applied (§11.20, option A — picked folder is host-only)** | Relative half is sound: `resolve_path` returns `None` unless the result stays under the design root, `..` popped, drive/UNC components rejected, call sites return 403. **Gaps handled:** (a) a folder picked in the native dialog (`PICKED_ROOTS`) is honoured only for a caller on the host machine; (b) `exec_command` is not re-added — merged by hand onto F1. |
 | `store-sql-loopback-only-a864` | F19 | **partly applied (§11.7)** | Applied: `SQLITE_LIMIT_ATTACHED = 0` on the store connection (with its unit test), so `ATTACH` fails in SQLite instead of in the textual `store_exec_refused` filter. Skipped: the loopback peer / `Origin` refusal on `store_handler` (`EEZ Studio` is edited from other PCs). Original analysis for the record: `store_handler` requires a loopback peer and loopback `Origin` (missing peer = refusal), and sets `SQLITE_LIMIT_ATTACHED = 0` on the store connection so `ATTACH` fails in SQLite instead of in a text filter; listener records peer addresses. Residual (by design): a loopback caller can still run SQL against `storage.db`. |
 | `restrict-client-ping-to-registered-clients-1713` | PR #133 | **applied (§11.15)** | `/api/...` client ping only dials addresses present in the registered-client table (`registry_service.rs`), on the webview port, and the legacy heartbeat only accepts an `ip_address` matching the sender's socket address.
 
@@ -258,7 +258,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `point-tag-sql-injection-tests-ff5c` | `api/tests/point_tag_sql_injection.rs` | F17 / `point-tag-sql-injection-fix-8003` |
 | `report-send-authz-tests-0c07` | `api/tests/report_send_authorization.rs` + `.sh` | F11 / `report-send-operator-key-a0b1` (not used — applied §11.18) |
 | `store-sql-exec-tests-ec80` | `api/tests/eez_store_sql_guard.rs` | F19 / `store-sql-loopback-only-a864` |
-| `studio-path-traversal-tests-1f29` | `api/tests/eez_studio_path_traversal.rs` | F21 / `confine-studio-bridge-paths-04d2` |
+| `studio-path-traversal-tests-1f29` | `api/tests/eez_studio_path_traversal.rs` | F21 / `confine-studio-bridge-paths-04d2` (not used — applied §11.20) |
 | `symbol-color-xss-tests-e0fc` | `test/vitest/__tests__/symbol-color-xss.test.ts` | F28 / `hvac-symbol-color-xss-fix-3e68` |
 | `tabulator-print-header-xss-tests-2118` | `test/vitest/__tests__/tabulator-print-header-xss.test.ts` + runner | `tabulator-print-header-xss-fix-018a` (PR #126) |
 | `upload-path-confinement-tests-2ca6` | `api/tests/upload_path_confinement.rs` | F23 / `upload-path-confinement-fix-aa71` |
@@ -317,8 +317,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 5. ~~`bound-fdd-trend-history-load-f2a1`~~ — **applied (§11.9)**: merged onto the F18 parameterized `load_series`
    (bound parameters + 744 h clamp + newest-2,880 `LIMIT`), plus the amber hint on the FDD page.
 6. Path: **`upload-path-confinement-fix-aa71` applied (§11.10)**, **`docs-page-traversal-fix-63ef` applied (§11.11)**,
-   **`log-viewer-path-traversal-fix-ca3c` applied (§11.12)**, **`flow-payload-path-containment-5ddf` applied (§11.13)**; `confine-studio-bridge-paths-04d2` only after
-   F1 **and** with the picked-root loopback restriction.
+   **`log-viewer-path-traversal-fix-ca3c` applied (§11.12)**, **`flow-payload-path-containment-5ddf` applied (§11.13)**, **`confine-studio-bridge-paths-04d2` applied (§11.20, picked folder is host-only)**.
 7. **`catalog-proxy-ssrf-fix-62f3` applied (§11.19)**; `device-proxy-discovered-only-17f0` after step 3/4 (allowlist must not be writable anonymously).
 8. **`random-db-credential-key-d32d` applied (§11.16)**, **`hide-ai-provider-secrets-aa49` applied (§11.17)**, **`report-send-operator-key-a0b1` applied (§11.18)**.
 9. XSS (independent of the API): `escape-drawing-background-color-0377`, `sanitize-project-markdown-0e9c`,
@@ -933,5 +932,37 @@ Gitea is refused (403) unless `T3_PROXY_ALLOW_PRIVATE` is set; `proxy_device_res
 own `no_proxy` client already).
 
 Paired test branch `catalog-proxy-ssrf-tests-87db` (`api/tests/catalog_proxy_ssrf.rs`) was **taken** with the fix.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.20 Applied — F21 `confine-studio-bridge-paths-04d2` (option A: picked folder is host-only)
+
+Merged into `api/src/eez_studio/mod.rs` by hand: the branch's base still carries `exec_command`, and that file also
+holds F1/F19/F24, so only the `resolve_path` hunks and their call sites were taken.
+
+- `resolve_path(base, user_path) -> Option<PathBuf>` + `resolve_path_for(base, user_path, allow_picked)` — relative
+  paths have `..` popped and must stay under the design root; any `Prefix` / `RootDir` component or a component
+  that `push` would treat as a drive (`component_escapes`) is refused. An **absolute** path is accepted only when it
+  is lying under a folder picked in a native dialog (`PICKED_ROOTS`) **and** the caller is on the host machine.
+- `resolve_in_data_root(user_path, allow_picked)` wraps it against `data_root()` and logs the refusal.
+- `bridge_caller_is_host(peer, headers)` → `crate::local_operator::caller_is_host` (new public helper in
+  `api/src/local_operator.rs`: peer must be this machine's address and `Host` / `Origin` local).
+- Every file handler (`read-text-file`, `read-file`, `write-file`, `write-text-file`, `make-folder`, `file-exists`,
+  `delete-file`, `list-files`, `list-files-detailed`, `file-size`, `delete-recursive`, `stat`, `is-directory`,
+  `show-item-in-folder`, `vacuum-database`) now takes `ConnectInfo` + `HeaderMap`, computes the flag and returns
+  **403** (or the "not there" JSON for the boolean routes) when the path is refused. The extractors sit before the
+  `Json` body extractor so the handler trait still holds.
+- The three pickers (`pick-open-file`, `pick-save-file`, `pick-directory`) call `remember_picked_root` only for a
+  host caller.
+
+Behaviour (checked against the callers): device import writes `project/<panel>_SN<serial>/…` relative; project
+open/read/delete and the bridge `index.ts` fs shim all use paths relative to `t3-eez` — unchanged. Absolute paths
+(`?path=C:\Windows\win.ini`, `D:\…`, `\\server\share\…`, `C:file`) → **403**. A hand-typed absolute path is refused
+as well (only a picked one is accepted, and only for the host). `extract_font` sends font bytes, not a path, and is
+untouched. A `T3_PROXY_ALLOW_PRIVATE`-style bypass was deliberately not added here.
+
+`api/tests/eez_bridge_guards.rs` was updated to the branch's version (the assertions now expect `Option<PathBuf>`
+and cover the picked-root path). `studio-path-traversal-tests-1f29` (`api/tests/eez_studio_path_traversal.rs`) was
+not taken.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.

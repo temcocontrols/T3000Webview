@@ -40,6 +40,13 @@ pub async fn require_local_operator(req: Request<Body>, next: Next) -> Response 
     next.run(req).await
 }
 
+/// True when the request comes from the host machine itself — the peer is this
+/// machine and `Host` / `Origin` are local. Used by routes that keep a host-only
+/// privilege for a folder the local user picked in a native dialog.
+pub fn caller_is_host(peer: Option<SocketAddr>, headers: &HeaderMap) -> bool {
+    peer.is_some_and(|addr| is_host_ip(addr.ip())) && headers_are_local(headers)
+}
+
 fn is_loopback(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => v4.is_loopback(),
