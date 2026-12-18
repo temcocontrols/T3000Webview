@@ -696,14 +696,32 @@ pub async fn handle_rename_session(
 
 // ═══ GET /api/ai/settings ═══
 
+fn non_empty_str<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
+    value
+        .get(key)
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+}
+
+/// Stored provider secrets never leave the server: the response only says
+/// whether one is set.
+fn redact_settings(mut settings: Value) -> Value {
+    let has_key = non_empty_str(&settings, "api_key").is_some();
+    if let Some(obj) = settings.as_object_mut() {
+        obj.remove("api_key");
+        obj.insert("api_key_set".to_string(), Value::Bool(has_key));
+    }
+    settings
+}
+
 pub async fn handle_get_settings() -> impl IntoResponse {
     match super::session_store::load_ai_settings() {
-        Ok(settings) => Json(settings),
+        Ok(settings) => Json(redact_settings(settings)),
         Err(_) => Json(json!({
             "provider": "local",
             "model": "",
             "endpoint": "",
-            "api_key": "",
+            "api_key_set": false,
             "configured": false
         })),
     }
@@ -712,11 +730,34 @@ pub async fn handle_get_settings() -> impl IntoResponse {
 // ═══ PUT /api/ai/settings ═══
 
 pub async fn handle_update_settings(
-    Json(settings): Json<Value>,
+    Json(mut settings): Json<Value>,
 ) -> impl IntoResponse {
-    // Phase 3: encrypt api_key and save to file
+    // Clients no longer receive the stored key, so a save without one keeps
+    // it — but only for the same provider and endpoint, so a caller cannot
+    // point the stored key at a different server.
+    if non_empty_str(&settings, "api_key").is_none() {
+        let kept_key = super::session_store::load_ai_settings().ok().and_then(|stored| {
+            let same_target = stored.get("provider") == settings.get("provider")
+                && stored.get("endpoint") == settings.get("endpoint");
+            if same_target {
+                non_empty_str(&stored, "api_key").map(str::to_string)
+            } else {
+                None
+            }
+        });
+        if let Some(obj) = settings.as_object_mut() {
+            obj.insert(
+                "api_key".to_string(),
+                Value::String(kept_key.unwrap_or_default()),
+            );
+        }
+    }
     let _ = super::session_store::save_ai_settings(&settings);
-    info!("[AI] Settings updated: {:?}", settings);
+    info!(
+        "[AI] Settings updated: provider={} model={}",
+        settings.get("provider").and_then(|v| v.as_str()).unwrap_or(""),
+        settings.get("model").and_then(|v| v.as_str()).unwrap_or("")
+    );
     Json(json!({ "ok": true }))
 }
 
@@ -724,7 +765,19 @@ pub async fn handle_update_settings(
 
 pub async fn handle_list_mcp_servers() -> impl IntoResponse {
     let configs = MCP_CLIENT_MANAGER.get_configs().await;
-    Json(json!({ "servers": configs }))
+    let servers: Vec<Value> = configs
+        .iter()
+        .map(|c| {
+            json!({
+                "id": c.id,
+                "name": c.name,
+                "url": c.url,
+                "enabled": c.enabled,
+                "has_api_key": c.api_key.as_deref().is_some_and(|k| !k.trim().is_empty()),
+            })
+        })
+        .collect();
+    Json(json!({ "servers": servers }))
 }
 
 pub async fn handle_add_mcp_server(

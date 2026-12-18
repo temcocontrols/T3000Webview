@@ -130,7 +130,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 18 |
-| applied (F9 §11.14, F14 §11.16, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 11 |
+| applied (F9 §11.14, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 12 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change | 2 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -170,7 +170,7 @@ issue or by design is classified in **§3**.
 | Branch | Finding / PR | Verdict | Analysis |
 |---|---|---|---|
 | `random-db-credential-key-d32d` | F14 | **applied (§11.16)** | Replaces the hostname-derived AES key with a random 32-byte key stored per user outside the runtime folder (DPAPI-wrapped `db_credential_key.dpapi` on Windows; `0600` `db_credential_key.bin` elsewhere); decryption tries the new key and falls back to the hostname key only to re-encrypt legacy rows (`migrate_legacy_encrypted_secrets`); race on creation reads the winner. Does not authenticate the config API (F10). |
-| `hide-ai-provider-secrets-aa49` | F15 | sound | `GET /api/ai/settings` returns `api_key_set` instead of `api_key`; MCP server list returns `has_api_key`; `PUT` keeps the stored key only when the new key is omitted **and** provider + endpoint are unchanged (so a partial body cannot retarget a key); log line no longer prints the settings object; chat panel keeps its own copy per provider/endpoint. The routes remain unauthenticated (they no longer disclose keys). |
+| `hide-ai-provider-secrets-aa49` | F15 | **applied (§11.17)** | `GET /api/ai/settings` returns `api_key_set` instead of `api_key`; MCP server list returns `has_api_key`; `PUT` keeps the stored key only when the new key is omitted **and** provider + endpoint are unchanged (so a partial body cannot retarget a key); log line no longer prints the settings object; chat panel keeps its own copy per provider/endpoint. The routes remain unauthenticated (they no longer disclose keys). |
 | `report-send-operator-key-a0b1` | F11 | sound | `POST /api/report/send` uses `T3000_REPORT_GITHUB_TOKEN` only when the caller also presents `T3000_REPORT_SEND_KEY` as a bearer token (constant-time); when unset it returns a browser URL instead of filing. Key is an env var, never in the bundle. |
 
 ### 5.3 Injection
@@ -223,7 +223,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 
 | Branch | Files | Rule / pair |
 |---|---|---|
-| `ai-settings-disclosure-tests-9a65` | `api/tests/ai_settings_disclosure.rs` | F15 / `hide-ai-provider-secrets-aa49` |
+| `ai-settings-disclosure-tests-9a65` | `api/tests/ai_settings_disclosure.rs` | F15 / `hide-ai-provider-secrets-aa49` — taken with the fix (§11.17) |
 | `auth-bypass-tests-42ed` | `api/tests/auth_bypass.rs` | F12 / `per-install-api-secret-47c3` |
 | `catalog-proxy-ssrf-tests-87db` (2 commits) | `api/tests/catalog_proxy_ssrf.rs` | F24 / `catalog-proxy-ssrf-fix-62f3` |
 | `client-shipped-api-secret-tests-9dee` | `api/tests/client_shipped_api_secret_harness/*` (7 files) | F13 regression for F12 (#67) |
@@ -320,7 +320,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
    **`log-viewer-path-traversal-fix-ca3c` applied (§11.12)**, **`flow-payload-path-containment-5ddf` applied (§11.13)**; `confine-studio-bridge-paths-04d2` only after
    F1 **and** with the picked-root loopback restriction.
 7. `catalog-proxy-ssrf-fix-62f3`; `device-proxy-discovered-only-17f0` after step 3/4 (allowlist must not be writable anonymously).
-8. **`random-db-credential-key-d32d` applied (§11.16)**; `hide-ai-provider-secrets-aa49`, `report-send-operator-key-a0b1`.
+8. **`random-db-credential-key-d32d` applied (§11.16)**, **`hide-ai-provider-secrets-aa49` applied (§11.17)**; `report-send-operator-key-a0b1`.
 9. XSS (independent of the API): `escape-drawing-background-color-0377`, `sanitize-project-markdown-0e9c`,
    `hvac-symbol-color-xss-fix-3e68`, `clipboard-paste-xss-fix-612d`, `dashboard-table-xss-fix-bb29`,
    `tabulator-print-header-xss-fix-018a`, `dashboard-archive-limits-3b58`.
@@ -836,5 +836,37 @@ operator re-types the password on the Database Configuration page (`/t3000/datab
 
 Paired test branch `hostname-derived-db-key-tests-916a` (`api/tests/hostname_derived_db_key.rs`) was **taken**
 with the fix, including its 8 dev-dependency entries in `api/Cargo.toml`.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.17 Applied — F15 `hide-ai-provider-secrets-aa49`
+
+Taken from the branch (`api/src/ai/routes.rs`, `src/t3-react/features/ai-chat/components/ChatPanel.tsx`).
+
+The defect: `GET /api/ai/settings` returned the stored settings object including `api_key` in plain text, and
+`GET /api/ai/mcp-servers` returned every tool-server `api_key`; `PUT /api/ai/settings` logged the whole body with
+`info!("[AI] Settings updated: {:?}")`, so the key also landed in the log files the log page serves. All of these
+routes are unauthenticated, the server listens on `0.0.0.0:9103` and CORS is `Any` — any LAN client or visited web
+page could read the operator's provider key and MCP tokens.
+
+The fix: `redact_settings()` removes `api_key` and adds `api_key_set` on both the normal and the empty-settings
+responses; the MCP list returns `{id, name, url, enabled, has_api_key}`; the log line prints only provider and
+model; a `PUT` without a key keeps the stored one only when provider and endpoint are unchanged; `ChatPanel` seeds
+its `apiKey` from the per-provider `localStorage` cache (matched on endpoint) instead of the server response.
+
+Behaviour consequence: the key is no longer handed to a browser that has never seen it. The browser that saved
+the key keeps working from its own `localStorage`; a different browser / cleared storage shows an empty key field.
+`ToolsDrawer` / `useMcpServers` never read `api_key` back from the list, so the MCP UI is unchanged.
+Residual: `ai_settings.json` still stores the key in plain text and `/api/ai/*` is still unauthenticated.
+
+Added on top of the branch (`api/src/ai/session.rs::resolve_api_key`): a chat request that arrives without an
+`api_key` (that fresh browser) now uses the **stored** key — but only when the request's provider and endpoint
+equal the stored ones, so a caller can never point the stored key at another server. The key still never leaves
+the server; it is only used for the provider call. Result: a new browser can chat with the configured provider
+without re-typing the key, while the settings drawer still asks for the key once before saving (it is the only
+place that edits it).
+
+Paired test branch `ai-settings-disclosure-tests-9a65` (`api/tests/ai_settings_disclosure.rs`) was **taken** with
+the fix.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.
