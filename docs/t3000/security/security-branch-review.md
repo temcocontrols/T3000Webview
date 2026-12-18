@@ -94,7 +94,7 @@ Against that, the findings fall into four groups.
 |---|---|---|
 | F8 / F9 log deletion, activity-log wipe | Destructive, but only data loss of diagnostics; no disclosure or control. | "Operator at the host" (loopback peer + loopback `Host` + `Origin`) is exactly the business rule; a web page cannot call it. |
 | F14 hostname-derived DB key | Needs local file read first; the ciphertext sits in the local DB which F7/F19 could reach — chained it matters. | Random per-user key (DPAPI on Windows) is the right fix. |
-| F19 studio store SQL / ATTACH | The studio *is* a local tool; the intended caller is the local UI. `ATTACH` to another SQLite file is a genuine escape. | Loopback peer + `Origin` + `SQLITE_LIMIT_ATTACHED = 0` match intent. |
+| F19 studio store SQL / ATTACH | The studio *is* a local tool; the intended caller is the local UI. `ATTACH` to another SQLite file is a genuine escape. | **Partly applied (§11.7):** `SQLITE_LIMIT_ATTACHED = 0` on the store connection; the loopback/`Origin` gate is skipped — EEZ Studio is edited from other PCs on the LAN (product decision). |
 | F23 upload directory creation | Requires the (public) credential today; effect is directory pollution. | Real path bug, small blast radius. |
 | F24 catalog proxy SSRF | It legitimately needs the internet only. | Public-only resolver + redirect check fits; the `T3_PROXY_ALLOW_PRIVATE` escape hatch keeps local mirrors possible. |
 | F11 GitHub token | Only when `T3000_REPORT_GITHUB_TOKEN` is configured. | Bearer `T3000_REPORT_SEND_KEY`, operator-set — fine. |
@@ -129,9 +129,9 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 |---|---|
 | Fix branches | 37 |
 | Draft-test branches | 40 |
-| sound | 22 |
+| sound | 21 |
 | applied (F16 §11.4, F17 §11.5, F18 §11.6) | 3 |
-| partly applied (F5 secret-hiding half, §11.3) | 1 |
+| partly applied (F5 §11.3, F19 §11.7) | 2 |
 | needs change | 3 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
 | reject | 1 |
@@ -162,7 +162,7 @@ issue or by design is classified in **§3**.
 | `restrict-log-deletion-to-local-operator-c524` | F8 | duplicate | Adds a **second** `api/src/local_operator.rs` (peer + `Origin`, **no `Host` check**) and wraps `/api/develop/logs/clear` plus `/api/flows/purge\|clear-all`. Do not merge both: take the F9 module and apply it to the log-deletion route. |
 | `lock-down-develop-sql-console-3b99` | F7 | sound | Removes `POST /api/develop/database/query` and `execute_query`; `list_tables` accepts only one normal file name with a DB extension, refuses symlinks, opens read-only with `SQLITE_OPEN_NOFOLLOW`. Left open (schema disclosure only): `GET /database/list` returns absolute paths and `GET /database/tables` returns names + row counts. |
 | `confine-studio-bridge-paths-04d2` | F21 | needs change | Relative half is sound: `resolve_path` returns `None` unless the result stays under the design root, `..` popped, drive/UNC components rejected, call sites return 403. **Gaps:** (a) a folder picked in the native dialog (`PICKED_ROOTS`) is honoured for **any** caller — network caller can read/write/delete under it once the operator opens the picker; (b) the diff still contains `exec_command` → merging it on top of `remove-studio-exec-endpoint-a0ec` by keeping its side re-adds the RCE route. |
-| `store-sql-loopback-only-a864` | F19 | sound | `store_handler` requires a loopback peer and loopback `Origin` (missing peer = refusal), and sets `SQLITE_LIMIT_ATTACHED = 0` on the store connection so `ATTACH` fails in SQLite instead of in a text filter; listener records peer addresses. Residual (by design): a loopback caller can still run SQL against `storage.db`. |
+| `store-sql-loopback-only-a864` | F19 | **partly applied (§11.7)** | Applied: `SQLITE_LIMIT_ATTACHED = 0` on the store connection (with its unit test), so `ATTACH` fails in SQLite instead of in the textual `store_exec_refused` filter. Skipped: the loopback peer / `Origin` refusal on `store_handler` (`EEZ Studio` is edited from other PCs). Original analysis for the record: `store_handler` requires a loopback peer and loopback `Origin` (missing peer = refusal), and sets `SQLITE_LIMIT_ATTACHED = 0` on the store connection so `ATTACH` fails in SQLite instead of in a text filter; listener records peer addresses. Residual (by design): a loopback caller can still run SQL against `storage.db`. |
 | `restrict-client-ping-to-registered-clients-1713` | PR #133 | sound | `/api/...` client ping only dials addresses present in the registered-client table (`registry_service.rs`), on the webview port; edits the same listener block in `server.rs` as F8/F9/F12. |
 
 ### 5.2 Secrets and key management
@@ -313,7 +313,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 3. Gate group **closed**: F5's secret-hiding half applied (§11.3); the guard halves and the other gates
    (F2, F12, F3/F4, F6, F10, `protect-logging-switch-aef6`) are skipped (§11.2).
 4. Injection: **`device-table-sql-injection-fix-0192` applied (§11.4)**, **`point-tag-sql-injection-fix-8003` applied (§11.5)**,
-   **`fdd-rules-sql-parameters-bd3e` applied (§11.6)**, `store-sql-loopback-only-a864`, `lock-down-develop-sql-console-3b99`.
+   **`fdd-rules-sql-parameters-bd3e` applied (§11.6)**, `store-sql-loopback-only-a864` **partly applied (§11.7 — ATTACH limit only)**, `lock-down-develop-sql-console-3b99`.
 5. `bound-fdd-trend-history-load-f2a1` **rebased onto** `fdd-rules-sql-parameters-bd3e` (parameters + cap).
 6. Path: `upload-path-confinement-fix-aa71`, `docs-page-traversal-fix-63ef`, `log-viewer-path-traversal-fix-ca3c`,
    `flow-payload-path-containment-5ddf`; `confine-studio-bridge-paths-04d2` only after F1 **and** with the
@@ -556,3 +556,25 @@ Landing note: this branch edits the same `load_series` as F30 `bound-fdd-trend-h
 `samples_truncated`). Paired test branch `fdd-sql-injection-tests-e47c` (`api/tests/fdd_sql_injection.rs`) was
 not taken. Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes,
 `npm run typecheck` → *no regressions*.
+
+### 11.7 Partly applied — F19 `store-sql-loopback-only-a864` (ATTACH limit only)
+
+Applied (hand-added from the branch): `forbid_attach(conn)` in `api/src/eez_studio/mod.rs` —
+`sqlite3_limit(conn.handle(), SQLITE_LIMIT_ATTACHED, 0)` — called right after the store's
+`rusqlite::Connection::open` so the studio's `storage.db` connection can never `ATTACH` another file. Plus the
+integration test `api/tests/eez_store_attach_guard.rs::store_connection_cannot_attach_other_files` (an
+obfuscated `ATT/**/ACH` script now fails inside SQLite). The existing textual `store_exec_refused()` check
+stays unchanged.
+
+Not taken: the loopback-peer / `Origin` refusal on `store_handler` (and the `ConnectInfo` extractor it needs).
+Reason: EEZ Studio projects are edited from other PCs on the LAN as well, and that gate would 403 the store for
+every non-loopback browser (remote PCs, phones, and the host when opened through its LAN IP). Product decision
+taken with the operator.
+
+Effect: no route blocked, no response shape changed, no client change — local PC, other PC and `ip:xx` access all
+behave as before. The only difference is that a real `ATTACH` statement fails at the SQLite engine level instead
+of slipping past the substring filter.
+
+`api/src/server.rs`'s `into_make_service_with_connect_info` hunk from this branch was already in the tree from
+F1. Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.

@@ -1555,6 +1555,7 @@ lazy_static::lazy_static! {
         info!("store_db: opening {}", db_path.display());
         match rusqlite::Connection::open(&db_path) {
             Ok(conn) => {
+                forbid_attach(&conn);
                 if conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;").is_err() {
                     warn!("store_db: failed to set pragmas, continuing");
                 }
@@ -1567,6 +1568,16 @@ lazy_static::lazy_static! {
             }
         }
     };
+}
+
+/// The store runs SQL written by the studio frontend; with no attach slots that
+/// SQL can only ever reach storage.db, never another file on the machine.
+/// Engine-level replacement for the textual `store_exec_refused` check, which an
+/// obfuscated `ATT/**/ACH` script slips past.
+pub fn forbid_attach(conn: &rusqlite::Connection) {
+    unsafe {
+        rusqlite::ffi::sqlite3_limit(conn.handle(), rusqlite::ffi::SQLITE_LIMIT_ATTACHED, 0);
+    }
 }
 
 #[derive(Debug, Deserialize)]
