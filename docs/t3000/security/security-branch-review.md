@@ -76,7 +76,7 @@ Against that, the findings fall into four groups.
 | F3 / F4 device writes, variable updates | LAN + web page | Writing setpoints/points *is* the product's core data; `GET` staying open is acceptable, writes are not. **Skipped — accepted risk (§11.2):** with the shared `secret` still in the bundle the header gate blocks only blind callers (CORS `Any` lets a web page send it, LAN clients can read it from the served JS). |
 | F5 panel user / SMTP passwords, reboot, reset | LAN + web page | Responses return stored passwords. No business need to echo a password back to a browser — only "is set". **Partly applied (§11.3):** the password echo is removed; the header/admin-key guard is skipped. |
 | F6 FDD routes | LAN + web page | Rule edits and analysis; integrity of diagnostics, not a compromise — medium. **Skipped — accepted risk (§11.2):** same shared-secret gate as F2/F12/F3-F4. |
-| F7 developer SQL console | LAN + web page | Runs arbitrary SQL over any SQLite file the process can open. A debugging aid, not a network feature. |
+| F7 developer SQL console | LAN + web page | Runs arbitrary SQL over any SQLite file the process can open. A debugging aid, not a network feature. **Partly applied (§11.8):** databases limited to the listed files, connection read-only, writing statements refused by `stmt.readonly()` — the console itself is kept.
 | F10 shared-DB configuration | LAN + web page | Can read and repoint the shared database (incl. its password) at another server. **Skipped — accepted risk (§11.2):** the gate is the shared secret again, so the real work here belongs to the random DB credential key (F14 `random-db-credential-key-d32d`, still to apply). |
 | F12 / F13 compiled credential | LAN + web page | `secret` is a public constant → every `require_auth` route is open. This is what makes all the others easy. **Skipped — accepted risk (§11.2):** the UI is served on `0.0.0.0:9103` and is opened from other PCs / phones on the LAN, so a per-installation secret that any LAN client can fetch is not a boundary. |
 | F15 AI settings | LAN + web page | Returns the operator's model API key and MCP server keys. The UI only needs "key is set". |
@@ -129,9 +129,9 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 |---|---|
 | Fix branches | 37 |
 | Draft-test branches | 40 |
-| sound | 21 |
+| sound | 20 |
 | applied (F16 §11.4, F17 §11.5, F18 §11.6) | 3 |
-| partly applied (F5 §11.3, F19 §11.7) | 2 |
+| partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change | 3 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
 | reject | 1 |
@@ -160,7 +160,7 @@ issue or by design is classified in **§3**.
 | `require-auth-config-routes-ace6` | F10 | **skipped — accepted risk** | Not applied (§11.2). Technical content for the record: `require_auth` on `/api/config/*` (`server_db/config_api.rs`) and 7 client callers switched to a new `localApiFetch()` helper. **Gap:** `localApiFetch` sends `LOCAL_API_SECRET_KEY \|\| 'secret'`; must send the per-installation secret. One textual conflict with current `main`: `TrendChartContent.tsx` (import line). |
 | `local-only-activity-log-wipe-8c6e` | F9 | sound (merge with F8) | New `api/src/local_operator.rs`: loopback TCP peer (`ConnectInfo`, fails closed when absent) **and** loopback `Host` **and** loopback-or-absent `Origin`; `route_layer` on its own router for `/api/flows/clear-all` + `/api/flows/purge`; listener switched to `into_make_service_with_connect_info`. Also wires `t3_develop` routes to the same module. |
 | `restrict-log-deletion-to-local-operator-c524` | F8 | duplicate | Adds a **second** `api/src/local_operator.rs` (peer + `Origin`, **no `Host` check**) and wraps `/api/develop/logs/clear` plus `/api/flows/purge\|clear-all`. Do not merge both: take the F9 module and apply it to the log-deletion route. |
-| `lock-down-develop-sql-console-3b99` | F7 | sound | Removes `POST /api/develop/database/query` and `execute_query`; `list_tables` accepts only one normal file name with a DB extension, refuses symlinks, opens read-only with `SQLITE_OPEN_NOFOLLOW`. Left open (schema disclosure only): `GET /database/list` returns absolute paths and `GET /database/tables` returns names + row counts. |
+| `lock-down-develop-sql-console-3b99` | F7 | **partly applied (§11.8)** | Applied: `resolve_database_file()` (one bare file name with a database extension, regular file, no symlink, inside the DB folder), read-only open flags, `prepare_read_only()` (`stmt.readonly()`). The `POST /api/develop/database/query` route and the SQL console are **kept** — the console only runs read-only statements now. Original analysis for the record: Removes `POST /api/develop/database/query` and `execute_query`; `list_tables` accepts only one normal file name with a DB extension, refuses symlinks, opens read-only with `SQLITE_OPEN_NOFOLLOW`. Left open (schema disclosure only): `GET /database/list` returns absolute paths and `GET /database/tables` returns names + row counts. |
 | `confine-studio-bridge-paths-04d2` | F21 | needs change | Relative half is sound: `resolve_path` returns `None` unless the result stays under the design root, `..` popped, drive/UNC components rejected, call sites return 403. **Gaps:** (a) a folder picked in the native dialog (`PICKED_ROOTS`) is honoured for **any** caller — network caller can read/write/delete under it once the operator opens the picker; (b) the diff still contains `exec_command` → merging it on top of `remove-studio-exec-endpoint-a0ec` by keeping its side re-adds the RCE route. |
 | `store-sql-loopback-only-a864` | F19 | **partly applied (§11.7)** | Applied: `SQLITE_LIMIT_ATTACHED = 0` on the store connection (with its unit test), so `ATTACH` fails in SQLite instead of in the textual `store_exec_refused` filter. Skipped: the loopback peer / `Origin` refusal on `store_handler` (`EEZ Studio` is edited from other PCs). Original analysis for the record: `store_handler` requires a loopback peer and loopback `Origin` (missing peer = refusal), and sets `SQLITE_LIMIT_ATTACHED = 0` on the store connection so `ATTACH` fails in SQLite instead of in a text filter; listener records peer addresses. Residual (by design): a loopback caller can still run SQL against `storage.db`. |
 | `restrict-client-ping-to-registered-clients-1713` | PR #133 | sound | `/api/...` client ping only dials addresses present in the registered-client table (`registry_service.rs`), on the webview port; edits the same listener block in `server.rs` as F8/F9/F12. |
@@ -313,7 +313,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 3. Gate group **closed**: F5's secret-hiding half applied (§11.3); the guard halves and the other gates
    (F2, F12, F3/F4, F6, F10, `protect-logging-switch-aef6`) are skipped (§11.2).
 4. Injection: **`device-table-sql-injection-fix-0192` applied (§11.4)**, **`point-tag-sql-injection-fix-8003` applied (§11.5)**,
-   **`fdd-rules-sql-parameters-bd3e` applied (§11.6)**, `store-sql-loopback-only-a864` **partly applied (§11.7 — ATTACH limit only)**, `lock-down-develop-sql-console-3b99`.
+   **`fdd-rules-sql-parameters-bd3e` applied (§11.6)**, `store-sql-loopback-only-a864` **partly applied (§11.7 — ATTACH limit only)**, `lock-down-develop-sql-console-3b99` **partly applied (§11.8 — read-only console kept)**.
 5. `bound-fdd-trend-history-load-f2a1` **rebased onto** `fdd-rules-sql-parameters-bd3e` (parameters + cap).
 6. Path: `upload-path-confinement-fix-aa71`, `docs-page-traversal-fix-63ef`, `log-viewer-path-traversal-fix-ca3c`,
    `flow-payload-path-containment-5ddf`; `confine-studio-bridge-paths-04d2` only after F1 **and** with the
@@ -577,4 +577,35 @@ of slipping past the substring filter.
 
 `api/src/server.rs`'s `into_make_service_with_connect_info` hunk from this branch was already in the tree from
 F1. Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.8 Partly applied — F7 `lock-down-develop-sql-console-3b99` (read-only console kept)
+
+The branch removes `POST /api/develop/database/query` entirely; that would take the Developer → Database Viewer
+page's SQL console and per-table column list with it (`DatabaseViewerPage.tsx` → `getTableSchema()` and
+`executeQuery()`). Instead the endpoint is kept and locked down in
+`api/src/t3_develop/database_viewer/routes.rs`:
+
+- `resolve_database_file(name)` (taken from the branch) — only one bare file name with a `.db` / `.db3` /
+  `.sqlite` extension, a regular file (symlink rejected), directly inside the database directory. Used by both
+  `list_tables` and `execute_query`. `../…`, sub-paths, `./x`, trailing slash, absolute paths → 404
+  "Database not found".
+- `open_read_only(path)` — `SQLITE_OPEN_READ_ONLY | SQLITE_OPEN_NOFOLLOW | SQLITE_OPEN_NO_MUTEX` **plus
+  `SQLITE_LIMIT_ATTACHED = 0`** for both handlers (was read-write `Connection::open`), so nothing can write and
+  no statement can reach a second file. The attach limit is needed because `sqlite3_stmt_readonly()` reports
+  `ATTACH` as read-only (found by the guard test) — the limit is what refuses it.
+- `prepare_read_only(conn, sql)` — prepares the statement and refuses it unless SQLite reports it read-only
+  (`sqlite3_stmt_readonly`); a writing statement returns 400
+  "Only read-only queries (SELECT, PRAGMA, EXPLAIN) are allowed". No keyword blacklist — comments, casing and
+  `SELECT 1; UPDATE …` tricks cannot get a write past a check SQLite itself performs on the compiled statement.
+- `list_databases` uses the shared `has_database_extension()` (same extensions as before).
+
+Database Viewer page after this: database list, table list + row counts, column schema (`PRAGMA table_info`,
+`SELECT COUNT(*)`) and `SELECT` queries work exactly as before; `INSERT/UPDATE/DELETE/DDL/ATTACH/VACUUM` from
+the console are refused and shown in the Messages tab; a crafted `?database=../webview_t3_device.db` is 404. No
+front-end change, route still registered, no auth/loopback change (remote PCs keep working).
+
+New integration test `api/tests/develop_database_viewer_guard.rs` (resolver + read-only statement guard).
+Paired test branch `develop-sql-console-tests-f27a` (`api/tests/develop_database_console.rs`) was not taken.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.

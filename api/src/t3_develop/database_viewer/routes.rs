@@ -1,13 +1,14 @@
 /**
  * Database Viewer Routes
  *
- * Endpoints for querying SQLite databases
+ * Endpoints for listing SQLite databases and their tables, and for running
+ * read-only SQL against a listed database.
  */
 
 use axum::{extract::Query, Json, http::StatusCode, response::IntoResponse};
 use serde::{Deserialize, Serialize};
-use rusqlite::Connection;
-use std::path::PathBuf;
+use rusqlite::{Connection, OpenFlags};
+use std::path::{Component, Path, PathBuf};
 use std::fs;
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -56,22 +57,20 @@ pub async fn list_databases() -> impl IntoResponse {
     let mut databases = Vec::new();
     for entry in entries.filter_map(Result::ok) {
         let path = entry.path();
-        if let Some(ext) = path.extension() {
-            if ext == "db" || ext == "db3" || ext == "sqlite" {
-                if let Ok(metadata) = entry.metadata() {
-                    let name = entry.file_name().to_string_lossy().to_string();
-                    let modified = metadata.modified().ok().map(|time| {
-                        let datetime: chrono::DateTime<chrono::Utc> = time.into();
-                        datetime.to_rfc3339()
-                    });
+        if has_database_extension(&path) {
+            if let Ok(metadata) = entry.metadata() {
+                let name = entry.file_name().to_string_lossy().to_string();
+                let modified = metadata.modified().ok().map(|time| {
+                    let datetime: chrono::DateTime<chrono::Utc> = time.into();
+                    datetime.to_rfc3339()
+                });
 
-                    databases.push(DatabaseInfo {
-                        name,
-                        path: path.to_string_lossy().to_string(),
-                        size: metadata.len(),
-                        modified,
-                    });
-                }
+                databases.push(DatabaseInfo {
+                    name,
+                    path: path.to_string_lossy().to_string(),
+                    size: metadata.len(),
+                    modified,
+                });
             }
         }
     }
@@ -92,16 +91,14 @@ pub async fn list_tables(Query(query): Query<serde_json::Value>) -> impl IntoRes
         }))),
     };
 
-    let db_path = get_database_path().join(db_name);
-
-    // Security check
-    if !db_path.exists() || !db_path.is_file() {
-        return (StatusCode::NOT_FOUND, Json(serde_json::json!({
+    let db_path = match resolve_database_file(db_name) {
+        Some(path) => path,
+        None => return (StatusCode::NOT_FOUND, Json(serde_json::json!({
             "error": "Database not found"
-        })));
-    }
+        }))),
+    };
 
-    let conn = match Connection::open(&db_path) {
+    let conn = match open_read_only(&db_path) {
         Ok(c) => c,
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({
             "error": format!("Failed to open database: {}", e)
@@ -143,28 +140,27 @@ pub async fn list_tables(Query(query): Query<serde_json::Value>) -> impl IntoRes
 
 /// Execute SQL query
 pub async fn execute_query(Json(body): Json<QueryRequest>) -> impl IntoResponse {
-    let db_path = get_database_path().join(&body.database);
-
-    if !db_path.exists() || !db_path.is_file() {
-        return (StatusCode::NOT_FOUND, Json(serde_json::json!({
+    let db_path = match resolve_database_file(&body.database) {
+        Some(path) => path,
+        None => return (StatusCode::NOT_FOUND, Json(serde_json::json!({
             "error": "Database not found"
-        })));
-    }
+        }))),
+    };
 
     let start = std::time::Instant::now();
 
-    let conn = match Connection::open(&db_path) {
+    let conn = match open_read_only(&db_path) {
         Ok(c) => c,
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({
             "error": format!("Failed to open database: {}", e)
         }))),
     };
 
-    // Prepare query
-    let mut stmt = match conn.prepare(&body.query) {
+    // Prepare query (read-only statements only, see prepare_read_only)
+    let mut stmt = match prepare_read_only(&conn, &body.query) {
         Ok(s) => s,
-        Err(e) => return (StatusCode::BAD_REQUEST, Json(serde_json::json!({
-            "error": format!("SQL error: {}", e)
+        Err(message) => return (StatusCode::BAD_REQUEST, Json(serde_json::json!({
+            "error": message
         }))),
     };
 
@@ -206,6 +202,66 @@ pub async fn execute_query(Json(body): Json<QueryRequest>) -> impl IntoResponse 
         row_count,
         execution_time_ms,
     })))
+}
+
+/// Resolve a database named by a request: one bare file name with a database
+/// extension naming a regular file (not a symlink) directly inside the database
+/// directory.
+pub fn resolve_database_file(name: &str) -> Option<PathBuf> {
+    let mut components = Path::new(name).components();
+    let file_name = match (components.next(), components.next()) {
+        (Some(Component::Normal(file_name)), None) => file_name,
+        _ => return None,
+    };
+    if file_name.to_str() != Some(name) || !has_database_extension(Path::new(file_name)) {
+        return None;
+    }
+
+    let path = get_database_path().join(file_name);
+    let metadata = fs::symlink_metadata(&path).ok()?;
+    if !metadata.file_type().is_file() {
+        return None;
+    }
+    Some(path)
+}
+
+fn has_database_extension(path: &Path) -> bool {
+    matches!(
+        path.extension().and_then(|ext| ext.to_str()),
+        Some("db" | "db3" | "sqlite")
+    )
+}
+
+/// Open a listed database read-only, without following symlinks and with no attach
+/// slots. `sqlite3_stmt_readonly()` reports an `ATTACH` as read-only, so the limit is
+/// what stops a statement from reaching another file.
+pub fn open_read_only(path: &Path) -> rusqlite::Result<Connection> {
+    let conn = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY
+            | OpenFlags::SQLITE_OPEN_NOFOLLOW
+            | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    unsafe {
+        rusqlite::ffi::sqlite3_limit(conn.handle(), rusqlite::ffi::SQLITE_LIMIT_ATTACHED, 0);
+    }
+    Ok(conn)
+}
+
+/// Prepare a statement and refuse it unless SQLite reports it as read-only
+/// (`sqlite3_stmt_readonly`). Comments, casing or statement tricks cannot smuggle a
+/// write past this check because the statement is compiled first.
+pub fn prepare_read_only<'conn>(
+    conn: &'conn Connection,
+    sql: &str,
+) -> Result<rusqlite::Statement<'conn>, String> {
+    let stmt = conn
+        .prepare(sql)
+        .map_err(|e| format!("SQL error: {}", e))?;
+    if !stmt.readonly() {
+        return Err("Only read-only queries (SELECT, PRAGMA, EXPLAIN) are allowed".to_string());
+    }
+    Ok(stmt)
 }
 
 /// Get database path
