@@ -80,7 +80,7 @@ Against that, the findings fall into four groups.
 | F10 shared-DB configuration | LAN + web page | Can read and repoint the shared database (incl. its password) at another server. **Skipped — accepted risk (§11.2):** the gate is the shared secret again, so the real work here belongs to the random DB credential key (F14 `random-db-credential-key-d32d`, still to apply). |
 | F12 / F13 compiled credential | LAN + web page | `secret` is a public constant → every `require_auth` route is open. This is what makes all the others easy. **Skipped — accepted risk (§11.2):** the UI is served on `0.0.0.0:9103` and is opened from other PCs / phones on the LAN, so a per-installation secret that any LAN client can fetch is not a boundary. |
 | F15 AI settings | LAN + web page | Returns the operator's model API key and MCP server keys. The UI only needs "key is set". |
-| F16 / F17 / F18 SQL concatenation | LAN + web page | Device tables, Haystack tags and FDD rules; the same DB holds controller passwords. **F16 applied (§11.4), F17 applied (§11.5).** |
+| F16 / F17 / F18 SQL concatenation | LAN + web page | Device tables, Haystack tags and FDD rules; the same DB holds controller passwords. **F16 applied (§11.4), F17 applied (§11.5), F18 applied (§11.6).** |
 | F20 log viewer traversal | LAN + web page | Reads files outside the log tree. |
 | F21 studio bridge paths | LAN + web page | Read/write/delete outside the design folder; the picked-root half lets a network caller into any folder the operator chose. |
 | F22 docs reader | LAN + web page | Page id escapes the docs root → arbitrary file read as the service user. |
@@ -129,8 +129,8 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 |---|---|
 | Fix branches | 37 |
 | Draft-test branches | 40 |
-| sound | 23 |
-| applied (F16 §11.4, F17 §11.5) | 2 |
+| sound | 22 |
+| applied (F16 §11.4, F17 §11.5, F18 §11.6) | 3 |
 | partly applied (F5 secret-hiding half, §11.3) | 1 |
 | needs change | 3 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -179,7 +179,7 @@ issue or by design is classified in **§3**.
 |---|---|---|---|
 | `device-table-sql-injection-fix-0192` | F16 | **applied (§11.4)** | Table names in the generic CRUD path must match `get_valid_table_names()` exactly; search text and serials become `?` parameters; insert/update column names must match a column the DB reports and be alphanumeric/underscore. `count_records` still concatenates the table name but only from fixed callers. Does **not** add authentication (title overstates it). |
 | `point-tag-sql-injection-fix-8003` | F17 | **applied (§11.5)** | `get_point_tags` / `search_points`: serials, point types and tag names bound with `?`, `IN` lists built from placeholders. `reseed_standard_tags` in the same file still builds `INSERT`s by doubling quotes — leftover, follow-up. |
-| `fdd-rules-sql-parameters-bd3e` | F18 | sound | `api/src/fdd/rules.rs` inserts/updates/deletes/filters/finding persistence bound; `UPDATE` column clauses are fixed strings; `SELECT` list is `SELECT_COLS`; `IN` lists use `?` markers. The same diff parameterizes the trend-history query in `api/src/fdd/series.rs` — `bound-fdd-trend-history-load-f2a1` edits the same function and still concatenates it (see 5.7). |
+| `fdd-rules-sql-parameters-bd3e` | F18 | **applied (§11.6)** | `api/src/fdd/rules.rs` inserts/updates/deletes/filters/finding persistence bound; `UPDATE` column clauses are fixed strings; `SELECT` list is `SELECT_COLS`; `IN` lists use `?` markers. The same diff parameterizes the trend-history query in `api/src/fdd/series.rs` — `bound-fdd-trend-history-load-f2a1` edits the same function and still concatenates it (see 5.7). |
 | `flow-payload-path-containment-5ddf` | PR #131 | sound | Flow payload read/delete only accepts paths inside the flow log directory (`api/src/logging/flow_api.rs`). Same file as F8/F9 — merge with the `local_operator` changes. |
 | `bound-font-extract-codepoints-0601` | PR #128 | sound | Bounds the code-point span per `extract-font` request in `api/src/eez_studio/mod.rs` before materializing ranges. Same file as F1/F19/F21/F24/F25. |
 | `font-glyph-bitmap-oob-fix-f82c` | PR #129 | sound | Glyph bitmap copy in `api/src/eez_studio/font_extract.rs` uses FreeType `pitch` and pixel mode (1/2/4/8 bpp) instead of assuming a flat buffer. |
@@ -313,7 +313,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 3. Gate group **closed**: F5's secret-hiding half applied (§11.3); the guard halves and the other gates
    (F2, F12, F3/F4, F6, F10, `protect-logging-switch-aef6`) are skipped (§11.2).
 4. Injection: **`device-table-sql-injection-fix-0192` applied (§11.4)**, **`point-tag-sql-injection-fix-8003` applied (§11.5)**,
-   `fdd-rules-sql-parameters-bd3e`, `store-sql-loopback-only-a864`, `lock-down-develop-sql-console-3b99`.
+   **`fdd-rules-sql-parameters-bd3e` applied (§11.6)**, `store-sql-loopback-only-a864`, `lock-down-develop-sql-console-3b99`.
 5. `bound-fdd-trend-history-load-f2a1` **rebased onto** `fdd-rules-sql-parameters-bd3e` (parameters + cap).
 6. Path: `upload-path-confinement-fix-aa71`, `docs-page-traversal-fix-63ef`, `log-viewer-path-traversal-fix-ca3c`,
    `flow-payload-path-containment-5ddf`; `confine-studio-bridge-paths-04d2` only after F1 **and** with the
@@ -530,4 +530,29 @@ Haystack tools were reachable without auth — this closes the injection on that
 Leftover noted by the branch: `reseed_standard_tags` in the same file still builds `INSERT`s by doubling quotes
 — follow-up. Paired test branch `point-tag-sql-injection-tests-ff5c` (`api/tests/point_tag_sql_injection.rs`)
 was not taken. Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes,
+`npm run typecheck` → *no regressions*.
+
+### 11.6 Applied — F18 `fdd-rules-sql-parameters-bd3e`
+
+Taken as-is from the branch (2 files, +106/−117):
+
+- `api/src/fdd/rules.rs` — new `stmt()` helper, `INSERT_RULE_SQL` / `insert_rule_stmt()`, and `?` placeholders
+  everywhere (`ensure_schema` seeds, `list_rules` category filter, `get_rule_any`, `create_rule`,
+  `update_rule` column clauses as fixed `col = ?` strings, `delete_rule` incl. findings, `import_rules`,
+  `persist_finding`, `list_findings` incl. `LIMIT ?`).
+- `api/src/fdd/series.rs` — `load_series` (trend history for `/api/fdd/analyze`) parent and detail queries
+  parameterized (`serial`, `point_type`, `point_index`, `parent_id`, `start`).
+
+Database: `fdd/routes.rs::get_db` uses `state.local_config_conn` = `establish_t3_device_connection()` → the
+same local `webview_t3_device.db` (FDD_RULES, FDD_FINDINGS, TRENDLOG_DATA, TRENDLOG_DATA_DETAIL). No other
+database touched.
+
+Business check: same queries and same values as before (string values, `enabled` 1/0, JSON columns serialized
+the same way, limit bound as an integer); results and ordering unchanged. Fixes the quote/JSON-injection paths
+(rules CRUD, findings, `analyze` trend query).
+
+Landing note: this branch edits the same `load_series` as F30 `bound-fdd-trend-history-load-f2a1` and does
+**not** add the 31-day/LIMIT cap — F30 still has to be rebased onto this (parameters + cap +
+`samples_truncated`). Paired test branch `fdd-sql-injection-tests-e47c` (`api/tests/fdd_sql_injection.rs`) was
+not taken. Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes,
 `npm run typecheck` → *no regressions*.
