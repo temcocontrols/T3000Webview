@@ -8,6 +8,8 @@ node_modules
 
 # Bundles the markdown XSS tests compile from the current sources
 test/vitest/generated/
+# Bundle the dashboard table XSS test builds from the current sources
+test/vitest/.bundle/
 
 # Rust build artifacts
 /target

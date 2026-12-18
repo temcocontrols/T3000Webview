@@ -130,7 +130,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 18 |
-| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F21 §11.20, F22 §11.11, F23 §11.10, F24 §11.19, F25 §11.21, F26 §11.22, F27 §11.23, F28 §11.24, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 19 |
+| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F21 §11.20, F22 §11.11, F23 §11.10, F24 §11.19, F25 §11.21, F26 §11.22, F27 §11.23, F28 §11.24, F29 §11.25, F30 §11.9, dashboard table §11.26, flow payload §11.13, ping SSRF §11.15, print header §11.27) | 22 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change (none left — F21 §11.20 and F25 §11.21 were applied with the change) | 0 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -206,9 +206,9 @@ issue or by design is classified in **§3**.
 | `escape-drawing-background-color-0377` | F26 | **applied (§11.22)** | `drawingToSvg` passes `backgroundColor` through the existing `escapeXml` before `fill="…"`; the attribute is double-quoted. |
 | `sanitize-project-markdown-0e9c` | F27 | **applied (§11.23)** | `sanitizeMarkdownHtml` parses in `createHTMLDocument()` and runs DOMPurify 3.2.6 with a formatting allowlist (`a`, `img` allowed; attributes `alt/class/href/id/src/title`; data- and ARIA- off; `href`/`src` must pass the safe-URL check which strips scheme-obfuscating chars); falls back to escaping when DOMPurify is unavailable. Used by the dashboard markdown widget, readme, docs browser and wizard; `openLink` allows only http/https/mailto. Protocol-relative URLs (`//host`) still pass the safe-URL check — links/images only, no script. |
 | `hvac-symbol-color-xss-fix-3e68` | F28 | **applied (§11.24)** | Built-in template parsed first; placeholder values written with `setAttribute`; `SetFillColor`/`SetStrokeColor` accept only `SanitizeColor` values (hex, rgb/rgba, hsl/hsla, local `url(#id)`, single keyword), opacity/width only finite numbers; invalid → template default. Both `src/lib/t3-hvac` and `src/lib/vue/T3000/Hvac` copies updated. `srcSymbolSvg` is still concatenated into the template before parsing — it comes from `ToolSvgData.GetSvgDataString(symbolName)`, a fixed `switch` over built-in SVG strings, so no drawing data reaches it. |
-| `clipboard-paste-xss-fix-612d` | F29 | sound | Pasted HTML parsed with `DOMParser` (no browsing context) instead of the jQuery HTML constructor; text written into clipboard HTML goes through `EscapeHTMLText` (`& < > " '`). Both copies of `T3Clipboard.ts` updated. |
-| `dashboard-table-xss-fix-bb29` | PR #132 | sound | New `eez-studio-shared/sanitize-tabulator.ts` (`sanitizeTabulatorHtml` / `sanitizeTabulatorOptions`) applied in the dashboard widget and the instrument history tabulator. |
-| `tabulator-print-header-xss-fix-018a` | PR #130 | sound | Print header/footer inserted as `textContent` and the print window markup sanitized (`src/lib/eez-studio/home/print.html`). **Conflict:** `tabulator.tsx` is also edited by `dashboard-table-xss-fix-bb29` (same two assignments). |
+| `clipboard-paste-xss-fix-612d` | F29 | **applied (§11.25)** | Pasted HTML parsed with `DOMParser` (no browsing context) instead of the jQuery HTML constructor; text written into clipboard HTML goes through `EscapeHTMLText` (`& < > " '`). Both copies of `T3Clipboard.ts` updated. |
+| `dashboard-table-xss-fix-bb29` | PR #132 | **applied (§11.26)** | New `eez-studio-shared/sanitize-tabulator.ts` (`sanitizeTabulatorHtml` / `sanitizeTabulatorOptions`) applied in the dashboard widget and the instrument history tabulator. |
+| `tabulator-print-header-xss-fix-018a` | PR #130 | **applied (§11.27)** | Print header/footer inserted as `textContent` and the print window markup sanitized (`src/lib/eez-studio/home/print.html`). The `tabulator.tsx` overlap with `dashboard-table-xss-fix-bb29` was resolved by taking the `textContent` version on top of the options sanitizer. |
 | `dashboard-archive-limits-3b58` | PR #124 | sound | Bounds archive expansion in `open-projects-manager.ts` and refuses cross-origin project loads in `src/t3-eez-bridge/bridge/browser-polyfill.ts`. |
 
 ### 5.7 Denial of service
@@ -227,10 +227,10 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `auth-bypass-tests-42ed` | `api/tests/auth_bypass.rs` | F12 / `per-install-api-secret-47c3` |
 | `catalog-proxy-ssrf-tests-87db` (2 commits) | `api/tests/catalog_proxy_ssrf.rs` | F24 / `catalog-proxy-ssrf-fix-62f3` — taken with the fix (§11.19) |
 | `client-shipped-api-secret-tests-9dee` | `api/tests/client_shipped_api_secret_harness/*` (7 files) | F13 regression for F12 (#67) |
-| `clipboard-paste-xss-tests-0277` | `test/security/clipboard-html-paste.*` | F29 / `clipboard-paste-xss-fix-612d` |
+| `clipboard-paste-xss-tests-0277` | `test/security/clipboard-html-paste.*` | F29 / `clipboard-paste-xss-fix-612d` — taken with the fix (§11.25) |
 | `config-route-auth-tests-6704` | `api/tests/config_authorization.rs`, `api/Cargo.toml` | F10 / `require-auth-config-routes-ace6` (PR #117) — not used, gate skipped |
 | `dashboard-archive-expansion-tests-8271` | `test/vitest/__tests__/dashboard-archive-expansion.test.ts` | `dashboard-archive-limits-3b58` (PR #121) |
-| `dashboard-table-xss-tests-8da5` | `test/vitest/__tests__/dashboard-table-html-xss.test.tsx` + harness | `dashboard-table-xss-fix-bb29` (PR #127) |
+| `dashboard-table-xss-tests-8da5` | `test/vitest/__tests__/dashboard-table-html-xss.test.tsx` + harness | `dashboard-table-xss-fix-bb29` (PR #127) — taken with the fix (§11.26) |
 | `db-backend-auth-tests-e36e` | `api/tests/db_backend_auth.rs` | F10 (gate skipped — §11.2) |
 | `design-hub-background-xss-tests-801b` | `test/vitest/__tests__/design-hub-background-xss.test.tsx` | F26 / `escape-drawing-background-color-0377` — taken with the fix (§11.22) |
 | `develop-log-clear-auth-tests-db71` | `api/tests/develop_log_clear_auth.rs` | F8 (duplicate — covered by F9 §11.14) |
@@ -260,7 +260,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `store-sql-exec-tests-ec80` | `api/tests/eez_store_sql_guard.rs` | F19 / `store-sql-loopback-only-a864` |
 | `studio-path-traversal-tests-1f29` | `api/tests/eez_studio_path_traversal.rs` | F21 / `confine-studio-bridge-paths-04d2` (not used — applied §11.20) |
 | `symbol-color-xss-tests-e0fc` | `test/vitest/__tests__/symbol-color-xss.test.ts` | F28 / `hvac-symbol-color-xss-fix-3e68` — taken with the fix (§11.24) |
-| `tabulator-print-header-xss-tests-2118` | `test/vitest/__tests__/tabulator-print-header-xss.test.ts` + runner | `tabulator-print-header-xss-fix-018a` (PR #126) |
+| `tabulator-print-header-xss-tests-2118` | `test/vitest/__tests__/tabulator-print-header-xss.test.ts` + runner | `tabulator-print-header-xss-fix-018a` (PR #126) — taken with the fix (§11.27) |
 | `upload-path-confinement-tests-2ca6` | `api/tests/upload_path_confinement.rs` | F23 / `upload-path-confinement-fix-aa71` |
 | `variable-update-auth-tests-efef` | `api/tests/variable_point_update_auth.rs` | F4 / `require-auth-device-writes-5833` (not used — F3/F4 skipped) |
 
@@ -320,9 +320,8 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
    **`log-viewer-path-traversal-fix-ca3c` applied (§11.12)**, **`flow-payload-path-containment-5ddf` applied (§11.13)**, **`confine-studio-bridge-paths-04d2` applied (§11.20, picked folder is host-only)**.
 7. **`catalog-proxy-ssrf-fix-62f3` applied (§11.19)**, **`device-proxy-discovered-only-17f0` applied (§11.21, device-table write auth still open)**.
 8. **`random-db-credential-key-d32d` applied (§11.16)**, **`hide-ai-provider-secrets-aa49` applied (§11.17)**, **`report-send-operator-key-a0b1` applied (§11.18)**.
-9. XSS (independent of the API): **`escape-drawing-background-color-0377` applied (§11.22)**, **`sanitize-project-markdown-0e9c` applied (§11.23)**, **`hvac-symbol-color-xss-fix-3e68` applied (§11.24)**,
-   `hvac-symbol-color-xss-fix-3e68`, `clipboard-paste-xss-fix-612d`, `dashboard-table-xss-fix-bb29`,
-   `tabulator-print-header-xss-fix-018a`, `dashboard-archive-limits-3b58`.
+9. XSS (independent of the API): **`escape-drawing-background-color-0377` applied (§11.22)**, **`sanitize-project-markdown-0e9c` applied (§11.23)**, **`hvac-symbol-color-xss-fix-3e68` applied (§11.24)**, **`clipboard-paste-xss-fix-612d` applied (§11.25)**, **`dashboard-table-xss-fix-bb29` applied (§11.26)**, **`tabulator-print-header-xss-fix-018a` applied (§11.27)**,
+   `dashboard-archive-limits-3b58`.
 10. **`local-only-activity-log-wipe-8c6e` applied (§11.14)** — one `local_operator` module, also on `/api/develop/logs/clear` and
     `/api/develop/database/query` (F8 is its duplicate, not taken).
     **`restrict-client-ping-to-registered-clients-1713` applied (§11.15)**; font bounds; then the four gaps in §8.
@@ -1055,4 +1054,72 @@ symbol's default colour.
 
 Paired test branch `symbol-color-xss-tests-e0fc` (`test/vitest/__tests__/symbol-color-xss.test.ts`) was **taken**
 with the fix.
+Compile state: `npm run typecheck` → *no regressions*.
+
+### 11.25 Applied — F29 `clipboard-paste-xss-fix-612d`
+
+Taken from the branch: both copies of `Opt/Clipboard/T3Clipboard.ts` (`src/lib/t3-hvac` and `src/lib/vue/T3000/Hvac`).
+
+- `GetHTMLAsObject(htmlString)` parses with `new DOMParser().parseFromString("<html><body>" + cleaned +
+  "</body></html>", "text/html")` and returns `$(Array.from(inertDocument.body.childNodes))` — a document without a
+  browsing context, so nothing in the pasted markup loads or fires. Before, `$("<html><body>…</body></html>")`
+  built the fragment with a detached `<div>.innerHTML` of the **live** document, where `<img src=x onerror=…>` in
+  HTML copied from another application starts loading and fires its handler.
+- New `T3Clipboard.EscapeHTMLText(text)` (`& < > " '` → entities), applied to the text a Text shape puts into the
+  clipboard HTML (`GetCutCopyHTML`), so copied text can no longer break out as markup.
+
+Scope checked: `GetHTMLAsObject` has exactly two callers, both `T3Clipboard.Paste()` in the same files; its result
+is only passed to `GetHeaderFromHTML` (a stub returning `""`) and compared against `null`. Nothing else in `src`
+calls it, so no other library is affected.
+
+Paired test branch `clipboard-paste-xss-tests-0277` (`test/security/clipboard-html-paste.test.mjs` +
+`clipboard-html-paste-harness.ts`) was **taken** with the fix and run:
+`CHROME_PATH=… node test/security/clipboard-html-paste.test.mjs` → `ok chrome-react`, `ok chrome-vue`,
+`ok firefox-ua-react`, `ok firefox-ua-vue`, "pasted clipboard HTML did not run".
+Compile state: `npm run typecheck` → *no regressions*.
+
+### 11.26 Applied — `dashboard-table-xss-fix-bb29` (PR #132)
+
+Taken from the branch: new `src/lib/eez-studio/eez-studio-shared/sanitize-tabulator.ts`, used by
+`project-editor/flow/components/widgets/dashboard/tabulator.tsx` and
+`instrument/window/history/items/tabulator.tsx`.
+
+- `sanitizeTabulatorHtml(value)` — DOMPurify (own instance) but only when the string starts with markup
+  (`/<[a-zA-Z!/?]/`), so plain values are untouched.
+- `sanitizeTabulatorOptions(options)` — walks data/column definitions/configuration recursively, sanitizes strings
+  and object keys, keeps non-plain objects and functions (persistence callbacks) as they are, and swaps the
+  `"link"` formatter for `safeLinkFormatter`, which strips an `href` whose scheme is not http/https/mailto/tel.
+- `dashboard/tabulator.tsx` — `options` and the `persistenceReaderFunc` result go through
+  `sanitizeTabulatorOptions`.
+- `instrument/.../tabulator.tsx` — the stored options parsed from the history item go through
+  `sanitizeTabulatorOptions` (and its `persistenceReaderFunc` result).
+
+Why: Tabulator writes data, column titles, group headers, footerElement, placeholder, langs and print
+header/footer with `innerHTML` (`html`/`lookup`/`money`/`tickCross` formatters), so a shared project's cell value
+like `<img src=x onerror=…>` ran script in whoever opened the dashboard.
+
+Paired test branch `dashboard-table-xss-tests-8da5` (`test/vitest/__tests__/dashboard-table-html-xss.test.tsx`,
+`chrome-html-handlers.mjs`, `dashboard-table-xss-entry.ts`, plus `test/vitest/setup-file.js` and `vitest.config.mjs`
+with the eez-studio aliases/stubs) was **taken** with the fix. Harness tweaks for Windows: honour `CHROME_PATH`
+instead of a hard-coded `google-chrome`, run `npx.cmd` through a shell. `npx vitest run
+test/vitest/__tests__/dashboard-table-html-xss.test.tsx` → 6/6 pass.
+Compile state: `npm run typecheck` → *no regressions*.
+
+### 11.27 Applied — `tabulator-print-header-xss-fix-018a` (PR #130)
+
+- `src/lib/eez-studio/home/print.html` — before the received markup is attached, it is parsed in an inert
+  `DOMParser` document, blocked elements are removed (`script`, `iframe`, `frame`, `frameset`, `object`, `embed`,
+  `applet`, `link`, `meta`, `base`, `form`, `noscript`, `template`, SVG animation elements), `on*` attributes,
+  `srcdoc` and URL attributes with a scheme other than `http(s)`/`data:image/` are stripped, then the nodes are
+  imported and `replaceChildren(...)` is used instead of `document.body.innerHTML = …` (that window has Node
+  integration).
+- `dashboard/tabulator.tsx` — `printHeader` / `printFooter` are assigned with `textContent` (the branch's version,
+  kept over `sanitizeTabulatorHtml` from §11.26; the now-unused import was dropped).
+
+Paired test branch `tabulator-print-header-xss-tests-2118` (`test/vitest/__tests__/tabulator-print-header-xss.test.ts`,
+`print-xss-run.mjs`, `print-xss-browser-entry.ts`) was **taken** with the fix; the runner now honours `CHROME_PATH`
+and tolerates Chrome holding its temp profile on Windows during cleanup. `npx vitest run
+test/vitest/__tests__/tabulator-print-header-xss.test.ts` → 2/2 pass (the runner reports `markupRan: false`,
+`execCalls: []` for both header and footer in the dashboard and in the print document). Running all five XSS test
+files together: 30 tests pass.
 Compile state: `npm run typecheck` → *no regressions*.

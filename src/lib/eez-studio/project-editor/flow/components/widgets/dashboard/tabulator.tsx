@@ -53,6 +53,7 @@ import {
 } from "project-editor/features/variable/value-type";
 import type { IStructure } from "project-editor/features/variable/variable";
 import { ProjectEditor } from "project-editor/project-editor-interface";
+import { sanitizeTabulatorOptions } from "eez-studio-shared/sanitize-tabulator";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -308,16 +309,18 @@ const TabulatorElement = observer(
                 };
 
                 widgetOptions.persistenceReaderFunc = (id: any, type: any) => {
-                    return this.persistance[type];
+                    return sanitizeTabulatorOptions(toJS(this.persistance[type]));
                 };
             }
 
-            const options: TabulatorModule.Options = Object.assign(
-                {
-                    data: tableData?.data
-                },
-                widgetOptions,
-                configuration
+            const options: TabulatorModule.Options = sanitizeTabulatorOptions(
+                Object.assign(
+                    {
+                        data: tableData?.data
+                    },
+                    widgetOptions,
+                    configuration
+                )
             );
 
             return options;
@@ -340,7 +343,7 @@ const TabulatorElement = observer(
             if (typeof this.tabulator.options.printHeader == "string") {
                 const headerEl = document.createElement("div");
                 headerEl.classList.add("tabulator-print-header");
-                headerEl.innerHTML = this.tabulator.options.printHeader;
+                headerEl.textContent = this.tabulator.options.printHeader;
                 printDiv.appendChild(headerEl);
             }
 
@@ -355,7 +358,7 @@ const TabulatorElement = observer(
             if (typeof this.tabulator.options.printFooter == "string") {
                 const footerEl = document.createElement("div");
                 footerEl.classList.add("tabulator-print-footer");
-                footerEl.innerHTML = this.tabulator.options.printFooter;
+                footerEl.textContent = this.tabulator.options.printFooter;
                 printDiv.appendChild(footerEl);
             }
 
