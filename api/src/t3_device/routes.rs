@@ -111,6 +111,72 @@ fn get_valid_table_names() -> &'static [&'static str] {
     ]
 }
 
+/// Maps a request-supplied table name to its allowlisted constant, so only
+/// that constant is ever written into SQL.
+fn allowlisted_table(table: &str) -> Result<&'static str, StatusCode> {
+    get_valid_table_names()
+        .iter()
+        .copied()
+        .find(|t| *t == table)
+        .ok_or(StatusCode::BAD_REQUEST)
+}
+
+fn bind_placeholder(backend: DatabaseBackend, index: usize) -> String {
+    match backend {
+        DatabaseBackend::Postgres => format!("${}", index),
+        _ => "?".to_string(),
+    }
+}
+
+fn is_plain_identifier(name: &str) -> bool {
+    !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Column names the database reports for an allowlisted table.
+async fn table_column_names(
+    db: &sea_orm::DatabaseConnection,
+    table: &'static str,
+) -> Result<Vec<String>, StatusCode> {
+    let backend = db.get_database_backend();
+    let rows = db
+        .query_all(Statement::from_string(backend, column_names_sql(backend, table)))
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|row| row.try_get::<String>("", "name").ok())
+        .filter(|name| is_plain_identifier(name))
+        .collect())
+}
+
+/// Resolves each payload key to a real column of the table, or rejects the request.
+fn resolve_payload_columns(
+    obj: &serde_json::Map<String, Value>,
+    columns: &[String],
+) -> Result<Vec<(String, sea_orm::Value)>, StatusCode> {
+    obj.iter()
+        .map(|(key, value)| {
+            let column = columns
+                .iter()
+                .find(|c| c.eq_ignore_ascii_case(key))
+                .ok_or(StatusCode::BAD_REQUEST)?;
+            Ok((column.clone(), json_to_sql_value(value)))
+        })
+        .collect()
+}
+
+fn json_to_sql_value(value: &Value) -> sea_orm::Value {
+    match value {
+        Value::String(s) => sea_orm::Value::from(s.clone()),
+        Value::Number(n) => match n.as_i64() {
+            Some(i) => sea_orm::Value::from(i),
+            None => sea_orm::Value::from(n.as_f64()),
+        },
+        Value::Bool(b) => sea_orm::Value::from(if *b { 1i64 } else { 0i64 }),
+        _ => sea_orm::Value::String(None),
+    }
+}
+
 /// Returns the SQL to list all user tables for the active database backend.
 fn list_tables_sql(backend: DatabaseBackend) -> String {
     match backend {
@@ -305,30 +371,33 @@ async fn get_table_data(
         return Err(StatusCode::BAD_REQUEST);
     }
 
-    let query = if let Some(search) = params.search {
+    let statement = if let Some(search) = params.search {
         // Use table-specific search logic based on table structure
-        match table_name.as_str() {
-            "DEVICES" => format!(
-                "SELECT * FROM {} WHERE CAST(SerialNumber AS TEXT) LIKE '%{}%' OR CAST(Product_Name AS TEXT) LIKE '%{}%' OR CAST(Description AS TEXT) LIKE '%{}%' LIMIT {} OFFSET {}",
-                table_name, search, search, search, per_page, offset
-            ),
-            "INPUTS" | "OUTPUTS" | "VARIABLES" => format!(
-                "SELECT * FROM {} WHERE CAST(nSerialNumber AS TEXT) LIKE '%{}%' OR CAST(Full_Label AS TEXT) LIKE '%{}%' LIMIT {} OFFSET {}",
-                table_name, search, search, per_page, offset
-            ),
-            _ => format!(
-                "SELECT * FROM {} WHERE CAST(rowid AS TEXT) LIKE '%{}%' LIMIT {} OFFSET {}",
-                table_name, search, per_page, offset
-            )
-        }
+        let search_columns: &[&str] = match table_name.as_str() {
+            "DEVICES" => &["SerialNumber", "Product_Name", "Description"],
+            "INPUTS" | "OUTPUTS" | "VARIABLES" => &["nSerialNumber", "Full_Label"],
+            _ => &["rowid"],
+        };
+        let pattern = format!("%{}%", search);
+        let filter = search_columns
+            .iter()
+            .enumerate()
+            .map(|(i, col)| format!("CAST({} AS TEXT) LIKE {}", col, bind_placeholder(backend, i + 1)))
+            .collect::<Vec<_>>()
+            .join(" OR ");
+        let query = format!(
+            "SELECT * FROM {} WHERE {} LIMIT {} OFFSET {}",
+            table_name, filter, per_page, offset
+        );
+        let values = search_columns.iter().map(|_| sea_orm::Value::from(pattern.clone()));
+        Statement::from_sql_and_values(backend, query, values)
     } else {
-        format!(
+        Statement::from_string(backend, format!(
             "SELECT * FROM {} LIMIT {} OFFSET {}",
             table_name, per_page, offset
-        )
+        ))
     };
 
-    let statement = Statement::from_string(backend, query);
     let results = db.query_all(statement).await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -517,11 +586,15 @@ async fn get_device_table_data(
 
     // Query table data filtered by SerialNumber
     let query = format!(
-        "SELECT * FROM {} WHERE SerialNumber = '{}'",
-        table, serial
+        "SELECT * FROM {} WHERE SerialNumber = {}",
+        table, bind_placeholder(backend, 1)
     );
 
-    let statement = Statement::from_string(backend, query);
+    let serial_value = match serial.parse::<i64>() {
+        Ok(n) => sea_orm::Value::from(n),
+        Err(_) => sea_orm::Value::from(serial.clone()),
+    };
+    let statement = Statement::from_sql_and_values(backend, query, [serial_value]);
     let results = db.query_all(statement).await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -2061,20 +2134,28 @@ async fn get_table_records(
     let db = get_t3_device_conn!(state);
     let backend = db.get_database_backend();
 
+    let table = allowlisted_table(&table)?;
     let offset = (page - 1) * per_page;
 
-    let search_filter = if let Some(search) = &params.search {
-        format!("WHERE name LIKE '%{}%' OR label LIKE '%{}%'", search, search)
+    let statement = if let Some(search) = &params.search {
+        let pattern = format!("%{}%", search);
+        let query = format!(
+            "SELECT * FROM {} WHERE name LIKE {} OR label LIKE {} LIMIT {} OFFSET {}",
+            table, bind_placeholder(backend, 1), bind_placeholder(backend, 2), per_page, offset
+        );
+        Statement::from_sql_and_values(
+            backend,
+            query,
+            [sea_orm::Value::from(pattern.clone()), sea_orm::Value::from(pattern)],
+        )
     } else {
-        String::new()
+        Statement::from_string(backend, format!(
+            "SELECT * FROM {} LIMIT {} OFFSET {}",
+            table, per_page, offset
+        ))
     };
 
-    let query = format!(
-        "SELECT * FROM {} {} LIMIT {} OFFSET {}",
-        table, search_filter, per_page, offset
-    );
-
-    match db.query_all(Statement::from_string(backend, query)).await {
+    match db.query_all(statement).await {
         Ok(rows) => {
             let data: Vec<Value> = rows.into_iter().map(|row| {
                 let mut obj = serde_json::Map::new();
@@ -2120,6 +2201,7 @@ async fn get_table_count(
 
     // ── SeaORM branch ──
     let db = get_t3_device_conn!(state);
+    let table = allowlisted_table(&table)?;
 
     let query = format!("SELECT COUNT(*) as count FROM {}", table);
 
@@ -2152,21 +2234,22 @@ async fn create_table_record(
 ) -> Result<Json<Value>, StatusCode> {
     // ── SQLite write (always, primary) ──
     let db = get_t3_device_conn!(state);
+    let table = allowlisted_table(&table)?;
+    let backend = db.get_database_backend();
     let sqlite_result = if let Some(obj) = payload.as_object() {
-        let columns: Vec<String> = obj.keys().cloned().collect();
-        let values: Vec<String> = obj.values().map(|v| {
-            match v {
-                Value::String(s) => format!("'{}'", s.replace("'", "''")),
-                Value::Number(n) => n.to_string(),
-                Value::Bool(b) => if *b { "1".to_string() } else { "0".to_string() },
-                _ => "NULL".to_string(),
-            }
-        }).collect();
+        let known_columns = table_column_names(&db, table).await?;
+        let fields = resolve_payload_columns(obj, &known_columns)?;
+        if fields.is_empty() {
+            return Err(StatusCode::BAD_REQUEST);
+        }
+        let columns: Vec<&str> = fields.iter().map(|(c, _)| c.as_str()).collect();
+        let placeholders: Vec<String> = (1..=fields.len()).map(|i| bind_placeholder(backend, i)).collect();
         let query = format!(
             "INSERT INTO {} ({}) VALUES ({})",
-            table, columns.join(", "), values.join(", ")
+            table, columns.join(", "), placeholders.join(", ")
         );
-        db.execute(Statement::from_string(db.get_database_backend(), query)).await
+        let values = fields.into_iter().map(|(_, v)| v);
+        db.execute(Statement::from_sql_and_values(backend, query, values)).await
     } else {
         return Err(StatusCode::BAD_REQUEST);
     };
@@ -2198,18 +2281,28 @@ async fn update_table_record(
 ) -> Result<Json<Value>, StatusCode> {
     // ── SQLite write (always, primary) ──
     let db = get_t3_device_conn!(state);
+    let table = allowlisted_table(&table)?;
+    let backend = db.get_database_backend();
     let sqlite_result = if let Some(obj) = payload.as_object() {
-        let updates: Vec<String> = obj.iter().map(|(key, value)| {
-            let val_str = match value {
-                Value::String(s) => format!("'{}'", s.replace("'", "''")),
-                Value::Number(n) => n.to_string(),
-                Value::Bool(b) => if *b { "1".to_string() } else { "0".to_string() },
-                _ => "NULL".to_string(),
-            };
-            format!("{} = {}", key, val_str)
-        }).collect();
-        let query = format!("UPDATE {} SET {} WHERE id = {}", table, updates.join(", "), id);
-        db.execute(Statement::from_string(db.get_database_backend(), query)).await
+        let known_columns = table_column_names(&db, table).await?;
+        let fields = resolve_payload_columns(obj, &known_columns)?;
+        if fields.is_empty() {
+            return Err(StatusCode::BAD_REQUEST);
+        }
+        let updates: Vec<String> = fields
+            .iter()
+            .enumerate()
+            .map(|(i, (column, _))| format!("{} = {}", column, bind_placeholder(backend, i + 1)))
+            .collect();
+        let query = format!(
+            "UPDATE {} SET {} WHERE id = {}",
+            table, updates.join(", "), bind_placeholder(backend, fields.len() + 1)
+        );
+        let values = fields
+            .into_iter()
+            .map(|(_, v)| v)
+            .chain(std::iter::once(sea_orm::Value::from(id)));
+        db.execute(Statement::from_sql_and_values(backend, query, values)).await
     } else {
         return Err(StatusCode::BAD_REQUEST);
     };
@@ -2240,8 +2333,12 @@ async fn delete_table_record(
 ) -> Result<Json<Value>, StatusCode> {
     // ── SQLite delete (always, primary) ──
     let db = get_t3_device_conn!(state);
-    let query = format!("DELETE FROM {} WHERE id = {}", table, id);
-    let sqlite_result = db.execute(Statement::from_string(db.get_database_backend(), query)).await;
+    let table = allowlisted_table(&table)?;
+    let backend = db.get_database_backend();
+    let query = format!("DELETE FROM {} WHERE id = {}", table, bind_placeholder(backend, 1));
+    let sqlite_result = db
+        .execute(Statement::from_sql_and_values(backend, query, [sea_orm::Value::from(id)]))
+        .await;
 
     // ── MSSQL delete (if center DB active, best-effort) ──
     if let Some(pool) = &state.mssql_pool {
@@ -3138,9 +3235,10 @@ async fn get_device_capacity(
     let backend = db.get_database_backend();
 
     // Get device information
-    let device_query = Statement::from_string(
+    let device_query = Statement::from_sql_and_values(
         backend,
-        format!("SELECT Product_name, Product_class_ID FROM DEVICES WHERE Serial_ID = '{}'", serial_number)
+        format!("SELECT Product_name, Product_class_ID FROM DEVICES WHERE Serial_ID = {}", bind_placeholder(backend, 1)),
+        [sea_orm::Value::from(serial_number.clone())],
     );
 
     let device_result = db.query_one(device_query).await
@@ -3160,9 +3258,10 @@ async fn get_device_capacity(
     };
 
     // Count used inputs
-    let input_count_query = Statement::from_string(
+    let input_count_query = Statement::from_sql_and_values(
         backend,
-        format!("SELECT COUNT(*) as count FROM INPUTS WHERE Panel_Number = '{}' AND Label != ''", serial_number)
+        format!("SELECT COUNT(*) as count FROM INPUTS WHERE Panel_Number = {} AND Label != ''", bind_placeholder(backend, 1)),
+        [sea_orm::Value::from(serial_number.clone())],
     );
     let input_count = db.query_one(input_count_query).await
         .ok()
@@ -3171,9 +3270,10 @@ async fn get_device_capacity(
         .unwrap_or(0);
 
     // Count used outputs
-    let output_count_query = Statement::from_string(
+    let output_count_query = Statement::from_sql_and_values(
         backend,
-        format!("SELECT COUNT(*) as count FROM OUTPUTS WHERE Panel_Number = '{}' AND Label != ''", serial_number)
+        format!("SELECT COUNT(*) as count FROM OUTPUTS WHERE Panel_Number = {} AND Label != ''", bind_placeholder(backend, 1)),
+        [sea_orm::Value::from(serial_number.clone())],
     );
     let output_count = db.query_one(output_count_query).await
         .ok()
@@ -3182,9 +3282,10 @@ async fn get_device_capacity(
         .unwrap_or(0);
 
     // Count used variables
-    let var_count_query = Statement::from_string(
+    let var_count_query = Statement::from_sql_and_values(
         backend,
-        format!("SELECT COUNT(*) as count FROM VARIABLES WHERE Panel_Number = '{}' AND Label != ''", serial_number)
+        format!("SELECT COUNT(*) as count FROM VARIABLES WHERE Panel_Number = {} AND Label != ''", bind_placeholder(backend, 1)),
+        [sea_orm::Value::from(serial_number.clone())],
     );
     let var_count = db.query_one(var_count_query).await
         .ok()
@@ -3258,9 +3359,11 @@ async fn get_device_capacity(
 
 // Helper function to count records with Label field
 async fn count_records(db: &sea_orm::DatabaseConnection, table: &str, serial: &str) -> i32 {
-    let query = Statement::from_string(
-        db.get_database_backend(),
-        format!("SELECT COUNT(*) as count FROM {} WHERE SerialNumber = '{}' AND Label != ''", table, serial)
+    let backend = db.get_database_backend();
+    let query = Statement::from_sql_and_values(
+        backend,
+        format!("SELECT COUNT(*) as count FROM {} WHERE SerialNumber = {} AND Label != ''", table, bind_placeholder(backend, 1)),
+        [sea_orm::Value::from(serial.to_string())],
     );
     db.query_one(query).await
         .ok()
@@ -3271,9 +3374,11 @@ async fn count_records(db: &sea_orm::DatabaseConnection, table: &str, serial: &s
 
 // Helper function for PID_TABLE which uses Description field
 async fn count_records_with_desc(db: &sea_orm::DatabaseConnection, table: &str, serial: &str) -> i32 {
-    let query = Statement::from_string(
-        db.get_database_backend(),
-        format!("SELECT COUNT(*) as count FROM {} WHERE SerialNumber = '{}' AND Description != ''", table, serial)
+    let backend = db.get_database_backend();
+    let query = Statement::from_sql_and_values(
+        backend,
+        format!("SELECT COUNT(*) as count FROM {} WHERE SerialNumber = {} AND Description != ''", table, bind_placeholder(backend, 1)),
+        [sea_orm::Value::from(serial.to_string())],
     );
     db.query_one(query).await
         .ok()

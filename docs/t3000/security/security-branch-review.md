@@ -75,12 +75,12 @@ Against that, the findings fall into four groups.
 | F2 MCP anonymous (critical) | LAN + web page | `/api/mcp` tools reboot, factory-reset and delete controllers. The MCP feature is meant for an MCP client the operator runs, with its own token. **Skipped — accepted risk (§11.2):** external MCP tools are in use and must keep calling it without a header. |
 | F3 / F4 device writes, variable updates | LAN + web page | Writing setpoints/points *is* the product's core data; `GET` staying open is acceptable, writes are not. **Skipped — accepted risk (§11.2):** with the shared `secret` still in the bundle the header gate blocks only blind callers (CORS `Any` lets a web page send it, LAN clients can read it from the served JS). |
 | F5 panel user / SMTP passwords, reboot, reset | LAN + web page | Responses return stored passwords. No business need to echo a password back to a browser — only "is set". **Partly applied (§11.3):** the password echo is removed; the header/admin-key guard is skipped. |
-| F6 FDD routes | LAN + web page | Rule edits and analysis; integrity of diagnostics, not a compromise — medium. |
+| F6 FDD routes | LAN + web page | Rule edits and analysis; integrity of diagnostics, not a compromise — medium. **Skipped — accepted risk (§11.2):** same shared-secret gate as F2/F12/F3-F4. |
 | F7 developer SQL console | LAN + web page | Runs arbitrary SQL over any SQLite file the process can open. A debugging aid, not a network feature. |
-| F10 shared-DB configuration | LAN + web page | Can read and repoint the shared database (incl. its password) at another server. |
+| F10 shared-DB configuration | LAN + web page | Can read and repoint the shared database (incl. its password) at another server. **Skipped — accepted risk (§11.2):** the gate is the shared secret again, so the real work here belongs to the random DB credential key (F14 `random-db-credential-key-d32d`, still to apply). |
 | F12 / F13 compiled credential | LAN + web page | `secret` is a public constant → every `require_auth` route is open. This is what makes all the others easy. **Skipped — accepted risk (§11.2):** the UI is served on `0.0.0.0:9103` and is opened from other PCs / phones on the LAN, so a per-installation secret that any LAN client can fetch is not a boundary. |
 | F15 AI settings | LAN + web page | Returns the operator's model API key and MCP server keys. The UI only needs "key is set". |
-| F16 / F17 / F18 SQL concatenation | LAN + web page | Device tables, Haystack tags and FDD rules; the same DB holds controller passwords. |
+| F16 / F17 / F18 SQL concatenation | LAN + web page | Device tables, Haystack tags and FDD rules; the same DB holds controller passwords. **F16 applied (§11.4).** |
 | F20 log viewer traversal | LAN + web page | Reads files outside the log tree. |
 | F21 studio bridge paths | LAN + web page | Read/write/delete outside the design folder; the picked-root half lets a network caller into any folder the operator chose. |
 | F22 docs reader | LAN + web page | Page id escapes the docs root → arbitrary file read as the service user. |
@@ -113,7 +113,7 @@ Against that, the findings fall into four groups.
 |---|---|
 | F12 / F13 — per-installation secret, handed out **only on loopback** (`GET /auth/local-token`) | **Decided — skipped (§11.2).** The UI is reached from other PCs and phones on the LAN (`0.0.0.0:9103`), so loopback-only breaks remote login/logout/Modbus writes, and letting the token endpoint answer LAN callers makes the token self-serve — no protection either. Protecting a LAN-open UI needs a user login, not a shared secret. |
 | F3/F4/F6/F10 gates + client half | **Decided for F3/F4 — skipped (§11.2).** The other gates follow the same shared-secret argument. Wherever a gate is kept, anything else that calls the API (a script, an integration, the C++ host) has to send the header too.
-| `protect-logging-switch-aef6` — `log.*` keys refused on the generic config writers | The generic config API can no longer write log policy; any client still doing so has to move to the dedicated `/api/logs/*` routes. |
+| `protect-logging-switch-aef6` — `log.*` keys refused on the generic config writers | **Decided — skipped (§11.2).** The non-auth part (the generic config writer no longer writes log policy) is worth taking later if a client still writes those keys through the generic API. |
 | `local-only-activity-log-wipe-8c6e` / `lock-down-develop-sql-console-3b99` | Assumes a single operator at the host; true for a desktop tool, must be confirmed for any RDP / multi-user install. |
 
 **Bottom line.** Of the 30 findings in the Security review, **23 are real defects in the normal
@@ -129,10 +129,11 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 |---|---|
 | Fix branches | 37 |
 | Draft-test branches | 40 |
-| sound | 25 |
+| sound | 24 |
+| applied (F16, §11.4) | 1 |
 | partly applied (F5 secret-hiding half, §11.3) | 1 |
-| needs change | 6 |
-| skipped — accepted risk | 3 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`) |
+| needs change | 3 |
+| skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
 | reject | 1 |
 | duplicate (one `local_operator` module to keep) | 1 |
 | branches without a PR | 4 |
@@ -154,9 +155,9 @@ issue or by design is classified in **§3**.
 | `require-mcp-auth-0437` | F2 (critical) | **skipped — accepted risk** | Not applied: external MCP clients (VS Code, `mcp-remote`, operator scripts) call `/api/mcp` directly, so a token requirement would break them until every config gains an `Authorization` header (see §11.2). Technical content for the record: Bearer token (`T3000_MCP_TOKEN` or `ai-assistant/mcp_access_token`) with constant-time compare, fails closed. **Gaps:** (a) the middleware is `route_layer` registered before `.route("/api/mcp/current-device", …)` — in Axum that layer does not cover routes added later, so `POST /api/mcp/current-device` (which writes `ui_device` into the shared device-context file) stays anonymous; (b) the token file is created under the runtime tree that `/api/develop/files/list|read` can read (and on Windows has no restrictive ACL). Length of the token is observable (returns before compare when lengths differ) — minor. |
 | `require-auth-device-writes-5833` | F3 + F4 | **skipped — accepted risk** | Not applied (§11.2). Technical content for the record: `require_auth_for_writes` (GET/HEAD/OPTIONS pass, everything else `require_auth`) on `t3_device_routes()`,`require_auth` on the native `POST /api/t3000/ffi/call`; `quasar.config.js` boots `api-auth`, which patches `window.fetch` + `XMLHttpRequest` to add the header for those two paths. **Gap:** `api-auth.ts` sends `process.env.LOCAL_API_SECRET_KEY \|\| "secret"` — the compiled credential from F12/F13; gating writes on a value shipped in the bundle does not change who can call the route. Must send the per-installation secret after F12. Also `GET` stays open (F5 covers reads). |
 | `require-auth-panel-secrets-reset-f31d` | F5 | **partly applied (§11.3)** | Applied: `password` dropped from the email-alarm serializer, user responses return `has_password` + empty password, blank password keeps the stored value, users-refresh payload drops `password` and the 500 no longer echoes the C++ body. Skipped: the `secret_route_guard` middleware (generic paths naming `users`/`email` refused unless the dedicated route — F16's table allow-list covers that; reboot/reset need `T3_DEVICE_ADMIN_KEY`, which would disable reboot for everybody). Original analysis for the record: Sound parts: `password` dropped from the email-alarm serializer, user responses return `has_password` + empty password, blank password keeps the stored value, users-refresh payload drops `password`, generic table paths naming `users`/`email` refused unless the dedicated route, reboot/reset need `T3_DEVICE_ADMIN_KEY` (`x-t3-device-admin-key`) which is rejected if it equals the API credential. **Gaps:** `has_api_key` still compares against the compiled `api_secret()`; the router is mounted with `.nest("/api/t3_device", …)` and there is no HTTP test through the nest (its `classify` is only unit-tested with pre-stripped paths `/users/42`). |
-| `fdd-routes-require-auth-34cf` | F6 | needs change | `require_auth` as `route_layer` on `create_fdd_routes` (right shape). Client half `src/t3-react/features/fdd/services/fddApi.ts` sets `Authorization` from the shipped `LOCAL_API_SECRET_KEY` — must use the per-installation secret. No pull request. |
-| `protect-logging-switch-aef6` | (new batch, no PR) | needs change | Gates `PUT /api/logs/settings`, `POST /api/logs/profile/apply\|disable`, `PUT /api/logs/enabled` and blocks `log.*` keys on the generic config writers. **Gap:** introduces `configured_secret()` that reads `API_SECRET_KEY` from the env **or falls back to `option_env!`** — the compiled credential again, duplicating the auth module. Should reuse `require_auth` (per-installation secret). |
-| `require-auth-config-routes-ace6` | F10 | needs change | `require_auth` on `/api/config/*` (`server_db/config_api.rs`) and 7 client callers switched to a new `localApiFetch()` helper. **Gap:** `localApiFetch` sends `LOCAL_API_SECRET_KEY \|\| 'secret'`; must send the per-installation secret. One textual conflict with current `main`: `TrendChartContent.tsx` (import line). |
+| `fdd-routes-require-auth-34cf` | F6 | **skipped — accepted risk** | Not applied (§11.2). Technical content for the record: `require_auth` as `route_layer` on `create_fdd_routes` (right shape), and the single client helper `src/t3-react/features/fdd/services/fddApi.ts::req()` adds `Authorization: process.env.LOCAL_API_SECRET_KEY ?? ''` — that fallback is a bug too (empty header vs the `"secret"` server default → 401 in local builds; should be `|| 'secret'`). No pull request. |
+| `protect-logging-switch-aef6` | (new batch, no PR) | **skipped — accepted risk** | Not applied (§11.2). Technical content for the record: gates `PUT /api/logs/settings`, `POST /api/logs/profile/apply\|disable`, `PUT /api/logs/enabled` and blocks `log.*` keys on the generic config writers. **Gap:** introduces `configured_secret()` that reads `API_SECRET_KEY` from the env **or falls back to `option_env!`** — the compiled credential again, duplicating the auth module. Should reuse `require_auth` (per-installation secret). |
+| `require-auth-config-routes-ace6` | F10 | **skipped — accepted risk** | Not applied (§11.2). Technical content for the record: `require_auth` on `/api/config/*` (`server_db/config_api.rs`) and 7 client callers switched to a new `localApiFetch()` helper. **Gap:** `localApiFetch` sends `LOCAL_API_SECRET_KEY \|\| 'secret'`; must send the per-installation secret. One textual conflict with current `main`: `TrendChartContent.tsx` (import line). |
 | `local-only-activity-log-wipe-8c6e` | F9 | sound (merge with F8) | New `api/src/local_operator.rs`: loopback TCP peer (`ConnectInfo`, fails closed when absent) **and** loopback `Host` **and** loopback-or-absent `Origin`; `route_layer` on its own router for `/api/flows/clear-all` + `/api/flows/purge`; listener switched to `into_make_service_with_connect_info`. Also wires `t3_develop` routes to the same module. |
 | `restrict-log-deletion-to-local-operator-c524` | F8 | duplicate | Adds a **second** `api/src/local_operator.rs` (peer + `Origin`, **no `Host` check**) and wraps `/api/develop/logs/clear` plus `/api/flows/purge\|clear-all`. Do not merge both: take the F9 module and apply it to the log-deletion route. |
 | `lock-down-develop-sql-console-3b99` | F7 | sound | Removes `POST /api/develop/database/query` and `execute_query`; `list_tables` accepts only one normal file name with a DB extension, refuses symlinks, opens read-only with `SQLITE_OPEN_NOFOLLOW`. Left open (schema disclosure only): `GET /database/list` returns absolute paths and `GET /database/tables` returns names + row counts. |
@@ -176,7 +177,7 @@ issue or by design is classified in **§3**.
 
 | Branch | Finding / PR | Verdict | Analysis |
 |---|---|---|---|
-| `device-table-sql-injection-fix-0192` | F16 | sound | Table names in the generic CRUD path must match `get_valid_table_names()` exactly; search text and serials become `?` parameters; insert/update column names must match a column the DB reports and be alphanumeric/underscore. `count_records` still concatenates the table name but only from fixed callers. Does **not** add authentication (title overstates it). |
+| `device-table-sql-injection-fix-0192` | F16 | **applied (§11.4)** | Table names in the generic CRUD path must match `get_valid_table_names()` exactly; search text and serials become `?` parameters; insert/update column names must match a column the DB reports and be alphanumeric/underscore. `count_records` still concatenates the table name but only from fixed callers. Does **not** add authentication (title overstates it). |
 | `point-tag-sql-injection-fix-8003` | F17 | sound | `get_point_tags` / `search_points`: serials, point types and tag names bound with `?`, `IN` lists built from placeholders. `reseed_standard_tags` in the same file still builds `INSERT`s by doubling quotes — leftover, follow-up. |
 | `fdd-rules-sql-parameters-bd3e` | F18 | sound | `api/src/fdd/rules.rs` inserts/updates/deletes/filters/finding persistence bound; `UPDATE` column clauses are fixed strings; `SELECT` list is `SELECT_COLS`; `IN` lists use `?` markers. The same diff parameterizes the trend-history query in `api/src/fdd/series.rs` — `bound-fdd-trend-history-load-f2a1` edits the same function and still concatenates it (see 5.7). |
 | `flow-payload-path-containment-5ddf` | PR #131 | sound | Flow payload read/delete only accepts paths inside the flow log directory (`api/src/logging/flow_api.rs`). Same file as F8/F9 — merge with the `local_operator` changes. |
@@ -227,10 +228,10 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `catalog-proxy-ssrf-tests-87db` (2 commits) | `api/tests/catalog_proxy_ssrf.rs` | F24 / `catalog-proxy-ssrf-fix-62f3` |
 | `client-shipped-api-secret-tests-9dee` | `api/tests/client_shipped_api_secret_harness/*` (7 files) | F13 regression for F12 (#67) |
 | `clipboard-paste-xss-tests-0277` | `test/security/clipboard-html-paste.*` | F29 / `clipboard-paste-xss-fix-612d` |
-| `config-route-auth-tests-6704` | `api/tests/config_authorization.rs`, `api/Cargo.toml` | F10 / `require-auth-config-routes-ace6` (PR #117) |
+| `config-route-auth-tests-6704` | `api/tests/config_authorization.rs`, `api/Cargo.toml` | F10 / `require-auth-config-routes-ace6` (PR #117) — not used, gate skipped |
 | `dashboard-archive-expansion-tests-8271` | `test/vitest/__tests__/dashboard-archive-expansion.test.ts` | `dashboard-archive-limits-3b58` (PR #121) |
 | `dashboard-table-xss-tests-8da5` | `test/vitest/__tests__/dashboard-table-html-xss.test.tsx` + harness | `dashboard-table-xss-fix-bb29` (PR #127) |
-| `db-backend-auth-tests-e36e` | `api/tests/db_backend_auth.rs` | F10 |
+| `db-backend-auth-tests-e36e` | `api/tests/db_backend_auth.rs` | F10 (gate skipped — §11.2) |
 | `design-hub-background-xss-tests-801b` | `test/vitest/__tests__/design-hub-background-xss.test.tsx` | F26 / `escape-drawing-background-color-0377` |
 | `develop-log-clear-auth-tests-db71` | `api/tests/develop_log_clear_auth.rs` | F8 |
 | `develop-log-path-traversal-tests-5f99` | `api/log_traversal_tests/*` | F20 / `log-viewer-path-traversal-fix-ca3c` |
@@ -240,7 +241,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `device-table-sqli-tests-f5c9` | `api/tests/device_table_sql_injection.rs` | F16 / `device-table-sql-injection-fix-0192` |
 | `docs-page-traversal-tests-24a0` | `api/tests/docs_page_path_traversal.rs` | F22 / `docs-page-traversal-fix-63ef` |
 | `eez-studio-exec-authz-tests-4d1d` | `api/tests/eez_studio_exec_authz.rs` | F1 / `remove-studio-exec-endpoint-a0ec` |
-| `fdd-route-auth-tests-e377` | `api/tests/fdd_route_auth.rs` | F6 / `fdd-routes-require-auth-34cf` |
+| `fdd-route-auth-tests-e377` | `api/tests/fdd_route_auth.rs` | F6 / `fdd-routes-require-auth-34cf` (not used — F6 skipped) |
 | `fdd-sql-injection-tests-e47c` | `api/tests/fdd_sql_injection.rs` | F18 / `fdd-rules-sql-parameters-bd3e` |
 | `fdd-unbounded-trend-load-tests-ee97` | `api/tests/fdd_unbounded_trend_load.rs` | F30 / `bound-fdd-trend-history-load-f2a1` |
 | `flow-log-clear-auth-tests-f725` | `api/tests/flow_log_clear_auth.rs` | F9 / `local-only-activity-log-wipe-8c6e` |
@@ -249,7 +250,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `font-extract-bounds-tests-69f9` | `api/tests/font_extract_bounds.rs` | `bound-font-extract-codepoints-0601` (PR #119) |
 | `hostname-derived-db-key-tests-916a` | `api/tests/hostname_derived_db_key.rs` | F14 / `random-db-credential-key-d32d` |
 | `hvac-drawing-auth-tests-541e` | `api/tests/hvac_drawing_authorization.rs` | `/api/design-hub/hvac-drawings` auth (PR #122) |
-| `logging-switch-auth-tests-02bb` | `api/tests/logging_switch_auth.rs` | `protect-logging-switch-aef6` (PR #120) |
+| `logging-switch-auth-tests-02bb` | `api/tests/logging_switch_auth.rs` | `protect-logging-switch-aef6` (PR #120) — not used, gate skipped |
 | `markdown-xss-tests-95bc` | `test/vitest/__tests__/markdown-xss.vitest.test.tsx` + stubs | F27 / `sanitize-project-markdown-0e9c` |
 | `mcp-unauth-control-tests-2855` | `api/tests/mcp_unauthenticated_control.rs` | F2 / `require-mcp-auth-0437` (not used — F2 skipped) |
 | `open-panel-route-auth-tests-adf1` | `api/tests/open_device_routes_auth.rs` | F5 / `require-auth-panel-secrets-reset-f31d` (guard half skipped — §11.3) |
@@ -309,12 +310,9 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 1. `remove-studio-exec-endpoint-a0ec` + test `eez-studio-exec-authz-tests-4d1d` (F1).
 2. ~~`per-install-api-secret-47c3`~~ — **skipped (§11.2)**. The shared credential stays as it is; the gates
    below still send it from the client and are a speed bump, not a lock.
-3. Gates — **F3/F4 skipped** (§11.2). Remaining candidates, same shared-secret caveat:
-   `require-auth-panel-secrets-reset-f31d` — **secret-hiding half applied (§11.3)**, guard skipped.
-   Remaining candidates, same shared-secret caveat: `fdd-routes-require-auth-34cf` (F6), `protect-logging-switch-aef6`,
-   `require-auth-config-routes-ace6` (F10).
-   (`require-mcp-auth-0437` / F2 is skipped — §11.2.)
-4. Injection: `device-table-sql-injection-fix-0192`, `point-tag-sql-injection-fix-8003`,
+3. Gate group **closed**: F5's secret-hiding half applied (§11.3); the guard halves and the other gates
+   (F2, F12, F3/F4, F6, F10, `protect-logging-switch-aef6`) are skipped (§11.2).
+4. Injection: **`device-table-sql-injection-fix-0192` applied (§11.4)**, `point-tag-sql-injection-fix-8003`,
    `fdd-rules-sql-parameters-bd3e`, `store-sql-loopback-only-a864`, `lock-down-develop-sql-console-3b99`.
 5. `bound-fdd-trend-history-load-f2a1` **rebased onto** `fdd-rules-sql-parameters-bd3e` (parameters + cap).
 6. Path: `upload-path-confinement-fix-aa71`, `docs-page-traversal-fix-63ef`, `log-viewer-path-traversal-fix-ca3c`,
@@ -420,6 +418,37 @@ If it is ever revisited: `api-auth.ts` also needs `url.port === window.location.
 another port/proxy would otherwise get 401), and the test branches
 `device-route-auth-tests-be35` / `variable-update-auth-tests-efef` stay unused.
 
+#### F6 — `fdd-routes-require-auth-34cf` (no PR)
+
+**Decision: not applied.** `route_layer(from_fn(require_auth))` on `create_fdd_routes()` would cover all five
+`/api/fdd/*` routes (rules CRUD, toggle, analyze, faults), and the only client caller —
+`src/t3-react/features/fdd/services/fddApi.ts::req()` — gets the `Authorization` header in the same branch.
+
+Skipped for the same reason as F2/F12/F3-F4: the shared `secret` is in the bundle and CORS lets any header
+through, so a web page or LAN client passes; it only stops blind callers, and the FDD routes' worst case is rule
+edits / findings wipe, not controller control. The branch also has a client bug worth remembering:
+`process.env.LOCAL_API_SECRET_KEY ?? ''` sends an empty header when the variable is absent at build time, while
+the server default is `"secret"` → every FDD call would 401 in a local build (`|| 'secret'`, as in
+`src/lib/shared/utils/api.js`, is what it should be). Test branch `fdd-route-auth-tests-e377` stays unused.
+
+#### F10 — `require-auth-config-routes-ace6` (PR #117)
+
+**Decision: not applied.** `require_auth` on `/api/config/*` (`api/src/server_db/config_api.rs`) plus a
+`localApiFetch()` helper on 7 client callers (sends `LOCAL_API_SECRET_KEY || 'secret'`). Same shared-secret
+argument: the value is in the bundle and CORS lets the header through, so the gate only stops blind callers. The
+real exposure in the F10 row — the shared database password readable and the target repointable — is better
+handled by F14 `random-db-credential-key-d32d` (random per-user key instead of the hostname-derived one), which
+is still on the list. Test branches `config-route-auth-tests-6704` (#117) and `db-backend-auth-tests-e36e` stay
+unused.
+
+#### `protect-logging-switch-aef6` (PR #120, no finding id)
+
+**Decision: not applied.** Gates `PUT /api/logs/settings`, `POST /api/logs/profile/apply|disable`,
+`PUT /api/logs/enabled` and blocks `log.*` keys on the generic config writers; its `configured_secret()` even
+falls back to `option_env!` (the compiled credential), duplicating `auth.rs`. Same shared-secret argument.
+The non-auth half — the generic config writer refusing `log.*` keys — is worth taking later if any client still
+writes log policy through the generic API. Test branch `logging-switch-auth-tests-02bb` (#120) stays unused.
+
 ### 11.3 Applied — F5 / PR #94 `require-auth-panel-secrets-reset-f31d` (secret-hiding half only)
 
 Taken from the branch (4 files, no auth, no client half needed):
@@ -448,5 +477,31 @@ current password can no longer be verified client-side; a refresh-saved **new** 
 `password: None` (`users_refresh_routes.rs`, `save_users_to_db`). `refresh_email_settings` still passes the C++
 items through unstripped (C++ side not implemented yet). `has_password` is returned but not yet used by the UI.
 
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.4 Applied — F16 `device-table-sql-injection-fix-0192`
+
+Taken as-is from the branch (`api/src/t3_device/routes.rs`, +173/−68):
+
+- `allowlisted_table()` — a requested table must match `get_valid_table_names()` exactly, else `400`;
+  `bind_placeholder()`, `table_column_names()` (PRAGMA / information_schema) and `resolve_payload_columns()`
+  (insert/update keys must be real columns).
+- Values bound instead of interpolated in `get_table_data` (search), `get_table_records` (table + search),
+  `get_device_table_data` (serial), `create/update/delete_table_record` (keys, values, id),
+  `get_device_capacity` and `count_records` / `count_records_with_desc` (serial).
+
+Business check that was done before applying: every table the UI asks for is in the allow-list (`ALARMS`,
+`ARRAYS`, `PID_TABLE`, `HOLIDAYS`, `SCHEDULES`, `TRENDLOG_INPUTS`, `INPUTS`/`OUTPUTS`/`VARIABLES`, `PROGRAMS`,
+`GRAPHICS`, `MONITORDATA`, plus the legacy Dashboard DB page's `DEVICES`, `TRENDLOGS`, `TRENDLOG_DATA`, …), so
+no page changes behaviour. What does change: unknown table names → `400`, and `USERS` / `EMAIL_ALARMS` are no
+longer reachable through the generic endpoints (they are not in the allow-list) — that closes the "generic dump"
+door left open by the F5 secret-hiding change for the local SQLite backend.
+
+Residual (note only): the MSSQL center-DB branch of `get_table_data` / `get_table_records` / `export_table`
+still runs through `mssql_generic_crud`, whose `VALID_TABLES` contains `USERS` and `EMAIL_ALARMS` — its SQL is
+parameterized, but the generic dump of those two tables remains possible in a server + center-DB install.
+
+Paired test branch `device-table-sqli-tests-f5c9` (`api/tests/device_table_sql_injection.rs`) was not taken.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.
