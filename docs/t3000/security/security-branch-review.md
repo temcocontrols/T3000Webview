@@ -83,7 +83,7 @@ Against that, the findings fall into four groups.
 | F16 / F17 / F18 SQL concatenation | LAN + web page | Device tables, Haystack tags and FDD rules; the same DB holds controller passwords. **F16 applied (§11.4), F17 applied (§11.5), F18 applied (§11.6).** |
 | F20 log viewer traversal | LAN + web page | Reads files outside the log tree. |
 | F21 studio bridge paths | LAN + web page | Read/write/delete outside the design folder; the picked-root half lets a network caller into any folder the operator chose. |
-| F22 docs reader | LAN + web page | Page id escapes the docs root → arbitrary file read as the service user. |
+| F22 docs reader | LAN + web page | Page id escapes the docs root → arbitrary file read as the service user. **Applied (§11.11)**, and the reader now answers a page that is not on disk with its GitHub link — an installed copy ships no docs folder, so the leak only existed where a `docs` tree (or `T3000_DOCS_ROOT`) is present. |
 | F25 device REST proxy | LAN + web page | Open relay from the T3000 PC to any host/port (including loopback services on the PC). |
 | F26 – F29 XSS | stored content | Shared projects/drawings/readmes are an engineer-to-engineer workflow, so stored XSS is plausible; with CORS-wide-open the script can drive the API. |
 | F30 FDD trend load DoS | LAN + web page | The API is a 32-bit process: one request can load a device's whole history and take the UI down. **Applied (§11.9):** 744 h clamp + newest 2,880 samples per point (`LIMIT`), `samples_truncated` returned and shown in the FDD panel. |
@@ -129,8 +129,8 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 |---|---|
 | Fix branches | 37 |
 | Draft-test branches | 40 |
-| sound | 19 |
-| applied (F16 §11.4, F17 §11.5, F18 §11.6, F23 §11.10, F30 §11.9) | 5 |
+| sound | 18 |
+| applied (F16 §11.4, F17 §11.5, F18 §11.6, F22 §11.11, F23 §11.10, F30 §11.9) | 6 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change | 2 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -189,7 +189,7 @@ issue or by design is classified in **§3**.
 | Branch | Finding / PR | Verdict | Analysis |
 |---|---|---|---|
 | `log-viewer-path-traversal-fix-ca3c` | F20 | sound | `date` must be `YYYY-MM/MMDD` digits; `file` a single `*.txt` name (no separators / drive prefix / dot segment); day dir resolved only if every component is a real dir (not a link) and the canonical path stays under the canonical log root; file opened only if `symlink_metadata` says regular file and the opened handle's identity matches (Windows: length + timestamps, weaker but the allowlist is the control); `clear_logs` uses `file_type()` (no link following). Does not authenticate the reader (F8). |
-| `docs-page-traversal-fix-63ef` | F22 | sound | `relative_page_id` (no slash / backslash / colon / control chars / trailing dot or space, so `..` fails) + `resolve_inside` (canonical docs root, rejects symlink escape) used by the HTTP docs reader **and** the MCP docs tool (`api/src/mcp/dispatch.rs`). |
+| `docs-page-traversal-fix-63ef` | F22 | **applied (§11.11)** | `relative_page_id` (no slash / backslash / colon / control chars / trailing dot or space, so `..` fails) + `resolve_inside` (canonical docs root, rejects symlink escape) used by the HTTP docs reader **and** the MCP docs tool (`api/src/mcp/dispatch.rs`). On top of the branch: a page that is not on disk returns its GitHub link instead of 404/error (installed copies ship no docs folder; the web app already reads markdown from GitHub raw), and `DOCS_CONFIG.githubRawUrl` now points at `main` instead of the stale `feature/lvgl-svg-renderer` branch. |
 | `upload-path-confinement-fix-aa71` | F23 | **applied (§11.10)** | `safe_sub_dir` accepts only normal components (parent/root/prefix → error before any `create_dir_all`); `create_sub_dirs` creates one level at a time and reuses an entry only when `symlink_metadata` says real dir; file opened with `create_new`. Route still behind `require_auth` (real credential only after F12). |
 
 ### 5.5 Server-side request forgery
@@ -316,9 +316,9 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
    **`fdd-rules-sql-parameters-bd3e` applied (§11.6)**, `store-sql-loopback-only-a864` **partly applied (§11.7 — ATTACH limit only)**, `lock-down-develop-sql-console-3b99` **partly applied (§11.8 — read-only console kept)**.
 5. ~~`bound-fdd-trend-history-load-f2a1`~~ — **applied (§11.9)**: merged onto the F18 parameterized `load_series`
    (bound parameters + 744 h clamp + newest-2,880 `LIMIT`), plus the amber hint on the FDD page.
-6. Path: **`upload-path-confinement-fix-aa71` applied (§11.10)**, `docs-page-traversal-fix-63ef`, `log-viewer-path-traversal-fix-ca3c`,
-   `flow-payload-path-containment-5ddf`; `confine-studio-bridge-paths-04d2` only after F1 **and** with the
-   picked-root loopback restriction.
+6. Path: **`upload-path-confinement-fix-aa71` applied (§11.10)**, **`docs-page-traversal-fix-63ef` applied (§11.11)**,
+   `log-viewer-path-traversal-fix-ca3c`, `flow-payload-path-containment-5ddf`; `confine-studio-bridge-paths-04d2` only after
+   F1 **and** with the picked-root loopback restriction.
 7. `catalog-proxy-ssrf-fix-62f3`; `device-proxy-discovered-only-17f0` after step 3/4 (allowlist must not be writable anonymously).
 8. `random-db-credential-key-d32d`, `hide-ai-provider-secrets-aa49`, `report-send-operator-key-a0b1`.
 9. XSS (independent of the API): `escape-drawing-background-color-0377`, `sanitize-project-markdown-0e9c`,
@@ -650,5 +650,37 @@ Caller in the app: the Modbus Register page image upload only
 (`ModbusRegister/IndexPage.vue:455/492` → `FileUploadS3.vue:74` → `POST /api/file?path=modbus-register/devices`).
 Same folder, URL, DB row and response as before; invalid paths are rejected before anything is created.
 Paired test branch `upload-path-confinement-tests-2ca6` (`api/tests/upload_path_confinement.rs`) was not taken.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.11 Applied — F22 `docs-page-traversal-fix-63ef` (+ GitHub links instead of a dead end)
+
+Taken from the branch, then extended. The branch's validation is unchanged:
+
+- `relative_page_id(id)` — rejects empty, leading `/`, empty segments, `:` (drive / ADS) and control chars, a
+  trailing `.` or space (Windows trims those, so `.. ` becomes `..`). `..` therefore never reaches the join.
+- `resolve_inside(root, relative)` — canonical root, then canonical target, accepted only when it is a file
+  **inside** that root, so symlinks cannot leave the docs folder.
+- `docs_index::page` and the MCP `t3000_doc_read` tool both go through them; `t3000_doc_read` no longer strips
+  `..` by string replace (`..` inside a name is not a path segment anyway).
+
+Added because an installed copy ships **no** `docs` folder — the web app reads its markdown from GitHub
+(`useMarkdownContent.ts` fetches `/docs/<page>.md`, then falls back to `githubRawUrl`), so on a user machine
+the old code answered 404 for every page instead of pointing anywhere:
+
+- `docs_index::github_url(id)` — `https://github.com/temcocontrols/T3000Webview/blob/main/docs/<id>.md`
+  (validated through `relative_page_id` first).
+- `GET /api/docs/page` — invalid id → 400; page on disk → `{id, title, markdown, url}`; not on disk →
+  `{id, url, source: "github"}` instead of 404.
+- MCP `t3000_report_docs_page` — same shape; a page that is not on disk returns the link plus a note telling
+  the caller to share it, instead of `document not found`.
+- MCP `t3000_doc_read` — response gains `url`, and the "not found" error carries the GitHub link.
+- `src/t3-react/config/constants.ts` — `DOCS_CONFIG.githubRawUrl` pointed at the stale branch
+  `feature/lvgl-svg-renderer`; now `main`.
+- `api/tests/support_routes.rs` — `docs_page_reports_a_missing_document` became
+  `docs_page_links_to_github_when_the_page_is_not_on_disk` + `docs_page_rejects_ids_that_leave_the_docs_folder`
+  (5 traversal ids → 400).
+
+Paired test branch `docs-page-traversal-tests-24a0` (`api/tests/docs_page_path_traversal.rs`) was not taken.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.

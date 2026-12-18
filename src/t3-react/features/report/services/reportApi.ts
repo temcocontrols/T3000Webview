@@ -70,8 +70,9 @@ export const reportApi = {
       `/api/docs/search?q=${encodeURIComponent(query)}&limit=${limit}`
     ),
 
+  /** `title`/`markdown` come back when the page is on disk; `url` is always the GitHub link. */
   readDoc: (id: string) =>
-    req<{ id: string; title: string; markdown: string }>(
+    req<{ id: string; title?: string; markdown?: string; url?: string; source?: string }>(
       `/api/docs/page?id=${encodeURIComponent(id)}`
     ),
 

@@ -198,12 +198,31 @@ static REPORT_DIR_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     }
 
     #[tokio::test]
-    async fn docs_page_reports_a_missing_document() {
-        let result = docs_page_handler(Query(PageQuery {
-            id: "this/page/does/not/exist".to_string(),
+    async fn docs_page_links_to_github_when_the_page_is_not_on_disk() {
+        let Ok(Json(result)) = docs_page_handler(Query(PageQuery {
+            id: "t3000/this/page/does/not/exist".to_string(),
         }))
-        .await;
-        assert_eq!(result.err().map(|(status, _)| status), Some(StatusCode::NOT_FOUND));
+        .await
+        else {
+            panic!("a page that is not on disk must still answer with a link");
+        };
+        assert_eq!(
+            result["url"].as_str(),
+            Some("https://github.com/temcocontrols/T3000Webview/blob/main/docs/t3000/this/page/does/not/exist.md")
+        );
+        assert!(result.get("markdown").is_none());
+    }
+
+    #[tokio::test]
+    async fn docs_page_rejects_ids_that_leave_the_docs_folder() {
+        for id in ["../secret", "/etc/passwd", "..\\..\\win.ini", "t3000/../x", "c:/x"] {
+            let result = docs_page_handler(Query(PageQuery { id: id.to_string() })).await;
+            assert_eq!(
+                result.err().map(|(status, _)| status),
+                Some(StatusCode::BAD_REQUEST),
+                "{id} must not resolve outside the documentation folder"
+            );
+        }
     }
 
     #[tokio::test]

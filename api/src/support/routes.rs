@@ -654,20 +654,31 @@ pub struct PageQuery {
     pub id: String,
 }
 
+/// Reads one documentation page. An installed copy ships no markdown, so a page that is not on
+/// disk is answered with its GitHub link instead of a dead end the user cannot follow.
 pub async fn docs_page_handler(Query(params): Query<PageQuery>) -> Result<Json<Value>, ApiError> {
-    if params.id.trim().is_empty() {
+    let raw = params.id.trim();
+    if raw.is_empty() {
         return Err(bad_request("id is required"));
     }
-    match docs_index::page(params.id.trim()) {
-        Some((title, markdown)) => Ok(Json(json!({
+    let id = docs_index::relative_page_id(raw)
+        .ok_or_else(|| bad_request("id must be a page id inside the documentation folder"))?;
+    let url = docs_index::github_url(&id);
+    if let Some((title, markdown)) = docs_index::page(&id) {
+        return Ok(Json(json!({
             "id": params.id,
             "title": title,
             "markdown": markdown,
+            "url": url,
+        })));
+    }
+    match url {
+        Some(url) => Ok(Json(json!({
+            "id": params.id,
+            "url": url,
+            "source": "github",
         }))),
-        None => Err((
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": "document not found" })),
-        )),
+        None => Err(not_found("document not found")),
     }
 }
 
