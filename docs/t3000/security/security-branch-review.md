@@ -95,7 +95,7 @@ Against that, the findings fall into four groups.
 | F8 / F9 log deletion, activity-log wipe | Destructive, but only data loss of diagnostics; no disclosure or control. | "Operator at the host" (loopback peer + loopback `Host` + `Origin`) is exactly the business rule; a web page cannot call it. |
 | F14 hostname-derived DB key | Needs local file read first; the ciphertext sits in the local DB which F7/F19 could reach — chained it matters. | Random per-user key (DPAPI on Windows) is the right fix. |
 | F19 studio store SQL / ATTACH | The studio *is* a local tool; the intended caller is the local UI. `ATTACH` to another SQLite file is a genuine escape. | **Partly applied (§11.7):** `SQLITE_LIMIT_ATTACHED = 0` on the store connection; the loopback/`Origin` gate is skipped — EEZ Studio is edited from other PCs on the LAN (product decision). |
-| F23 upload directory creation | Requires the (public) credential today; effect is directory pollution. | Real path bug, small blast radius. |
+| F23 upload directory creation | Requires the (public) credential today; effect is directory pollution. | Real path bug, small blast radius. **Applied (§11.10).** |
 | F24 catalog proxy SSRF | It legitimately needs the internet only. | Public-only resolver + redirect check fits; the `T3_PROXY_ALLOW_PRIVATE` escape hatch keeps local mirrors possible. |
 | F11 GitHub token | Only when `T3000_REPORT_GITHUB_TOKEN` is configured. | Bearer `T3000_REPORT_SEND_KEY`, operator-set — fine. |
 
@@ -129,8 +129,8 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 |---|---|
 | Fix branches | 37 |
 | Draft-test branches | 40 |
-| sound | 20 |
-| applied (F16 §11.4, F17 §11.5, F18 §11.6, F30 §11.9) | 4 |
+| sound | 19 |
+| applied (F16 §11.4, F17 §11.5, F18 §11.6, F23 §11.10, F30 §11.9) | 5 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change | 2 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -190,7 +190,7 @@ issue or by design is classified in **§3**.
 |---|---|---|---|
 | `log-viewer-path-traversal-fix-ca3c` | F20 | sound | `date` must be `YYYY-MM/MMDD` digits; `file` a single `*.txt` name (no separators / drive prefix / dot segment); day dir resolved only if every component is a real dir (not a link) and the canonical path stays under the canonical log root; file opened only if `symlink_metadata` says regular file and the opened handle's identity matches (Windows: length + timestamps, weaker but the allowlist is the control); `clear_logs` uses `file_type()` (no link following). Does not authenticate the reader (F8). |
 | `docs-page-traversal-fix-63ef` | F22 | sound | `relative_page_id` (no slash / backslash / colon / control chars / trailing dot or space, so `..` fails) + `resolve_inside` (canonical docs root, rejects symlink escape) used by the HTTP docs reader **and** the MCP docs tool (`api/src/mcp/dispatch.rs`). |
-| `upload-path-confinement-fix-aa71` | F23 | sound | `safe_sub_dir` accepts only normal components (parent/root/prefix → error before any `create_dir_all`); `create_sub_dirs` creates one level at a time and reuses an entry only when `symlink_metadata` says real dir; file opened with `create_new`. Route still behind `require_auth` (real credential only after F12). |
+| `upload-path-confinement-fix-aa71` | F23 | **applied (§11.10)** | `safe_sub_dir` accepts only normal components (parent/root/prefix → error before any `create_dir_all`); `create_sub_dirs` creates one level at a time and reuses an entry only when `symlink_metadata` says real dir; file opened with `create_new`. Route still behind `require_auth` (real credential only after F12). |
 
 ### 5.5 Server-side request forgery
 
@@ -316,7 +316,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
    **`fdd-rules-sql-parameters-bd3e` applied (§11.6)**, `store-sql-loopback-only-a864` **partly applied (§11.7 — ATTACH limit only)**, `lock-down-develop-sql-console-3b99` **partly applied (§11.8 — read-only console kept)**.
 5. ~~`bound-fdd-trend-history-load-f2a1`~~ — **applied (§11.9)**: merged onto the F18 parameterized `load_series`
    (bound parameters + 744 h clamp + newest-2,880 `LIMIT`), plus the amber hint on the FDD page.
-6. Path: `upload-path-confinement-fix-aa71`, `docs-page-traversal-fix-63ef`, `log-viewer-path-traversal-fix-ca3c`,
+6. Path: **`upload-path-confinement-fix-aa71` applied (§11.10)**, `docs-page-traversal-fix-63ef`, `log-viewer-path-traversal-fix-ca3c`,
    `flow-payload-path-containment-5ddf`; `confine-studio-bridge-paths-04d2` only after F1 **and** with the
    picked-root loopback restriction.
 7. `catalog-proxy-ssrf-fix-62f3`; `device-proxy-discovered-only-17f0` after step 3/4 (allowlist must not be writable anonymously).
@@ -627,5 +627,28 @@ Merged by hand onto the F18-parameterized `load_series` (the branch was cut from
 Behaviour: FDD page ranges 24/48/72/168/720 h unchanged and no clamp applies (all ≤ 744). Same DB (`webview_t3_device.db`, TRENDLOG_DATA / TRENDLOG_DATA_DETAIL). Requests asking for more than 31 days are clamped; a point with more than 2,880 samples in the window keeps the newest 2,880 and the response/UI say so.
 
 Paired test branch `fdd-unbounded-trend-load-tests-ee97` (`api/tests/fdd_unbounded_trend_load.rs`) was not taken.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.10 Applied — F23 `upload-path-confinement-fix-aa71`
+
+Taken as-is from the branch (`api/src/file/routes.rs`, +63/−20; the file was untouched by other changes):
+
+- `safe_sub_dir(raw)` — splits the `path` query into plain folder names; rejects `..`, root / UNC / drive
+  prefixes; drops `.`. Validation now runs **before** `uploads_root` / any `create_dir_all`.
+- `create_sub_dirs(root, parts)` — walks one level at a time; reuses an entry only when it is a real directory
+  (`symlink_metadata`, so a symlink/junction/file → 400 "Invalid upload path"); handles the `AlreadyExists` race.
+- collision loop uses `fs::symlink_metadata(...).is_ok()`; the file is written with
+  `OpenOptions::new().write(true).create_new(true)` (no overwrite, no link following).
+- `file_path` (the URL stored in `files`) is rebuilt from the validated parts, so it is normalised.
+
+Before: `uploads_root.join(sub_dir)` → `fs::create_dir_all(&candidate)` → `canonicalize()` → `starts_with`
+check — the directory tree was created **before** the check, so `?path=../../../../Temp/x` or an absolute path
+left folders behind and then answered 400.
+
+Caller in the app: the Modbus Register page image upload only
+(`ModbusRegister/IndexPage.vue:455/492` → `FileUploadS3.vue:74` → `POST /api/file?path=modbus-register/devices`).
+Same folder, URL, DB row and response as before; invalid paths are rejected before anything is created.
+Paired test branch `upload-path-confinement-tests-2ca6` (`api/tests/upload_path_confinement.rs`) was not taken.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.

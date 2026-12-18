@@ -8,8 +8,9 @@ use axum::{
 use sea_orm::{entity::prelude::*, Set, TryIntoModel};
 use serde::{Deserialize, Serialize};
 
-use std::{fs, io::Write};
-use std::{fs::File, path::Path};
+use std::fs::{self, OpenOptions};
+use std::io::{ErrorKind, Write};
+use std::path::{Component, Path, PathBuf};
 
 use crate::{auth::require_auth, entity::prelude::*};
 use crate::{entity::files, utils::SPA_DIR};
@@ -52,6 +53,48 @@ pub fn safe_file_name(raw: &str) -> Option<String> {
     Some(name.to_string())
 }
 
+/// Split the `path` query of an upload into plain folder names.
+///
+/// Returns `None` for anything that could leave the uploads root before a
+/// single directory is touched: absolute paths, drive or UNC prefixes, and
+/// `..` segments. `.` segments are dropped.
+pub fn safe_sub_dir(raw: &str) -> Option<Vec<String>> {
+    let mut parts = Vec::new();
+    for component in Path::new(raw).components() {
+        match component {
+            Component::Normal(part) => parts.push(part.to_str()?.to_string()),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    Some(parts)
+}
+
+/// Create `parts` one level at a time under `root`, never following a symlink
+/// or junction. An existing entry is reused only when it is a real directory.
+fn create_sub_dirs(root: &Path, parts: &[String]) -> Result<PathBuf> {
+    let mut dir = root.to_path_buf();
+    for part in parts {
+        dir.push(part);
+        match fs::symlink_metadata(&dir) {
+            Ok(meta) if meta.file_type().is_dir() => continue,
+            Ok(_) => return Err(Error::BadRequest("Invalid upload path".to_string())),
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => return Err(Error::ServerError(error.to_string())),
+        }
+        if let Err(error) = fs::create_dir(&dir) {
+            let reused = error.kind() == ErrorKind::AlreadyExists
+                && fs::symlink_metadata(&dir)
+                    .map(|meta| meta.file_type().is_dir())
+                    .unwrap_or(false);
+            if !reused {
+                return Err(Error::ServerError(error.to_string()));
+            }
+        }
+    }
+    Ok(dir)
+}
+
 /// Async function to handle file uploads
 async fn upload_file(
     State(state): State<AppState>,
@@ -79,8 +122,15 @@ async fn upload_file(
             .map_err(|error| Error::ServerError(error.to_string()))?;
 
         // Everything is written under <SPA_DIR>/uploads. The optional `path`
-        // query parameter selects a subfolder, so it has to be proven to stay
-        // inside that root - ".." would otherwise escape it.
+        // query parameter selects a subfolder; it is validated before any
+        // directory is created, because a rejected request must leave nothing
+        // behind outside the root.
+        let sub_dirs = match query_params.path.as_deref() {
+            Some(sub_dir) => safe_sub_dir(sub_dir)
+                .ok_or_else(|| Error::BadRequest("Invalid upload path".to_string()))?,
+            None => Vec::new(),
+        };
+
         let uploads_root = Path::new(SPA_DIR.as_str()).join("uploads");
         fs::create_dir_all(&uploads_root)
             .map_err(|error| Error::ServerError(error.to_string()))?;
@@ -88,27 +138,17 @@ async fn upload_file(
             .canonicalize()
             .map_err(|error| Error::ServerError(error.to_string()))?;
 
+        let fs_path = create_sub_dirs(&uploads_root, &sub_dirs)?;
         let mut file_path = "/uploads/".to_string();
-        let mut fs_path = uploads_root.clone();
-        if let Some(sub_dir) = query_params.path.as_deref() {
-            let candidate = uploads_root.join(sub_dir);
-            fs::create_dir_all(&candidate)
-                .map_err(|error| Error::ServerError(error.to_string()))?;
-            let candidate = candidate
-                .canonicalize()
-                .map_err(|error| Error::ServerError(error.to_string()))?;
-            if !candidate.starts_with(&uploads_root) {
-                return Err(Error::BadRequest("Invalid upload path".to_string()));
-            }
-            file_path.push_str(sub_dir);
+        for part in &sub_dirs {
+            file_path.push_str(part);
             file_path.push('/');
-            fs_path = candidate;
         }
 
         let mut new_filename = filename.clone();
         let mut i = 1;
         // Check if the file already exists and add a number to the end of the filename if it does
-        while fs_path.join(&new_filename).exists() {
+        while fs::symlink_metadata(fs_path.join(&new_filename)).is_ok() {
             let extension = match new_filename.rsplit('.').next() {
                 Some(ext) => format!(".{}", ext),
                 None => "".to_string(),
@@ -122,8 +162,11 @@ async fn upload_file(
             i += 1;
         }
         let fs_path = fs_path.join(&new_filename);
-        let mut file =
-            File::create(&fs_path).map_err(|error| Error::ServerError(error.to_string()))?;
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&fs_path)
+            .map_err(|error| Error::ServerError(error.to_string()))?;
         file.write_all(&data)
             .map_err(|error| Error::ServerError(error.to_string()))?;
 
