@@ -130,7 +130,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 18 |
-| applied (F9 §11.14, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 12 |
+| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F30 §11.9, flow payload §11.13, ping SSRF §11.15) | 13 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change | 2 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -171,7 +171,7 @@ issue or by design is classified in **§3**.
 |---|---|---|---|
 | `random-db-credential-key-d32d` | F14 | **applied (§11.16)** | Replaces the hostname-derived AES key with a random 32-byte key stored per user outside the runtime folder (DPAPI-wrapped `db_credential_key.dpapi` on Windows; `0600` `db_credential_key.bin` elsewhere); decryption tries the new key and falls back to the hostname key only to re-encrypt legacy rows (`migrate_legacy_encrypted_secrets`); race on creation reads the winner. Does not authenticate the config API (F10). |
 | `hide-ai-provider-secrets-aa49` | F15 | **applied (§11.17)** | `GET /api/ai/settings` returns `api_key_set` instead of `api_key`; MCP server list returns `has_api_key`; `PUT` keeps the stored key only when the new key is omitted **and** provider + endpoint are unchanged (so a partial body cannot retarget a key); log line no longer prints the settings object; chat panel keeps its own copy per provider/endpoint. The routes remain unauthenticated (they no longer disclose keys). |
-| `report-send-operator-key-a0b1` | F11 | sound | `POST /api/report/send` uses `T3000_REPORT_GITHUB_TOKEN` only when the caller also presents `T3000_REPORT_SEND_KEY` as a bearer token (constant-time); when unset it returns a browser URL instead of filing. Key is an env var, never in the bundle. |
+| `report-send-operator-key-a0b1` | F11 | **applied (§11.18)** | `POST /api/report/send` uses `T3000_REPORT_GITHUB_TOKEN` only when the caller also presents `T3000_REPORT_SEND_KEY` as a bearer token (constant-time); when unset it returns a browser URL instead of filing. Key is an env var, never in the bundle. |
 
 ### 5.3 Injection
 
@@ -256,7 +256,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `open-panel-route-auth-tests-adf1` | `api/tests/open_device_routes_auth.rs` | F5 / `require-auth-panel-secrets-reset-f31d` (guard half skipped — §11.3) |
 | `ping-client-ssrf-tests-b990` | `api/tests/ping_client_ssrf.rs` | `restrict-client-ping-to-registered-clients-1713` (PR #123) — taken with the fix (§11.15) |
 | `point-tag-sql-injection-tests-ff5c` | `api/tests/point_tag_sql_injection.rs` | F17 / `point-tag-sql-injection-fix-8003` |
-| `report-send-authz-tests-0c07` | `api/tests/report_send_authorization.rs` + `.sh` | F11 / `report-send-operator-key-a0b1` |
+| `report-send-authz-tests-0c07` | `api/tests/report_send_authorization.rs` + `.sh` | F11 / `report-send-operator-key-a0b1` (not used — applied §11.18) |
 | `store-sql-exec-tests-ec80` | `api/tests/eez_store_sql_guard.rs` | F19 / `store-sql-loopback-only-a864` |
 | `studio-path-traversal-tests-1f29` | `api/tests/eez_studio_path_traversal.rs` | F21 / `confine-studio-bridge-paths-04d2` |
 | `symbol-color-xss-tests-e0fc` | `test/vitest/__tests__/symbol-color-xss.test.ts` | F28 / `hvac-symbol-color-xss-fix-3e68` |
@@ -320,7 +320,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
    **`log-viewer-path-traversal-fix-ca3c` applied (§11.12)**, **`flow-payload-path-containment-5ddf` applied (§11.13)**; `confine-studio-bridge-paths-04d2` only after
    F1 **and** with the picked-root loopback restriction.
 7. `catalog-proxy-ssrf-fix-62f3`; `device-proxy-discovered-only-17f0` after step 3/4 (allowlist must not be writable anonymously).
-8. **`random-db-credential-key-d32d` applied (§11.16)**, **`hide-ai-provider-secrets-aa49` applied (§11.17)**; `report-send-operator-key-a0b1`.
+8. **`random-db-credential-key-d32d` applied (§11.16)**, **`hide-ai-provider-secrets-aa49` applied (§11.17)**, **`report-send-operator-key-a0b1` applied (§11.18)**.
 9. XSS (independent of the API): `escape-drawing-background-color-0377`, `sanitize-project-markdown-0e9c`,
    `hvac-symbol-color-xss-fix-3e68`, `clipboard-paste-xss-fix-612d`, `dashboard-table-xss-fix-bb29`,
    `tabulator-print-header-xss-fix-018a`, `dashboard-archive-limits-3b58`.
@@ -868,5 +868,29 @@ place that edits it).
 
 Paired test branch `ai-settings-disclosure-tests-9a65` (`api/tests/ai_settings_disclosure.rs`) was **taken** with
 the fix.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.18 Applied — F11 `report-send-operator-key-a0b1`
+
+Applied by hand: F22 had already edited `api/src/support/routes.rs` and `api/tests/support_routes.rs`, so the
+branch diff was merged as hunks (the `send_handler` half only, nothing of the docs reader touched).
+
+- `is_report_operator(&HeaderMap)` — true only when `T3000_REPORT_SEND_KEY` is set and the request carries
+  `Authorization: Bearer <key>` (constant-time compare); with no key configured nobody qualifies.
+- `send_handler` now takes the `HeaderMap`. It files the GitHub issue server-side only when **both** the token
+  (`T3000_REPORT_GITHUB_TOKEN`) and the operator key are present; otherwise it logs a warning and returns the
+  prefilled browser URL — the same fallback as when no token is configured at all.
+- Doc comment in `api/src/support/mod.rs` and the module header in `routes.rs` say so; the two `send_handler`
+  call sites in `api/tests/support_routes.rs` pass an empty `HeaderMap`.
+
+Why: the route is unauthenticated, the server listens on `0.0.0.0:9103` and CORS is `Any`, so with
+`T3000_REPORT_GITHUB_TOKEN` set any LAN client or visited web page could file issues on the operator's GitHub
+account. No file in this repository sets that token — it is an operator/deployment variable — and the C++ host /
+`reportApi.ts` never send an `Authorization` header, so in practice the flag-off path (prefilled browser URL,
+`ReportPage.tsx:470-480`) is what the UI already uses; with the token set the outcome changes from "filed
+server-side" to "browser URL opens", which is the intended trade-off.
+
+Paired test branch `report-send-authz-tests-0c07` (`api/tests/report_send_authorization.rs` + `.sh`) was not taken.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.
