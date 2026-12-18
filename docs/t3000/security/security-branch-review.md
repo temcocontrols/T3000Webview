@@ -130,7 +130,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 18 |
-| applied (F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F30 §11.9) | 7 |
+| applied (F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F22 §11.11, F23 §11.10, F30 §11.9, flow payload §11.13) | 8 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change | 2 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -180,7 +180,7 @@ issue or by design is classified in **§3**.
 | `device-table-sql-injection-fix-0192` | F16 | **applied (§11.4)** | Table names in the generic CRUD path must match `get_valid_table_names()` exactly; search text and serials become `?` parameters; insert/update column names must match a column the DB reports and be alphanumeric/underscore. `count_records` still concatenates the table name but only from fixed callers. Does **not** add authentication (title overstates it). |
 | `point-tag-sql-injection-fix-8003` | F17 | **applied (§11.5)** | `get_point_tags` / `search_points`: serials, point types and tag names bound with `?`, `IN` lists built from placeholders. `reseed_standard_tags` in the same file still builds `INSERT`s by doubling quotes — leftover, follow-up. |
 | `fdd-rules-sql-parameters-bd3e` | F18 | **applied (§11.6)** | `api/src/fdd/rules.rs` inserts/updates/deletes/filters/finding persistence bound; `UPDATE` column clauses are fixed strings; `SELECT` list is `SELECT_COLS`; `IN` lists use `?` markers. The same diff parameterizes the trend-history query in `api/src/fdd/series.rs` — `bound-fdd-trend-history-load-f2a1` edits the same function and still concatenates it (see 5.7). |
-| `flow-payload-path-containment-5ddf` | PR #131 | sound | Flow payload read/delete only accepts paths inside the flow log directory (`api/src/logging/flow_api.rs`). Same file as F8/F9 — merge with the `local_operator` changes. |
+| `flow-payload-path-containment-5ddf` | PR #131 | **applied (§11.13)** | Flow payload read/delete only accepts paths inside the flow log directory (`api/src/logging/flow_api.rs`). Same file as F8/F9 — the `local_operator` changes still have to land on top of it. |
 | `bound-font-extract-codepoints-0601` | PR #128 | sound | Bounds the code-point span per `extract-font` request in `api/src/eez_studio/mod.rs` before materializing ranges. Same file as F1/F19/F21/F24/F25. |
 | `font-glyph-bitmap-oob-fix-f82c` | PR #129 | sound | Glyph bitmap copy in `api/src/eez_studio/font_extract.rs` uses FreeType `pitch` and pixel mode (1/2/4/8 bpp) instead of assuming a flat buffer. |
 
@@ -245,7 +245,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `fdd-sql-injection-tests-e47c` | `api/tests/fdd_sql_injection.rs` | F18 / `fdd-rules-sql-parameters-bd3e` |
 | `fdd-unbounded-trend-load-tests-ee97` | `api/tests/fdd_unbounded_trend_load.rs` | F30 / `bound-fdd-trend-history-load-f2a1` |
 | `flow-log-clear-auth-tests-f725` | `api/tests/flow_log_clear_auth.rs` | F9 / `local-only-activity-log-wipe-8c6e` |
-| `flow-payload-path-tests-d4b1` | `api/tests/flow_payload_path_security.rs` | `flow-payload-path-containment-5ddf` (PR #118) |
+| `flow-payload-path-tests-d4b1` | `api/tests/flow_payload_path_security.rs` | `flow-payload-path-containment-5ddf` (PR #118) (not used — applied §11.13) |
 | `font-bitmap-oob-tests-fca1` | `api/tests/font_bitmap_oob/*` | `font-glyph-bitmap-oob-fix-f82c` (PR #125) |
 | `font-extract-bounds-tests-69f9` | `api/tests/font_extract_bounds.rs` | `bound-font-extract-codepoints-0601` (PR #119) |
 | `hostname-derived-db-key-tests-916a` | `api/tests/hostname_derived_db_key.rs` | F14 / `random-db-credential-key-d32d` |
@@ -317,7 +317,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 5. ~~`bound-fdd-trend-history-load-f2a1`~~ — **applied (§11.9)**: merged onto the F18 parameterized `load_series`
    (bound parameters + 744 h clamp + newest-2,880 `LIMIT`), plus the amber hint on the FDD page.
 6. Path: **`upload-path-confinement-fix-aa71` applied (§11.10)**, **`docs-page-traversal-fix-63ef` applied (§11.11)**,
-   **`log-viewer-path-traversal-fix-ca3c` applied (§11.12)**, `flow-payload-path-containment-5ddf`; `confine-studio-bridge-paths-04d2` only after
+   **`log-viewer-path-traversal-fix-ca3c` applied (§11.12)**, **`flow-payload-path-containment-5ddf` applied (§11.13)**; `confine-studio-bridge-paths-04d2` only after
    F1 **and** with the picked-root loopback restriction.
 7. `catalog-proxy-ssrf-fix-62f3`; `device-proxy-discovered-only-17f0` after step 3/4 (allowlist must not be writable anonymously).
 8. `random-db-credential-key-d32d`, `hide-ai-provider-secrets-aa49`, `report-send-operator-key-a0b1`.
@@ -714,5 +714,33 @@ Why the UI keeps working — verified against the only callers (`FileLogsTab.tsx
   list (it only checks `response.ok`), so there is no error box.
 
 Paired test branch `develop-log-path-traversal-tests-5f99` (`api/log_traversal_tests/*`) was not taken.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
+regressions*.
+
+### 11.13 Applied — `flow-payload-path-containment-5ddf` (PR #131)
+
+Taken from the branch as-is (`api/src/logging/flow_api.rs` was untouched by this review; F8/F9 do not touch it yet).
+
+- `resolve_payload_path(stored)` — canonicalise the flow log root (`get_t3000_log_path()`) and the stored path
+  (so `..` and symlinks are resolved), require the result to be strictly inside the root and a regular file.
+- `same_file` — unix `dev` + `ino`; Windows length + created + modified.
+- `read_payload_file(stored)` — open the resolved path, compare the opened handle's identity with the checked
+  metadata (a swap between check and open is rejected), then read through the handle. `get_payload` uses it.
+- `remove_payload_file(stored)` — re-check the metadata and identity, then `remove_file`. `purge_flows` and
+  `clear_all_flows` use it for both `T3_FLOW_PAYLOAD.file_path` and `T3_FLOW_STEP.payload_ref`.
+
+Reachability today: `payload_ref` is only written by `api/src/logging/flow.rs:194` with a path built by
+`write_detail_file` under the log root, and nothing in the API inserts into `T3_FLOW_PAYLOAD`; `flow_id` in these
+queries already goes through `esc()`. So this is containment for the data path — it matters once a row can be
+written by something else (F16 SQLi, the F7 console, F19 `ATTACH` — all closed in this review).
+
+Behaviour difference: a payload row pointing outside the log root (or a missing file) now answers **404**
+"no offloaded payload for this step" on `GET /api/flows/:flow_id/payload/:seq` where a missing file used to answer
+**500** `could not read payload file: ...`; `FlowLogTab.tsx:400-402` only prints `Error <status>: <text>`, so the
+page is unchanged. Normal payloads (written by `write_detail_file`, always under the log root) still read, and
+`clear-all` / `purge` still delete every payload the app wrote; rows outside the root are skipped and not counted
+in `deleted_payloads`.
+
+Paired test branch `flow-payload-path-tests-d4b1` (`api/tests/flow_payload_path_security.rs`) was not taken.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.
