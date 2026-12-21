@@ -73,7 +73,8 @@ static REPORT_DIR_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let root = std::env::temp_dir().join(format!("t3000-report-test-{}", std::process::id()));
         let _serial = REPORT_DIR_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         std::env::set_var("T3000_REPORT_DIR", &root);
-        let shot = std::env::temp_dir().join(format!("t3000-shot-{}.png", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let shot = root.join(format!("t3000-shot-{}.png", std::process::id()));
         std::fs::write(&shot, [0x89u8, b'P', b'N', b'G']).unwrap();
 
         let mut input = sample_input();
@@ -148,6 +149,54 @@ static REPORT_DIR_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
         assert!(result.ok);
         let url = result.url.expect("a browser route must carry a url");
         assert!(url.contains("/issues/new?title="), "{}", url);
+    }
+
+    #[tokio::test]
+    async fn bundle_only_copies_screenshots_from_the_report_folders() {
+        let root = std::env::temp_dir().join(format!("t3000-report-guard-{}", std::process::id()));
+        let _serial = REPORT_DIR_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::fs::create_dir_all(&root).unwrap();
+        std::env::set_var("T3000_REPORT_DIR", &root);
+
+        // A file on the host disk that T3000 did not write into a report folder.
+        let outside = std::env::temp_dir().join(format!("t3000-private-{}.png", std::process::id()));
+        std::fs::write(&outside, b"private-pixels").unwrap();
+
+        let mut input = sample_input();
+        input.screenshot_paths = vec![
+            outside.display().to_string(),
+            "C:/Windows/win.ini".to_string(),
+            "../../Windows/win.ini".to_string(),
+        ];
+        let Json(bundle) = bundle_handler(Json(input))
+            .await
+            .expect("bundle should be written");
+        assert!(
+            bundle.attachments.is_empty(),
+            "files outside the report folders must not be copied: {:?}",
+            bundle.attachments
+        );
+        let copied: Vec<String> = std::fs::read_dir(&bundle.dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|name| name.starts_with("screenshot-"))
+            .collect();
+        assert!(copied.is_empty(), "nothing outside must be copied: {:?}", copied);
+
+        // A capture the host saved into the report folder is still attached.
+        let inside = root.join("host-shot.png");
+        std::fs::write(&inside, [0x89u8, b'P', b'N', b'G']).unwrap();
+        let mut input = sample_input();
+        input.screenshot_paths = vec![inside.display().to_string()];
+        let Json(bundle) = bundle_handler(Json(input))
+            .await
+            .expect("bundle should be written");
+        assert_eq!(bundle.attachments.len(), 1, "a capture in the report folder must be attached");
+
+        std::fs::remove_dir_all(&root).ok();
+        std::fs::remove_file(&outside).ok();
+        std::env::remove_var("T3000_REPORT_DIR");
     }
 
     #[tokio::test]

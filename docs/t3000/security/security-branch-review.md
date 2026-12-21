@@ -138,7 +138,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | duplicate (one `local_operator` module to keep) | 1 |
 | branches without a PR | 4 |
 | open PRs on 17 Dec | 73 (`#61–#133`, all remediation) |
-| findings with **no** branch at all | 2 (§8 — the AI assistant SSRF was handled without a branch, §11.31) |
+| findings with **no** branch at all | 1 (§8 — the AI assistant SSRF §11.31 and the screenshot path read §11.32 were handled without a branch) |
 
 ## 5. Fix branches
 
@@ -291,7 +291,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 | Gap | Where | Note |
 |---|---|---|
 | AI assistant SSRF | `api/src/ai/routes.rs` — MCP "test server" POST and caller-supplied assistant endpoints | **Fixed without a branch (§11.31).** Host-only guard (`require_local_operator`) on the URL-choosing routes (`PUT /api/ai/settings`, add/test/activate MCP server); `/api/ai/chat` dials only the operator-saved endpoint, never `req.settings.endpoint`. Ollama on the host and chat from other LAN PCs still work. |
-| Screenshot path read | `api/src/support/routes.rs` — `write_screenshots` copies any path in `screenshot_paths` | No branch. `report-send-operator-key-a0b1` touches this file but not this path. |
+| Screenshot path read | `api/src/support/routes.rs` — `write_screenshots` copies any path in `screenshot_paths` | **Fixed without a branch (§11.32).** A `screenshot_paths` entry is only copied when it canonicalizes to a file inside the report folders (the same `is_previewable` rule `image_handler` already enforces); at most 20 screenshots per report; the copied extension is restricted to short ASCII alphanumerics. |
 | Developer file browser | `GET /api/develop/files/list` and `/api/develop/files/read` (`api/src/t3_develop/file_browser/routes.rs`) | No branch; unauthenticated, reads the whole T3000 runtime tree (this is also what undermines a token file stored under `ai-assistant/`, F2). |
 | Follow-ups noted in the review | `GET /database/list` absolute paths; `reseed_standard_tags` quote-doubling; `srcSymbolSvg` concatenation; device table API still unauthenticated after F16 | Small, separate changes. |
 
@@ -323,7 +323,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 9. Front-end (independent of the API): **`escape-drawing-background-color-0377` applied (§11.22)**, **`sanitize-project-markdown-0e9c` applied (§11.23)**, **`hvac-symbol-color-xss-fix-3e68` applied (§11.24)**, **`clipboard-paste-xss-fix-612d` applied (§11.25)**, **`dashboard-table-xss-fix-bb29` applied (§11.26)**, **`tabulator-print-header-xss-fix-018a` applied (§11.27)**, **`dashboard-archive-limits-3b58` applied (§11.28)**.
 10. **`local-only-activity-log-wipe-8c6e` applied (§11.14)** — one `local_operator` module, also on `/api/develop/logs/clear` and
     `/api/develop/database/query` (F8 is its duplicate, not taken).
-    **`restrict-client-ping-to-registered-clients-1713` applied (§11.15)**; **`bound-font-extract-codepoints-0601` applied (§11.29)**; **`font-glyph-bitmap-oob-fix-f82c` applied (§11.30)**; **AI endpoint guard applied (§11.31)**; then the remaining gaps in §8 (`write_screenshots` path read, developer file browser, follow-ups).
+    **`restrict-client-ping-to-registered-clients-1713` applied (§11.15)**; **`bound-font-extract-codepoints-0601` applied (§11.29)**; **`font-glyph-bitmap-oob-fix-f82c` applied (§11.30)**; **AI endpoint guard applied (§11.31)**; **screenshot path read applied (§11.32)**; then the remaining gaps in §8 (developer file browser, follow-ups).
 
 ## 11. Applied on `review/security-bot-branches`
 
@@ -1205,4 +1205,21 @@ Known unrelated leftover: the `{id}`-style routes in `ai_routes` (`/api/ai/sessi
 `/api/ai/mcp-servers/{id}/delete`, `/api/ai/mcp-servers/{id}/activate`) use axum 0.8 path syntax while this
 crate is axum 0.7 (`:id`) — they match only the literal `{id}` and return 404 for real ids (the client uses the
 POST alternatives). Not changed here.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean.
+
+### 11.32 Applied (no branch) — report screenshot path confinement (gap §8)
+
+- `api/src/support/routes.rs` — `write_screenshots()` no longer copies whatever path a caller puts in
+  `screenshot_paths`. New `screenshot_source()` canonicalizes the path and requires a regular file inside the
+  report folders (`is_previewable`, the same rule `GET /api/report/image` already applies: the report root /
+  `<exe dir>\reports` / a folder named `reports` for dev builds where T3000.exe lives elsewhere). Anything else
+  is skipped, same as a missing file. Before this a request could copy any file on the host into the bundle and
+  read it back through `/api/report/image` (when it had an image extension) — a LAN-reachable file read.
+- Also on the copy path: at most `MAX_SCREENSHOTS = 20` attachments per report (paths and pasted images
+  together), and the extension kept on the bundle file must be ≤ 8 ASCII alphanumeric chars, else `png`.
+
+Test `api/tests/support_routes.rs`: the existing round-trip test now plants its screenshot inside the report
+folder (where the host puts captures), and a new `bundle_only_copies_screenshots_from_the_report_folders` proves a
+file outside the report folders (temp dir, `C:/Windows/win.ini`, `../../Windows/win.ini`) is not copied while a
+capture inside the report folder still is. `cargo test --test support_routes` → 9/9 pass.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean.

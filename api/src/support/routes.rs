@@ -315,6 +315,22 @@ fn decode_data_url(data_url: &str) -> Option<Vec<u8>> {
     STANDARD.decode(payload.trim()).ok()
 }
 
+/// Most screenshots one report may attach.
+const MAX_SCREENSHOTS: usize = 20;
+
+/// A path in `screenshot_paths` may only name a file inside the report folders —
+/// the folder the C++ host saves its captures in, and the bundles this API writes
+/// (`is_previewable`). Anything else is skipped: the report builder takes paths
+/// from the request, so without this it would copy any file on the host disk into
+/// a bundle that `/api/report/image` then serves.
+fn screenshot_source(path: &str) -> Option<PathBuf> {
+    let canonical = PathBuf::from(path).canonicalize().ok()?;
+    if !canonical.is_file() || !is_previewable(&canonical) {
+        return None;
+    }
+    Some(canonical)
+}
+
 fn write_screenshots(
     input: &ReportInput,
     dir: &Path,
@@ -322,21 +338,26 @@ fn write_screenshots(
 ) -> Result<(), String> {
     let mut index = 0usize;
     for path in &input.screenshot_paths {
-        let source = PathBuf::from(path);
-        if !source.is_file() {
-            continue;
+        if written.len() >= MAX_SCREENSHOTS {
+            break;
         }
+        let Some(source) = screenshot_source(path) else {
+            continue;
+        };
         index += 1;
         let ext = source
             .extension()
             .map(|e| e.to_string_lossy().to_string())
-            .filter(|e| !e.is_empty())
+            .filter(|e| !e.is_empty() && e.len() <= 8 && e.chars().all(|c| c.is_ascii_alphanumeric()))
             .unwrap_or_else(|| "png".to_string());
         let target = dir.join(format!("screenshot-{}.{}", index, ext));
         fs::copy(&source, &target).map_err(|e| format!("copy {}: {}", source.display(), e))?;
         written.push(target);
     }
     for data_url in &input.screenshot_data_urls {
+        if written.len() >= MAX_SCREENSHOTS {
+            break;
+        }
         let Some(bytes) = decode_data_url(data_url) else {
             continue;
         };
