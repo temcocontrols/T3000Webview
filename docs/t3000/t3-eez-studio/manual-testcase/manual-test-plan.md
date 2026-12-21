@@ -6,7 +6,7 @@
 **Storage** — `max_file` 262,144 B · total 1,920,401 B · used 292,917 B · free 1,627,484 B · slot_free 1,627,484 B · reserved 65,536 B
 **Capabilities** — fonts `montserrat_10/16/18/30/36/40`, `Arial80` · 512 KB body limit · `ui-mode` auto | json | compiled · `deploy/begin` accepts `schema` 1 only (`422 schema_unsupported`, `supported:[1]`) · `device/info.images` is a **compiled** list (23), never the deployed assets
 
-**Results** — 169 cases: PASS 145 · FAIL 14 · PARTIAL 6 · N/A 4 · NOT RUN 0
+**Results** — 169 cases: PASS 146 · FAIL 13 · PARTIAL 6 · N/A 4 · NOT RUN 0
 
 ---
 
@@ -60,7 +60,7 @@ hit POST "deploy/$id/abort"
 <tr><td colspan="5"><a href="shots/tc-012-empty-name.png"><img src="shots/tc-012-empty-name.png" width="820" alt="TC-012"></a></td></tr>
 <tr><td>TC-013</td><td>Body over the 512 KB read cap</td><td><code>images/push</code> with a 614,400-char base64 body</td><td>4xx</td><td><strong>PASS</strong> — <code>400 Failed to read body</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-013-body-600kb.png"><img src="shots/tc-013-body-600kb.png" width="820" alt="TC-013"></a></td></tr>
-<tr><td>TC-014</td><td>61-character image name</td><td><code>hit POST "images/push"</code> with a 61-char name</td><td>4xx name error</td><td><strong>FAIL (device) / blocked (client)</strong> — <code>500 Failed to store image in flash</code>: the name is never validated, so the write is attempted and the filesystem refuses it; <code>assertStorableName()</code> stops it first (N6)</td></tr>
+<tr><td>TC-014</td><td>61-character image name</td><td><code>hit POST "images/push"</code> with a 61-char name</td><td>4xx name error</td><td><strong>PASS</strong> — <code>400 {"status":"error","message":"Image name rejected"}</code>; <code>images/pull/&lt;name&gt;</code> → <code>404 Image not found</code> (nothing stored); 44-char control name accepted then deleted (retest 2026-12-21, firmware <code>5c5e77d</code>)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-014-image-name-61.png"><img src="shots/tc-014-image-name-61.png" width="820" alt="TC-014"></a></td></tr>
 <tr><td>TC-015</td><td>Unknown deploy id</td><td><code>hit GET "deploy/does-not-exist"</code></td><td>404</td><td><strong>FAIL</strong> — <code>200 {"deploy_id":"does-not-exist","active_slot":"A","revision":1}</code>: the id is echoed back with the <em>active</em> slot and revision, so any client asking “is my transaction still open?” is always told yes (N7)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-015-unknown-deploy.png"><img src="shots/tc-015-unknown-deploy.png" width="820" alt="TC-015"></a></td></tr>
@@ -502,3 +502,14 @@ in each row.
 | TC-169 | FAIL (device) | **PASS (client)** | `findUnstagedFiles()` refuses to commit a set smaller than the export; `commitCountsMismatch()` flags a commit reply that reports fewer screens/images than the studio sent |
 
 Shots: `tc-046-strategy.png`, `tc-053-checks.png`, `tc-062-guard.png`, `tc-086-checks.png`, `tc-169-unit.png`.
+
+---
+
+### Re-validated on the device (PR #82 retest, firmware `5c5e77d`, 2026-12-21)
+
+Rows re-run on the panel after `POST reset-defaults` (rev 0) on the PR #82 head build.
+
+| TC | Was | Now | Evidence |
+|---|---|---|---|
+| TC-007 | FAIL | **PASS** | `PUT deploy/<id>/file?path=images%2Fprobe` with `data_base64:"!!!!"` → `400 {"error":"image-corrupt","path":"images/probe"}`, `GET deploy/<id>` → `files: []`, aborted (`shots/tc-007-not-base64.png`) |
+| TC-014 | FAIL | **PASS** | `POST images/push` with a 61-char name → `400 {"status":"error","message":"Image name rejected"}`, `GET images/pull/<name>` → `404 Image not found`; 44-char control accepted then deleted (`shots/tc-014-image-name-61.png`) |
