@@ -47,7 +47,9 @@ export const FileBrowserPage: React.FC = () => {
 
       const response = await fetch(url);
       if (!response.ok) {
-        throw new Error(`Failed to load files: ${response.statusText}`);
+        // The API explains refusals (e.g. host-only developer tools) in an `error` field.
+        const detail = await response.json().catch(() => null);
+        throw new Error(detail?.error || `Failed to load files: ${response.statusText}`);
       }
 
       const data = await response.json();
@@ -182,12 +184,13 @@ export const FileBrowserPage: React.FC = () => {
       const relativePath = filePath.replace(/\\/g, '/');
       const response = await fetch(`${API_BASE_URL}/read?path=${encodeURIComponent(relativePath)}`);
       if (!response.ok) {
-        throw new Error('Failed to load file content');
+        const detail = await response.json().catch(() => null);
+        throw new Error(detail?.error || 'Failed to load file content');
       }
       const data = await response.json();
       setFileContent(data.isBinary ? '<Binary file>' : data.content);
     } catch (err) {
-      setFileContent('Error loading file content');
+      setFileContent(err instanceof Error ? err.message : 'Error loading file content');
     }
   };
 

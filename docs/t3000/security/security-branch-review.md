@@ -105,7 +105,7 @@ Against that, the findings fall into four groups.
 |---|---|
 | **AI assistant outbound URLs** (MCP "test server" and caller-supplied assistant endpoint — the gap in §8) | The operator *is* the one choosing the model endpoint; a local LLM such as Ollama on `http://localhost:11434` is a supported setup. Blocking loopback/private targets would break the feature. The real protection is authentication on `/api/ai/*` (missing today), not a URL class block. Treat the URL-SSRF item as a scanner false positive. **Handled (§11.31):** choosing the endpoint / MCP URL is host-only (the `local_operator` guard) and `/api/ai/chat` dials only the operator-saved endpoint — the LAN-caller SSRF is closed while Ollama on the host keeps working. |
 | **Device REST proxy to private LAN ranges** | The controllers are private-range devices; the proxy exists to reach them from the browser. The defect is "any host/port", not "private addresses" — the discovered-device + port 80 rule (F25 fix) is the business-correct restriction. |
-| **MCP token file under `ai-assistant/`** (part of F2's note) | Only a problem because the developer file browser is open (gap §8). Per business the file browser is a developer tool for the operator on the host — make that host-only rather than moving the token. |
+| **MCP token file under `ai-assistant/`** (part of F2's note) | Only a problem because the developer file browser is open (gap §8). Per business the file browser is a developer tool for the operator on the host — make that host-only rather than moving the token. **Done (§11.33):** `/api/develop/files/list` and `/files/read` are host-only (the `local_operator` guard). |
 
 ### 3.4 Real, but the fix needs a product decision first
 
@@ -138,7 +138,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | duplicate (one `local_operator` module to keep) | 1 |
 | branches without a PR | 4 |
 | open PRs on 17 Dec | 73 (`#61–#133`, all remediation) |
-| findings with **no** branch at all | 1 (§8 — the AI assistant SSRF §11.31 and the screenshot path read §11.32 were handled without a branch) |
+| findings with **no** branch at all | 0 (§8 gaps handled without branches: AI assistant SSRF §11.31, screenshot path read §11.32, developer file browser §11.33) |
 
 ## 5. Fix branches
 
@@ -292,7 +292,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 |---|---|---|
 | AI assistant SSRF | `api/src/ai/routes.rs` — MCP "test server" POST and caller-supplied assistant endpoints | **Fixed without a branch (§11.31).** Host-only guard (`require_local_operator`) on the URL-choosing routes (`PUT /api/ai/settings`, add/test/activate MCP server); `/api/ai/chat` dials only the operator-saved endpoint, never `req.settings.endpoint`. Ollama on the host and chat from other LAN PCs still work. |
 | Screenshot path read | `api/src/support/routes.rs` — `write_screenshots` copies any path in `screenshot_paths` | **Fixed without a branch (§11.32).** A `screenshot_paths` entry is only copied when it canonicalizes to a file inside the report folders (the same `is_previewable` rule `image_handler` already enforces); at most 20 screenshots per report; the copied extension is restricted to short ASCII alphanumerics. |
-| Developer file browser | `GET /api/develop/files/list` and `/api/develop/files/read` (`api/src/t3_develop/file_browser/routes.rs`) | No branch; unauthenticated, reads the whole T3000 runtime tree (this is also what undermines a token file stored under `ai-assistant/`, F2). |
+| Developer file browser | `GET /api/develop/files/list` and `/api/develop/files/read` (`api/src/t3_develop/file_browser/routes.rs`) | **Fixed without a branch (§11.33).** Host-only (`require_local_operator`), same rule as the SQL console and log clear: the file browser is a developer tool for the operator at the PC. |
 | Follow-ups noted in the review | `GET /database/list` absolute paths; `reseed_standard_tags` quote-doubling; `srcSymbolSvg` concatenation; device table API still unauthenticated after F16 | Small, separate changes. |
 
 ## 9. Non-cursor branches (untouched by the security work)
@@ -323,7 +323,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 9. Front-end (independent of the API): **`escape-drawing-background-color-0377` applied (§11.22)**, **`sanitize-project-markdown-0e9c` applied (§11.23)**, **`hvac-symbol-color-xss-fix-3e68` applied (§11.24)**, **`clipboard-paste-xss-fix-612d` applied (§11.25)**, **`dashboard-table-xss-fix-bb29` applied (§11.26)**, **`tabulator-print-header-xss-fix-018a` applied (§11.27)**, **`dashboard-archive-limits-3b58` applied (§11.28)**.
 10. **`local-only-activity-log-wipe-8c6e` applied (§11.14)** — one `local_operator` module, also on `/api/develop/logs/clear` and
     `/api/develop/database/query` (F8 is its duplicate, not taken).
-    **`restrict-client-ping-to-registered-clients-1713` applied (§11.15)**; **`bound-font-extract-codepoints-0601` applied (§11.29)**; **`font-glyph-bitmap-oob-fix-f82c` applied (§11.30)**; **AI endpoint guard applied (§11.31)**; **screenshot path read applied (§11.32)**; then the remaining gaps in §8 (developer file browser, follow-ups).
+    **`restrict-client-ping-to-registered-clients-1713` applied (§11.15)**; **`bound-font-extract-codepoints-0601` applied (§11.29)**; **`font-glyph-bitmap-oob-fix-f82c` applied (§11.30)**; **AI endpoint guard applied (§11.31)**; **screenshot path read applied (§11.32)**; **developer file browser host-only applied (§11.33)**; then the small follow-ups in §8.
 
 ## 11. Applied on `review/security-bot-branches`
 
@@ -1222,4 +1222,19 @@ Test `api/tests/support_routes.rs`: the existing round-trip test now plants its 
 folder (where the host puts captures), and a new `bundle_only_copies_screenshots_from_the_report_folders` proves a
 file outside the report folders (temp dir, `C:/Windows/win.ini`, `../../Windows/win.ini`) is not copied while a
 capture inside the report folder still is. `cargo test --test support_routes` → 9/9 pass.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean.
+
+### 11.33 Applied (no branch) — developer file browser host-only (gap §8)
+
+- `api/src/t3_develop/mod.rs` — `/files/list` and `/files/read` moved into the `operator_only` router
+  (`crate::local_operator::require_local_operator`, same as `/database/query` and `/logs/clear`). The file browser
+  reads the whole runtime tree (databases, logs, `ai-assistant/settings.json` with the provider key,
+  `mcp-servers.json` with server tokens), so it is the operator's developer tool on the PC. The path-containment
+  check in the handlers (canonical path stays under the runtime root) is unchanged.
+- `src/t3-react/features/develop/pages/FileBrowserPage.tsx` — a refused request now shows the server's `error`
+  message ("This action is only allowed from the T3000 host machine") for both the list and the read.
+
+New test `api/tests/develop_files_guard.rs` → 1/1 pass: a LAN caller (peer `192.168.1.20`, host `192.168.1.5`) gets
+403 for list and read and neither the file content nor the listing is disclosed; a request with no peer address
+is refused; the host (`127.0.0.1`, host `localhost`) still lists and reads.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean.
