@@ -6,7 +6,7 @@
 **Storage** — `max_file` 262,144 B · total 1,920,401 B · used 292,917 B · free 1,627,484 B · slot_free 1,627,484 B · reserved 65,536 B
 **Capabilities** — fonts `montserrat_10/16/18/30/36/40`, `Arial80` · 512 KB body limit · `ui-mode` auto | json | compiled · `deploy/begin` accepts `schema` 1 only (`422 schema_unsupported`, `supported:[1]`) · `device/info.images` is a **compiled** list (23), never the deployed assets
 
-**Results** — 169 cases: PASS 144 · FAIL 15 · PARTIAL 6 · N/A 4 · NOT RUN 0
+**Results** — 169 cases: PASS 145 · FAIL 14 · PARTIAL 6 · N/A 4 · NOT RUN 0
 
 ---
 
@@ -48,7 +48,7 @@ hit POST "deploy/$id/abort"
 <tr><td colspan="5"><a href="shots/tc-005-illegal-chars.png"><img src="shots/tc-005-illegal-chars.png" width="820" alt="TC-005"></a></td></tr>
 <tr><td>TC-006</td><td>61-character screen name</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=screens%2F&lt;61×a&gt;"</code></td><td>400</td><td><strong>PASS</strong> — <code>400 bad_name</code></td></tr>
 <tr><td colspan="5"><a href="shots/tc-006-name-61.png"><img src="shots/tc-006-name-61.png" width="820" alt="TC-006"></a></td></tr>
-<tr><td>TC-007</td><td>Image body that is not base64</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=images%2Fprobe" -Body '{"name":"probe","data_base64":"!!!!"}'</code></td><td>4xx</td><td><strong>FAIL (device) / blocked (client)</strong> — stored with <code>200</code>; <code>image-corrupt</code> stops the deploy before <code>begin</code>, and the transport itself now refuses the body (N13)</td></tr>
+<tr><td>TC-007</td><td>Image body that is not base64</td><td><code>hit PUT "deploy/&lt;id&gt;/file?path=images%2Fprobe" -Body '{"name":"probe","data_base64":"!!!!"}'</code></td><td>4xx</td><td><strong>PASS</strong> — <code>400 {"error":"image-corrupt","path":"images/probe"}</code>, nothing staged (<code>GET deploy/&lt;id&gt;</code> → <code>files: []</code>), aborted (retest 2026-12-21, firmware <code>5c5e77d</code>)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-007-not-base64.png"><img src="shots/tc-007-not-base64.png" width="820" alt="TC-007"></a></td></tr>
 <tr><td>TC-008</td><td>Closure check at commit</td><td>stage <code>home_screen</code> alone, then <code>hit POST "deploy/&lt;id&gt;/commit"</code></td><td>422 listing every referenced bitmap the transaction did not stage</td><td><strong>PASS</strong> — <code>422 validation_failed</code> with 10 entries in <code>problems[]</code> (<code>images/rightarrow: missing</code> …), nothing activated. But a name that exists <em>nowhere</em> is not reported: with <code>no_such_bitmap</code> in <code>bitmaps[]</code> and painted by a widget the same commit lists the same 10 and ignores it (N18)</td></tr>
 <tr><td colspan="5"><a href="shots/tc-008-closure.png"><img src="shots/tc-008-closure.png" width="820" alt="TC-008"></a></td></tr>
