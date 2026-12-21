@@ -103,7 +103,7 @@ Against that, the findings fall into four groups.
 
 | Scanner finding | Why it is not a defect |
 |---|---|
-| **AI assistant outbound URLs** (MCP "test server" and caller-supplied assistant endpoint — the gap in §8) | The operator *is* the one choosing the model endpoint; a local LLM such as Ollama on `http://localhost:11434` is a supported setup. Blocking loopback/private targets would break the feature. The real protection is authentication on `/api/ai/*` (missing today), not a URL class block. Treat the URL-SSRF item as a scanner false positive. |
+| **AI assistant outbound URLs** (MCP "test server" and caller-supplied assistant endpoint — the gap in §8) | The operator *is* the one choosing the model endpoint; a local LLM such as Ollama on `http://localhost:11434` is a supported setup. Blocking loopback/private targets would break the feature. The real protection is authentication on `/api/ai/*` (missing today), not a URL class block. Treat the URL-SSRF item as a scanner false positive. **Handled (§11.31):** choosing the endpoint / MCP URL is host-only (the `local_operator` guard) and `/api/ai/chat` dials only the operator-saved endpoint — the LAN-caller SSRF is closed while Ollama on the host keeps working. |
 | **Device REST proxy to private LAN ranges** | The controllers are private-range devices; the proxy exists to reach them from the browser. The defect is "any host/port", not "private addresses" — the discovered-device + port 80 rule (F25 fix) is the business-correct restriction. |
 | **MCP token file under `ai-assistant/`** (part of F2's note) | Only a problem because the developer file browser is open (gap §8). Per business the file browser is a developer tool for the operator on the host — make that host-only rather than moving the token. |
 
@@ -130,7 +130,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | Fix branches | 37 |
 | Draft-test branches | 40 |
 | sound | 18 |
-| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F21 §11.20, F22 §11.11, F23 §11.10, F24 §11.19, F25 §11.21, F26 §11.22, F27 §11.23, F28 §11.24, F29 §11.25, F30 §11.9, dashboard table §11.26, flow payload §11.13, ping SSRF §11.15, print header §11.27) | 22 |
+| applied (F9 §11.14, F11 §11.18, F14 §11.16, F15 §11.17, F16 §11.4, F17 §11.5, F18 §11.6, F20 §11.12, F21 §11.20, F22 §11.11, F23 §11.10, F24 §11.19, F25 §11.21, F26 §11.22, F27 §11.23, F28 §11.24, F29 §11.25, F30 §11.9, archive §11.28, dashboard table §11.26, flow payload §11.13, font bitmap §11.30, font bounds §11.29, ping SSRF §11.15, print header §11.27) | 25 |
 | partly applied (F5 §11.3, F19 §11.7, F7 §11.8) | 3 |
 | needs change (none left — F21 §11.20 and F25 §11.21 were applied with the change) | 0 |
 | skipped — accepted risk | 6 (F2 `require-mcp-auth-0437`, F12 `per-install-api-secret-47c3`, F3/F4 `require-auth-device-writes-5833`, F6 `fdd-routes-require-auth-34cf`, F10 `require-auth-config-routes-ace6`, `protect-logging-switch-aef6`) |
@@ -138,7 +138,7 @@ addresses. Four fixes change behaviour enough to need a product decision before 
 | duplicate (one `local_operator` module to keep) | 1 |
 | branches without a PR | 4 |
 | open PRs on 17 Dec | 73 (`#61–#133`, all remediation) |
-| findings with **no** branch at all | 3 (§8) |
+| findings with **no** branch at all | 2 (§8 — the AI assistant SSRF was handled without a branch, §11.31) |
 
 ## 5. Fix branches
 
@@ -181,8 +181,8 @@ issue or by design is classified in **§3**.
 | `point-tag-sql-injection-fix-8003` | F17 | **applied (§11.5)** | `get_point_tags` / `search_points`: serials, point types and tag names bound with `?`, `IN` lists built from placeholders. `reseed_standard_tags` in the same file still builds `INSERT`s by doubling quotes — leftover, follow-up. |
 | `fdd-rules-sql-parameters-bd3e` | F18 | **applied (§11.6)** | `api/src/fdd/rules.rs` inserts/updates/deletes/filters/finding persistence bound; `UPDATE` column clauses are fixed strings; `SELECT` list is `SELECT_COLS`; `IN` lists use `?` markers. The same diff parameterizes the trend-history query in `api/src/fdd/series.rs` — `bound-fdd-trend-history-load-f2a1` edits the same function and still concatenates it (see 5.7). |
 | `flow-payload-path-containment-5ddf` | PR #131 | **applied (§11.13)** | Flow payload read/delete only accepts paths inside the flow log directory (`api/src/logging/flow_api.rs`). Same file as F8/F9 — the `local_operator` changes still have to land on top of it. |
-| `bound-font-extract-codepoints-0601` | PR #128 | sound | Bounds the code-point span per `extract-font` request in `api/src/eez_studio/mod.rs` before materializing ranges. Same file as F1/F19/F21/F24/F25. |
-| `font-glyph-bitmap-oob-fix-f82c` | PR #129 | sound | Glyph bitmap copy in `api/src/eez_studio/font_extract.rs` uses FreeType `pitch` and pixel mode (1/2/4/8 bpp) instead of assuming a flat buffer. |
+| `bound-font-extract-codepoints-0601` | PR #128 | **applied (§11.29)** | Bounds the code-point span per `extract-font` request in `api/src/eez_studio/mod.rs` before materializing ranges: bounds must be integers in `0..=U+10FFFF`, inverted ranges refused (400), and one budget of 32768 code points per request (ranges + symbols + all font entries, before dedup) charged before anything is pushed (413). |
+| `font-glyph-bitmap-oob-fix-f82c` | PR #129 | **applied (§11.30)** | Glyph bitmap copy in `api/src/eez_studio/font_extract.rs` uses FreeType `pitch` and pixel mode instead of assuming a flat buffer: only 8-bit gray bitmaps are copied (row by row, negative pitch handled, buffer length checked against `|pitch| * rows`); other modes / null / too-small buffers skip the glyph. |
 
 ### 5.4 Path traversal
 
@@ -209,7 +209,7 @@ issue or by design is classified in **§3**.
 | `clipboard-paste-xss-fix-612d` | F29 | **applied (§11.25)** | Pasted HTML parsed with `DOMParser` (no browsing context) instead of the jQuery HTML constructor; text written into clipboard HTML goes through `EscapeHTMLText` (`& < > " '`). Both copies of `T3Clipboard.ts` updated. |
 | `dashboard-table-xss-fix-bb29` | PR #132 | **applied (§11.26)** | New `eez-studio-shared/sanitize-tabulator.ts` (`sanitizeTabulatorHtml` / `sanitizeTabulatorOptions`) applied in the dashboard widget and the instrument history tabulator. |
 | `tabulator-print-header-xss-fix-018a` | PR #130 | **applied (§11.27)** | Print header/footer inserted as `textContent` and the print window markup sanitized (`src/lib/eez-studio/home/print.html`). The `tabulator.tsx` overlap with `dashboard-table-xss-fix-bb29` was resolved by taking the `textContent` version on top of the options sanitizer. |
-| `dashboard-archive-limits-3b58` | PR #124 | sound | Bounds archive expansion in `open-projects-manager.ts` and refuses cross-origin project loads in `src/t3-eez-bridge/bridge/browser-polyfill.ts`. |
+| `dashboard-archive-limits-3b58` | PR #124 | **applied (§11.28)** | `browser-polyfill.ts`'s `decompress` shim caps the archive (64 MiB), entry count (1000), total unpacked size (128 MiB, declared and actual) and per-entry ratio (100× above 1 MiB), with bounds-checked central-directory offsets; `open-projects-manager.ts` refuses a project URL whose origin differs from the page's. |
 
 ### 5.7 Denial of service
 
@@ -229,7 +229,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `client-shipped-api-secret-tests-9dee` | `api/tests/client_shipped_api_secret_harness/*` (7 files) | F13 regression for F12 (#67) |
 | `clipboard-paste-xss-tests-0277` | `test/security/clipboard-html-paste.*` | F29 / `clipboard-paste-xss-fix-612d` — taken with the fix (§11.25) |
 | `config-route-auth-tests-6704` | `api/tests/config_authorization.rs`, `api/Cargo.toml` | F10 / `require-auth-config-routes-ace6` (PR #117) — not used, gate skipped |
-| `dashboard-archive-expansion-tests-8271` | `test/vitest/__tests__/dashboard-archive-expansion.test.ts` | `dashboard-archive-limits-3b58` (PR #121) |
+| `dashboard-archive-expansion-tests-8271` | `test/vitest/__tests__/dashboard-archive-expansion.test.ts` + `vitest.config.mjs` | `dashboard-archive-limits-3b58` (PR #121) — taken with the fix (§11.28) |
 | `dashboard-table-xss-tests-8da5` | `test/vitest/__tests__/dashboard-table-html-xss.test.tsx` + harness | `dashboard-table-xss-fix-bb29` (PR #127) — taken with the fix (§11.26) |
 | `db-backend-auth-tests-e36e` | `api/tests/db_backend_auth.rs` | F10 (gate skipped — §11.2) |
 | `design-hub-background-xss-tests-801b` | `test/vitest/__tests__/design-hub-background-xss.test.tsx` | F26 / `escape-drawing-background-color-0377` — taken with the fix (§11.22) |
@@ -246,8 +246,8 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `fdd-unbounded-trend-load-tests-ee97` | `api/tests/fdd_unbounded_trend_load.rs` | F30 / `bound-fdd-trend-history-load-f2a1` |
 | `flow-log-clear-auth-tests-f725` | `api/tests/flow_log_clear_auth.rs` | F9 / `local-only-activity-log-wipe-8c6e` (not used — applied §11.14) |
 | `flow-payload-path-tests-d4b1` | `api/tests/flow_payload_path_security.rs` | `flow-payload-path-containment-5ddf` (PR #118) (not used — applied §11.13) |
-| `font-bitmap-oob-tests-fca1` | `api/tests/font_bitmap_oob/*` | `font-glyph-bitmap-oob-fix-f82c` (PR #125) |
-| `font-extract-bounds-tests-69f9` | `api/tests/font_extract_bounds.rs` | `bound-font-extract-codepoints-0601` (PR #119) |
+| `font-bitmap-oob-tests-fca1` | `api/tests/font_bitmap_oob/*` | `font-glyph-bitmap-oob-fix-f82c` (PR #125) — taken with the fix (§11.30) |
+| `font-extract-bounds-tests-69f9` | `api/tests/font_extract_bounds.rs` | `bound-font-extract-codepoints-0601` (PR #119) — taken with the fix (§11.29) |
 | `hostname-derived-db-key-tests-916a` | `api/tests/hostname_derived_db_key.rs` | F14 / `random-db-credential-key-d32d` — taken with the fix (§11.16) |
 | `hvac-drawing-auth-tests-541e` | `api/tests/hvac_drawing_authorization.rs` | `/api/design-hub/hvac-drawings` auth (PR #122) |
 | `logging-switch-auth-tests-02bb` | `api/tests/logging_switch_auth.rs` | `protect-logging-switch-aef6` (PR #120) — not used, gate skipped |
@@ -290,7 +290,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 
 | Gap | Where | Note |
 |---|---|---|
-| AI assistant SSRF | `api/src/ai/routes.rs` — MCP "test server" POST and caller-supplied assistant endpoints | No branch. Needs a decision: local LLM endpoints (Ollama) are a supported use case, so a plain private-range block would break them; alternatives — allow only operator-configured endpoints, or allow loopback/private only for a loopback caller. |
+| AI assistant SSRF | `api/src/ai/routes.rs` — MCP "test server" POST and caller-supplied assistant endpoints | **Fixed without a branch (§11.31).** Host-only guard (`require_local_operator`) on the URL-choosing routes (`PUT /api/ai/settings`, add/test/activate MCP server); `/api/ai/chat` dials only the operator-saved endpoint, never `req.settings.endpoint`. Ollama on the host and chat from other LAN PCs still work. |
 | Screenshot path read | `api/src/support/routes.rs` — `write_screenshots` copies any path in `screenshot_paths` | No branch. `report-send-operator-key-a0b1` touches this file but not this path. |
 | Developer file browser | `GET /api/develop/files/list` and `/api/develop/files/read` (`api/src/t3_develop/file_browser/routes.rs`) | No branch; unauthenticated, reads the whole T3000 runtime tree (this is also what undermines a token file stored under `ai-assistant/`, F2). |
 | Follow-ups noted in the review | `GET /database/list` absolute paths; `reseed_standard_tags` quote-doubling; `srcSymbolSvg` concatenation; device table API still unauthenticated after F16 | Small, separate changes. |
@@ -320,11 +320,10 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
    **`log-viewer-path-traversal-fix-ca3c` applied (§11.12)**, **`flow-payload-path-containment-5ddf` applied (§11.13)**, **`confine-studio-bridge-paths-04d2` applied (§11.20, picked folder is host-only)**.
 7. **`catalog-proxy-ssrf-fix-62f3` applied (§11.19)**, **`device-proxy-discovered-only-17f0` applied (§11.21, device-table write auth still open)**.
 8. **`random-db-credential-key-d32d` applied (§11.16)**, **`hide-ai-provider-secrets-aa49` applied (§11.17)**, **`report-send-operator-key-a0b1` applied (§11.18)**.
-9. XSS (independent of the API): **`escape-drawing-background-color-0377` applied (§11.22)**, **`sanitize-project-markdown-0e9c` applied (§11.23)**, **`hvac-symbol-color-xss-fix-3e68` applied (§11.24)**, **`clipboard-paste-xss-fix-612d` applied (§11.25)**, **`dashboard-table-xss-fix-bb29` applied (§11.26)**, **`tabulator-print-header-xss-fix-018a` applied (§11.27)**,
-   `dashboard-archive-limits-3b58`.
+9. Front-end (independent of the API): **`escape-drawing-background-color-0377` applied (§11.22)**, **`sanitize-project-markdown-0e9c` applied (§11.23)**, **`hvac-symbol-color-xss-fix-3e68` applied (§11.24)**, **`clipboard-paste-xss-fix-612d` applied (§11.25)**, **`dashboard-table-xss-fix-bb29` applied (§11.26)**, **`tabulator-print-header-xss-fix-018a` applied (§11.27)**, **`dashboard-archive-limits-3b58` applied (§11.28)**.
 10. **`local-only-activity-log-wipe-8c6e` applied (§11.14)** — one `local_operator` module, also on `/api/develop/logs/clear` and
     `/api/develop/database/query` (F8 is its duplicate, not taken).
-    **`restrict-client-ping-to-registered-clients-1713` applied (§11.15)**; font bounds; then the four gaps in §8.
+    **`restrict-client-ping-to-registered-clients-1713` applied (§11.15)**; **`bound-font-extract-codepoints-0601` applied (§11.29)**; **`font-glyph-bitmap-oob-fix-f82c` applied (§11.30)**; **AI endpoint guard applied (§11.31)**; then the remaining gaps in §8 (`write_screenshots` path read, developer file browser, follow-ups).
 
 ## 11. Applied on `review/security-bot-branches`
 
@@ -1123,3 +1122,87 @@ test/vitest/__tests__/tabulator-print-header-xss.test.ts` → 2/2 pass (the runn
 `execCalls: []` for both header and footer in the dashboard and in the print document). Running all five XSS test
 files together: 30 tests pass.
 Compile state: `npm run typecheck` → *no regressions*.
+
+### 11.28 Applied — `dashboard-archive-limits-3b58` (PR #124)
+
+- `src/t3-eez-bridge/bridge/browser-polyfill.ts` — the `require("decompress")` shim is bounded:
+  `MAX_ARCHIVE_BYTES = 64 MiB`, `MAX_ENTRIES = 1000`, `MAX_TOTAL_UNCOMPRESSED_BYTES = 128 MiB` (checked against the
+  central directory's declared sizes and against the bytes actually written), `MAX_COMPRESSION_RATIO = 100` per
+  entry once it passes `RATIO_CHECK_THRESHOLD_BYTES = 1 MiB`. Each entry's output stream is counted while it is
+  copied, the reader is cancelled and the entry refused ("Archive entry expands beyond the allowed size") as soon
+  as the per-entry or total limit is crossed; writer errors are swallowed with `.catch`. Central-directory bounds
+  are clamped (`cdEnd = min(cdOffset + cdSize, data.length)`) and a local-header offset past the end is skipped.
+  Normal project / debug-info archives are unchanged; `decompress` is required in exactly two places
+  (`open-projects-manager.ts`, `debug-info-runtime.ts`).
+- `src/lib/eez-studio/project-editor/store/open-projects-manager.ts` — `_loadProject`'s URL branch refuses a
+  project fetched from another origin (`isSameOriginUrl`: `new URL(url).origin === globalThis.location?.origin`,
+  `"null"` origin rejected); local files via the bridge are untouched.
+
+Paired test branch `dashboard-archive-expansion-tests-8271` (`test/vitest/__tests__/dashboard-archive-expansion.test.ts`,
+plus two aliases — `main/settings`, `sha256` — and the `webview-dashboard-decompress` plugin in `vitest.config.mjs`)
+was **taken** with the fix; the config additions were merged by hand into the config already carrying §11.26/§11.27.
+`npx vitest run test/vitest/__tests__/dashboard-archive-expansion.test.ts` → 5/5 pass (remote and local bombs
+refused, master project and imported archive refused, a small local archive still unpacks).
+Compile state: `npm run typecheck` → *no regressions*.
+
+### 11.29 Applied — `bound-font-extract-codepoints-0601` (PR #128)
+
+- `api/src/eez_studio/mod.rs` — `extract_font` no longer materialises caller ranges before checking them.
+  `MAX_EXTRACT_CODEPOINTS = 32_768`, `MAX_UNICODE_CODEPOINT = 0x10FFFF`, `range_bound()` rejects any bound
+  that is not an integer in `0..=U+10FFFF` (400), and `collect_requested_codepoints()` charges every range
+  span (`to - from + 1`) and every `symbols` char against one shared budget **before** pushing — summed over
+  all ranges, symbols and font entries, pre-dedup — returning `413 Payload Too Large` when exceeded (and `400`
+  for an inverted range). The per-entry sorted/deduped vector is then fed to `process_font` as before; nothing
+  changes for requests inside the budget.
+
+Paired test branch `font-extract-bounds-tests-69f9` (`api/tests/font_extract_bounds.rs`) was **taken** with the
+fix. `cargo test --manifest-path api/Cargo.toml --test font_extract_bounds` → 5/5 pass (a 26-point ASCII span
+still extracts 26 glyphs; spans of 20 M code points, a later chunk/range, a `2^32` truncated end and a 20 M
+`symbols` string are refused without expanding: RSS growth under 48 MiB, reply under 5 s).
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean.
+
+**Residual:** the route is still unauthenticated, and the code-point cap does not bound the `size` argument —
+rasterising a single glyph at an absurd pixel size is still expensive. Follow-up, not in this branch.
+
+### 11.30 Applied — `font-glyph-bitmap-oob-fix-f82c` (PR #129)
+
+- `api/src/eez_studio/font_extract.rs` — the glyph bitmap is no longer read as a flat `width * height` slice.
+  New `unsafe fn gray_bitmap_rows(bitmap)`: accepts only `FT_PIXEL_MODE_GRAY` (8-bit), rejects null buffer or
+  `|pitch| < width`, uses `stride = |pitch|` and `len = stride * rows` (checked), copies `width` bytes per row
+  and reverses row order for a negative pitch. A glyph that cannot be copied is logged to stderr and pushed as an
+  empty glyph (advance 0, no pixels) instead of reading arbitrary memory — the same shape as the existing
+  load-failure path. Outline fonts render as 8-bit gray, so their pixels are unchanged (and rows are now sliced
+  by pitch rather than assumed packed); only monochrome/embedded-bitmap glyphs change, and their old output was
+  heap bytes.
+
+Paired test branch `font-bitmap-oob-tests-fca1` (`api/tests/font_bitmap_oob/` — standalone crate compiling the
+real `font_extract.rs`) was **taken** with the fix. `cargo test --manifest-path api/tests/font_bitmap_oob/Cargo.toml`
+→ 2/2 pass (a blank monochrome glyph returns no bytes past its bitmap; an 8-bit gray glyph returns exactly its
+bitmap bytes).
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean.
+
+### 11.31 Applied (no branch) — AI assistant endpoint guard (gap §8, option 1)
+
+- `api/src/ai/routes.rs` — `ai_routes()` splits the URL-choosing routes into an `operator_only` router behind
+  `crate::local_operator::require_local_operator` (peer is loopback or an own interface address, local `Host`,
+  local/absent `Origin`): `PUT /api/ai/settings`, `POST /api/ai/mcp-servers`, `POST /api/ai/mcp-servers/test`,
+  `PATCH /api/ai/mcp-servers/{id}/activate`, `POST /api/ai/activate-mcp-server`. Reading (`GET` settings,
+  sessions, tools, server list) and chat stay as they were.
+- `api/src/ai/session.rs` — new `stored_endpoint_for(provider)`: the chat endpoint is the one saved through the
+  host-only settings page, and only when the saved provider matches the request's; anything else is "not
+  configured". `create_or_resume(req, endpoint)` now takes that endpoint (never `req.settings.endpoint`), so the
+  server cannot be pointed at a URL chosen by the caller. The request's `api_key` is still accepted (it can only
+  authenticate against the saved endpoint). A side effect: the report page's AI draft (`aiDraft.ts`), which
+  posts `/api/ai/chat` without `settings`, now works off the saved endpoint.
+- `api/src/ai/types.rs` — `ChatRequest.settings` doc: `endpoint` ignored.
+
+New test `api/tests/ai_endpoint_guard.rs` (3/3 pass): a chat request with a URL of its own is refused with
+"not configured" and that URL is never dialled; with saved settings the saved endpoint (not the request's) is
+dialled; the five URL-choosing routes return 403 without a host peer and the target is never contacted, while
+`GET /api/ai/settings` still returns 200. Existing `api/tests/ai_settings_disclosure.rs` still passes (3/3).
+
+Known unrelated leftover: the `{id}`-style routes in `ai_routes` (`/api/ai/sessions/{id}`,
+`/api/ai/mcp-servers/{id}/delete`, `/api/ai/mcp-servers/{id}/activate`) use axum 0.8 path syntax while this
+crate is axum 0.7 (`:id`) — they match only the literal `{id}` and return 404 for real ids (the client uses the
+POST alternatives). Not changed here.
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean.

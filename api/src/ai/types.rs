@@ -16,7 +16,8 @@ pub struct ChatRequest {
     pub messages: Vec<Message>,
     /// Optional session ID to resume an existing conversation.
     pub session_id: Option<String>,
-    /// Optional provider settings (endpoint / api_key) — overrides stored defaults.
+    /// Optional provider settings. `api_key` may come from here; `endpoint` is
+    /// ignored — the chat dials only the operator-saved endpoint.
     pub settings: Option<AiSettings>,
 }
 

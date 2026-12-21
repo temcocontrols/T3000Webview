@@ -13,7 +13,7 @@ use axum::{
         sse::{Event, Sse},
         IntoResponse, Json,
     },
-    routing::{get, patch, post},
+    routing::{get, patch, post, put},
     Router,
 };
 use serde::Deserialize;
@@ -103,15 +103,10 @@ pub async fn handle_ai_chat(
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Result<Event, std::convert::Infallible>>();
 
     // Reject unconfigured requests before starting a chat — emit one SSE error
-    // event and close the stream.
-    let has_endpoint = req
-        .settings
-        .as_ref()
-        .and_then(|s| s.endpoint.as_deref())
-        .map(|e| e.trim())
-        .filter(|e| !e.is_empty())
-        .is_some();
-    if req.model.trim().is_empty() || !has_endpoint {
+    // event and close the stream. The endpoint is the operator-saved one, never
+    // a URL from the request body: this server dials whatever it is given.
+    let endpoint = super::session::stored_endpoint_for(&req.provider);
+    if req.model.trim().is_empty() || endpoint.is_none() {
         let _ = tx.send(Ok(Event::default().data(
             serde_json::to_string(&StreamEvent::Error {
                 message: "AI assistant is not configured. Set your endpoint URL and model name in Settings.".to_string(),
@@ -121,8 +116,9 @@ pub async fn handle_ai_chat(
         drop(tx);
         return Sse::new(UnboundedReceiverStream::new(rx));
     }
+    let endpoint = endpoint.unwrap_or_default();
 
-    let session = session_manager.create_or_resume(&req).await;
+    let session = session_manager.create_or_resume(&req, &endpoint).await;
 
     // Spawn the chat processing task
     let state_clone = state.clone();
@@ -1075,19 +1071,30 @@ pub async fn handle_list_tools() -> impl IntoResponse {
 // ═══ Router ═══
 
 pub fn ai_routes() -> Router<T3AppState> {
+    // Choosing where the assistant sends requests — the provider endpoint, or
+    // an external MCP server URL — is a host-machine action. The server dials
+    // these addresses, so a caller on the LAN must not be able to point it at
+    // arbitrary hosts (loopback / router / internal devices). Chatting still
+    // works from any machine, against the endpoint the operator saved.
+    let operator_only = Router::new()
+        .route("/api/ai/settings", put(handle_update_settings))
+        .route("/api/ai/mcp-servers", post(handle_add_mcp_server))
+        .route("/api/ai/mcp-servers/test", post(handle_test_mcp_server))
+        .route("/api/ai/mcp-servers/{id}/activate", patch(handle_activate_mcp_server))
+        .route("/api/ai/activate-mcp-server", post(handle_activate_server_post))
+        .route_layer(axum::middleware::from_fn(crate::local_operator::require_local_operator));
+
     Router::new()
         .route("/api/ai/chat", post(handle_ai_chat))
         .route("/api/ai/sessions", get(handle_list_sessions))
         .route("/api/ai/sessions/{id}", get(handle_get_session).delete(handle_delete_session).put(handle_rename_session))
-        .route("/api/ai/settings", get(handle_get_settings).put(handle_update_settings))
+        .route("/api/ai/settings", get(handle_get_settings))
         .route("/api/ai/tools", get(handle_list_tools))
-        .route("/api/ai/mcp-servers", get(handle_list_mcp_servers).post(handle_add_mcp_server))
+        .route("/api/ai/mcp-servers", get(handle_list_mcp_servers))
         .route("/api/ai/mcp-servers/{id}/delete", post(handle_delete_mcp_server))
-        .route("/api/ai/mcp-servers/{id}/activate", patch(handle_activate_mcp_server))
-        .route("/api/ai/mcp-servers/test", post(handle_test_mcp_server))
         .route("/api/ai/delete-mcp-server", post(handle_delete_mcp_server_post))
-        .route("/api/ai/activate-mcp-server", post(handle_activate_server_post))
         .route("/api/ai/delete-session", post(handle_delete_session_post))
         .route("/api/ai/get-session", post(handle_get_session_post))
         .route("/api/ai/save-session", post(handle_save_session))
+        .merge(operator_only)
 }

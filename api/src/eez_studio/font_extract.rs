@@ -146,8 +146,26 @@ pub fn process_font(
         let bitmap = &glyph.bitmap;
         let metrics = &glyph.metrics;
 
-        let w = bitmap.width as u16;
-        let h = bitmap.rows as u16;
+        let Some(gray_rows) = (unsafe { gray_bitmap_rows(bitmap) }) else {
+            eprintln!(
+                "font_extract(freetype): skipping glyph code={} (pixel_mode={} width={} rows={} pitch={})",
+                code, bitmap.pixel_mode, bitmap.width, bitmap.rows, bitmap.pitch
+            );
+            glyphs.push(InternalGlyph {
+                code,
+                advance_width: 0.0,
+                x: 0,
+                y: 0,
+                width: 0,
+                height: 0,
+                pixels: vec![],
+                kerning: BTreeMap::new(),
+            });
+            continue;
+        };
+
+        let h = gray_rows.len() as u16;
+        let w = gray_rows.first().map_or(0, |r| r.len()) as u16;
         let advance = metrics.horiAdvance as f64 / 64.0;
         // y = bitmap_top - box_h  (LVGL convention: ofs_y from baseline)
         let x = glyph.bitmap_left as i16;
@@ -155,24 +173,13 @@ pub fn process_font(
 
         let pixels: Vec<Vec<u8>> = if w == 0 || h == 0 {
             vec![]
+        } else if bpp == 8 {
+            gray_rows
         } else {
-            let buf = unsafe {
-                std::slice::from_raw_parts(bitmap.buffer, (w as usize) * (h as usize))
-            };
-            if bpp == 8 {
-                (0..h as usize)
-                    .map(|row| buf[row * w as usize..(row + 1) * w as usize].to_vec())
-                    .collect()
-            } else {
-                (0..h as usize)
-                    .map(|row| {
-                        buf[row * w as usize..(row + 1) * w as usize]
-                            .iter()
-                            .map(|&p| p >> (8 - bpp))
-                            .collect()
-                    })
-                    .collect()
-            }
+            gray_rows
+                .into_iter()
+                .map(|row| row.into_iter().map(|p| p >> (8 - bpp)).collect())
+                .collect()
         };
 
         glyphs.push(InternalGlyph {
@@ -362,6 +369,50 @@ pub fn process_font(
             }
         })
     })
+}
+
+/// Copies a FreeType glyph bitmap into top-down rows of one byte per pixel.
+///
+/// Only 8-bit gray bitmaps can be copied byte-for-byte; other pixel modes
+/// (e.g. monochrome embedded bitmaps) pack several pixels per byte, so they
+/// return `None`, as does any bitmap whose buffer cannot hold `rows` rows of
+/// `width` bytes at the given pitch. A negative pitch means the buffer starts
+/// at the bottom row.
+///
+/// # Safety
+/// `bitmap` must describe a buffer owned by FreeType that is valid for
+/// `|pitch| * rows` bytes, as FreeType guarantees for a loaded glyph slot.
+unsafe fn gray_bitmap_rows(bitmap: &freetype::freetype::FT_Bitmap) -> Option<Vec<Vec<u8>>> {
+    let width = usize::try_from(bitmap.width).ok()?;
+    let rows = usize::try_from(bitmap.rows).ok()?;
+    if width > u16::MAX as usize || rows > u16::MAX as usize {
+        return None;
+    }
+    if width == 0 || rows == 0 {
+        return Some(vec![]);
+    }
+    if bitmap.pixel_mode as u32 != freetype::freetype::FT_Pixel_Mode::FT_PIXEL_MODE_GRAY as u32 {
+        return None;
+    }
+    if bitmap.buffer.is_null() {
+        return None;
+    }
+    let stride = bitmap.pitch.unsigned_abs() as usize;
+    if stride < width {
+        return None;
+    }
+    let len = stride.checked_mul(rows)?;
+    let buf = std::slice::from_raw_parts(bitmap.buffer as *const u8, len);
+    let bottom_up = bitmap.pitch < 0;
+    Some(
+        (0..rows)
+            .map(|row| {
+                let src_row = if bottom_up { rows - 1 - row } else { row };
+                let start = src_row * stride;
+                buf[start..start + width].to_vec()
+            })
+            .collect(),
+    )
 }
 
 // ---------------------------------------------------------------------------
