@@ -115,6 +115,7 @@ Against that, the findings fall into four groups.
 | F3/F4/F6/F10 gates + client half | **Decided for F3/F4 — skipped (§11.2).** The other gates follow the same shared-secret argument. Wherever a gate is kept, anything else that calls the API (a script, an integration, the C++ host) has to send the header too.
 | `protect-logging-switch-aef6` — `log.*` keys refused on the generic config writers | **Decided — skipped (§11.2).** The non-auth part (the generic config writer no longer writes log policy) is worth taking later if a client still writes those keys through the generic API. |
 | `local-only-activity-log-wipe-8c6e` / `lock-down-develop-sql-console-3b99` | **Decided — applied for F9 (§11.14)**. Same PC only, where "same PC" includes the machine's own LAN address so the host can browse via `http://<pc-ip>:9103`; other PCs keep every read route and lose the clear / purge / raw-SQL routes. |
+| HVAC drawing routes — `GET/PUT/DELETE /api/design-hub/hvac-drawings[/:id]` (`api/src/eez_studio/mod.rs`); draft test `hvac-drawing-auth-tests-541e` (PR #122), **no fix branch** | **Decided — skipped, accepted risk.** The missing login again: the four routes have no auth, and the test only requires that an unauthenticated caller be refused. `local_operator` (host-only) is the only gate available and it would break the real cross-browser flow — drawings live in the browser's localStorage with a best-effort disk mirror, and another browser/PC opens a drawing that only exists on disk via `GET .../:id` (403 → "unavailable"). Same exposure class as the rest of `/api` (F2/F12/F3/F4/F6/F10); a login is the real fix. |
 
 **Bottom line.** Of the 30 findings in the Security review, **23 are real defects in the normal
 deployment** (§3.1 — the "no auth" family is real here, not scanner noise, because of `0.0.0.0` +
@@ -249,7 +250,7 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `font-bitmap-oob-tests-fca1` | `api/tests/font_bitmap_oob/*` | `font-glyph-bitmap-oob-fix-f82c` (PR #125) — taken with the fix (§11.30) |
 | `font-extract-bounds-tests-69f9` | `api/tests/font_extract_bounds.rs` | `bound-font-extract-codepoints-0601` (PR #119) — taken with the fix (§11.29) |
 | `hostname-derived-db-key-tests-916a` | `api/tests/hostname_derived_db_key.rs` | F14 / `random-db-credential-key-d32d` — taken with the fix (§11.16) |
-| `hvac-drawing-auth-tests-541e` | `api/tests/hvac_drawing_authorization.rs` | `/api/design-hub/hvac-drawings` auth (PR #122) |
+| `hvac-drawing-auth-tests-541e` | `api/tests/hvac_drawing_authorization.rs` | `/api/design-hub/hvac-drawings` auth (PR #122) — not used, accepted risk (§3.4 / §11.2 decision) |
 | `logging-switch-auth-tests-02bb` | `api/tests/logging_switch_auth.rs` | `protect-logging-switch-aef6` (PR #120) — not used, gate skipped |
 | `markdown-xss-tests-95bc` | `test/vitest/__tests__/markdown-xss.vitest.test.tsx` + stubs | F27 / `sanitize-project-markdown-0e9c` — taken with the fix (§11.23) |
 | `mcp-unauth-control-tests-2855` | `api/tests/mcp_unauthenticated_control.rs` | F2 / `require-mcp-auth-0437` (not used — F2 skipped) |
