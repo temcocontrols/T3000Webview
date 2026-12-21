@@ -293,7 +293,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 | AI assistant SSRF | `api/src/ai/routes.rs` — MCP "test server" POST and caller-supplied assistant endpoints | **Fixed without a branch (§11.31).** Host-only guard (`require_local_operator`) on the URL-choosing routes (`PUT /api/ai/settings`, add/test/activate MCP server); `/api/ai/chat` dials only the operator-saved endpoint, never `req.settings.endpoint`. Ollama on the host and chat from other LAN PCs still work. |
 | Screenshot path read | `api/src/support/routes.rs` — `write_screenshots` copies any path in `screenshot_paths` | **Fixed without a branch (§11.32).** A `screenshot_paths` entry is only copied when it canonicalizes to a file inside the report folders (the same `is_previewable` rule `image_handler` already enforces); at most 20 screenshots per report; the copied extension is restricted to short ASCII alphanumerics. |
 | Developer file browser | `GET /api/develop/files/list` and `/api/develop/files/read` (`api/src/t3_develop/file_browser/routes.rs`) | **Fixed without a branch (§11.33).** Host-only (`require_local_operator`), same rule as the SQL console and log clear: the file browser is a developer tool for the operator at the PC. |
-| Follow-ups noted in the review | `GET /database/list` absolute paths; `reseed_standard_tags` quote-doubling; `srcSymbolSvg` concatenation; device table API still unauthenticated after F16 | Small, separate changes. |
+| Follow-ups noted in the review | `GET /database/list` absolute paths; `reseed_standard_tags` quote-doubling; `srcSymbolSvg` concatenation; device table API still unauthenticated after F16 | **Done (§11.34):** `GET /database/list` no longer returns the absolute path; `reseed_standard_tags` (both copies) uses bound parameters. Left as noted: `srcSymbolSvg` comes from a fixed switch over built-in SVG strings (no drawing data), and the device table API stays unauthenticated because F3/F4 were skipped (§11.2). |
 
 ## 9. Non-cursor branches (untouched by the security work)
 
@@ -323,7 +323,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 9. Front-end (independent of the API): **`escape-drawing-background-color-0377` applied (§11.22)**, **`sanitize-project-markdown-0e9c` applied (§11.23)**, **`hvac-symbol-color-xss-fix-3e68` applied (§11.24)**, **`clipboard-paste-xss-fix-612d` applied (§11.25)**, **`dashboard-table-xss-fix-bb29` applied (§11.26)**, **`tabulator-print-header-xss-fix-018a` applied (§11.27)**, **`dashboard-archive-limits-3b58` applied (§11.28)**.
 10. **`local-only-activity-log-wipe-8c6e` applied (§11.14)** — one `local_operator` module, also on `/api/develop/logs/clear` and
     `/api/develop/database/query` (F8 is its duplicate, not taken).
-    **`restrict-client-ping-to-registered-clients-1713` applied (§11.15)**; **`bound-font-extract-codepoints-0601` applied (§11.29)**; **`font-glyph-bitmap-oob-fix-f82c` applied (§11.30)**; **AI endpoint guard applied (§11.31)**; **screenshot path read applied (§11.32)**; **developer file browser host-only applied (§11.33)**; then the small follow-ups in §8.
+    **`restrict-client-ping-to-registered-clients-1713` applied (§11.15)**; **`bound-font-extract-codepoints-0601` applied (§11.29)**; **`font-glyph-bitmap-oob-fix-f82c` applied (§11.30)**; **AI endpoint guard applied (§11.31)**; **screenshot path read applied (§11.32)**; **developer file browser host-only applied (§11.33)**; **follow-ups applied (§11.34)**.
 
 ## 11. Applied on `review/security-bot-branches`
 
@@ -1238,3 +1238,17 @@ New test `api/tests/develop_files_guard.rs` → 1/1 pass: a LAN caller (peer `19
 403 for list and read and neither the file content nor the listing is disclosed; a request with no peer address
 is refused; the host (`127.0.0.1`, host `localhost`) still lists and reads.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean.
+
+### 11.34 Applied (no branch) — review follow-ups (gap §8)
+
+- `api/src/haystack/tags_service.rs` and `api/src/t3_device/haystack_tags_service.rs` — `reseed_standard_tags`
+  inserts tags and tag relations with `Statement::from_sql_and_values` (`?` / bound values) instead of
+  doubling single quotes into a `format!` string. Same rows, same `INSERT OR IGNORE` semantics, same count.
+- `api/src/t3_develop/database_viewer/routes.rs` — `GET /api/develop/database/list` no longer returns the
+  absolute `path` of each database file (it leaked the install/user path); `name`, `size`, `modified` stay.
+  `src/t3-react/features/develop/services/databaseApi.ts` drops the unused `path` field from `DatabaseInfo`.
+
+Left as noted in the review: `srcSymbolSvg` is built from a fixed switch over built-in SVG strings (no drawing
+input reaches it); the device-table API stays unauthenticated because F3/F4 were skipped by decision (§11.2).
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean; `npm run typecheck` → *no
+regressions*.

@@ -15,7 +15,6 @@ use std::fs;
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseInfo {
     pub name: String,
-    pub path: String,
     pub size: u64,
     pub modified: Option<String>,
 }
@@ -67,7 +66,6 @@ pub async fn list_databases() -> impl IntoResponse {
 
                 databases.push(DatabaseInfo {
                     name,
-                    path: path.to_string_lossy().to_string(),
                     size: metadata.len(),
                     modified,
                 });

@@ -844,11 +844,10 @@ pub async fn reseed_standard_tags(db: &impl ConnectionTrait, defs_json: &serde_j
         let doc = row["doc"].as_str().unwrap_or("");
 
         // Insert tag
-        let escaped_name = def_val.replace('\'', "''");
-        let escaped_doc = doc.replace('\'', "''");
-        db.execute(Statement::from_string(
+        db.execute(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::Sqlite,
-            format!("INSERT OR IGNORE INTO haystack_tags (tag_name, doc, category, deprecated, source) VALUES ('{}', '{}', 'haystack', 0, 'v4')", escaped_name, escaped_doc),
+            "INSERT OR IGNORE INTO haystack_tags (tag_name, doc, category, deprecated, source) VALUES (?, ?, 'haystack', 0, 'v4')",
+            vec![def_val.into(), doc.into()],
         ))
         .await
         .map_err(|e| format!("Failed to insert '{}': {}", def_val, e))?;
@@ -869,11 +868,10 @@ pub async fn reseed_standard_tags(db: &impl ConnectionTrait, defs_json: &serde_j
 
     // Insert relations
     for (child, parent) in &relations {
-        let c = child.replace('\'', "''");
-        let p = parent.replace('\'', "''");
-        db.execute(Statement::from_string(
+        db.execute(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::Sqlite,
-            format!("INSERT OR IGNORE INTO haystack_tag_relations (tag_name, parent_tag) VALUES ('{}', '{}')", c, p),
+            "INSERT OR IGNORE INTO haystack_tag_relations (tag_name, parent_tag) VALUES (?, ?)",
+            vec![child.clone().into(), parent.clone().into()],
         ))
         .await
         .map_err(|e| format!("Failed to insert relation {}→{}: {}", child, parent, e))?;
