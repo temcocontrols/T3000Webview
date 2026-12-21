@@ -319,6 +319,61 @@ async fn huge_symbols_string_is_not_materialized() {
     assert_span_not_materialized("symbols", status, elapsed, growth);
 }
 
+#[tokio::test]
+async fn unsupported_size_and_bpp_are_refused() {
+    let _guard = lock_rss();
+    let app = test_router().await;
+    let valid = || request_body(vec![font_entry("AAAA", vec![range_item(vec![65, 65, 65], "")])]);
+
+    let mut body = valid();
+    body["args"]["size"] = json!(100_000);
+    let (status, _, _) = post_extract(&app, &body).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "a 100000 px font size must be refused");
+
+    let mut body = valid();
+    body["args"]["size"] = json!(0);
+    let (status, _, _) = post_extract(&app, &body).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "a 0 px font size must be refused");
+
+    let mut body = valid();
+    body["args"]["bpp"] = json!(3);
+    let (status, _, _) = post_extract(&app, &body).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "3 bits per pixel is not a supported bpp");
+}
+
+#[tokio::test]
+async fn large_font_size_shrinks_the_codepoint_budget() {
+    let _guard = lock_rss();
+    let app = test_router().await;
+    let font_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("t3web/t3-eez/resources/eez-studio-assets/Roboto-Regular.ttf");
+    let b64 = base64_encode(&std::fs::read(&font_path).expect("read Roboto-Regular.ttf"));
+
+    // 500 code points: inside the 32768 budget, but at 512 px every glyph is
+    // ~512x512 bytes, far past the rasterized-pixel budget (128 code points).
+    let mut body = request_body(vec![font_entry(
+        &b64,
+        vec![range_item(vec![0x21, 0x21 + 499, 0x21], "")],
+    )]);
+    body["args"]["size"] = json!(512);
+    let (status, elapsed, growth) = post_extract(&app, &body).await;
+    assert_eq!(
+        status,
+        StatusCode::PAYLOAD_TOO_LARGE,
+        "500 code points at 512 px must be refused ({elapsed:?}, VmRSS +{growth} KiB)"
+    );
+    assert!(growth < MAX_GROWTH_KIB, "the painted budget must refuse before rasterizing");
+
+    // The same span at the normal 32 px size extracts.
+    body["args"]["size"] = json!(32);
+    let (status, elapsed, growth) = post_extract(&app, &body).await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "500 code points at 32 px must still extract ({elapsed:?}, VmRSS +{growth} KiB)"
+    );
+}
+
 fn base64_encode(bytes: &[u8]) -> String {
     const TABLE: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();

@@ -1153,7 +1153,26 @@ struct FontExtractRequest {
 /// point becomes a rasterized glyph in the 32-bit host process.
 const MAX_EXTRACT_CODEPOINTS: u64 = 32_768;
 
+/// Most rasterized pixels one request may produce: `MAX_EXTRACT_CODEPOINTS`
+/// code points at 32 px (`32768 × 32²`). A glyph at `size` px takes roughly
+/// `size × size` bytes, so the code-point budget shrinks for larger sizes:
+/// 64 px allows 8192 code points, 256 px 512, 512 px 128. Without this a small
+/// request at a huge size would still rasterize gigabytes in the 32-bit host.
+const MAX_EXTRACT_PIXELS: f64 = (MAX_EXTRACT_CODEPOINTS as f64) * 32.0 * 32.0;
+
+/// Largest font size (pixels) the extractor will rasterize. Real LVGL UI fonts
+/// are well under this; anything above is refused.
+const MAX_FONT_SIZE_PX: f64 = 512.0;
+
 const MAX_UNICODE_CODEPOINT: u64 = 0x10FFFF;
+
+/// Code points one request may ask for at the given font size.
+fn extract_budget(size: f64) -> u64 {
+    if size <= 32.0 {
+        return MAX_EXTRACT_CODEPOINTS;
+    }
+    ((MAX_EXTRACT_PIXELS / (size * size)) as u64).clamp(1, MAX_EXTRACT_CODEPOINTS)
+}
 
 fn range_bound(value: &Value) -> Result<u32, StatusCode> {
     match value.as_u64() {
@@ -1162,18 +1181,21 @@ fn range_bound(value: &Value) -> Result<u32, StatusCode> {
     }
 }
 
-/// Validates every font entry's ranges and symbols against
-/// `MAX_EXTRACT_CODEPOINTS` and returns each entry's sorted, deduplicated code
-/// points. The budget is charged before anything is pushed, so an oversized
-/// request is refused before any code point is materialized or rasterized.
-fn collect_requested_codepoints(font_entries: &[Value]) -> Result<Vec<Vec<u32>>, StatusCode> {
+/// Validates every font entry's ranges and symbols against `budget` and
+/// returns each entry's sorted, deduplicated code points. The budget is
+/// charged before anything is pushed, so an oversized request is refused
+/// before any code point is materialized or rasterized.
+fn collect_requested_codepoints(
+    font_entries: &[Value],
+    budget: u64,
+) -> Result<Vec<Vec<u32>>, StatusCode> {
     let mut total: u64 = 0;
     let mut charge = |count: u64| -> Result<(), StatusCode> {
         total = total.saturating_add(count);
-        if total > MAX_EXTRACT_CODEPOINTS {
+        if total > budget {
             warn!(
                 "extract_font: refused, request asks for more than {} code points",
-                MAX_EXTRACT_CODEPOINTS
+                budget
             );
             Err(StatusCode::PAYLOAD_TOO_LARGE)
         } else {
@@ -1236,8 +1258,16 @@ async fn extract_font(
         );
     }
 
-    let size = req.args["size"].as_f64().unwrap_or(16.0) as f32;
-    let bpp = req.args["bpp"].as_u64().unwrap_or(4) as u8;
+    let size = match req.args["size"].as_f64() {
+        None => 16.0,
+        Some(v) if v.is_finite() && (1.0..=MAX_FONT_SIZE_PX).contains(&v) => v,
+        Some(_) => return Err(StatusCode::BAD_REQUEST),
+    };
+    let bpp = match req.args["bpp"].as_u64() {
+        None => 4,
+        Some(v) if matches!(v, 1 | 2 | 4 | 8) => v as u8,
+        Some(_) => return Err(StatusCode::BAD_REQUEST),
+    };
     let no_compress = req.args["no_compress"].as_bool().unwrap_or(true);
     let lcd = req.args["lcd"].as_bool().unwrap_or(false);
     let lcd_v = req.args["lcd_v"].as_bool().unwrap_or(false);
@@ -1251,7 +1281,7 @@ async fn extract_font(
     let mut last_source = String::new();
     let mut last_diag_tables = serde_json::Value::Null;
 
-    let entry_codepoints = collect_requested_codepoints(font_entries)?;
+    let entry_codepoints = collect_requested_codepoints(font_entries, extract_budget(size))?;
 
     for (entry_index, entry) in font_entries.iter().enumerate() {
         let source_bin_base64 = entry["source_bin_base64"]
@@ -1265,7 +1295,7 @@ async fn extract_font(
         let codepoints = &entry_codepoints[entry_index];
 
         let result = font_extract::process_font(
-            source_bin_base64, size, bpp, codepoints, &req.output,
+            source_bin_base64, size as f32, bpp, codepoints, &req.output,
             no_compress, lcd, lcd_v, no_kerning, no_prefilter,
         ).map_err(|e| {
             error!("extract_font: process_font FAILED: {}", e);

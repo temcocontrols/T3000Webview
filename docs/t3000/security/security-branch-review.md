@@ -323,7 +323,7 @@ Two files also changed on `main` after the review base: `TrendChartContent.tsx` 
 9. Front-end (independent of the API): **`escape-drawing-background-color-0377` applied (§11.22)**, **`sanitize-project-markdown-0e9c` applied (§11.23)**, **`hvac-symbol-color-xss-fix-3e68` applied (§11.24)**, **`clipboard-paste-xss-fix-612d` applied (§11.25)**, **`dashboard-table-xss-fix-bb29` applied (§11.26)**, **`tabulator-print-header-xss-fix-018a` applied (§11.27)**, **`dashboard-archive-limits-3b58` applied (§11.28)**.
 10. **`local-only-activity-log-wipe-8c6e` applied (§11.14)** — one `local_operator` module, also on `/api/develop/logs/clear` and
     `/api/develop/database/query` (F8 is its duplicate, not taken).
-    **`restrict-client-ping-to-registered-clients-1713` applied (§11.15)**; **`bound-font-extract-codepoints-0601` applied (§11.29)**; **`font-glyph-bitmap-oob-fix-f82c` applied (§11.30)**; **AI endpoint guard applied (§11.31)**; **screenshot path read applied (§11.32)**; **developer file browser host-only applied (§11.33)**; **follow-ups applied (§11.34)**.
+    **`restrict-client-ping-to-registered-clients-1713` applied (§11.15)**; **`bound-font-extract-codepoints-0601` applied (§11.29)**; **`font-glyph-bitmap-oob-fix-f82c` applied (§11.30)**; **AI endpoint guard applied (§11.31)**; **screenshot path read applied (§11.32)**; **developer file browser host-only applied (§11.33)**; **follow-ups applied (§11.34)**; **font size/bpp bound applied (§11.35)**.
 
 ## 11. Applied on `review/security-bot-branches`
 
@@ -1162,7 +1162,8 @@ still extracts 26 glyphs; spans of 20 M code points, a later chunk/range, a `2^3
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean.
 
 **Residual:** the route is still unauthenticated, and the code-point cap does not bound the `size` argument —
-rasterising a single glyph at an absurd pixel size is still expensive. Follow-up, not in this branch.
+rasterising a single glyph at an absurd pixel size is still expensive. Follow-up, not in this branch — **handled
+in §11.35** (size ≤ 512 px, bpp in 1/2/4/8, code-point budget scaled by `size²`).
 
 ### 11.30 Applied — `font-glyph-bitmap-oob-fix-f82c` (PR #129)
 
@@ -1252,3 +1253,19 @@ Left as noted in the review: `srcSymbolSvg` is built from a fixed switch over bu
 input reaches it); the device-table API stays unauthenticated because F3/F4 were skipped by decision (§11.2).
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean; `npm run typecheck` → *no
 regressions*.
+
+### 11.35 Applied (no branch) — font extract size and bpp bounds (§11.29 residual)
+
+- `api/src/eez_studio/mod.rs` — `extract_font` now validates `args.size` (must be `1..=512` px, else `400`;
+  absent → `16`) and `args.bpp` (must be `1 | 2 | 4 | 8`, else `400`; absent → `4`). A `bpp` above 8 made
+  `p >> (8 - bpp)` underflow (debug panic) and an unbounded `size` let one request ask FreeType for a
+  multi-gigabyte bitmap.
+- The code-point budget now scales with the font size: `MAX_EXTRACT_PIXELS = 32768 × 32²`; `extract_budget(size)`
+  returns `MAX_EXTRACT_CODEPOINTS` for `size <= 32` px and `min(32768, max(1, MAX_EXTRACT_PIXELS / size²))`
+  above it (64 px → 8192 code points, 256 px → 512, 512 px → 128). Normal requests (≤ 32 px, any range inside
+  the 32768 budget) are unchanged.
+
+`api/tests/font_extract_bounds.rs` gained two tests → 7/7 pass: `unsupported_size_and_bpp_are_refused`
+(100000 px, 0 px, bpp 3 → 400) and `large_font_size_shrinks_the_codepoint_budget` (500 code points at 512 px →
+413 without rasterizing; the same span at 32 px → 200).
+Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean.
