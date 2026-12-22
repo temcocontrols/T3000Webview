@@ -221,9 +221,9 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `catalog-proxy-ssrf-tests-87db` (2 commits) | `api/tests/catalog_proxy_ssrf.rs` | F24 / `catalog-proxy-ssrf-fix-62f3` — taken with the fix (§11.19) |
 | `client-shipped-api-secret-tests-9dee` | `api/tests/client_shipped_api_secret_harness/*` (7 files) | F13 regression for F12 (#67) |
 | `clipboard-paste-xss-tests-0277` | `test/security/clipboard-html-paste.*` | F29 / `clipboard-paste-xss-fix-612d` — taken with the fix (§11.25) |
-| `config-route-auth-tests-6704` | `api/tests/config_authorization.rs`, `api/Cargo.toml` | F10 / `require-auth-config-routes-ace6` (PR #117) — not used, gate skipped |
-| `dashboard-archive-expansion-tests-8271` | `test/vitest/__tests__/dashboard-archive-expansion.test.ts` + `vitest.config.mjs` | `dashboard-archive-limits-3b58` (PR #121) — taken with the fix (§11.28) |
-| `dashboard-table-xss-tests-8da5` | `test/vitest/__tests__/dashboard-table-html-xss.test.tsx` + harness | `dashboard-table-xss-fix-bb29` (PR #127) — taken with the fix (§11.26) |
+| `config-route-auth-tests-6704` | `api/tests/config_authorization.rs`, `api/Cargo.toml` | F10 / `require-auth-config-routes-ace6` (no PR) — test PR #117, not used, gate skipped |
+| `dashboard-archive-expansion-tests-8271` | `test/vitest/__tests__/dashboard-archive-expansion.test.ts` + `vitest.config.mjs` | `dashboard-archive-limits-3b58` (PR #124) — test PR #121, taken with the fix (§11.28) |
+| `dashboard-table-xss-tests-8da5` | `test/vitest/__tests__/dashboard-table-html-xss.test.tsx` + harness | `dashboard-table-xss-fix-bb29` (PR #132) — test PR #127, taken with the fix (§11.26) |
 | `db-backend-auth-tests-e36e` | `api/tests/db_backend_auth.rs` | F10 (gate skipped — §11.2) |
 | `design-hub-background-xss-tests-801b` | `test/vitest/__tests__/design-hub-background-xss.test.tsx` | F26 / `escape-drawing-background-color-0377` — taken with the fix (§11.22) |
 | `develop-log-clear-auth-tests-db71` | `api/tests/develop_log_clear_auth.rs` | F8 (duplicate — covered by F9 §11.14) |
@@ -238,22 +238,22 @@ Written to **fail** on current `main`; they belong with their fix, not on their 
 | `fdd-sql-injection-tests-e47c` | `api/tests/fdd_sql_injection.rs` | F18 / `fdd-rules-sql-parameters-bd3e` |
 | `fdd-unbounded-trend-load-tests-ee97` | `api/tests/fdd_unbounded_trend_load.rs` | F30 / `bound-fdd-trend-history-load-f2a1` |
 | `flow-log-clear-auth-tests-f725` | `api/tests/flow_log_clear_auth.rs` | F9 / `local-only-activity-log-wipe-8c6e` (not used — applied §11.14) |
-| `flow-payload-path-tests-d4b1` | `api/tests/flow_payload_path_security.rs` | `flow-payload-path-containment-5ddf` (PR #118) (not used — applied §11.13) |
-| `font-bitmap-oob-tests-fca1` | `api/tests/font_bitmap_oob/*` | `font-glyph-bitmap-oob-fix-f82c` (PR #125) — taken with the fix (§11.30) |
-| `font-extract-bounds-tests-69f9` | `api/tests/font_extract_bounds.rs` | `bound-font-extract-codepoints-0601` (PR #119) — taken with the fix (§11.29) |
+| `flow-payload-path-tests-d4b1` | `api/tests/flow_payload_path_security.rs` | `flow-payload-path-containment-5ddf` (PR #131) — test PR #118 (not used — applied §11.13) |
+| `font-bitmap-oob-tests-fca1` | `api/tests/font_bitmap_oob/*` | `font-glyph-bitmap-oob-fix-f82c` (PR #129) — test PR #125, taken with the fix (§11.30) |
+| `font-extract-bounds-tests-69f9` | `api/tests/font_extract_bounds.rs` | `bound-font-extract-codepoints-0601` (PR #128) — test PR #119, taken with the fix (§11.29) |
 | `hostname-derived-db-key-tests-916a` | `api/tests/hostname_derived_db_key.rs` | F14 / `random-db-credential-key-d32d` — taken with the fix (§11.16) |
 | `hvac-drawing-auth-tests-541e` | `api/tests/hvac_drawing_authorization.rs` | `/api/design-hub/hvac-drawings` auth (PR #122) — not used, accepted risk (§3.4 / §11.2 decision) |
-| `logging-switch-auth-tests-02bb` | `api/tests/logging_switch_auth.rs` | `protect-logging-switch-aef6` (PR #120) — not used, gate skipped |
+| `logging-switch-auth-tests-02bb` | `api/tests/logging_switch_auth.rs` | `protect-logging-switch-aef6` (no PR) — test PR #120, not used, gate skipped |
 | `markdown-xss-tests-95bc` | `test/vitest/__tests__/markdown-xss.vitest.test.tsx` + stubs | F27 / `sanitize-project-markdown-0e9c` — taken with the fix (§11.23) |
 | `mcp-unauth-control-tests-2855` | `api/tests/mcp_unauthenticated_control.rs` | F2 / `require-mcp-auth-0437` (not used — F2 skipped) |
 | `open-panel-route-auth-tests-adf1` | `api/tests/open_device_routes_auth.rs` | F5 / `require-auth-panel-secrets-reset-f31d` (guard half skipped — §11.3) |
-| `ping-client-ssrf-tests-b990` | `api/tests/ping_client_ssrf.rs` | `restrict-client-ping-to-registered-clients-1713` (PR #123) — taken with the fix (§11.15) |
+| `ping-client-ssrf-tests-b990` | `api/tests/ping_client_ssrf.rs` | `restrict-client-ping-to-registered-clients-1713` (PR #133) — test PR #123, taken with the fix (§11.15) |
 | `point-tag-sql-injection-tests-ff5c` | `api/tests/point_tag_sql_injection.rs` | F17 / `point-tag-sql-injection-fix-8003` |
 | `report-send-authz-tests-0c07` | `api/tests/report_send_authorization.rs` + `.sh` | F11 / `report-send-operator-key-a0b1` (not used — applied §11.18) |
 | `store-sql-exec-tests-ec80` | `api/tests/eez_store_sql_guard.rs` | F19 / `store-sql-loopback-only-a864` |
 | `studio-path-traversal-tests-1f29` | `api/tests/eez_studio_path_traversal.rs` | F21 / `confine-studio-bridge-paths-04d2` (not used — applied §11.20) |
 | `symbol-color-xss-tests-e0fc` | `test/vitest/__tests__/symbol-color-xss.test.ts` | F28 / `hvac-symbol-color-xss-fix-3e68` — taken with the fix (§11.24) |
-| `tabulator-print-header-xss-tests-2118` | `test/vitest/__tests__/tabulator-print-header-xss.test.ts` + runner | `tabulator-print-header-xss-fix-018a` (PR #126) — taken with the fix (§11.27) |
+| `tabulator-print-header-xss-tests-2118` | `test/vitest/__tests__/tabulator-print-header-xss.test.ts` + runner | `tabulator-print-header-xss-fix-018a` (PR #130) — test PR #126, taken with the fix (§11.27) |
 | `upload-path-confinement-tests-2ca6` | `api/tests/upload_path_confinement.rs` | F23 / `upload-path-confinement-fix-aa71` |
 | `variable-update-auth-tests-efef` | `api/tests/variable_point_update_auth.rs` | F4 / `require-auth-device-writes-5833` (not used — F3/F4 skipped) |
 
@@ -431,7 +431,7 @@ edits / findings wipe, not controller control. The branch also has a client bug 
 the server default is `"secret"` → every FDD call would 401 in a local build (`|| 'secret'`, as in
 `src/lib/shared/utils/api.js`, is what it should be). Test branch `fdd-route-auth-tests-e377` stays unused.
 
-#### F10 — `require-auth-config-routes-ace6` (PR #117)
+#### F10 — `require-auth-config-routes-ace6` (no PR — its test branch `config-route-auth-tests-6704` is PR #117)
 
 **Decision: not applied.** `require_auth` on `/api/config/*` (`api/src/server_db/config_api.rs`) plus a
 `localApiFetch()` helper on 7 client callers (sends `LOCAL_API_SECRET_KEY || 'secret'`). Same shared-secret
@@ -441,7 +441,7 @@ handled by F14 `random-db-credential-key-d32d` (random per-user key instead of t
 was applied in §11.16. Test branches `config-route-auth-tests-6704` (#117) and `db-backend-auth-tests-e36e` stay
 unused.
 
-#### `protect-logging-switch-aef6` (PR #120, no finding id)
+#### `protect-logging-switch-aef6` (no PR — its test branch `logging-switch-auth-tests-02bb` is PR #120, no finding id)
 
 **Decision: not applied.** Gates `PUT /api/logs/settings`, `POST /api/logs/profile/apply|disable`,
 `PUT /api/logs/enabled` and blocks `log.*` keys on the generic config writers; its `configured_secret()` even
@@ -1271,47 +1271,92 @@ regressions*.
 413 without rasterizing; the same span at 32 px → 200).
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean.
 
-## 12. Summary — every fix branch
+## 12. Summary — every fix branch and the 73 open PRs
 
-| Branch | Real bug | Close | Reason | Summary detail |
-|---|---|---|---|---|
-| `remove-studio-exec-endpoint-a0ec` | Yes (critical) — F1 | Yes | fix applied on `review/security-bot-branches` | `POST /api/eez-studio/exec` ran a caller-chosen program; route removed, Full Sim kept as host-only docker endpoint |
-| `local-only-activity-log-wipe-8c6e` | Yes (low) — F9 | Yes | fix applied | host-only `local_operator` guard on flows purge/clear-all, develop logs/clear, database/query |
-| `report-send-operator-key-a0b1` | Yes (low) — F11 | Yes | fix applied | GitHub token used only with the `T3000_REPORT_SEND_KEY` bearer; otherwise a browser URL |
-| `random-db-credential-key-d32d` | Yes (low) — F14 | Yes | fix applied | hostname-derived AES key replaced by a random per-user key (DPAPI), legacy rows re-encrypted |
-| `hide-ai-provider-secrets-aa49` | Yes — F15 | Yes | fix applied | `/api/ai/settings` returns `api_key_set`, MCP list `has_api_key`; settings no longer logged |
-| `device-table-sql-injection-fix-0192` | Yes — F16 | Yes | fix applied | table/column allowlist + bound `?` parameters in generic device CRUD |
-| `point-tag-sql-injection-fix-8003` | Yes — F17 | Yes | fix applied | bound parameters in point-tag queries (and `reseed_standard_tags`) |
-| `fdd-rules-sql-parameters-bd3e` | Yes — F18 | Yes | fix applied | bound parameters across FDD rules CRUD, filters and trend query |
-| `log-viewer-path-traversal-fix-ca3c` | Yes — F20 | Yes | fix applied | date/file name format checks + canonical containment under the log root |
-| `confine-studio-bridge-paths-04d2` | Yes — F21 | Yes | fix applied | bridge file paths confined to the design root; picked folder host-only |
-| `docs-page-traversal-fix-63ef` | Yes — F22 | Yes | fix applied | page id validated + canonical docs root; missing page returns its GitHub link |
-| `upload-path-confinement-fix-aa71` | Yes (low) — F23 | Yes | fix applied | `safe_sub_dir` (no `..`/root/prefix), no symlink reuse, `create_new` |
-| `catalog-proxy-ssrf-fix-62f3` | Yes (low) — F24 | Yes | fix applied | public-only DNS resolver, IP classification, manual redirect check; system proxy kept |
-| `device-proxy-discovered-only-17f0` | Yes — F25 | Yes | fix applied | literal IPv4, port 80, no redirects, target must exist in `DEVICES` |
-| `escape-drawing-background-color-0377` | Yes (XSS) — F26 | Yes | fix applied | background colour escaped before `fill="…"` |
-| `sanitize-project-markdown-0e9c` | Yes (XSS) — F27 | Yes | fix applied | DOMPurify sanitizer + http/https/mailto links for markdown, readme, docs, wizard |
-| `hvac-symbol-color-xss-fix-3e68` | Yes (XSS) — F28 | Yes | fix applied | colour values validated, placeholders via `setAttribute`, both HVAC copies |
-| `clipboard-paste-xss-fix-612d` | Yes (XSS) — F29 | Yes | fix applied | pasted HTML parsed with `DOMParser`; exported text through `EscapeHTMLText` |
-| `bound-fdd-trend-history-load-f2a1` | Yes (DoS) — F30 | Yes | fix applied | 744 h clamp + newest 2880 `LIMIT` per point + `samples_truncated` flag |
-| `restrict-client-ping-to-registered-clients-1713` | Yes (SSRF) | Yes | fix applied | client ping only dials registered clients on port 9103; heartbeat checks peer IP |
-| `flow-payload-path-containment-5ddf` | Yes (path) | Yes | fix applied | flow payload read/delete limited to the flow log directory |
-| `bound-font-extract-codepoints-0601` | Yes (DoS) | Yes | fix applied | 32 768 code-point budget + bound validation; extended with size ≤ 512 px, bpp ∈ {1,2,4,8}, budget scaled by `size²` |
-| `font-glyph-bitmap-oob-fix-f82c` | Yes (OOB read) | Yes | fix applied | glyph bitmap copied by FreeType pitch/pixel mode (8-bit gray only); bad glyphs skipped |
-| `dashboard-table-xss-fix-bb29` | Yes (XSS) | Yes | fix applied | `sanitize-tabulator.ts` for dashboard widget + history tabulator |
-| `tabulator-print-header-xss-fix-018a` | Yes (XSS) | Yes | fix applied | print header/footer as `textContent`; `print.html` markup sanitised |
-| `dashboard-archive-limits-3b58` | Yes (DoS + cross-origin) | Yes | fix applied | archive caps (64 MiB / 1000 / 128 MiB / 100×) + same-origin check on project URLs |
-| `require-auth-panel-secrets-reset-f31d` | Yes — F5 | Yes | partly applied — guard half skipped (no login) | password echo removed; header/admin-key guard not taken |
-| `lock-down-develop-sql-console-3b99` | Yes — F7 | Yes | partly applied — console kept | DB allowlist + read-only connection + `stmt.readonly()` |
-| `store-sql-loopback-only-a864` | Yes (low) — F19 | Yes | partly applied — loopback gate skipped | `SQLITE_LIMIT_ATTACHED = 0` on the store connection |
-| `per-install-api-secret-47c3` | Yes — F12 | Yes (won't fix) | needs a user login, not a shared secret (LAN UI) | per-install secret + loopback token endpoint would be self-serve or break remote browsers |
-| `require-mcp-auth-0437` | Yes (critical) — F2 | Yes (won't fix) | would break external MCP clients | bearer token on `/api/mcp` |
-| `require-auth-device-writes-5833` | Yes — F3+F4 | Yes (won't fix) | gate checks the compiled constant key | device writes / FFI call would require a header that ships in the bundle |
-| `fdd-routes-require-auth-34cf` | Yes — F6 | Yes (won't fix) | same shared-secret issue | `require_auth` on `/api/fdd/*` |
-| `protect-logging-switch-aef6` | Yes (small) | Yes (won't fix) | same; falls back to the compiled key | gates log settings routes, blocks `log.*` via generic config writer |
-| `require-auth-config-routes-ace6` | Yes — F10 | Yes (won't fix) | same; credential protected by F14 | `require_auth` on `/api/config/*` |
-| `stop-shipped-api-key-bypass-d83a` | Yes — F13 | Yes (rejected) | stores key in localStorage, no UI to enter it | removes the shipped key without adding a way to supply one |
-| `restrict-log-deletion-to-local-operator-c524` | Yes (low) — F8 | Yes (duplicate) | F9 already covers those routes | second `local_operator` module (no `Host` check) |
+`PR`, `Branch` and the GitHub PR title for all 73 open bot PRs (`#61–#133`) — PR head SHA matched to the branch tip with `git ls-remote` (22 Dec 2026). The GitHub pull-request page shows the `PR title`, not the branch name; the branch (`cursor/<name>`) is only visible inside the PR, so search the title words to find it.
+
+`Real bug`, `Close`, `Reason` and `Summary detail` are the per-branch close decision for the 37 fix branches; the 40 draft-test rows point at §6 (`Summary detail` is that table's files + rule/pair).
+
+| PR | Branch | GitHub PR title | Real bug | Close | Reason | Summary detail |
+|---|---|---|---|---|---|---|
+| #61 | `db-backend-auth-tests-e36e` | Test unauthenticated shared-database configuration changes | — | Yes | draft-test branch — see §6 | `api/tests/db_backend_auth.rs` — F10 (gate skipped — §11.2) |
+| #62 | `develop-log-clear-auth-tests-db71` | Test unauthenticated developer log deletion | — | Yes | draft-test branch — see §6 | `api/tests/develop_log_clear_auth.rs` — F8 (duplicate — covered by F9 §11.14) |
+| #63 | `mcp-unauth-control-tests-2855` | Add failing tests for unauthenticated MCP device control | — | Yes | draft-test branch — see §6 | `api/tests/mcp_unauthenticated_control.rs` — F2 / `require-mcp-auth-0437` (not used — F2 skipped) |
+| #64 | `device-table-sqli-tests-f5c9` | Add failing tests for device-table SQL injection | — | Yes | draft-test branch — see §6 | `api/tests/device_table_sql_injection.rs` — F16 / `device-table-sql-injection-fix-0192` |
+| #65 | `variable-update-auth-tests-efef` | Test that variable point updates require authorization | — | Yes | draft-test branch — see §6 | `api/tests/variable_point_update_auth.rs` — F4 / `require-auth-device-writes-5833` (not used — F3/F4 skipped) |
+| #66 | `develop-sql-console-tests-f27a` | Failing tests: unauthenticated developer SQL console | — | Yes | draft-test branch — see §6 | `api/tests/develop_database_console.rs` — F7 / `lock-down-develop-sql-console-3b99` |
+| #67 | `client-shipped-api-secret-tests-9dee` | Test that a client-shipped API credential cannot authorize changes | — | Yes | draft-test branch — see §6 | `api/tests/client_shipped_api_secret_harness/*` (7 files) — F13 regression for F12 (#67) |
+| #68 | `design-hub-background-xss-tests-801b` | Add failing tests for stored drawing background XSS | — | Yes | draft-test branch — see §6 | `test/vitest/__tests__/design-hub-background-xss.test.tsx` — F26 / `escape-drawing-background-color-0377` — taken with the fix (§11.22) |
+| #69 | `store-sql-exec-tests-ec80` | Test unauthenticated studio store SQL | — | Yes | draft-test branch — see §6 | `api/tests/eez_store_sql_guard.rs` — F19 / `store-sql-loopback-only-a864` |
+| #70 | `escape-drawing-background-color-0377` | Stop imported Design Hub drawings from running script through their background color | Yes (XSS) — F26 | Yes | fix applied | background colour escaped before `fill="…"` |
+| #71 | `stop-shipped-api-key-bypass-d83a` | Stop anyone who loads the web UI from uploading files and changing the user and Modbus records | Yes — F13 | Yes (rejected) | stores key in localStorage, no UI to enter it | removes the shipped key without adding a way to supply one |
+| #72 | `device-route-auth-tests-be35` | Add failing tests for unauthenticated device control routes | — | Yes | draft-test branch — see §6 | `api/src/t3_device/device_control_auth_tests.rs` — F3 / `require-auth-device-writes-5833` (not used — F3/F4 skipped) |
+| #73 | `open-panel-route-auth-tests-adf1` | Add failing tests for open panel password and reset routes | — | Yes | draft-test branch — see §6 | `api/tests/open_device_routes_auth.rs` — F5 / `require-auth-panel-secrets-reset-f31d` (guard half skipped — §11.3) |
+| #74 | `require-mcp-auth-0437` | Stop anonymous network clients from rebooting, factory-resetting, or deleting controllers through the MCP endpoint | Yes (critical) — F2 | Yes (won't fix) | would break external MCP clients | bearer token on `/api/mcp` |
+| #75 | `develop-log-path-traversal-tests-5f99` | Test developer log routes against path traversal | — | Yes | draft-test branch — see §6 | `api/log_traversal_tests/*` — F20 / `log-viewer-path-traversal-fix-ca3c` (not used — F20 applied §11.12) |
+| #76 | `catalog-proxy-ssrf-tests-87db` | Add failing tests for catalog proxy SSRF | — | Yes | draft-test branch — see §6 | `api/tests/catalog_proxy_ssrf.rs` — F24 / `catalog-proxy-ssrf-fix-62f3` — taken with the fix (§11.19) |
+| #77 | `studio-path-traversal-tests-1f29` | Test studio file bridge absolute path confinement | — | Yes | draft-test branch — see §6 | `api/tests/eez_studio_path_traversal.rs` — F21 / `confine-studio-bridge-paths-04d2` (not used — applied §11.20) |
+| #78 | `lock-down-develop-sql-console-3b99` | Stop anyone on the network from reading or changing device databases through the developer SQL console | Yes — F7 | Yes | partly applied — console kept | DB allowlist + read-only connection + `stmt.readonly()` |
+| #79 | `log-viewer-path-traversal-fix-ca3c` | Stop anyone on the network from reading arbitrary files through the developer log viewer | Yes — F20 | Yes | fix applied | date/file name format checks + canonical containment under the log root |
+| #80 | `store-sql-loopback-only-a864` | Stop network clients from running SQL on the studio store and reading other SQLite files | Yes (low) — F19 | Yes | partly applied — loopback gate skipped | `SQLITE_LIMIT_ATTACHED = 0` on the store connection |
+| #81 | `hostname-derived-db-key-tests-916a` | Add failing tests for hostname-derived database password key | — | Yes | draft-test branch — see §6 | `api/tests/hostname_derived_db_key.rs` — F14 / `random-db-credential-key-d32d` — taken with the fix (§11.16) |
+| #82 | `device-table-sql-injection-fix-0192` | Stop unauthenticated clients from reading or rewriting the device database through the table API | Yes — F16 | Yes | fix applied | table/column allowlist + bound `?` parameters in generic device CRUD |
+| #83 | `auth-bypass-tests-42ed` | Test that compile-time webview API credentials are refused | — | Yes | draft-test branch — see §6 | `api/tests/auth_bypass.rs` — F12 / `per-install-api-secret-47c3` |
+| #84 | `markdown-xss-tests-95bc` | Failing tests: unsanitized markdown HTML in the project dashboard | — | Yes | draft-test branch — see §6 | `test/vitest/__tests__/markdown-xss.vitest.test.tsx` + stubs — F27 / `sanitize-project-markdown-0e9c` — taken with the fix (§11.23) |
+| #85 | `restrict-log-deletion-to-local-operator-c524` | Stop network clients from deleting the T3000 webview's diagnostic logs | Yes (low) — F8 | Yes (duplicate) | F9 already covers those routes | second `local_operator` module (no `Host` check) |
+| #86 | `eez-studio-exec-authz-tests-4d1d` | Add failing tests for unauthenticated studio command execution | — | Yes | draft-test branch — see §6 | `api/tests/eez_studio_exec_authz.rs` — F1 / `remove-studio-exec-endpoint-a0ec` |
+| #87 | `device-proxy-ssrf-tests-1322` | Add failing tests for unrestricted device REST proxy | — | Yes | draft-test branch — see §6 | `api/tests/device_rest_ssrf.rs` — F25 / `device-proxy-discovered-only-17f0` (not taken — the branch's own `api/tests/eez_studio/main.rs` covers it, §11.21) |
+| #88 | `sanitize-project-markdown-0e9c` | Stop opened projects from running scripts through dashboard markdown and readme text | Yes (XSS) — F27 | Yes | fix applied | DOMPurify sanitizer + http/https/mailto links for markdown, readme, docs, wizard |
+| #89 | `confine-studio-bridge-paths-04d2` | Stop network callers from reading or overwriting any file on the T3000 PC through the studio file bridge | Yes — F21 | Yes | fix applied | bridge file paths confined to the design root; picked folder host-only |
+| #90 | `catalog-proxy-ssrf-fix-62f3` | Stop the catalog download proxy from reading internal web services | Yes (low) — F24 | Yes | fix applied | public-only DNS resolver, IP classification, manual redirect check; system proxy kept |
+| #91 | `random-db-credential-key-d32d` | Stop anyone who knows the PC name from decrypting the shared database password | Yes (low) — F14 | Yes | fix applied | hostname-derived AES key replaced by a random per-user key (DPAPI), legacy rows re-encrypted |
+| #92 | `per-install-api-secret-47c3` | Stop anyone with a copy of the webview binary from controlling the T3000 webview service | Yes — F12 | Yes (won't fix) | needs a user login, not a shared secret (LAN UI) | per-install secret + loopback token endpoint would be self-serve or break remote browsers |
+| #93 | `device-proxy-discovered-only-17f0` | Stop the device proxy from relaying requests to arbitrary hosts on the building network | Yes — F25 | Yes | fix applied | literal IPv4, port 80, no redirects, target must exist in `DEVICES` |
+| #94 | `require-auth-panel-secrets-reset-f31d` | Stop unauthenticated callers from reading panel and SMTP passwords or rebooting/factory-resetting controllers | Yes — F5 | Yes | partly applied — guard half skipped (no login) | password echo removed; header/admin-key guard not taken |
+| #95 | `remove-studio-exec-endpoint-a0ec` | Stop anyone on the network or any web page from running programs on the T3000 PC | Yes (critical) — F1 | Yes | fix applied on `review/security-bot-branches` | `POST /api/eez-studio/exec` ran a caller-chosen program; route removed, Full Sim kept as host-only docker endpoint |
+| #96 | `point-tag-sql-injection-tests-ff5c` | Add failing tests for point-type SQL injection in tag lookup | — | Yes | draft-test branch — see §6 | `api/tests/point_tag_sql_injection.rs` — F17 / `point-tag-sql-injection-fix-8003` |
+| #97 | `flow-log-clear-auth-tests-f725` | Test unauthorized activity-log wipe | — | Yes | draft-test branch — see §6 | `api/tests/flow_log_clear_auth.rs` — F9 / `local-only-activity-log-wipe-8c6e` (not used — applied §11.14) |
+| #98 | `fdd-sql-injection-tests-e47c` | Add failing tests for fault-detection rule SQL injection | — | Yes | draft-test branch — see §6 | `api/tests/fdd_sql_injection.rs` — F18 / `fdd-rules-sql-parameters-bd3e` |
+| #99 | `report-send-authz-tests-0c07` | Add failing tests for unauthenticated support-report issue filing | — | Yes | draft-test branch — see §6 | `api/tests/report_send_authorization.rs` + `.sh` — F11 / `report-send-operator-key-a0b1` (not used — applied §11.18) |
+| #100 | `docs-page-traversal-tests-24a0` | Add failing tests for documentation page path traversal | — | Yes | draft-test branch — see §6 | `api/tests/docs_page_path_traversal.rs` — F22 / `docs-page-traversal-fix-63ef` |
+| #101 | `fdd-unbounded-trend-load-tests-ee97` | Add failing tests for unbounded fault-analysis trend loads | — | Yes | draft-test branch — see §6 | `api/tests/fdd_unbounded_trend_load.rs` — F30 / `bound-fdd-trend-history-load-f2a1` |
+| #102 | `symbol-color-xss-tests-e0fc` | Add failing tests for unsanitized HVAC symbol colors | — | Yes | draft-test branch — see §6 | `test/vitest/__tests__/symbol-color-xss.test.ts` — F28 / `hvac-symbol-color-xss-fix-3e68` — taken with the fix (§11.24) |
+| #103 | `fdd-route-auth-tests-e377` | Test that fault-diagnostics routes reject unauthenticated callers | — | Yes | draft-test branch — see §6 | `api/tests/fdd_route_auth.rs` — F6 / `fdd-routes-require-auth-34cf` (not used — F6 skipped) |
+| #104 | `clipboard-paste-xss-tests-0277` | Add failing tests for pasted clipboard HTML execution | — | Yes | draft-test branch — see §6 | `test/security/clipboard-html-paste.*` — F29 / `clipboard-paste-xss-fix-612d` — taken with the fix (§11.25) |
+| #105 | `point-tag-sql-injection-fix-8003` | Stop point-tag lookups from leaking controller passwords through crafted point types | Yes — F17 | Yes | fix applied | bound parameters in point-tag queries (and `reseed_standard_tags`) |
+| #106 | `hvac-symbol-color-xss-fix-3e68` | Stop shared HVAC drawings from running script through symbol colors | Yes (XSS) — F28 | Yes | fix applied | colour values validated, placeholders via `setAttribute`, both HVAC copies |
+| #107 | `upload-path-confinement-tests-2ca6` | Test that file upload does not create directories outside uploads | — | Yes | draft-test branch — see §6 | `api/tests/upload_path_confinement.rs` — F23 / `upload-path-confinement-fix-aa71` |
+| #108 | `local-only-activity-log-wipe-8c6e` | Stop anyone on the network from erasing the activity log | Yes (low) — F9 | Yes | fix applied | host-only `local_operator` guard on flows purge/clear-all, develop logs/clear, database/query |
+| #109 | `ai-settings-disclosure-tests-9a65` | Add failing tests for unauthenticated AI credential disclosure | — | Yes | draft-test branch — see §6 | `api/tests/ai_settings_disclosure.rs` — F15 / `hide-ai-provider-secrets-aa49` — taken with the fix (§11.17) |
+| #110 | `clipboard-paste-xss-fix-612d` | Stop pasted clipboard HTML from running scripts in the HVAC designer | Yes (XSS) — F29 | Yes | fix applied | pasted HTML parsed with `DOMParser`; exported text through `EscapeHTMLText` |
+| #111 | `fdd-rules-sql-parameters-bd3e` | Stop fault-detection rule requests from reading controller passwords out of the local database | Yes — F18 | Yes | fix applied | bound parameters across FDD rules CRUD, filters and trend query |
+| #112 | `bound-fdd-trend-history-load-f2a1` | Stop fault-analysis requests from loading a device's entire trend history into memory | Yes (DoS) — F30 | Yes | fix applied | 744 h clamp + newest 2880 `LIMIT` per point + `samples_truncated` flag |
+| #113 | `docs-page-traversal-fix-63ef` | Stop the docs reader from returning markdown files outside the docs folder | Yes — F22 | Yes | fix applied | page id validated + canonical docs root; missing page returns its GitHub link |
+| #114 | `upload-path-confinement-fix-aa71` | Stop file uploads from creating folders outside the uploads directory | Yes (low) — F23 | Yes | fix applied | `safe_sub_dir` (no `..`/root/prefix), no symlink reuse, `create_new` |
+| #115 | `hide-ai-provider-secrets-aa49` | Stop the AI assistant from handing out the operator's model API key and tool-server tokens | Yes — F15 | Yes | fix applied | `/api/ai/settings` returns `api_key_set`, MCP list `has_api_key`; settings no longer logged |
+| #116 | `report-send-operator-key-a0b1` | Stop anyone on the network from filing GitHub issues with the operator's token | Yes (low) — F11 | Yes | fix applied | GitHub token used only with the `T3000_REPORT_SEND_KEY` bearer; otherwise a browser URL |
+| #117 | `config-route-auth-tests-6704` | Add failing tests for unauthenticated application configuration access | — | Yes | draft-test branch — see §6 | `api/tests/config_authorization.rs`, `api/Cargo.toml` — F10 / `require-auth-config-routes-ace6` (no PR) — test PR #117, not used, gate skipped |
+| #118 | `flow-payload-path-tests-d4b1` | Add failing tests for unchecked activity-log payload paths | — | Yes | draft-test branch — see §6 | `api/tests/flow_payload_path_security.rs` — `flow-payload-path-containment-5ddf` (PR #131) — test PR #118 (not used — applied §11.13) |
+| #119 | `font-extract-bounds-tests-69f9` | Test unbounded codepoint spans in font extraction | — | Yes | draft-test branch — see §6 | `api/tests/font_extract_bounds.rs` — `bound-font-extract-codepoints-0601` (PR #128) — test PR #119, taken with the fix (§11.29) |
+| #120 | `logging-switch-auth-tests-02bb` | Add failing tests for unauthenticated activity-log switch | — | Yes | draft-test branch — see §6 | `api/tests/logging_switch_auth.rs` — `protect-logging-switch-aef6` (no PR) — test PR #120, not used, gate skipped |
+| #121 | `dashboard-archive-expansion-tests-8271` | Test unbounded dashboard archive expansion | — | Yes | draft-test branch — see §6 | `test/vitest/__tests__/dashboard-archive-expansion.test.ts` + `vitest.config.mjs` — `dashboard-archive-limits-3b58` (PR #124) — test PR #121, taken with the fix (§11.28) |
+| #122 | `hvac-drawing-auth-tests-541e` | Test unauthenticated access to HVAC design drawings | — | Yes | draft-test branch — see §6 | `api/tests/hvac_drawing_authorization.rs` — `/api/design-hub/hvac-drawings` auth (PR #122) — not used, accepted risk (§3.4 / §11.2 decision) |
+| #123 | `ping-client-ssrf-tests-b990` | Add failing tests for unauthenticated client-ping SSRF | — | Yes | draft-test branch — see §6 | `api/tests/ping_client_ssrf.rs` — `restrict-client-ping-to-registered-clients-1713` (PR #133) — test PR #123, taken with the fix (§11.15) |
+| #124 | `dashboard-archive-limits-3b58` | Stop a tiny dashboard file from crashing the designer tab | Yes (DoS + cross-origin) | Yes | fix applied | archive caps (64 MiB / 1000 / 128 MiB / 100×) + same-origin check on project URLs |
+| #125 | `font-bitmap-oob-tests-fca1` | Add failing tests for glyph bitmap over-reads in font extraction | — | Yes | draft-test branch — see §6 | `api/tests/font_bitmap_oob/*` — `font-glyph-bitmap-oob-fix-f82c` (PR #129) — test PR #125, taken with the fix (§11.30) |
+| #126 | `tabulator-print-header-xss-tests-2118` | Test unsanitized table print header and footer | — | Yes | draft-test branch — see §6 | `test/vitest/__tests__/tabulator-print-header-xss.test.ts` + runner — `tabulator-print-header-xss-fix-018a` (PR #130) — test PR #126, taken with the fix (§11.27) |
+| #127 | `dashboard-table-xss-tests-8da5` | Failing tests: dashboard table HTML injection | — | Yes | draft-test branch — see §6 | `test/vitest/__tests__/dashboard-table-html-xss.test.tsx` + harness — `dashboard-table-xss-fix-bb29` (PR #132) — test PR #127, taken with the fix (§11.26) |
+| #128 | `bound-font-extract-codepoints-0601` | Stop a single unauthenticated request from exhausting T3000 memory via font extraction | Yes (DoS) | Yes | fix applied | 32 768 code-point budget + bound validation; extended with size ≤ 512 px, bpp ∈ {1,2,4,8}, budget scaled by `size²` |
+| #129 | `font-glyph-bitmap-oob-fix-f82c` | Stop font extraction from leaking T3000 process memory through crafted bitmap fonts | Yes (OOB read) | Yes | fix applied | glyph bitmap copied by FreeType pitch/pixel mode (8-bit gray only); bad glyphs skipped |
+| #130 | `tabulator-print-header-xss-fix-018a` | Stop crafted EEZ projects from running code when a table is printed | Yes (XSS) | Yes | fix applied | print header/footer as `textContent`; `print.html` markup sanitised |
+| #131 | `flow-payload-path-containment-5ddf` | Stop network callers from reading or deleting arbitrary files through activity-log payload paths | Yes (path) | Yes | fix applied | flow payload read/delete limited to the flow log directory |
+| #132 | `dashboard-table-xss-fix-bb29` | Stop crafted dashboard projects from running scripts in the T3000 webview through table cells | Yes (XSS) | Yes | fix applied | `sanitize-tabulator.ts` for dashboard widget + history tabulator |
+| #133 | `restrict-client-ping-to-registered-clients-1713` | Stop the webview from probing arbitrary internal hosts and ports for anyone who asks | Yes (SSRF) | Yes | fix applied | client ping only dials registered clients on port 9103; heartbeat checks peer IP |
+| — | `require-auth-device-writes-5833` | — (no PR) | Yes — F3+F4 | Yes (won't fix) | gate checks the compiled constant key | device writes / FFI call would require a header that ships in the bundle |
+| — | `fdd-routes-require-auth-34cf` | — (no PR) | Yes — F6 | Yes (won't fix) | same shared-secret issue | `require_auth` on `/api/fdd/*` |
+| — | `protect-logging-switch-aef6` | — (no PR) | Yes (small) | Yes (won't fix) | same; falls back to the compiled key | gates log settings routes, blocks `log.*` via generic config writer |
+| — | `require-auth-config-routes-ace6` | — (no PR) | Yes — F10 | Yes (won't fix) | same; credential protected by F14 | `require_auth` on `/api/config/*` |
 
 All 40 draft-test branches also close — see the draft-test branch table in §6.
 Count: 37 fix branches — 26 applied, 3 partly applied, 6 skipped (accepted risk), 1 rejected, 1 duplicate.
+
