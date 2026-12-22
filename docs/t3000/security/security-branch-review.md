@@ -1374,6 +1374,11 @@ has not been done yet. All comments say the same three things: what the bug was,
 | #62 | `develop-log-clear-auth-tests-db71` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F8 duplicate of F9, already gated (§11.14) |
 | #63 | `mcp-unauth-control-tests-2855` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F2 accepted risk (§11.2) |
 | #64 | `device-table-sqli-tests-f5c9` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F16 fix already applied (§11.4) |
+| #65 | `variable-update-auth-tests-efef` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F4 accepted risk (§11.2) |
+| #66 | `develop-sql-console-tests-f27a` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F7 applied (read-only console, §11.8) + F9 host-only (§11.14) |
+| #67 | `client-shipped-api-secret-tests-9dee` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F12/F13 accepted risk (§11.2) |
+| #68 | `design-hub-background-xss-tests-801b` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.22) |
+| #69 | `store-sql-exec-tests-ec80` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F19 partly applied (ATTACH limit only, §11.7) |
 | #70 | `escape-drawing-background-color-0377` | 2026-12-22 | — | close without merging — fix applied on `review/security-bot-branches` (§11.22) |
 
 ### #61 `db-backend-auth-tests-e36e`
@@ -1501,6 +1506,170 @@ Also unchanged: the device table API itself is still unauthenticated after F16 (
 `review/security-bot-branches`.
 
 Review record: `docs/t3000/security/security-branch-review.md` §11.4 and §6.
+```
+
+### #65 `variable-update-auth-tests-efef`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the tests are not taken, because finding F4 was not
+fixed — it is accepted risk, skipped together with F3 (§11.2).
+
+**Finding (F4, missing authorization on variable point updates):** nothing on the device write routes checks who is
+calling, so an anonymous request can change a stored variable's value, label or auto/manual mode — via
+`PUT /api/t3_device/variables/:serial/:index/db`, `PUT /api/t3_device/variables/:serial/:index` (native
+`UPDATE_WEBVIEW_LIST`), `POST /api/t3_device/variables/:serial/batch_save`, `POST /api/t3000/ffi/call` with update
+action 16, and `POST /api/t3_device/VARIABLES` / `variable-points`. The same missing check applies to the input,
+output, program, schedule, holiday, pid, alarm, graphics, user and settings update routes.
+
+**Why it is not fixed:** without a user login the only gate available is the compiled `LOCAL_API_SECRET_KEY`, and
+that value buys nothing against the callers that matter — CORS is `allow_origin(Any) + allow_methods(Any) +
+allow_headers(Any)`, so a foreign web page can send the header, and a LAN client can read `"secret"` out of the JS
+bundle the same server hands out. The gate (`require_auth_for_writes`, `require_auth` on `/api/t3000/ffi/call`, plus
+a global fetch/XHR patch in `src/boot/api-auth.ts`) would stop blind callers only, at the cost of breaking
+external scripts that POST to `/api/t3_device` or `/api/t3000/ffi/call`. A real login on `/api` is the fix for the
+whole F2/F12/F3/F4/F6/F10 family.
+
+**This branch:** `api/tests/variable_point_update_auth.rs` stays unused — not taken onto
+`review/security-bot-branches`. Its fix branch `require-auth-device-writes-5833` (no PR) and the sibling test
+branch #72 `device-route-auth-tests-be35` close the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.2 (decision) and §6 (draft-test table).
+```
+
+### #66 `develop-sql-console-tests-f27a`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the console is already locked down on
+`review/security-bot-branches` (F7, §11.8, plus F9, §11.14); the test branch itself was not taken.
+
+**Finding (F7):** `POST /api/develop/database/query` ran arbitrary SQL over any SQLite file the process could open,
+with no authorization and no path check, and `GET /api/develop/database/tables` took the same database name — so
+any caller could read or change rows in a database, or point at a file outside the database directory.
+
+**Applied on the branch (`lock-down-develop-sql-console-3b99`, `api/src/t3_develop/database_viewer/routes.rs`):**
+
+- `resolve_database_file(name)` — one bare file name with a `.db` / `.db3` / `.sqlite` extension, a regular file
+  (symlink rejected), directly inside the database directory. `../…`, nested parents, `./x`, absolute paths and
+  symlinks → 404 "Database not found". Used by both `list_tables` and `execute_query`.
+- `open_read_only(path)` — `SQLITE_OPEN_READ_ONLY | SQLITE_OPEN_NOFOLLOW | SQLITE_OPEN_NO_MUTEX` plus
+  `SQLITE_LIMIT_ATTACHED = 0` for both handlers (was a read-write `Connection::open`), so nothing can be written and
+  no statement can `ATTACH` a second file.
+- `prepare_read_only(conn, sql)` — prepares the statement and refuses it unless SQLite itself reports it read-only
+  (`sqlite3_stmt_readonly`): `INSERT` / `UPDATE` (with or without `RETURNING`) / `DELETE` / DDL are answered 400
+  "Only read-only queries (SELECT, PRAGMA, EXPLAIN) are allowed". No keyword blacklist, so comments, casing and
+  `SELECT 1; UPDATE …` cannot get a write past the check.
+- Because the file must already exist, a path that does not exist cannot create one.
+
+**Additionally, since F9 (§11.14):** `POST /api/develop/database/query` is mounted in the `operator_only` router
+behind `require_local_operator`, so any caller that is not on the T3000 host gets 403 before the handler runs.
+Reading routes (`/database/list`, `/database/tables`, the log viewer) stay open to the LAN as before; `/database/list`
+no longer returns absolute paths (§11.34 note).
+
+New guard test on the branch: `api/tests/develop_database_viewer_guard.rs` (resolver + read-only statement guard).
+
+**This branch:** `api/tests/develop_database_console.rs` stays unused — not taken onto
+`review/security-bot-branches`.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.8, §11.14 and §6.
+```
+
+### #67 `client-shipped-api-secret-tests-9dee`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the credential these tests want refused is still
+accepted by design — finding F12/F13 is accepted risk (§11.2) — and the harness was not taken.
+
+**Finding (F12 / F13, authentication bypass through a client-shipped secret):** the API credential is a constant in
+the bundle the webview serves (`"secret"`), so `require_auth` protects nothing — anyone who loads the UI can read it,
+and CORS `allow_origin(Any) + allow_methods(Any) + allow_headers(Any)` lets a foreign web page send it. The protected
+routes (file, user, Modbus writes …) therefore accept a caller with no real identity.
+
+**Why it is not fixed:** the UI is opened from this PC **and from other PCs and phones** on the LAN
+(`http://<pc>:9103`). A per-installation secret is only worth something if it can be obtained locally, so the token
+endpoint would have to answer LAN callers too — and then anyone on the LAN can fetch it and the gate equals today's
+(fix branch #92 `per-install-api-secret-47c3`, skipped). Removing the bundled key instead (#71
+`stop-shipped-api-key-bypass-d83a`) stores the operator key in `localStorage` with no UI to enter it, so that was
+rejected. `api/src/auth.rs` is unchanged on the branch.
+
+**What was done instead on `review/security-bot-branches`:** loopback (`local_operator`) gates on the features that
+are local tools — developer SQL console (F7, §11.8), log deletion (F9, §11.14), studio store SQL (F19, §11.7),
+developer file browser (§11.33), Full Sim (§11.1); the stored-password echo is gone (F5, §11.3); the shared
+database password key is random per user (F14, §11.16). A real user login on `/api` is the fix for the whole
+F2/F12/F3/F4/F6/F10 family, and that is where this finding ends up.
+
+**This branch:** `api/tests/client_shipped_api_secret_harness/` (7 files) stays unused — not taken onto
+`review/security-bot-branches`. Its sibling test branch #83 `auth-bypass-tests-42ed` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.2 (decision) and §6 (draft-test table).
+```
+
+### #68 `design-hub-background-xss-tests-801b`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (F26, §11.22).
+Closing this PR without merging: the file is already on the branch.
+
+**What is on the branch:** `test/vitest/__tests__/design-hub-background-xss.test.tsx` — the same file as this PR
+(290 lines, identical content) — added in commit `23cc299c fix(security): escape the drawing background colour in
+Design Hub SVG previews`, next to the one-line fix in
+`src/t3-react/features/design-hub/services/shapePreview.tsx` (`fill="${bg}"` → `fill="${escapeXml(bg)}"`).
+
+**Cases:** the normal-colour case (`#1a73e8`) still renders a preview in both `DrawingPreview` and `CompareDrawings`,
+and the hostile `backgroundColor` payloads are driven through `importFile` and through an `importHub` backup restore,
+then rendered in the hub preview, the compare view and a saved snapshot — no handler runs.
+
+**Finding (F26, stored XSS):** an imported JSON drawing or restored Design Hub backup can carry a `backgroundColor`
+that closes the `fill="…"` attribute of the SVG the previews insert with `dangerouslySetInnerHTML`, so script ran in
+the T3000 origin for whoever opened the project. The fix escapes the background colour through the same `escapeXml`
+already used for shape fill and stroke; valid colours (`#ffffff`, `rgb(...)`, `transparent`) are byte-identical, the
+payload becomes an invalid colour text.
+
+`ProjectCard` mounts `DrawingPreview` only when the drawing has shapes (covered through `DrawingPreview` itself); the
+HVAC canvas assigns the colour to a canvas/paper.js fill and is not this HTML sink.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.22 and §6.
+```
+
+### #69 `store-sql-exec-tests-ec80`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the store endpoint is only **partly** locked down on
+`review/security-bot-branches` (F19, §11.7), and the test branch was not taken.
+
+**Finding (F19, arbitrary SQL through unauthenticated store scripts):** `POST /api/eez-studio/store` runs
+caller-supplied SQL against the studio's `storage.db` with no authorization — `exec`, `run` (statement and prefix),
+`get`, `all`, `batch` — and the only guard was a substring filter (`store_exec_refused`), which an
+`ATT/**/ACH`-style script walks straight past, so a caller could read or modify the store database or attach
+another SQLite file.
+
+**Applied on the branch (`store-sql-loopback-only-a864`, `api/src/eez_studio/mod.rs`):**
+
+- `forbid_attach(conn)` — `sqlite3_limit(conn.handle(), SQLITE_LIMIT_ATTACHED, 0)` called right after the store's
+  `Connection::open`, so the connection can never `ATTACH` a second file; the refusal now comes from the SQLite
+  engine instead of a string check.
+- Guard test `api/tests/eez_store_attach_guard.rs::store_connection_cannot_attach_other_files` (an obfuscated
+  `ATT/**/ACH` script fails inside SQLite).
+
+**Not taken (decided with the operator):** the loopback-peer / `Origin` refusal on `store_handler`. EEZ Studio
+projects are edited from other PCs on the LAN as well, so that gate would 403 the store for every non-loopback
+browser (remote PCs, phones, and the host opened through its LAN IP). `exec` / `run` / `get` / `all` / `batch`
+therefore still run caller SQL from the LAN — that is the accepted part of F19, and the tests that require anonymous
+SQL to be refused outright would still fail on the branch.
+
+**This branch:** `api/tests/eez_store_sql_guard.rs` stays unused — not taken onto
+`review/security-bot-branches`. Its fix branch #80 `store-sql-loopback-only-a864` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.7 and §6.
 ```
 
 ### #70 `escape-drawing-background-color-0377`
