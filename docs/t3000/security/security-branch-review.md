@@ -1360,3 +1360,71 @@ Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean.
 All 40 draft-test branches also close — see the draft-test branch table in §6.
 Count: 37 fix branches — 26 applied, 3 partly applied, 6 skipped (accepted risk), 1 rejected, 1 duplicate.
 
+## 13. Close comments posted on the PRs (tracking)
+
+One row per PR as the close comment is written. **Comment written** = the text is ready in this doc (see the
+`###` block for that PR below); **Posted** = the comment is on the PR and the PR is closed. A PR with no row here
+has not been done yet. All comments say the same three things: what the bug was, what was applied on
+`review/security-bot-branches`, and where it is recorded in this file.
+
+| PR | Branch | Comment written | Posted | Outcome |
+|---|---|---|---|---|
+| #61 | `db-backend-auth-tests-e36e` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F10 accepted risk (§11.2) |
+| #70 | `escape-drawing-background-color-0377` | 2026-12-22 | — | close without merging — fix applied on `review/security-bot-branches` (§11.22) |
+
+### #61 `db-backend-auth-tests-e36e`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the tests are not taken, because the underlying
+finding (F10) was not fixed — it is accepted risk.
+
+**Finding (F10):** the shared-database configuration routes on `/api/database/backend/*`
+(`api/src/server_db/config_api.rs`) accept unauthenticated callers, so anyone on the LAN — or any web page open on
+the T3000 host, since CORS is `Any` — can save or activate a shared-database backend, rewrite `setting.ini`
+`[ServerDatabase]`, open a connection named in the request, and read that configuration back.
+
+**Why it is not fixed:** without a user login the only gate available is the shared `LOCAL_API_SECRET_KEY`, which
+ships in the JS bundle and is let straight through by the wide-open CORS. It would stop blind callers only and
+would break every other client that does not send the header, so `require-auth-config-routes-ace6`
+(`require_auth` on `/api/config/*`) stays unapplied.
+
+**What reduces the exposure instead:** F14 was applied on branch `review/security-bot-branches` —
+`random-db-credential-key-d32d` replaces the hostname-derived AES key with a random 32-byte per-user key (DPAPI
+wrapped on Windows, `0600` file elsewhere) and re-encrypts legacy rows, so knowing the PC name no longer decrypts
+the stored database password. A real login on `/api` is the fix for the whole F2/F12/F3/F4/F6/F10 family.
+
+**This branch:** `api/tests/db_backend_auth.rs` (1 new file, 516 lines) stays unused — not taken onto
+`review/security-bot-branches`. Leaving `GET /api/database/backend/scan` uncalled is the right call: that handler
+sweeps local subnets.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.2 (decision) and §6 (draft-test table).
+```
+
+### #70 `escape-drawing-background-color-0377`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Fixed and applied on branch `review/security-bot-branches` — closing this PR without merging.
+
+**Bug (F26, stored XSS):** `drawingToSvg` in `src/t3-react/features/design-hub/services/shapePreview.tsx` wrote the
+drawing's `backgroundColor` into the SVG string raw: `fill="${bg}"`. Every other shape field already went through
+`escapeXml`, but this one value reached `dangerouslySetInnerHTML` verbatim (`DrawingPreview.tsx:33`,
+`CompareDrawings.tsx:35`).
+
+A drawing with `backgroundColor: "red\" onload=\"alert(1)"` rendered as `<rect … fill="red" onload="alert(1)"/>` —
+i.e. script running in whoever opened the project, with CORS wide open.
+
+**What was applied:** the background colour now goes through the existing escaper — `fill="${escapeXml(bg)}"` inside
+the double-quoted attribute. After the change the payload is just an invalid colour text; valid colours (`#ffffff`,
+`rgb(...)`, `transparent`) are byte-identical, so no visible change for real drawings.
+
+**Tests:** the paired test branch `design-hub-background-xss-tests-801b` (PR #68) was taken along with the fix —
+`test/vitest/__tests__/design-hub-background-xss.test.tsx`.
+
+Verification: `npm run typecheck` → no regressions. Review record:
+`docs/t3000/security/security-branch-review.md` §11.22.
+```
+
