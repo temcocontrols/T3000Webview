@@ -1403,6 +1403,15 @@ has not been done yet. All comments say the same three things: what the bug was,
 | #88 | `sanitize-project-markdown-0e9c` | 2026-12-22 | — | close without merging — fix applied, tests #84 taken with it (§11.23) |
 | #89 | `confine-studio-bridge-paths-04d2` | 2026-12-22 | — | close without merging — fix applied (picked folder host-only, §11.20) |
 | #90 | `catalog-proxy-ssrf-fix-62f3` | 2026-12-22 | — | close without merging — fix applied (system proxy kept), tests #76 taken (§11.19) |
+| #91 | `random-db-credential-key-d32d` | 2026-12-22 | — | close without merging — fix applied, tests #81 taken with it (§11.16) |
+| #92 | `per-install-api-secret-47c3` | 2026-12-22 | — | close without merging — fix **skipped** (accepted risk): LAN browsers could fetch the token too (F12, §11.2) |
+| #93 | `device-proxy-discovered-only-17f0` | 2026-12-22 | — | close without merging — fix applied (discovered devices only, §11.21) |
+| #94 | `require-auth-panel-secrets-reset-f31d` | 2026-12-22 | — | close without merging — fix **partly applied**: password hiding only (§11.3) |
+| #95 | `remove-studio-exec-endpoint-a0ec` | 2026-12-22 | — | close without merging — fix applied as-is, route removed (§11.1) |
+| #96 | `point-tag-sql-injection-tests-ff5c` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F17 already applied (§11.5) |
+| #97 | `flow-log-clear-auth-tests-f725` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F9 already applied (§11.14) |
+| #98 | `fdd-sql-injection-tests-e47c` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F18 already applied (§11.6) |
+| #99 | `report-send-authz-tests-0c07` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F11 already applied (§11.18) |
 
 ### #61 `db-backend-auth-tests-e36e`
 
@@ -1761,7 +1770,7 @@ features — developer SQL console (F7, §11.8), log deletion (F9, §11.14), stu
 file browser (§11.33), Full Sim (§11.1); the stored-password echo is gone (F5, §11.3); the shared database password
 key is random per user (F14, §11.16).
 
-**Rotation still applies** (your "not fixed here" note, kept on the record): the old fallback in `api/src/auth.rs`
+**Rotation still applies** (the PR's "Not fixed here" section, kept on the record): the old fallback in `api/src/auth.rs`
 and both `api.js` files, and the `api/.env-example` placeholder, remain in git history. Any deployment whose key was
 one of those, or that inlined a key into a shipped bundle, must rotate it. There is still no operator login or
 session issuance.
@@ -1882,7 +1891,7 @@ local-tool features (developer SQL console §11.8, log deletion §11.14, studio 
 browser §11.33, Full Sim §11.1) and the AI endpoint guard (§11.31) — the chat endpoint is now the saved one, never a
 URL chosen by the caller. A login on `/api` is the real fix for F2 and the rest of the family.
 
-**Your "not fixed here" items, status on the branch:**
+**"Not fixed here" — status on the branch:**
 
 - `DELETE /api/t3_device/devices/:id` and the other REST device writes: still unauthenticated — that is F3/F4,
   skipped (§11.2).
@@ -2002,7 +2011,7 @@ outside the design folder.
 - The three pickers record a picked root only for a host caller. `extract_font` sends bytes, not a path, so it is
   untouched.
 
-`show-item-in-folder`, which your run does not call, goes through the same resolution and takes the same 403 path, so
+`show-item-in-folder`, which the PR's test run does not call, goes through the same resolution and takes the same 403 path, so
 it can no longer hand an outside folder to the OS file manager. A hand-typed absolute path is refused as well — only
 a picked one is accepted, and only from the host. Relative paths (device import `project/<panel>_SN<serial>/…`, the
 `t3-eez` fs shim) behave exactly as before; `api/tests/eez_bridge_guards.rs` was updated to the new signature and
@@ -2052,7 +2061,7 @@ page's SQL console and its column schema with it (`DatabaseViewerPage.tsx` → `
 `executeQuery()`). With the resolver, the read-only connection and the host-only gate in place, the console keeps
 working for the operator at the PC and can no longer read, write or reach anything else.
 
-**Your "not fixed here" items, status on the branch:**
+**"Not fixed here" — status on the branch:**
 
 - `api/src/eez_studio/mod.rs` `vacuum_database` — now confined (`resolve_in_data_root`: relative paths stay under the
   design root, absolute paths only under a picked root) **and** host-only (`bridge_caller_is_host`), both from F21
@@ -2099,7 +2108,7 @@ you found while retrying — `clear_logs` no longer descends into links under th
 The only in-repo caller (`FileLogsTab.tsx` / `SystemLogsPage.tsx`) sends `date` from `/dates` and `file` from
 `/files`, so the UI is unaffected; a symlinked log file is simply no longer listed or served.
 
-**Your "not fixed here" items, status on the branch:**
+**"Not fixed here" — status on the branch:**
 
 - `file_browser::read_file` (`api/src/t3_develop/file_browser/routes.rs`) — still canonicalises and then reads by path,
   with the whole runtime folder as its root. On the branch it is **host-only** (`require_local_operator`, §11.33), so
@@ -2141,7 +2150,7 @@ host, so that gate would 403 the store for every non-loopback browser — remote
 through its LAN IP — and the studio would quietly fall back to in-memory storage. That is the accepted part of F19:
 `exec` / `run` / `get` / `all` / `batch` still execute caller SQL from the LAN. A login on `/api` is the real fix.
 
-**Your "not fixed here" items, status on the branch:**
+**"Not fixed here" — status on the branch:**
 
 - other `bridge_routes`: `/api/eez-studio/exec` was **removed** (F1, §11.1); the only remaining exec route is
   `POST /api/eez-studio/lvgl-sim/exec` (Full Sim), and it is host-only via `sim_caller_is_local`. `write-file`,
@@ -2228,7 +2237,7 @@ also closes the generic-dump door the F5 password-hiding change left open on the
 `export_table` still runs through `mssql_generic_crud`, whose `VALID_TABLES` contains `USERS` and `EMAIL_ALARMS` — its
 SQL is parameterised, but a generic dump of those two tables remains possible in a server + center-DB install.
 
-**Your "not fixed here" item:** `/api/t3_device` still has no authentication — that is F3/F4, skipped by decision
+**"Not fixed here" — status on the branch:** `/api/t3_device` still has no authentication — that is F3/F4, skipped by decision
 (§11.2); a login on `/api` is the real fix.
 
 **Tests:** the paired test branch #64 (`api/tests/device_table_sql_injection.rs`) was not taken; it closes the same
@@ -2306,7 +2315,7 @@ sites: the dashboard `markdown.tsx`, the readme `navigation.tsx`, `doc-markdown.
 Visible change: a `style="…"` attribute in hand-written markdown HTML is stripped (not in the allowlist); formatting,
 links and images are unchanged.
 
-**Your "left untested" note:** the wizard platform description (`Wizard.tsx`) and the documentation browser
+**"Left untested" — status on the branch:** the wizard platform description (`Wizard.tsx`) and the documentation browser
 (`doc-markdown.ts`) were sanitised anyway — they share the same helper.
 
 Review record: `docs/t3000/security/security-branch-review.md` §11.23 and §6.
@@ -2343,7 +2352,7 @@ The rule differs from this PR in two ways, both deliberate:
 **Tests:** `api/tests/local_operator_guard.rs` came with F9 (HTTP-level: network peer → 403, loopback → 200, plus unit
 tests for authorities, origins and own-address handling). The paired test branch #62 was not taken.
 
-**Your "not fixed here" note, status on the branch:** `/api/develop/database/query` and `/api/develop/logs/clear` are
+**"Not fixed here" — status on the branch:** `/api/develop/database/query` and `/api/develop/logs/clear` are
 host-only (§11.14), `/api/develop/files/list` and `/files/read` are host-only since §11.33. The log *reader*
 (`logs/get`, `/dates`, `/files`, `/content`) stays open to the LAN as a read-only view — by decision.
 
@@ -2380,7 +2389,7 @@ The one affected business feature was kept deliberately, as a narrower route:
 
 `api/src/server.rs` now serves `into_make_service_with_connect_info` so the peer address is available to that gate.
 
-**Your "left untested" note:** `detect_python` and `show_item_in_folder` still exist, and neither takes a program name
+**"Left untested" — status on the branch:** `detect_python` and `show_item_in_folder` still exist, and neither takes a program name
 from the request; `show-item-in-folder` is confined to the design root and host-only as well (F21, §11.20).
 
 **This branch:** `api/tests/eez_studio_exec_authz.rs` stays unused — not taken onto `review/security-bot-branches`.
@@ -2463,7 +2472,7 @@ the wizard's platform description and the documentation browser.
 Visible change: raw HTML outside the allowlist and inline `style` (including Showdown's table alignment styles) is
 stripped; headings, emphasis, code, lists, quotes, tables, web/mail/relative links and relative images still render.
 
-**Your "not fixed here" items, status on the branch:**
+**"Not fixed here" — status on the branch:**
 
 - `src/lib/eez-studio/main/window.ts` still sets `nodeIntegration: true`, `webSecurity: false` and
   `contextIsolation: false` — unchanged, and still a real hardening item: any *other* injection would still reach Node.
@@ -2509,7 +2518,7 @@ Relative and `/userData/...` paths from `src/t3-eez-bridge` resolve exactly as b
 would have broken the native pickers whose absolute results the frontend feeds back in.
 `api/tests/eez_bridge_guards.rs` was updated to the new signature and covers the picked-root path.
 
-**Your "not fixed here" items, status on the branch:**
+**"Not fixed here" — status on the branch:**
 
 - `POST /api/eez-studio/exec` — **removed** (F1, §11.1) together with `exec_command` / `ExecRequest`; the only exec
   route left is the host-only Full Sim `lvgl-sim/exec`, which does not take a program name from the caller.
@@ -2561,7 +2570,7 @@ of the request instead (`proxy_url_allowed` + `proxy_check_resolved` per hop), a
 as the second gate for the direct (no-proxy) case. Downloads still work behind a system proxy and are still checked
 on every hop.
 
-**Your "not fixed here" items, status on the branch:**
+**"Not fixed here" — status on the branch:**
 
 - `/api/device-rest/:device_ip/*path` — fixed separately (F25, §11.21): bare IPv4 only, port fixed at 80,
   `x-device-port` gone, loopback / link-local / multicast refused, the target must be a row in `DEVICES`, no redirects
@@ -2575,3 +2584,375 @@ lines).
 Review record: `docs/t3000/security/security-branch-review.md` §11.19, §11.21 and §6.
 ```
 
+### #91 `random-db-credential-key-d32d`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F14, §11.16) — closing without merging. The fix was taken from this branch
+(`db_backend_config.rs`, `db_backend_routes.rs`, the winapi features in `api/Cargo.toml`). The paired test branch #81
+was taken as well.
+
+**Finding (F14, hostname-derived database password key):** the shared central database password and connection URL
+are stored AES-256-GCM encrypted in the local device database, with the key built by repeating the machine hostname to
+32 bytes. `GET /api/database/server/status` returns that hostname without credentials, and the ciphertext could be read
+through the unauthenticated SQL console or from a copied database file — so anyone could rebuild the key, decrypt the
+password and sign in to the central database.
+
+**Applied on the branch:**
+
+- `credential_key()` — 32 random bytes from the OS RNG, cached in a `OnceLock`, created with `create_new` so two
+  processes racing end up with the same key; if the key cannot be loaded, encryption fails instead of falling back to a
+  weak key.
+- Stored outside the runtime folder: Windows `%LOCALAPPDATA%\T3000\db_credential_key.dpapi`, wrapped with DPAPI
+  (`CryptProtectData`, `CRYPTPROTECT_UI_FORBIDDEN`) so only the same user on the same machine can unwrap it; elsewhere
+  `$XDG_CONFIG_HOME/T3000/db_credential_key.bin` (or `~/.config/...`) with mode `0600`.
+- `decrypt_password` tries the new key first, then the legacy hostname key only to re-encrypt;
+  `migrate_legacy_encrypted_secrets`, called from `load_full_config_for_type`, rewrites any row that still decrypts
+  with the hostname key. A row that decrypts with neither is left untouched, as before.
+- `save_config`, `load_active_config`, `load_all_configs` and `load_full_config_for_type` keep their signatures and
+  results; the load calls now also rewrite legacy rows.
+
+Operational consequence: the stored credential is bound to the user profile — a config DB copied to another machine or
+another Windows account cannot decrypt its passwords there, and the operator re-types the password on the Database
+Configuration page (`/t3000/database/config`). A revert restores the hostname key, but old code cannot read rows that
+were already re-encrypted.
+
+**"Not fixed here" — status on the branch:**
+
+- Anything stored before this change was exposed to whoever had the hostname and the database, and old copies stay
+  decryptable — still rotate the shared-database account password if it may have been exposed.
+- `GET /api/database/server/status` is still unauthenticated (it no longer reveals the key).
+  `POST /api/develop/database/query` is **host-only** on the branch since F9 (§11.14) and read-only since F7 (§11.8),
+  so it can no longer be used from another PC to read the ciphertext. A login on `/api` is the real fix (F12/F13
+  family).
+
+**Tests:** `api/tests/hostname_derived_db_key.rs` and the dev-dependencies it needs (`aes-gcm`, `base64`, `hostname`)
+are on the branch, identical to PR #81 (437 lines).
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.16, §11.8, §11.14 and §6.
+```
+
+### #92 `per-install-api-secret-47c3`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Not applied — closing without merging. The branch is sound and stays on the record for a revisit, but F12 was skipped
+as accepted risk (§11.2): the UI is opened from other PCs and phones on the LAN (`http://<pc>:9103`), and a
+per-installation secret only helps if the token can be obtained locally — so `GET /api/auth/local-token` would have to
+answer LAN callers too, and then anyone on the LAN can fetch it and the gate equals today's.
+
+**Finding (F12, compile-time API secret in the webview service):** the protected routes (`/api/user`, `/api/login`,
+`/api/logout`, `/api/files`, `/api/file`, the Modbus register mutations) check the `Authorization` header against
+`API_SECRET_KEY` captured at compile time, or against the fixed fallback literal in `api/src/auth.rs` when it is unset;
+the release workflows compile that secret into the DLL. With the service on `0.0.0.0:9103`, anyone who extracts the
+value from a released binary (or reaches a build that used the fallback) can read and replace the stored user record
+including its token, upload or delete files, and rewrite Modbus register definitions.
+
+**What the branch does (kept for the record):** `require_auth` compared in constant time against a random 32-byte
+secret generated on first run into `webview_api_secret.key` beside the webview DB (`create_new`, `0600` on Unix, fails
+closed); nothing secret compiled in, no fallback; the bundled UI fetches it from `GET /api/auth/local-token`, which
+answers only a loopback peer with a loopback `Host` and a loopback/absent `Origin`; the workflows stop passing
+`API_SECRET_KEY` / `LOCAL_API_SECRET_KEY` into builds.
+
+**Before it could be taken:** the bundled UI has to keep working from LAN browsers — either the token endpoint answers
+them (no gain), or `LoginPage.vue`, `UserTopBar.vue` and `ModbusRegister/IndexPage.vue` stop needing it behind
+`require_auth`. A user login is the real fix for F12 and the rest of the family.
+
+**What is applied instead on `review/security-bot-branches`:** loopback (`local_operator`) gates on the local-tool
+features — developer SQL console (F7, §11.8), log deletion (F9, §11.14), studio store SQL (F19, §11.7), developer file
+browser (§11.33), Full Sim (§11.1); the stored-password echo is gone (F5, §11.3); the shared database password key is
+random per user (F14, §11.16); the AI chat endpoint is pinned to the saved settings (§11.31).
+
+**"Not fixed here" — status on the branch:**
+
+- `src/vite-env.d.ts:6` still declares `VITE_LOCAL_API_SECRET_KEY` — unchanged, unused and harmless; the
+  `LOCAL_API_SECRET_KEY` repository secret should still be rotated, since removing it from the build does not revoke
+  it and it remains in already-published DLLs.
+- the `allowed_login_url` half of this branch (`POST /api/login` opening only the `REMOTE_API_URL` origin) was **not**
+  taken — `api/src/user/routes.rs` still passes the caller's `url` to `open::that`. Recorded in §11.2 as a follow-up
+  worth doing on its own.
+
+**Tests:** the paired test branch #83 `auth-bypass-tests-42ed` (`api/tests/auth_bypass.rs`) was not taken either; it
+closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.2 and §6.
+```
+
+### #93 `device-proxy-discovered-only-17f0`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F25, §11.21) — closing without merging. The fix was taken from this branch
+(`api/src/eez_studio/mod.rs`, merged by hand because the file also carries F1/F19/F21/F24); its test
+`api/tests/eez_studio/main.rs` came across with it. The paired test branch #87 was not taken.
+
+**Finding (F25, SSRF through the device proxy):** `/api/device-rest/<ip>[:port]/<path>` forwarded the caller's method,
+path, query and body to whatever host and port the caller named (in the URL or the `x-device-port` header) and returned
+the status and body. With no authentication on `0.0.0.0:9103`, anyone who could reach the T3000 PC could send requests
+to, and read responses from, any host and port the PC can reach — other controllers, gateways, internal admin pages and
+loopback services on the PC itself.
+
+**Applied on the branch:**
+
+- `device_ip` must parse as a bare `Ipv4Addr` — host names, `<ip>:port` and the `x-device-port` header are no longer
+  accepted.
+- `device_ip_eligible(ip)` refuses loopback, link-local, unspecified, broadcast and multicast.
+- `is_discovered_device(&state, ip)` requires the address to be a row in the `DEVICES` table — an undiscovered address
+  answers 403.
+- The target is `http://{ip}:80/` + path + original query (`DEVICE_REST_PORT` fixed at 80); the client does not follow
+  redirects (`Policy::none()`), keeps `no_proxy` and the 120 s budget.
+- Refusals: 400 "device proxy target must be a device IPv4 address", 403 "device proxy target is not a discovered
+  device".
+
+Behaviour: `device-rest-client.ts:290` already sends a bare device IP from the device list on port 80, so the frontend
+is unchanged for devices in `DEVICES`. Pointing the proxy at a mock device on `localhost` or a non-80 port no longer
+works — that is the point.
+
+**Known residual (noted in §11.21):** `DEVICES` is still writable by an anonymous caller through the generic
+device-table API (`get_valid_table_names()` includes `"DEVICES"`, F3/F4 auth skipped §11.2), so someone could add a
+device row and then relay to that IP on port 80. Loopback / link-local / multicast, redirects and every other port stay
+blocked regardless.
+
+**"Not fixed here" — status on the branch:** `proxy-fetch` / `proxy-fetch-binary` are fixed separately in §11.19 —
+`PublicOnlyResolver` refuses any non-public answer, each redirect hop is re-checked, IPv4-embedded IPv6 literals are
+classified by that IPv4, and `T3_PROXY_ALLOW_PRIVATE` remains the operator escape hatch.
+
+**Tests:** `api/tests/device_rest_ssrf.rs` (PR #87) was not taken; `api/tests/eez_studio/main.rs` from this branch is on
+the branch and covers the new behaviour.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.21, §11.19 and §6.
+```
+
+### #94 `require-auth-panel-secrets-reset-f31d`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Partly applied on `review/security-bot-branches` (F5, §11.3) — closing without merging. The password-hiding half was
+taken; the `Authorization` / admin-key guard was not. The paired test branch #73 was not taken.
+
+**Finding (F5, open panel password and reset routes):** the `/api/t3_device` router is mounted without the
+`require_auth` layer, so anyone on the LAN could read panel user names and passwords (`GET /users/{serial}`) and the
+SMTP password (`GET /devices/{serial}/settings/email`, `/email-alarms`), overwrite them, and `POST
+/devices/{serial}/reboot` / `/reset-defaults` — a factory reset wipes the controller's configuration. The generic
+table routes (`/USERS`, `/EMAIL_ALARMS`, `/tables?table=`, `/export/:table`, …) exposed the same rows.
+
+**What is applied (secret-hiding half, §11.3 — taken from this branch):**
+
+- `api/src/entity/t3_device/email_alarms.rs` — `#[serde(skip_serializing)]` on `password`: the SMTP password is never
+  serialized again, and an empty password on update means "keep the stored one".
+- `api/src/t3_device/users_update_routes.rs` — `GET /users/:serial` returns `password: ""` plus `has_password: bool`;
+  a blank password for a named user keeps the stored one (a blank name still clears the slot, so delete works).
+- `api/src/t3_device/users_refresh_routes.rs` — `password` removed from the FFI refresh items, and the 500 error no
+  longer echoes the whole C++ response body.
+- `src/t3-react/features/settings/components/EmailSettingsTab.tsx` — placeholder "Leave blank to keep current" on the
+  two password inputs (no longer pre-filled).
+- the generic-table door to those two tables is closed after all: **F16 (§11.4)** validates every generic table against
+  `get_valid_table_names()`, which contains neither `USERS` nor `EMAIL_ALARMS` — those paths answer 400.
+
+**What is not taken — and why:** `secret_route_guard.rs` from this branch (`Authorization` on the dedicated users /
+email routes, `x-t3-device-admin-key` for reboot / reset-defaults, 403 on any generic path naming the users or email
+tables). Reasons on the record: the shared `secret` is not a real credential (§11.2 — it ships in the browser bundle
+and CORS lets a web page send it); the UI sends no `Authorization` on those saves (`SettingsPage.tsx`,
+`SettingsPageMobile.tsx`); and the admin-key requirement would refuse every reboot while `T3_DEVICE_ADMIN_KEY` is
+unset. So the `PUT` writes and `reboot` / `reset-defaults` stay open to an anonymous caller — but no route returns a
+stored password any more.
+
+**"Not fixed here" — status on the branch:**
+
+- `/api/mcp` (`api/src/mcp/dispatch.rs` `t3000_device_control`) can still reboot / factory-reset and its settings
+  reader still lists the `EMAIL_ALARMS` `Password` column — F2 accepted risk (§11.2), unchanged.
+- `api/src/auth.rs` still falls back to a compiled-in default when `API_SECRET_KEY` is unset — F12/F13 accepted risk
+  (§11.2). Deployments must set it.
+- the rest of `/api/t3_device` (point writes, device CRUD) is still unauthenticated — F3/F4 skipped (§11.2). A user
+  login on `/api` is the real fix for F2/F12/F3/F4/F6/F10 alongside F5.
+
+**This branch:** `api/tests/open_device_routes_auth.rs` stays unused — not taken onto
+`review/security-bot-branches`.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.3, §11.4 and §6.
+```
+
+### #95 `remove-studio-exec-endpoint-a0ec`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F1, §11.1) — closing without merging. The removal was taken from this branch
+as-is; the paired test branch #86 was not taken (the route no longer exists, so there is nothing left to test).
+
+**Finding (F1, arbitrary command execution through the studio bridge):** `POST /api/eez-studio/exec` started whatever
+program the JSON body named, with arguments and working directory from the same body — on the main listener
+(`0.0.0.0:9103`, CORS any origin), with no authentication and no allowlist. Anyone who could reach the port — or any
+web page open in a browser that could reach it — could run a program as the T3000 process.
+
+**Applied on the branch:**
+
+- `POST /api/eez-studio/exec`, `exec_command`, `ExecRequest` and `run_with_timeout` are removed from
+  `api/src/eez_studio/mod.rs`; no `/api/eez-studio/exec` route remains anywhere in `api/src`.
+- `src/t3-eez-bridge/stubs/child-process.ts` no longer calls the backend — every command reports "not available".
+- An executable allowlist was rejected for the same reason as in this PR: `docker`, `make`, `cmake`, `gcc`, `emcc` run
+  arbitrary code through their arguments or working directory.
+
+**One follow-up added so the affected feature still works:** the LVGL **Full Sim** Docker build has its own narrow
+route, `POST /api/eez-studio/lvgl-sim/exec` — Docker only, `args[0]` one of `compose | exec | cp | stop | ps |
+--version`, `compose` subcommands and flags from fixed lists, `cwd` and the `docker cp` source must resolve inside the
+T3000 data root, and the caller must be on the host (`sim_caller_is_local`: peer + local `Host` + local/absent
+`Origin`). No program name is ever taken from the caller. `child-process.ts` forwards only `docker` there; the
+"Execute Command" flow action and the yarn extension install are gone on purpose — the action was a second path to
+the same RCE.
+
+`api/src/server.rs` now serves `into_make_service_with_connect_info` so the peer address is available for that gate.
+
+**"Not fixed here" — status on the branch:**
+
+- the other `/api/eez-studio/*` routes have no `Authorization`, but every file handler now resolves its path against
+  the design root and refuses anything outside it — `resolve_path` rejects drive/UNC prefixes and drive-like
+  components, an absolute path is accepted only under a folder the host picked in a native dialog and only from the
+  host, and the handlers answer 403 on refusal (F21, §11.20). The studio store runs read-only statements only and has
+  `SQLITE_LIMIT_ATTACHED = 0` (F19, §11.7, §11.8).
+- the server-wide any-origin CORS policy is unchanged — F12/F13 accepted risk (§11.2); a login on `/api` is the fix.
+
+**This branch:** `api/tests/eez_studio_exec_authz.rs` stays unused — not taken onto `review/security-bot-branches`.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.1 (F1), §11.20, §11.7 and §6.
+```
+
+### #96 `point-tag-sql-injection-tests-ff5c`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the injection these tests target is already fixed on
+`review/security-bot-branches` (F17, §11.5); the test file was not taken.
+
+**Finding (F17, SQL injection through an unsanitized point type in tag lookup):** an unauthenticated caller could
+supply a `point_type` (and, on the search tool, a tag filter) that was interpolated into the point-tag SELECT —
+`AND point_type = '{pt}'` in `get_point_tags` and `IN ('a','b')` in `search_points` — so a crafted value could read
+credential columns out of the device database. Both routes are reachable without auth:
+`POST /api/haystack/point-tags/read` and the MCP `t3000_haystack_search_points` tool (with F2 skipped, `/api/mcp` is
+open).
+
+**Applied on the branch (`point-tag-sql-injection-fix-8003`, `api/src/haystack/tags_service.rs`, +27/−23):**
+
+- new `placeholders(n)` helper → `?,?,…`;
+- `get_point_tags` — `serial_numbers` (i32) bound into `IN (?,…)`, `point_type` bound as `AND point_type = ?`;
+- `search_points` — SQL built incrementally, `device_serials`, `point_types` and `tag_filter` bound through
+  `Vec<sea_orm::Value>`;
+- both still run on `DatabaseBackend::Sqlite` against the same local `webview_t3_device.db`; the inputs are already
+  typed (`&[i32]`, `Option<&str>`, `Vec<String>`), so results for valid input are identical, and a quote in a point
+  type or tag name no longer breaks the query.
+
+**"Not covered" — status on the branch:** the copies in `api/src/t3_device/haystack_tags_service.rs` and
+`haystack_tags_routes.rs` are still not part of the built crate — `api/src/t3_device/mod.rs` declares neither module —
+so they are dead code. Their `reseed_standard_tags` was parameterised anyway as a follow-up (§11.34, both copies).
+
+**This branch:** `api/tests/point_tag_sql_injection.rs` stays unused — not taken onto `review/security-bot-branches`.
+Its fix branch #105 `point-tag-sql-injection-fix-8003` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.5 and §6.
+```
+
+### #97 `flow-log-clear-auth-tests-f725`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the routes these tests attack are already gated on
+`review/security-bot-branches` (F9, §11.14); the test file was not taken.
+
+**Finding (F9, unauthenticated activity-log wipe):** `POST /api/flows/clear-all` answered 200 to any caller on
+`0.0.0.0:9103` and deleted `T3_FLOW`, `T3_FLOW_STEP`, `T3_FLOW_PAYLOAD`, the local `T3_APP_LOG` rows and the payload
+files they name; `POST /api/flows/purge` (with `older_than_days` 0) deleted completed flows and their payload files;
+`POST /api/develop/logs/clear` deleted log files. None of the three checked who was calling.
+
+**Applied on the branch (`local-only-activity-log-wipe-8c6e`, §11.14):** new `api/src/local_operator.rs` with
+`require_local_operator`, used as a `route_layer` on its own router that is merged into the route table, so only these
+routes are gated:
+
+- `POST /api/flows/clear-all` and `POST /api/flows/purge` (`api/src/logging/flow_api.rs`, `operator_only` router);
+- `POST /api/develop/logs/clear` and `POST /api/develop/database/query` (`api/src/t3_develop/mod.rs`).
+
+The rule is "operator at the host": the peer must be this machine — loopback **or** one of the PC's own interface
+addresses — `Host` must be `localhost`, the machine's own host name or one of those addresses (port optional), and
+`Origin`, when present, must be the same authority (`null` and any other host are refused). A refused request answers
+**403 before the handler runs**, so no row and no payload file is touched. `api/src/server.rs` already serves
+`into_make_service_with_connect_info` (from F1), so no listener change was needed.
+
+Reading stays as before: listing flows, reading payloads, the log viewer and the database viewer's list/tables remain
+open to the LAN.
+
+**Tests:** the guard's own HTTP-level tests came with F9 — `api/tests/local_operator_guard.rs` (network peer → 403,
+loopback → 200, plus unit tests for authorities, origins and own-address handling). This PR's
+`api/tests/flow_log_clear_auth.rs` was not taken.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.14 and §6.
+```
+
+### #98 `fdd-sql-injection-tests-e47c`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the injection these tests target is already fixed on
+`review/security-bot-branches` (F18, §11.6); the test file was not taken.
+
+**Finding (F18, SQL injection through interpolated fields in fault-detection rules):** the FDD rules HTTP handlers and
+the MCP tools that share the same SQL builders concatenated the category filter and JSON fields (`required_roles`,
+`params`) into the statement — as did the column clauses on create/update and the `LIMIT` — so a crafted category or
+field value could read columns out of `USERS`, `WIFI_SETTINGS` or `EMAIL_ALARMS` in the same local database.
+
+**Applied on the branch (`fdd-rules-sql-parameters-bd3e`, taken as-is from PR #111):**
+
+- `api/src/fdd/rules.rs` — new `stmt()` helper, `INSERT_RULE_SQL` / `insert_rule_stmt()`, and `?` placeholders
+  everywhere: `ensure_schema` seeds, `list_rules` category filter, `get_rule_any`, `create_rule`, `update_rule`
+  (column clauses as fixed `col = ?` strings), `delete_rule` incl. findings, `import_rules`, `persist_finding`,
+  `list_findings` incl. `LIMIT ?`.
+- `api/src/fdd/series.rs` — `load_series` (trend history for `/api/fdd/analyze`) parent and detail queries
+  parameterized (`serial`, `point_type`, `point_index`, `parent_id`, `start`).
+- Same queries, same values, same ordering as before (string values, `enabled` 1/0, JSON columns serialized the same
+  way, the limit bound as an integer) — results for valid input are unchanged.
+- On top of this branch's version, F30 (§11.9) adds the 744 h clamp and newest-2880 `LIMIT` to `load_series` with the
+  `samples_truncated` flag — both are on the branch together.
+
+**This branch:** `api/tests/fdd_sql_injection.rs` stays unused — not taken onto `review/security-bot-branches`. Its fix
+branch #111 `fdd-rules-sql-parameters-bd3e` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.6, §11.9 and §6.
+```
+
+### #99 `report-send-authz-tests-0c07`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the guard these tests require is already applied on
+`review/security-bot-branches` (F11, §11.18); the test files were not taken.
+
+**Finding (F11, unauthenticated support-report issue filing):** `POST /api/report/send` filed a GitHub issue with the
+configured report token (`T3000_REPORT_GITHUB_TOKEN`) on the operator's behalf for any caller — the route is
+unauthenticated, the server listens on `0.0.0.0:9103` and CORS is `Any`, so any LAN client or visited web page could
+cause a `POST /repos/<configured-repo>/issues` carrying its own title, body and labels.
+
+**Applied on the branch (`report-send-operator-key-a0b1`, `api/src/support/routes.rs`):**
+
+- `is_report_operator(&HeaderMap)` — true only when `T3000_REPORT_SEND_KEY` is set **and** the request carries
+  `Authorization: Bearer <key>` (constant-time compare); with no key configured nobody qualifies.
+- `send_handler` now takes the `HeaderMap` and files the issue server-side only when **both** the token and the
+  operator key are present; otherwise it logs a warning and returns the prefilled browser URL — the same fallback it
+  already used when no token is configured.
+- The two `send_handler` call sites in `api/tests/support_routes.rs` pass an empty `HeaderMap`.
+
+Operational note: nothing in this repository sets `T3000_REPORT_GITHUB_TOKEN` (an operator/deployment variable) and
+the C++ host / `reportApi.ts` send no `Authorization` header, so in practice the flag-off path (prefilled browser URL,
+`ReportPage.tsx:470-480`) is what the UI already used; with the token set, the outcome changes from "filed
+server-side" to "browser URL opens" — the intended trade-off.
+
+**This branch:** `api/tests/report_send_authorization.rs` and `api/tests/run_report_send_authorization.sh` stay unused —
+not taken onto `review/security-bot-branches`. Its fix branch #116 `report-send-operator-key-a0b1` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.18 and §6.
+```
