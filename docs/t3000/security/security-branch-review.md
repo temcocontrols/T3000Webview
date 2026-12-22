@@ -952,6 +952,9 @@ holds F1/F19/F24, so only the `resolve_path` hunks and their call sites were tak
   `show-item-in-folder`, `vacuum-database`) now takes `ConnectInfo` + `HeaderMap`, computes the flag and returns
   **403** (or the "not there" JSON for the boolean routes) when the path is refused. The extractors sit before the
   `Json` body extractor so the handler trait still holds.
+- Note from the PR #78 review: `vacuum-database` is confined and host-only, but it still opens with
+  `rusqlite::Connection::open`, which creates a missing file — inside the design root, or under a picked root for a
+  host caller only.
 - The three pickers (`pick-open-file`, `pick-save-file`, `pick-directory`) call `remember_picked_root` only for a
   host caller.
 
@@ -1387,6 +1390,19 @@ has not been done yet. All comments say the same three things: what the bug was,
 | #75 | `develop-log-path-traversal-tests-5f99` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F20 already applied (§11.12) |
 | #76 | `catalog-proxy-ssrf-tests-87db` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.19) |
 | #77 | `studio-path-traversal-tests-1f29` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F21 already applied (§11.20) |
+| #78 | `lock-down-develop-sql-console-3b99` | 2026-12-22 | — | close without merging — fix **partly applied**: console kept read-only + host-only (§11.8, §11.14) |
+| #79 | `log-viewer-path-traversal-fix-ca3c` | 2026-12-22 | — | close without merging — fix applied as-is on `review/security-bot-branches` (§11.12) |
+| #80 | `store-sql-loopback-only-a864` | 2026-12-22 | — | close without merging — fix **partly applied**: ATTACH limit only, loopback gate skipped (§11.7) |
+| #81 | `hostname-derived-db-key-tests-916a` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.16) |
+| #82 | `device-table-sql-injection-fix-0192` | 2026-12-22 | — | close without merging — fix applied as-is on `review/security-bot-branches` (§11.4) |
+| #83 | `auth-bypass-tests-42ed` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F12 accepted risk (§11.2) |
+| #84 | `markdown-xss-tests-95bc` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical files on the branch (§11.23) |
+| #85 | `restrict-log-deletion-to-local-operator-c524` | 2026-12-22 | — | close without merging — **duplicate** of F9, already gated by `local_operator` (§11.14) |
+| #86 | `eez-studio-exec-authz-tests-4d1d` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F1 endpoint already removed (§11.1) |
+| #87 | `device-proxy-ssrf-tests-1322` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F25 already applied (§11.21) |
+| #88 | `sanitize-project-markdown-0e9c` | 2026-12-22 | — | close without merging — fix applied, tests #84 taken with it (§11.23) |
+| #89 | `confine-studio-bridge-paths-04d2` | 2026-12-22 | — | close without merging — fix applied (picked folder host-only, §11.20) |
+| #90 | `catalog-proxy-ssrf-fix-62f3` | 2026-12-22 | — | close without merging — fix applied (system proxy kept), tests #76 taken (§11.19) |
 
 ### #61 `db-backend-auth-tests-e36e`
 
@@ -1996,5 +2012,566 @@ covers the picked-root path.
 `review/security-bot-branches`. Its fix branch #89 `confine-studio-bridge-paths-04d2` closes the same way.
 
 Review record: `docs/t3000/security/security-branch-review.md` §11.20 and §6.
+```
+
+### #78 `lock-down-develop-sql-console-3b99`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Partly applied on `review/security-bot-branches` — closing without merging. This PR deletes the SQL console route;
+on the branch the console is kept (the Developer → Database Viewer page uses it) but locked down, and the route is
+host-only. F7, §11.8 plus §11.14.
+
+**Finding (F7, unauthenticated SQL console):** `/api/develop` is mounted with no authentication, and
+`POST /api/develop/database/query` ran any SQL the caller sent against a SQLite file, returning the rows (including
+password columns) and allowing `UPDATE` / `INSERT` / `DELETE ... RETURNING`. The database name was joined onto the
+database folder unchecked, so `../x.sqlite`, an absolute path or a symlink opened other SQLite files;
+`/database/tables` had the same path problem and could create an empty file for a missing path.
+
+**What is applied (`lock-down-develop-sql-console-3b99`, `api/src/t3_develop/database_viewer/routes.rs`):**
+
+- `resolve_database_file(name)` — one bare file name with a `.db` / `.db3` / `.sqlite` extension, a regular file
+  (symlink rejected), directly inside the database directory. `../…`, nested parents, `./x`, absolute paths and
+  symlinks → 404 "Database not found". Used by both `list_tables` and `execute_query`.
+- `open_read_only(path)` — `SQLITE_OPEN_READ_ONLY | SQLITE_OPEN_NOFOLLOW | SQLITE_OPEN_NO_MUTEX` plus
+  `SQLITE_LIMIT_ATTACHED = 0` for both handlers (was a read-write `Connection::open`), so nothing can be written and
+  no statement can `ATTACH` a second file.
+- `prepare_read_only(conn, sql)` — prepares the statement and refuses it unless SQLite itself reports it read-only
+  (`sqlite3_stmt_readonly`); writes answer 400 "Only read-only queries (SELECT, PRAGMA, EXPLAIN) are allowed". No
+  keyword blacklist, so comments, casing and `SELECT 1; UPDATE …` tricks cannot get a write past a check SQLite
+  performs on the compiled statement.
+- The file must already exist and is opened without create, so a missing path cannot create one.
+
+**Additionally, since F9 (§11.14):** `POST /api/develop/database/query` sits in the `operator_only` router behind
+`require_local_operator`, so a caller that is not on the T3000 host gets 403 before the handler runs. On `main` the
+route answered anyone.
+
+**Why the route is not deleted** (the difference from this PR): removing it takes the Developer → Database Viewer
+page's SQL console and its column schema with it (`DatabaseViewerPage.tsx` → `getTableSchema()` /
+`executeQuery()`). With the resolver, the read-only connection and the host-only gate in place, the console keeps
+working for the operator at the PC and can no longer read, write or reach anything else.
+
+**Your "not fixed here" items, status on the branch:**
+
+- `api/src/eez_studio/mod.rs` `vacuum_database` — now confined (`resolve_in_data_root`: relative paths stay under the
+  design root, absolute paths only under a picked root) **and** host-only (`bridge_caller_is_host`), both from F21
+  (§11.20). It still opens with `rusqlite::Connection::open`, so a path that does not exist inside the allowed root
+  would be created as an empty database and then VACUUMed — note only: host callers, inside the design root, or
+  under a folder the host picked.
+- the other `/api/develop` routes: `files/list` and `files/read` are host-only since §11.33; `logs/*` stay open to
+  the LAN as a read-only log view (only `logs/clear` is host-only, §11.14).
+
+**Tests:** the paired test branch #66 `develop-sql-console-tests-f27a` was not taken; the guard on the branch is
+`api/tests/develop_database_viewer_guard.rs` (resolver + read-only statement guard).
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.8, §11.14, §11.20 and §6.
+```
+
+### #79 `log-viewer-path-traversal-fix-ca3c`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F20, §11.12) — closing without merging. The fix was taken from this branch
+essentially as-is; the paired test crate (#75) was not taken.
+
+**Finding (F20, path traversal in the developer log viewer):** `GET /api/develop/logs/content` joined the caller's
+`date` and `file` onto the log directory and returned whatever file that path opened, and `/api/develop/logs/files`
+listed the folder the same way — neither route requires authentication and the server binds `0.0.0.0`, so `../`
+segments, an absolute path, percent-encoded separators or a symlink under the log folder reached any file the T3000
+process can open, including `setting.ini` and the device database.
+
+**Applied on the branch (`log-viewer-path-traversal-fix-ca3c`, `api/src/t3_develop/system_logs/routes.rs`):**
+
+- `parse_date_param(date)` — only `YYYY-MM/MMDD`, the value `/dates` returns; anything else is 400 on `/logs/files`.
+- `is_log_file_name(file)` — a bare `*.txt` name (alphanumerics and `- _ . space` only), so no separators, drive
+  prefixes or dot segments.
+- `is_real_dir` + `resolve_day_dir` — both `YYYY-MM` and `MMDD` must be real directories (not a symlink or junction),
+  and the canonical day directory must start with the canonical log root.
+- `open_log_file` + `file_identity` — `symlink_metadata` must say regular file, and the opened handle's identity
+  (unix `dev`+`ino`; on Windows size + timestamps, since std has no stable file index) must match what was checked,
+  so a component swapped between the check and the open is refused instead of followed. `get_content` reads from
+  that handle.
+- `get_files` and `clear_logs` use `entry.file_type()`, so a linked folder is never listed into and — the related gap
+you found while retrying — `clear_logs` no longer descends into links under the log root.
+
+The only in-repo caller (`FileLogsTab.tsx` / `SystemLogsPage.tsx`) sends `date` from `/dates` and `file` from
+`/files`, so the UI is unaffected; a symlinked log file is simply no longer listed or served.
+
+**Your "not fixed here" items, status on the branch:**
+
+- `file_browser::read_file` (`api/src/t3_develop/file_browser/routes.rs`) — still canonicalises and then reads by path,
+  with the whole runtime folder as its root. On the branch it is **host-only** (`require_local_operator`, §11.33), so
+  only the operator at the PC reaches it; the read-after-check window stays as a note for that host tool.
+- the developer routes are still unauthenticated, with two exceptions now on the branch: `POST /api/develop/logs/clear`
+  and `POST /api/develop/database/query` are host-only since §11.14, and `files/list` / `files/read` since §11.33.
+  The log *reader* stays open as a read-only view by decision.
+
+**Tests:** the paired test crate `api/log_traversal_tests/` (PR #75) was not taken onto `review/security-bot-branches`.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.12, §11.14, §11.33 and §6.
+```
+
+### #80 `store-sql-loopback-only-a864`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Partly applied on `review/security-bot-branches` (F19, §11.7) — closing without merging. The engine-level ATTACH limit
+was taken; the loopback / `Origin` gate on the store handler was not, by a decision taken with the operator.
+
+**Finding (F19, arbitrary SQL through the unauthenticated store endpoint):** `POST /api/eez-studio/store` runs
+whatever SQL the caller sends, including multi-statement scripts, against the studio's `storage.db`, with no
+authentication on `0.0.0.0:9103`. The only guard was a substring check for `ATTACH` / `DETACH`, which `ATT/**/ACH`
+gets past — letting any caller attach another SQLite file the service account can open, such as a device database at
+a known path, and read panel credentials from it.
+
+**What is applied (`store-sql-loopback-only-a864`, `api/src/eez_studio/mod.rs`):**
+
+- `forbid_attach(conn)` — `sqlite3_limit(conn.handle(), SQLITE_LIMIT_ATTACHED, 0)` right after the store's
+  `Connection::open`, so SQLite itself refuses `ATTACH` however it is spelled, before any file is opened. The textual
+  `store_exec_refused()` check is kept as a cheap first gate, not as the control.
+- Guard test `api/tests/eez_store_attach_guard.rs::store_connection_cannot_attach_other_files` — an obfuscated
+  `ATT/**/ACH` script now fails inside SQLite.
+
+**What is not taken — and why:** the loopback-peer / `Origin` refusal on `store_handler`, plus the `ConnectInfo`
+extractor and `server_start` change it needs. EEZ Studio projects are opened from other PCs on the LAN as well as the
+host, so that gate would 403 the store for every non-loopback browser — remote PCs, phones, and the host opened
+through its LAN IP — and the studio would quietly fall back to in-memory storage. That is the accepted part of F19:
+`exec` / `run` / `get` / `all` / `batch` still execute caller SQL from the LAN. A login on `/api` is the real fix.
+
+**Your "not fixed here" items, status on the branch:**
+
+- other `bridge_routes`: `/api/eez-studio/exec` was **removed** (F1, §11.1); the only remaining exec route is
+  `POST /api/eez-studio/lvgl-sim/exec` (Full Sim), and it is host-only via `sim_caller_is_local`. `write-file`,
+  `delete-recursive` and the rest of the bridge still carry no `Authorization`, but every handler takes `ConnectInfo` +
+  `HeaderMap` and refuses a path outside the design root — absolute paths only under a folder the host picked
+  (F21, §11.20).
+- `t3_device/routes.rs` table routes: fixed — F16 (§11.4): table allowlist (`get_valid_table_names()`), column
+  checks, and `?` parameters for search, serial and payload values.
+- `auth.rs` fallback default: unchanged — F12/F13 accepted risk (§11.2). `API_SECRET_KEY` still needs to be set
+  and rotated.
+
+**Tests:** the paired test branch #69 (`api/tests/eez_store_sql_guard.rs`) was not taken; it requires anonymous SQL
+to be refused outright, which is exactly the part that was kept open.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.7, §11.4, §11.20 and §6.
+```
+
+### #81 `hostname-derived-db-key-tests-916a`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (F14, §11.16).
+Closing this PR without merging: the file is already on the branch.
+
+**What is on the branch:** `api/tests/hostname_derived_db_key.rs` — the same file as this PR (437 lines, identical
+content) — taken with `random-db-credential-key-d32d` (PR #91); the dev-dependencies it needs (`aes-gcm`, `base64`,
+`hostname`) are in `api/Cargo.toml`.
+
+**Finding (F14, hostname-derived database password key):** shared-database passwords and connection URLs are stored
+in the local device database encrypted with an AES-256-GCM key built by repeating the machine hostname to 32 bytes.
+The hostname is not a secret — `GET /api/database/server/status` returns it unauthenticated — so the stored password
+could be recovered from any copy of the database, and from the ciphertext the developer SQL console returned.
+
+**What is applied (`random-db-credential-key-d32d`, `api/src/server_db/db_backend_config.rs`, `db_backend_routes.rs`):**
+
+- `credential_key()` — random 32 bytes from `OsRng`, cached in a `OnceLock`, created with `create_new` so two
+  processes racing end up with the same key.
+- Stored outside the runtime tree: Windows `%LOCALAPPDATA%\T3000\db_credential_key.dpapi` wrapped with DPAPI
+  (`CryptProtectData`, `CRYPTPROTECT_UI_FORBIDDEN`); Unix `$XDG_CONFIG_HOME/T3000/db_credential_key.bin`, mode `0600`.
+- `decrypt_password` tries the new key first, then the legacy hostname key; `migrate_legacy_encrypted_secrets`
+  (from `load_full_config_for_type`) re-encrypts any row that still decrypts with the hostname key, so an existing
+  install migrates on first read. A row that decrypts with neither key is left untouched, as before.
+
+Operational consequence: the stored credential is now bound to the user profile — copying the database to another PC,
+or running the API under a different Windows account, no longer decrypts it, and the operator re-types the password on
+the Database Configuration page (`/t3000/database/config`).
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.16 and §6.
+```
+
+### #82 `device-table-sql-injection-fix-0192`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F16, §11.4) — closing without merging. The fix was taken from this branch
+as-is: `api/src/t3_device/routes.rs`, +173/−68, the same numbers as this PR. The paired test branch #64 was not taken.
+
+**Finding (F16, SQL injection through unsanitized identifiers):** the generic device-table routes under
+`/api/t3_device` — `GET/POST /:table`, `GET /:table/count`, `PUT/DELETE /:table/:id`, the legacy `/tables` search and
+`/devices/:serial/table/:table` — pasted the table segment, the `search` text, the serial and JSON field names into
+the SQL. With no authentication on the routes and the server listening on all interfaces, anyone who could reach the
+port could select any table (including `USERS` with its password column), UNION other columns into the result, copy
+rows, rewrite every user name or delete every schedule.
+
+**What is applied:**
+
+- `allowlisted_table(table)` — the table segment is mapped onto `get_valid_table_names()` and only that constant goes
+  into the SQL; anything else is 400. `USERS` / `EMAIL_ALARMS` are not in the list.
+- `table_column_names()` (PRAGMA / information_schema) + `resolve_payload_columns()` — insert/update JSON keys must be
+  a column the database reports for that table, and only the database's own column name is used.
+- `bind_placeholder(backend, n)` — `?` for SQLite, `$n` for Postgres; search text, serial numbers, ids and all values
+  are bound parameters in `get_table_data`, `get_table_records`, `get_device_table_data`,
+  `create/update/delete_table_record`, `get_device_capacity` and `count_records` / `count_records_with_desc`.
+
+Behaviour, checked against the UI before applying: every table the pages ask for is in the allowlist (`ALARMS`,
+`ARRAYS`, `PID_TABLE`, `HOLIDAYS`, `SCHEDULES`, `TRENDLOG_INPUTS`, `INPUTS`/`OUTPUTS`/`VARIABLES`, `PROGRAMS`,
+`GRAPHICS`, `MONITORDATA`, plus the legacy Dashboard DB page's `DEVICES`, `TRENDLOGS`, `TRENDLOG_DATA`, …). Unknown
+table names now return 400, and `USERS` / `EMAIL_ALARMS` are no longer reachable through the generic endpoints — that
+also closes the generic-dump door the F5 password-hiding change left open on the local SQLite backend.
+
+**Known residual (noted in §11.4):** the MSSQL center-DB branch of `get_table_data` / `get_table_records` /
+`export_table` still runs through `mssql_generic_crud`, whose `VALID_TABLES` contains `USERS` and `EMAIL_ALARMS` — its
+SQL is parameterised, but a generic dump of those two tables remains possible in a server + center-DB install.
+
+**Your "not fixed here" item:** `/api/t3_device` still has no authentication — that is F3/F4, skipped by decision
+(§11.2); a login on `/api` is the real fix.
+
+**Tests:** the paired test branch #64 (`api/tests/device_table_sql_injection.rs`) was not taken; it closes the same
+way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.4 and §6.
+```
+
+### #83 `auth-bypass-tests-42ed`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the credential these tests want refused is still
+accepted by design — F12 is accepted risk (§11.2) — and the test file was not taken.
+
+**Finding (F12, compile-time API secret in the webview service):** `require_auth` in `api/src/auth.rs` checks the
+`Authorization` header against `option_env!("API_SECRET_KEY")` with a hardcoded fallback, while the web client inlines
+the same value into the bundle that server serves — so every route behind `require_auth` answers anyone who loads the
+page, and because CORS is `Any` a foreign web page can send the same header. The routes named here — user
+read/replace/delete/logout/last-pull/login, file list/fetch/delete/upload, and the Modbus register, settings, device
+and product-device mapping writes — therefore accept a caller with no real identity.
+
+**Why it is not fixed:** the UI is opened from this PC **and from other PCs and phones** on the LAN
+(`http://<pc>:9103`). A per-installation secret is only worth something if it can be obtained locally, so the token
+endpoint would have to answer LAN callers too — and then anyone on the LAN can fetch it and the gate equals today's
+(fix branch #92 `per-install-api-secret-47c3`, skipped). Removing the bundled key instead (#71
+`stop-shipped-api-key-bypass-d83a`) stores the operator key in `localStorage` with no UI to enter it, so it was
+rejected. `api/src/auth.rs` is unchanged on the branch.
+
+**One part of this test is a separate, real gap:** `POST /api/login` still hands the caller-supplied `url` straight to
+the system opener (`open::that(params.url)` in `api/src/user/routes.rs`) with no allowlist, so any caller can make the
+T3000 PC open an arbitrary URL or protocol handler. The fix branch has `allowed_login_url` for it; that was not taken
+and is recorded as a follow-up worth doing on its own (§11.2).
+
+**What was done instead on `review/security-bot-branches`:** loopback (`local_operator`) gates on the local-tool
+features — developer SQL console (F7, §11.8), log deletion (F9, §11.14), studio store SQL (F19, §11.7), developer file
+browser (§11.33), Full Sim (§11.1); the stored-password echo is gone (F5, §11.3); the shared database password key is
+random per user (F14, §11.16); the AI chat endpoint is pinned to the saved settings (§11.31). A real user login on
+`/api` is the fix for the whole F2/F12/F3/F4/F6/F10 family.
+
+**This branch:** `api/tests/auth_bypass.rs` stays unused — not taken onto `review/security-bot-branches`. Its sibling
+test branch #67 `client-shipped-api-secret-tests-9dee` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.2 and §6.
+```
+
+### #84 `markdown-xss-tests-95bc`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (F27, §11.23).
+Closing this PR without merging: the files are already on the branch.
+
+**What is on the branch:** `test/vitest/__tests__/markdown-xss.vitest.test.tsx` (311 lines) plus the four stubs it needs
+— `test/vitest/stubs/eez-object.ts`, `electron.cjs`, `property-groups.ts`, `widget-base.tsx` — every one identical to
+this PR's version. `.gitignore` already ignores `test/vitest/generated/` on the branch, which is where the test bundles
+its sources.
+
+**Finding (F27, XSS through unsanitized markdown):** `MarkdownWidget.render` and the project readme panel convert
+project text with Showdown and assign the resulting HTML to the page; Showdown 2.1.0 keeps raw HTML, so an
+`<img onerror=…>`, a `<script>` element or a `javascript:` link in a project's widget text or readme ran script in the
+T3000 origin for whoever opened the project.
+
+**Fix on the branch (`sanitize-project-markdown-0e9c`, §11.23):** new
+`src/lib/eez-studio/eez-studio-shared/markdown-html.ts` with `sanitizeMarkdownHtml(html)` — parsed in a detached
+`document.implementation.createHTMLDocument("")`, then DOMPurify with a formatting allowlist (`a b blockquote br code
+del div em h1-h6 hr i img li ol p pre s span strong sub sup table tbody td th thead tr u ul`; attributes `alt class
+href id src title`; data- and ARIA attributes off), plus `isSafeUrl` on `href` / `src` (characters browsers ignore
+inside a scheme are stripped first, so obfuscated `javascript:` is dropped). It is applied at all four Showdown call
+sites: the dashboard `markdown.tsx`, the readme `navigation.tsx`, `doc-markdown.ts` and `Wizard.tsx`. `dompurify`
+3.2.6 was already a dependency.
+
+Visible change: a `style="…"` attribute in hand-written markdown HTML is stripped (not in the allowlist); formatting,
+links and images are unchanged.
+
+**Your "left untested" note:** the wizard platform description (`Wizard.tsx`) and the documentation browser
+(`doc-markdown.ts`) were sanitised anyway — they share the same helper.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.23 and §6.
+```
+
+### #85 `restrict-log-deletion-to-local-operator-c524`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Not taken — closing without merging: this is the duplicate F8, and the same routes are already gated on
+`review/security-bot-branches` by F9 (`local-only-activity-log-wipe-8c6e`, §11.14).
+
+**Finding (F8, unauthenticated log deletion):** `POST /api/develop/logs/clear` deleted every file under the webview
+log directory with no credential check, and `POST /api/flows/clear-all` / `/api/flows/purge` were open the same way —
+any PC on the LAN, or a web page open on the host, could wipe the logs operators use to investigate controller and
+service changes.
+
+**Already fixed on the branch (F9, §11.14):** new `api/src/local_operator.rs` with `require_local_operator` used as a
+`route_layer` on its own router, covering `POST /api/develop/logs/clear` and `POST /api/develop/database/query`
+(`api/src/t3_develop/mod.rs`) plus `POST /api/flows/clear-all` and `POST /api/flows/purge`
+(`api/src/logging/flow_api.rs`). A refused request answers 403 before the handler runs.
+
+The rule differs from this PR in two ways, both deliberate:
+
+- the peer may be **this machine** — loopback or one of the PC's own interface addresses — so the host operator who
+  opens the UI through `http://<pc-ip>:9103` is not locked out, while a real other PC (whose address is not ours) still
+  is; a loopback-only rule would have refused the host's own LAN address;
+- `Host` must be local as well (loopback / own host name / own address), and `Origin`, when present, must be local —
+  the `Host` check is what stops DNS rebinding.
+
+`server.rs` already serves `into_make_service_with_connect_info` (from F1), so the listener change was not needed.
+
+**Tests:** `api/tests/local_operator_guard.rs` came with F9 (HTTP-level: network peer → 403, loopback → 200, plus unit
+tests for authorities, origins and own-address handling). The paired test branch #62 was not taken.
+
+**Your "not fixed here" note, status on the branch:** `/api/develop/database/query` and `/api/develop/logs/clear` are
+host-only (§11.14), `/api/develop/files/list` and `/files/read` are host-only since §11.33. The log *reader*
+(`logs/get`, `/dates`, `/files`, `/content`) stays open to the LAN as a read-only view — by decision.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.14, §11.33 and §6.
+```
+
+### #86 `eez-studio-exec-authz-tests-4d1d`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the endpoint these tests attack is gone from
+`review/security-bot-branches` (F1, §11.1), and the test file was not taken.
+
+**Finding (F1, arbitrary command execution through the studio bridge):** `POST /api/eez-studio/exec` launched the
+program named in the request body with caller-supplied arguments and working directory, on the main listener with no
+credential check — any PC on the LAN, or any web page open on the host (CORS is `Any`), could start a program on the
+T3000 PC.
+
+**What is applied (F1, `remove-studio-exec-endpoint-a0ec`):** the route and its `exec_command` / `ExecRequest` /
+`run_with_timeout` are **removed** from `api/src/eez_studio/mod.rs` — there is no `/api/eez-studio/exec` route left in
+the tree, so the marker-file test has nothing to call. The client stub no longer calls the backend.
+
+The one affected business feature was kept deliberately, as a narrower route:
+
+- `POST /api/eez-studio/lvgl-sim/exec` — the LVGL **Full Sim** Docker build. Docker only, `args[0]` is one of
+  `compose | exec | cp | stop | ps | --version`, `compose` subcommands and flags from fixed lists, `cwd` and the
+  `docker cp` source must resolve inside the T3000 data root, and the caller must be on the host
+  (`sim_caller_is_local`: peer + local `Host` + local/absent `Origin`). No program name is ever taken from the
+  caller.
+- `src/t3-eez-bridge/stubs/child-process.ts` forwards only `docker` to that route; every other command still reports
+  "not available" — the "Execute Command" flow action and the yarn extension install are gone on purpose, the action
+  was a second path to the same RCE.
+
+`api/src/server.rs` now serves `into_make_service_with_connect_info` so the peer address is available to that gate.
+
+**Your "left untested" note:** `detect_python` and `show_item_in_folder` still exist, and neither takes a program name
+from the request; `show-item-in-folder` is confined to the design root and host-only as well (F21, §11.20).
+
+**This branch:** `api/tests/eez_studio_exec_authz.rs` stays unused — not taken onto `review/security-bot-branches`.
+Its fix branch #95 `remove-studio-exec-endpoint-a0ec` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.1 (F1) and §6.
+```
+
+### #87 `device-proxy-ssrf-tests-1322`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the restriction these tests require is already applied
+on `review/security-bot-branches` (F25, §11.21); the test file was not taken.
+
+**Finding (F25, SSRF through the unrestricted device proxy):** `/api/device-rest/:device_ip/*path` forwarded a caller's
+request to `http://<device_ip>:<port>` with the port taken from the request (`x-device-port` or an embedded
+`ip:port`), accepted host names, and answered with the target's body — no credential, on the main listener. So a
+caller could reach loopback services on the T3000 PC and any other host the PC can reach.
+
+**Applied (`device-proxy-discovered-only-17f0`, `api/src/eez_studio/mod.rs`):**
+
+- `device_ip` must parse as a bare `Ipv4Addr` — host names (`localhost`), `<ip>:port` and the `x-device-port` header
+  are no longer accepted.
+- `device_ip_eligible(ip)` refuses loopback, link-local, unspecified, broadcast and multicast.
+- `is_discovered_device(&state, ip)` requires the address to be a row in the `DEVICES` table — a routable address that
+  is not a device, and a private / shared / benchmarking address that is not a device, answer 403.
+- The target is `http://{ip}:80/` + path + original query (`DEVICE_REST_PORT` fixed at 80, so caller-supplied ports
+  are gone); the client does not follow redirects (`Policy::none()`), keeps `no_proxy` and the 120 s budget.
+- Refusals: 400 "device proxy target must be a device IPv4 address", 403 "device proxy target is not a discovered
+  device".
+
+Normal deploy/import/reset from Design Hub is unchanged: `device-rest-client.ts:290` already sends a bare device IP
+from the device list on port 80.
+
+**Known residual (in §11.21):** `DEVICES` is still writable by an anonymous caller through the generic device-table
+API (`get_valid_table_names()` includes `"DEVICES"`, and the F3/F4 auth gate was skipped §11.2), so an attacker could
+add a device row and then relay to that IP on port 80. Loopback / link-local / multicast, redirects and every other
+port stay blocked regardless.
+
+**`proxy_fetch` / `proxy_fetch_binary`** are the separate F24 route — fixed in §11.19 (`PublicOnlyResolver` +
+hop checks).
+
+**Tests:** `api/tests/device_rest_ssrf.rs` (this PR) was not taken; the fix branch's own `api/tests/eez_studio/main.rs`
+is on the branch and covers the new behaviour.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.21 and §6.
+```
+
+### #88 `sanitize-project-markdown-0e9c`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F27, §11.23) — closing without merging. The fix was taken from this branch:
+the new `sanitizeMarkdownHtml` module and the four call sites. The paired test branch #84 was taken as well.
+
+**Finding (F27, XSS through unsanitized markdown):** the dashboard markdown widget and the project readme panel
+convert project text to HTML with Showdown and insert it with `dangerouslySetInnerHTML`. Showdown keeps raw HTML, so a
+`.eez-project` carrying `<img onerror>`, `<script>` or a `javascript:` link ran script as the operator in the
+application origin — where the desktop shell's window also has Node integration enabled. The same pattern was used by
+the wizard's platform description and the documentation browser.
+
+**Applied on the branch:**
+
+- New `src/lib/eez-studio/eez-studio-shared/markdown-html.ts` — `sanitizeMarkdownHtml(html)` parses in an inert
+  `document.implementation.createHTMLDocument("")` (so a `<script>` never runs during DOMPurify's own parse — the
+  happy-dom `DOMParser` problem the tests found), then runs DOMPurify with a formatting allowlist (`a b blockquote br
+  code del div em h1-h6 hr i img li ol p pre s span strong sub sup table tbody td th thead tr u ul`; attributes
+  `alt class href id src title`; data- and ARIA attributes off, no `style`), falling back to HTML-escaping when
+  DOMPurify is unavailable.
+- `isSafeUrl` on `href` / `src`: `http(s)`, `mailto` or relative only — characters browsers ignore inside a scheme are
+  stripped first, so obfuscated `javascript:` and the `data:` image URLs DOMPurify allows by default are dropped.
+- All four Showdown call sites wrap the converted HTML: dashboard `markdown.tsx`, readme `navigation.tsx`,
+  `doc-markdown.ts`, `Wizard.tsx`. The readme link handler now passes only `http(s)` / `mailto` to
+  `shell.openExternal`.
+- `dompurify` 3.2.6 was already a dependency; no schema, config or lockfile change.
+
+Visible change: raw HTML outside the allowlist and inline `style` (including Showdown's table alignment styles) is
+stripped; headings, emphasis, code, lists, quotes, tables, web/mail/relative links and relative images still render.
+
+**Your "not fixed here" items, status on the branch:**
+
+- `src/lib/eez-studio/main/window.ts` still sets `nodeIntegration: true`, `webSecurity: false` and
+  `contextIsolation: false` — unchanged, and still a real hardening item: any *other* injection would still reach Node.
+  Worth a separate change.
+- `POST /api/eez-studio/exec` — **removed** on the branch (F1, §11.1), together with `exec_command` / `ExecRequest`;
+  the only exec route left is the host-only Full Sim `lvgl-sim/exec`.
+
+**Tests:** `test/vitest/__tests__/markdown-xss.vitest.test.tsx` and its four stubs are on the branch, identical to
+PR #84 (311 lines).
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.23 and §6.
+```
+
+### #89 `confine-studio-bridge-paths-04d2`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F21, §11.20) — closing without merging. The confinement was taken from this
+branch (option A: a picked folder is host-only); the paired test branch #77 was not taken.
+
+**Finding (F21, path traversal through absolute paths in the studio file bridge):** `resolve_path` capped `..`
+segments but joined everything else onto the design folder, and on Windows a drive path such as `C:\…\secret.txt`
+replaces the base entirely — so with the bridge routes unauthenticated on `0.0.0.0:9103`, a caller could read,
+overwrite, create, delete or VACUUM any file the T3000 process can access, including `setting.ini` and the device
+database.
+
+**Applied on the branch (`confine-studio-bridge-paths-04d2`, `api/src/eez_studio/mod.rs`):**
+
+- `resolve_path(base, user_path)` + `resolve_path_for(base, user_path, allow_picked)` — relative paths have `..` popped
+  and must stay under the design root; `Prefix` / `RootDir` components (drive letter, UNC share, `C:file`) and
+  components `PathBuf::push` would treat as a drive (`inside/C:secret`) are refused. An absolute path is accepted only
+  under a folder picked in a native dialog (`PICKED_ROOTS`) **and** only for a caller on the host.
+- `resolve_in_data_root(user_path, allow_picked)` wraps it against `data_root()` and logs the refusal.
+- `bridge_caller_is_host(peer, headers)` — the peer must be this machine's address and `Host` / `Origin` local.
+- Every file handler (`read-text-file`, `read-file`, `write-file`, `write-text-file`, `make-folder`, `file-exists`,
+  `delete-file`, `list-files`, `list-files-detailed`, `file-size`, `delete-recursive`, `stat`, `is-directory`,
+  `show-item-in-folder`, `vacuum-database`) takes `ConnectInfo` + `HeaderMap` and answers 403 (or the "not there" JSON
+  for the boolean routes) when the path is refused.
+- The three pickers record a picked root only for a host caller.
+
+Relative and `/userData/...` paths from `src/t3-eez-bridge` resolve exactly as before — rejecting every absolute path
+would have broken the native pickers whose absolute results the frontend feeds back in.
+`api/tests/eez_bridge_guards.rs` was updated to the new signature and covers the picked-root path.
+
+**Your "not fixed here" items, status on the branch:**
+
+- `POST /api/eez-studio/exec` — **removed** (F1, §11.1) together with `exec_command` / `ExecRequest`; the only exec
+  route left is the host-only Full Sim `lvgl-sim/exec`, which does not take a program name from the caller.
+- `api/src/t3_develop/system_logs/routes.rs` (the log viewer) — fixed by F20 (§11.12): `date` must be `YYYY-MM/MMDD`,
+  `file` a bare `*.txt` name, both directories real (no symlink or junction), the canonical day directory under the
+  canonical log root, and the opened handle's identity re-checked before reading.
+- the bridge routes still have no `Authorization` and still listen on all interfaces — the confinement and the
+  host-only rule for absolute paths are the control; a login on `/api` is the real fix (F2/F12/F3/F4/F6/F10 family,
+  §11.2).
+
+**Tests:** `api/tests/eez_studio_path_traversal.rs` was not taken; the guard is `api/tests/eez_bridge_guards.rs` on the
+branch.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.20, §11.1, §11.12 and §6.
+```
+
+### #90 `catalog-proxy-ssrf-fix-62f3`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F24, §11.19) — closing without merging. The checks were taken from this
+branch, with one deliberate change: the system HTTP proxy stays enabled. The paired test branch #76 was taken as well.
+
+**Finding (F24, SSRF through the catalog proxy):** `GET /api/eez-studio/proxy-fetch` and
+`/api/eez-studio/proxy-fetch-binary` download any URL server-side (up to 32 MB) with no auth on `0.0.0.0:9103`, and the
+allowlist blocked only literal private IPs — so a hostname resolving to `127.0.0.1` / `10.x` / `169.254.x`, a public URL
+that redirects there, or an IPv4-mapped literal like `[::ffff:127.0.0.1]` got internal pages back.
+
+**Applied on the branch (`catalog-proxy-ssrf-fix-62f3`, `api/src/eez_studio/mod.rs`):**
+
+- `PublicOnlyResolver` (`reqwest::dns::Resolve`) — resolves the host, refuses when **any** answer is a blocked
+  address, and hands back the checked addresses so reqwest connects to exactly those (no second lookup after the
+  check).
+- `proxy_url_allowed(url)` — scheme must be `http` / `https`; literal IPs are classified there, host names by the
+  resolver.
+- `proxy_get(url)` — redirects are followed manually (`Policy::none()`): each hop is checked with `proxy_url_allowed`
+  and `proxy_check_resolved`, which resolves again with `tokio::net::lookup_host` and refuses when any answer is
+  blocked; `PROXY_MAX_REDIRECTS = 10` hops, `Location` resolved relative to the current URL.
+- `is_blocked_ipv4` / `is_blocked_ip`: loopback, private, link-local, CGNAT `100.64/10`, `198.18/15`, `240/4`,
+  `0.0.0.0/8`, multicast, `fec0::/10`, and IPv4 embedded in IPv6 (mapped `::ffff:`, compatible `::`, NAT64
+  `64:ff9b::`) classified by that IPv4 address.
+- `T3_PROXY_ALLOW_PRIVATE` still disables all of it (LAN mirror / dev Gitea escape hatch).
+
+**The one deliberate difference from this PR:** the client does **not** call `.no_proxy()` unconditionally. On a PC
+that reaches the internet only through an HTTP proxy (this dev machine: `127.0.0.1:7892`), that would have broken
+catalog / examples / extension downloads. Because a proxy resolves host names itself, the address check moved in front
+of the request instead (`proxy_url_allowed` + `proxy_check_resolved` per hop), and `PublicOnlyResolver` stays installed
+as the second gate for the direct (no-proxy) case. Downloads still work behind a system proxy and are still checked
+on every hop.
+
+**Your "not fixed here" items, status on the branch:**
+
+- `/api/device-rest/:device_ip/*path` — fixed separately (F25, §11.21): bare IPv4 only, port fixed at 80,
+  `x-device-port` gone, loopback / link-local / multicast refused, the target must be a row in `DEVICES`, no redirects
+  (`Policy::none()`). Residual noted there: `DEVICES` is still writable through the anonymous generic table API, so the
+  discovered-device requirement alone can be bypassed by adding a row.
+- these routes are still unauthenticated — accepted (F12/F13 family, §11.2); a login on `/api` is the real fix.
+
+**Tests:** `api/tests/catalog_proxy_ssrf.rs` and its dev-dependencies are on the branch, identical to PR #76 (487
+lines).
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.19, §11.21 and §6.
 ```
 
