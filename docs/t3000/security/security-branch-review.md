@@ -1379,7 +1379,14 @@ has not been done yet. All comments say the same three things: what the bug was,
 | #67 | `client-shipped-api-secret-tests-9dee` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F12/F13 accepted risk (§11.2) |
 | #68 | `design-hub-background-xss-tests-801b` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.22) |
 | #69 | `store-sql-exec-tests-ec80` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F19 partly applied (ATTACH limit only, §11.7) |
-| #70 | `escape-drawing-background-color-0377` | 2026-12-22 | — | close without merging — fix applied on `review/security-bot-branches` (§11.22) |
+| #70 | `escape-drawing-background-color-0377` | 2026-12-22 | — | close without merging — fix applied on `review/security-bot-branches`, diff identical to this PR (§11.22) |
+| #71 | `stop-shipped-api-key-bypass-d83a` | 2026-12-22 | — | close without merging — fix **rejected**: needs the operator to enter a key by hand, no UI for it (F13, §11.2) |
+| #72 | `device-route-auth-tests-be35` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F3 accepted risk (§11.2), secret-echo half fixed by F5 (§11.3) |
+| #73 | `open-panel-route-auth-tests-adf1` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F5 secret-hiding half applied (§11.3), guard half skipped |
+| #74 | `require-mcp-auth-0437` | 2026-12-22 | — | close without merging — fix **skipped** (accepted risk): a bearer token makes every MCP client add a header (F2, §11.2) |
+| #75 | `develop-log-path-traversal-tests-5f99` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F20 already applied (§11.12) |
+| #76 | `catalog-proxy-ssrf-tests-87db` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.19) |
+| #77 | `studio-path-traversal-tests-1f29` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F21 already applied (§11.20) |
 
 ### #61 `db-backend-auth-tests-e36e`
 
@@ -1677,24 +1684,317 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.7 and §6.
 Comment to post on the PR, then **Close pull request** (do not merge):
 
 ```markdown
-Fixed and applied on branch `review/security-bot-branches` — closing this PR without merging.
+Fixed and applied on branch `review/security-bot-branches` — closing this PR without merging. The change on the
+branch is identical to this PR's diff: `shapePreview.tsx` blob `2ee7e8af → 00dc3c8b`, the single line
+`fill="${bg}"` → `fill="${escapeXml(bg)}"`, committed as `23cc299c fix(security): escape the drawing background
+colour in Design Hub SVG previews`.
 
 **Bug (F26, stored XSS):** `drawingToSvg` in `src/t3-react/features/design-hub/services/shapePreview.tsx` wrote the
-drawing's `backgroundColor` into the SVG string raw: `fill="${bg}"`. Every other shape field already went through
-`escapeXml`, but this one value reached `dangerouslySetInnerHTML` verbatim (`DrawingPreview.tsx:33`,
-`CompareDrawings.tsx:35`).
+drawing's `backgroundColor` into the SVG string raw. Every other shape field already went through `escapeXml`; this
+one value reached `dangerouslySetInnerHTML` verbatim (`DrawingPreview.tsx:33`, `CompareDrawings.tsx:35`). A crafted
+colour such as `red"><img src=x onerror=…>` closed the attribute and ran in the T3000 origin the next time an
+operator viewed the hub, from where it could read the hub drawings kept in `localStorage` and call the local device
+APIs.
 
-A drawing with `backgroundColor: "red\" onload=\"alert(1)"` rendered as `<rect … fill="red" onload="alert(1)"/>` —
-i.e. script running in whoever opened the project, with CORS wide open.
+**What was applied:** `fill="${escapeXml(bg)}"` inside the double-quoted attribute — the same escaper already used
+for shape fill and stroke. Valid colours (hex, names, `rgb()`, `transparent`) are byte-identical; the payload
+becomes an invalid colour text. The only callers are `DrawingPreview` and `CompareDrawings`, so nothing else changes
+behaviour. No stored-data, schema or config change — a clean revert restores the old behaviour.
 
-**What was applied:** the background colour now goes through the existing escaper — `fill="${escapeXml(bg)}"` inside
-the double-quoted attribute. After the change the payload is just an invalid colour text; valid colours (`#ffffff`,
-`rgb(...)`, `transparent`) are byte-identical, so no visible change for real drawings.
+**Tests:** the paired test branch `design-hub-background-xss-tests-801b` (PR #68) was taken with the fix — its file
+is on the branch byte-identical: `test/vitest/__tests__/design-hub-background-xss.test.tsx`. Verification on the
+branch: `npm run typecheck` → no regressions.
 
-**Tests:** the paired test branch `design-hub-background-xss-tests-801b` (PR #68) was taken along with the fix —
-`test/vitest/__tests__/design-hub-background-xss.test.tsx`.
+**The two "not fixed here" items, checked:**
 
-Verification: `npm run typecheck` → no regressions. Review record:
-`docs/t3000/security/security-branch-review.md` §11.22.
+- `src/t3-vue/components/Hvac/CanvasShape.vue` (gStep / gHexagon) does interpolate `settings.fillColor` /
+  `settings.bgColor` unescaped, but the sink is `paper.project.importSVG(svgStr)`, and paper.js parses that string
+  with `new DOMParser().parseFromString(svg, 'image/svg+xml')` (`node_modules/paper/dist/paper-full.js:15619`) and
+  then walks the inert XML tree to build canvas items — no HTML document, no `innerHTML`, nothing written back to
+  the DOM. A payload cannot execute there; the worst case is paper.js throwing on an unknown element. Left as is.
+- `dangerouslySetInnerHTML` in the previews stays, but everything it receives is now escaped. Rendering with React
+  SVG elements instead would remove the sink entirely — hardening, not part of this fix.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.22.
+```
+
+### #71 `stop-shipped-api-key-bypass-d83a`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Not applied — closing without merging. The direction is right, but the client half leaves no way for an operator to
+supply the key, so this fix was **rejected** (F13, accepted risk — see the F12/F13 decision in §11.2).
+
+**Finding (F13, authentication bypass through the client-shipped API secret):** `require_auth` in `api/src/auth.rs`
+compared the `Authorization` header with a key set at build time, or with a hardcoded fallback when none was set, and
+the web client inlined the same key into its JavaScript (`src/lib/shared/utils/api.js`, `src/lib/vue/api.js`,
+`src/t3-vue/pages/ModbusRegister/IndexPage.vue`). The listener serves that client unauthenticated, so anyone who can
+reach `:9103` can read the key from the page and replay it — upload files into the web directory,
+read/replace/delete the local user record, and create/change/delete Modbus registers, settings, devices and mappings.
+
+**Why it is not taken:** `require_auth` reading `API_SECRET_KEY` at runtime and failing closed when it is unset is
+the right server side, but the client would send only a key the operator has stored in `localStorage` under
+`localApiKey` — and there is **no UI to enter it**. On any install that does not set `API_SECRET_KEY` at runtime,
+`LoginPage.vue`, `UserTopBar.vue` and `ModbusRegister/IndexPage.vue` (the `localApi` callers) would get 401 with no
+way to fix it from the app. A key shared with a browser the LAN can load is also not a per-install secret (F12,
+§11.2): a login is the real fix, and it is out of scope here.
+
+**What is applied instead on `review/security-bot-branches`:** loopback (`local_operator`) gates on the local-tool
+features — developer SQL console (F7, §11.8), log deletion (F9, §11.14), studio store SQL (F19, §11.7), developer
+file browser (§11.33), Full Sim (§11.1); the stored-password echo is gone (F5, §11.3); the shared database password
+key is random per user (F14, §11.16).
+
+**Rotation still applies** (your "not fixed here" note, kept on the record): the old fallback in `api/src/auth.rs`
+and both `api.js` files, and the `api/.env-example` placeholder, remain in git history. Any deployment whose key was
+one of those, or that inlined a key into a shipped bundle, must rotate it. There is still no operator login or
+session issuance.
+
+Related: the test branches #67 `client-shipped-api-secret-tests-9dee` and #83 `auth-bypass-tests-42ed` were not taken
+either.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.2 and §6.
+```
+
+### #72 `device-route-auth-tests-be35`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the request-level auth gate these tests require is the
+F3/F4 pair, skipped as accepted risk (§11.2), and the test file was not taken.
+
+**Finding (F3, missing authentication on the device control routes):** the `/api/t3_device/*` routes accept an
+anonymous caller — `GET /api/t3_device/users/{serial}` returned the stored panel user credential on `main`, `PUT` of a
+schedule / output / user / email settings changed the stored row, and `POST` reboot and factory reset reached the
+panel library — because the only credential is the shared `secret` that ships in the bundle (F12/F13).
+
+**What is fixed on `review/security-bot-branches`:**
+
+- The stored passwords are no longer handed out even without auth: `GET /users/:serial` returns `password: ""` plus
+  `has_password`, `email_alarms.password` is `#[serde(skip_serializing)]` (the email settings routes never serialize
+  it), a blank password on update means "keep the stored one", and the FFI refresh items no longer carry it
+  (F5, §11.3).
+- The generic-table path to `USERS` / `EMAIL_ALARMS` is closed: every generic handler validates the table against
+  `get_valid_table_names()`, which contains neither (F16, §11.4).
+
+**What is not fixed (accepted risk, §11.2):** without a user login the only gate available is the compiled
+`LOCAL_API_SECRET_KEY`, and CORS `allow_origin(Any) + allow_headers(Any)` lets a web page send it while a LAN client
+can read `"secret"` out of the served JS bundle. So the `PUT` writes and the reboot / factory-reset commands are
+still open to an anonymous caller; the fix branch `require-auth-device-writes-5833` (no PR) was not applied.
+`GET /api/user` was only ever protected by that same shared key.
+
+**This branch:** `api/src/t3_device/device_control_auth_tests.rs` stays unused — not taken onto
+`review/security-bot-branches`. Its sibling test branch #65 `variable-update-auth-tests-efef` (F4) closes the same
+way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.2, §11.3, §11.4 and §6.
+```
+
+### #73 `open-panel-route-auth-tests-adf1`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the guard half of this finding (an `Authorization` /
+admin-key requirement on these routes) was deliberately skipped (§11.3), and the test file was not taken.
+
+**Finding (F5, open panel password and reset routes):** the panel-user, email-settings and reboot / factory-reset
+routes on `/api/t3_device` answered without any credential, returned the stored panel user password and the SMTP
+password, let a caller replace them, and passed reboot / factory reset to the panel library. The ordinary API
+credential the older file and user routes use is the shared `secret` that ships in the bundle (F12/F13), so it is no
+protection either.
+
+**What is fixed on `review/security-bot-branches` (secret-hiding half, §11.3):**
+
+- `GET /api/t3_device/devices/:serial/settings/email` and `.../email-alarms` never serialize the SMTP password
+  (`#[serde(skip_serializing)]`); an empty password on update means "keep the stored one".
+- `GET /api/t3_device/users/:serial` returns `password: ""` plus `has_password`; a blank password for a named user
+  keeps the stored one (a blank name still clears the slot, so delete still works).
+- `POST /users/:serial/refresh` and `.../settings/email/refresh` no longer carry the password in the FFI refresh
+  items, and the 500 error no longer echoes the whole C++ response body.
+- `GET /api/t3_device/USERS` and `/EMAIL_ALARMS` are refused: every generic handler validates the table against
+  `get_valid_table_names()`, which contains neither (F16, §11.4).
+
+So no route returns a stored password any more — the secret half of these tests is satisfied without any auth.
+
+**What is not fixed:** the routes are still callable without a credential. `PUT` of email settings / users and
+`POST /devices/:serial/reboot` / `reset-defaults` stay open — the branch's guard (`Authorization` on the dedicated
+users/email routes plus an `x-t3-device-admin-key` for reboot / reset-defaults) was not taken, because the shared
+`secret` is not a real credential (§11.2) and the admin-key requirement would refuse every reboot while
+`T3_DEVICE_ADMIN_KEY` is unset. A user login is the real fix.
+
+**This branch:** `api/tests/open_device_routes_auth.rs` stays unused — not taken onto
+`review/security-bot-branches`. Its fix branch #94 `require-auth-panel-secrets-reset-f31d` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.3, §11.4 and §6.
+```
+
+### #74 `require-mcp-auth-0437`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Not applied — closing without merging. The branch is sound and stays on the record for a revisit, but F2 was skipped
+as accepted risk (§11.2): `/api/mcp` exists to be called by external clients (Claude Desktop through `mcp-remote`,
+VS Code Copilot, operator scripts) with the configuration they already have, and a bearer token makes every one of
+them add an `Authorization` header first.
+
+**Finding (F2, critical — missing authorization on the MCP control tools):** `POST /api/mcp` is mounted on the main
+server (`0.0.0.0:9103` by default) and accepted `tools/call` from anyone who could reach the port — a session was
+created automatically and the only safeguard was `confirm: true` in the request body. Any client on the network
+could call `t3000_device_control` to reboot or factory-reset a controller, `t3000_device_delete` to drop a device
+record, or change point values and stored settings.
+
+**What the branch does (kept for the record):** `Authorization: Bearer <token>` on the `/api/mcp` POST, GET and
+DELETE routes, ahead of session creation and tool dispatch; a random 64-hex token generated on first start into
+`<runtime>/ResourceFile/webview/t3web/ai-assistant/mcp_access_token` (`0600` on Unix) or taken from
+`T3000_MCP_TOKEN`; constant-time compare; every request refused when the token cannot be stored; the setup snippets
+in `McpServerPage.tsx` updated. Not reusing `require_auth` is the right call — its key is fixed at compile time with
+a publicly known default. The in-app AI chat is unaffected (it calls `mcp::execute_tool` directly).
+
+**Before it could be taken** (recorded in §11.2):
+
+- `/api/mcp/current-device` is left outside the gate (the PR says on purpose), because the device tree posts to it
+  with no header (`deviceTreeStore.ts:1169/1194`) — either the local API secret has to be accepted alongside the
+  bearer, or those two fetches get the header;
+- the token file sat under the runtime tree the developer file browser could read — **that is now closed**: the file
+  browser is host-only since §11.33.
+
+**What is applied instead on `review/security-bot-branches`:** the loopback (`local_operator`) gates on the
+local-tool features (developer SQL console §11.8, log deletion §11.14, studio store SQL §11.7, developer file
+browser §11.33, Full Sim §11.1) and the AI endpoint guard (§11.31) — the chat endpoint is now the saved one, never a
+URL chosen by the caller. A login on `/api` is the real fix for F2 and the rest of the family.
+
+**Your "not fixed here" items, status on the branch:**
+
+- `DELETE /api/t3_device/devices/:id` and the other REST device writes: still unauthenticated — that is F3/F4,
+  skipped (§11.2).
+- `/api/ai/chat` still reaches the tools through the configured LLM without auth; §11.31 pins the endpoint to the
+  saved settings so a caller cannot point it elsewhere.
+- `api/src/auth.rs` still falls back to the hardcoded default when `API_SECRET_KEY` is unset at build time — F12/F13,
+  accepted risk (§11.2). The key still needs to be set and rotated.
+
+**Tests:** the paired test branch #63 `mcp-unauth-control-tests-2855` (`api/tests/mcp_unauthenticated_control.rs`)
+was not taken either; it closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.2 and §6.
+```
+
+### #75 `develop-log-path-traversal-tests-5f99`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the confinement these tests require is already applied
+on `review/security-bot-branches` (F20, §11.12); the test crate was not taken.
+
+**Finding (F20, path traversal in the developer log viewer):** `GET /api/develop/logs/content` and
+`GET /api/develop/logs/files` joined the `date` / `file` query parameters onto the log root without validating them,
+so parent segments, an absolute path, a percent-encoded separator or a symlinked directory returned or listed a file
+outside the log root — with no credential at all.
+
+**Applied on the branch (`log-viewer-path-traversal-fix-ca3c`, `api/src/t3_develop/system_logs/routes.rs`):**
+
+- `parse_date_param(date)` — only `YYYY-MM/MMDD`, the shape `get_dates` emits; anything else is 400 on `/logs/files`.
+- `is_log_file_name(file)` — a bare `*.txt` name (alphanumerics and `- _ . space` only), so no separators, drive
+  prefixes or dot segments.
+- `is_real_dir` + `resolve_day_dir` — both `YYYY-MM` and `MMDD` must be real directories (not a symlink or junction),
+  and the canonical day directory must start with the canonical log root.
+- `open_log_file` + `file_identity` — `symlink_metadata` must say regular file, and the opened handle's identity
+  (unix `dev`+`ino`; Windows length + timestamps) must match what was checked, so a component swapped for a link
+  between check and open is refused instead of followed. `get_content` reads through that handle.
+- `get_files` and `clear_logs` use `entry.file_type()`, so a linked directory is never listed into or recursed into.
+
+A log file that really lives in the log root is still readable exactly as before: the UI callers
+(`FileLogsTab.tsx`, `LogsPage.tsx`) pass only what `/dates` and `/files` returned, which is the same shape the
+validators accept.
+
+**Not in this fix:** the log *reader* stays unauthenticated (a read-only log view); the destructive side —
+`POST /api/develop/logs/clear` — is host-only on the branch via §11.14.
+
+**This branch:** `api/log_traversal_tests/` stays unused — not taken onto `review/security-bot-branches`. Its fix
+branch #79 `log-viewer-path-traversal-fix-ca3c` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.12 and §6.
+```
+
+### #76 `catalog-proxy-ssrf-tests-87db`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (F24, §11.19).
+Closing this PR without merging: the file is already on the branch.
+
+**What is on the branch:** `api/tests/catalog_proxy_ssrf.rs` — the same file as this PR (487 lines, identical
+content) — taken with `catalog-proxy-ssrf-fix-62f3` (PR #90) in `api/src/eez_studio/mod.rs`.
+
+**Finding (F24, SSRF through the catalog proxy):** `/api/eez-studio/proxy-fetch` and
+`/api/eez-studio/proxy-fetch-binary` fetched any URL the caller named, so a hostname that resolves to a blocked
+address, a public URL that redirects to one, an IPv4-mapped literal or a name whose second lookup is loopback got the
+internal body back.
+
+**Fix on the branch:**
+
+- `PublicOnlyResolver` (`reqwest::dns::Resolve`) — resolves the host, refuses when **any** answer is a blocked
+  address, and returns the checked addresses so the client connects to exactly those (no check-then-connect gap).
+- `proxy_url_allowed(url)` — the scheme must be http/https; literal IPs are classified there, host names by the
+  resolver.
+- `proxy_get(url)` — redirects are followed manually (`Policy::none()`): every hop is checked with
+  `proxy_url_allowed` plus `proxy_check_resolved`, which resolves again and so catches the second-lookup case; max
+  10 hops, `Location` resolved relative to the current URL.
+- `is_blocked_ipv4` / `is_blocked_ip` extended: `0.0.0.0/8`, `100.64/10`, `198.18/15`, `240/4`, multicast,
+  `fec0::/10`, and IPv4 embedded in IPv6 (mapped `::ffff:`, compatible `::`, NAT64 `64:ff9b::`).
+
+One deliberate difference from the branch: the **system proxy stays enabled** — the fix branch called `.no_proxy()`
+unconditionally, which would break catalog downloads on a PC that only reaches the internet through an HTTP proxy.
+Because a proxy resolves names itself, the checks moved in front of the request instead; `PublicOnlyResolver` stays
+as the second gate for the direct case. `T3_PROXY_ALLOW_PRIVATE` remains the operator escape hatch for a LAN mirror.
+
+**This branch:** `api/tests/catalog_proxy_ssrf.rs` stays unused as a separate PR — it is on the branch already. Its
+fix branch #90 `catalog-proxy-ssrf-fix-62f3` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.19 and §6.
+```
+
+### #77 `studio-path-traversal-tests-1f29`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the confinement these tests require is already applied
+on `review/security-bot-branches` (F21, §11.20); the test file was not taken.
+
+**Finding (F21, path traversal through absolute paths in the studio file bridge):** the studio file routes joined a
+caller path onto the design-data root, and on Windows a drive-letter path replaces that root — so with no
+`Authorization` header, read, write, delete, list, stat, vacuum and the command working directory could touch files
+outside the design folder.
+
+**Applied on the branch (`confine-studio-bridge-paths-04d2`, `api/src/eez_studio/mod.rs`):**
+
+- `resolve_path(base, user_path)` + `resolve_path_for(base, user_path, allow_picked)` — relative paths have `..`
+  popped and must stay under the design root; any `Prefix` / `RootDir` component (drive letter, UNC share,
+  `C:file`) or a component that `push` would treat as a drive is refused. An absolute path is accepted only when it
+  lies under a folder picked in a native dialog (`PICKED_ROOTS`) **and** the caller is on the host.
+- `bridge_caller_is_host(peer, headers)` — the peer must be this machine's address and `Host` / `Origin` local
+  (`local_operator::caller_is_host`).
+- Every file handler — `read-text-file`, `read-file`, `write-file`, `write-text-file`, `make-folder`, `file-exists`,
+  `delete-file`, `list-files`, `list-files-detailed`, `file-size`, `delete-recursive`, `stat`, `is-directory`,
+  `show-item-in-folder`, `vacuum-database` — takes `ConnectInfo` + `HeaderMap` and answers 403 (or the "not there"
+  JSON for the boolean routes) when the path is refused.
+- The three pickers record a picked root only for a host caller. `extract_font` sends bytes, not a path, so it is
+  untouched.
+
+`show-item-in-folder`, which your run does not call, goes through the same resolution and takes the same 403 path, so
+it can no longer hand an outside folder to the OS file manager. A hand-typed absolute path is refused as well — only
+a picked one is accepted, and only from the host. Relative paths (device import `project/<panel>_SN<serial>/…`, the
+`t3-eez` fs shim) behave exactly as before; `api/tests/eez_bridge_guards.rs` was updated to the new signature and
+covers the picked-root path.
+
+**This branch:** `api/tests/eez_studio_path_traversal.rs` stays unused — not taken onto
+`review/security-bot-branches`. Its fix branch #89 `confine-studio-bridge-paths-04d2` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.20 and §6.
 ```
 
