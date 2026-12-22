@@ -1412,6 +1412,16 @@ has not been done yet. All comments say the same three things: what the bug was,
 | #97 | `flow-log-clear-auth-tests-f725` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F9 already applied (§11.14) |
 | #98 | `fdd-sql-injection-tests-e47c` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F18 already applied (§11.6) |
 | #99 | `report-send-authz-tests-0c07` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F11 already applied (§11.18) |
+| #100 | `docs-page-traversal-tests-24a0` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F22 already applied (§11.11) |
+| #101 | `fdd-unbounded-trend-load-tests-ee97` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F30 already applied (§11.9) |
+| #102 | `symbol-color-xss-tests-e0fc` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.24) |
+| #103 | `fdd-route-auth-tests-e377` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F6 accepted risk (§11.2) |
+| #104 | `clipboard-paste-xss-tests-0277` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical files on the branch (§11.25) |
+| #105 | `point-tag-sql-injection-fix-8003` | 2026-12-22 | — | close without merging — fix applied as-is on `review/security-bot-branches` (§11.5) |
+| #106 | `hvac-symbol-color-xss-fix-3e68` | 2026-12-22 | — | close without merging — fix applied to both HVAC copies, tests #102 taken (§11.24) |
+| #107 | `upload-path-confinement-tests-2ca6` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F23 already applied (§11.10) |
+| #108 | `local-only-activity-log-wipe-8c6e` | 2026-12-22 | — | close without merging — fix applied as-is, widened to the host's own addresses (§11.14) |
+| #109 | `ai-settings-disclosure-tests-9a65` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.17) |
 
 ### #61 `db-backend-auth-tests-e36e`
 
@@ -2955,4 +2965,369 @@ server-side" to "browser URL opens" — the intended trade-off.
 not taken onto `review/security-bot-branches`. Its fix branch #116 `report-send-operator-key-a0b1` closes the same way.
 
 Review record: `docs/t3000/security/security-branch-review.md` §11.18 and §6.
+```
+
+### #100 `docs-page-traversal-tests-24a0`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the confinement these tests require is already applied on
+`review/security-bot-branches` (F22, §11.11); the test file was not taken.
+
+**Finding (F22, path traversal through the page id in the documentation reader):** the docs reader joined the caller's
+page id onto the docs folder without validating it, so a parent-directory id or an absolute id returned markdown from
+outside the docs root — on `GET /api/docs/page` and the MCP documentation tools, both reachable without auth.
+
+**Applied on the branch (`docs-page-traversal-fix-63ef`, `api/src/docs_index.rs`):**
+
+- `relative_page_id(id)` — rejects empty, leading `/`, empty segments, `:` (drive / ADS) and control characters, and a
+  trailing `.` or space (Windows trims those, so `.. ` would become `..`). `..` therefore never reaches the join.
+- `resolve_inside(root, relative)` — canonical root, then canonical target, accepted only when it is a **file inside**
+  that root, so a symlink cannot leave the docs folder either.
+- `GET /api/docs/page`, the MCP `t3000_report_docs_page` tool and `t3000_doc_read` all go through them;
+  `t3000_doc_read` no longer strips `..` by string replace (`..` inside a name is not a path segment anyway).
+
+An invalid id answers **400**. A page that lives inside the docs root still reads exactly as before — and an installed
+copy ships no `docs` folder, so a page not on disk now returns `{id, url, source: "github"}` with the GitHub link
+instead of a 404 (§11.11).
+
+**This branch:** `api/tests/docs_page_path_traversal.rs` stays unused — not taken onto `review/security-bot-branches`.
+Its fix branch #113 `docs-page-traversal-fix-63ef` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.11 and §6.
+```
+
+### #101 `fdd-unbounded-trend-load-tests-ee97`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the bound these tests require is already applied on
+`review/security-bot-branches` (F30, §11.9); the test file was not taken.
+
+**Finding (F30, unbounded trend load in fault analysis):** `POST /api/fdd/analyze` and the MCP `t3000_fdd_analyze` tool
+accept a caller-supplied history window and loaded every matching `TRENDLOG_DATA_DETAIL` row into one in-memory map —
+neither route requires authentication, so a request could pull the whole stored history into memory (3,000 / 12,000
+samples and growing).
+
+**Applied on the branch (`bound-fdd-trend-history-load-f2a1`, `api/src/fdd/series.rs`):**
+
+- `MAX_RANGE_HOURS = 744` (31 days) and `effective_range_hours()` — a larger window is clamped to that;
+  `MAX_SAMPLES_PER_POINT = 2_880`.
+- The detail query is a sub-select `… ORDER BY LoggingTime_Fmt DESC LIMIT ?` read back in ascending order with
+  `[parent_id, start, MAX_SAMPLES_PER_POINT + 1]`, so the newest 2,880 samples per point are kept and the extra row
+  sets `truncated`. The `(ParentId, LoggingTime_Fmt DESC)` index lets SQLite stop after the LIMIT rows.
+- `analyze()` in `api/src/fdd/mod.rs` (and the MCP tool in `api/src/mcp/tools.rs`) returns `samples_truncated` and
+  `max_samples_per_point`; `fddApi.ts` types them and `FddPage.tsx` shows an amber line when the history was cut.
+
+A short history inside a normal window is still analyzed in full: the FDD page's 24/48/72/168/720 h ranges are all
+≤ 744 and not clamped; only requests beyond 31 days, or a point with more than 2,880 samples in the window, are cut —
+and the response and UI say so.
+
+Landing note: this change was merged by hand onto the F18-parameterized `load_series` (§11.6) — the branch was cut
+from main before F18 — so both are on the branch together.
+
+**This branch:** `api/tests/fdd_unbounded_trend_load.rs` stays unused — not taken onto `review/security-bot-branches`.
+Its fix branch #112 `bound-fdd-trend-history-load-f2a1` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.9, §11.6 and §6.
+```
+
+### #102 `symbol-color-xss-tests-e0fc`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (F28, §11.24).
+Closing this PR without merging: the file is already on the branch.
+
+**What is on the branch:** `test/vitest/__tests__/symbol-color-xss.test.ts` — the same file as this PR (243 lines,
+identical content) — taken with `hvac-symbol-color-xss-fix-3e68` (PR #106).
+
+**Finding (F28, XSS through unsanitized symbol colors in HVAC graphics):** the designer revives an `SvgSymbol` from
+the drawing (`SeedDocument` → `InitDataStore` → `plainToInstance`) and paints it with `CreateShape`; fill, stroke and
+opacity values from that drawing were spliced into the SVG string before `DOMParser` parsed it — a quote in a colour
+(`"#ff0000\" onload=\"…"`) added an event handler that ran when the drawing was displayed.
+
+**Fix on the branch (both copies of `Basic/B.Symbol.ts`: `src/lib/t3-hvac` and `src/lib/vue/T3000/Hvac`):**
+
+- `RebuildSymbol` parses the built-in template first, then `Symbol.ApplyPlaceholders(root, groups)` writes the values
+  into already-parsed attributes with `setAttributeNS` — the colour is attribute data, never markup. `srcSymbolSvg`
+  still comes from the fixed switch over built-in SVG strings (`ToolSvgData.GetSvgDataString`), so no drawing data
+  reaches the template.
+- `Symbol.SanitizeColor` accepts `#hex` (3–8), `rgb()/rgba()`, `hsl()/hsla()` with numeric arguments, `url(#id)` and a
+  single keyword (`red`, `none`, `currentColor`, `transparent`); `Symbol.SanitizeNumber` requires a finite number.
+  Invalid values fall back to the template default.
+- `ReplacePlaceholder` uses `split().join()` instead of `new RegExp(placeholder)`.
+
+Visible change: only values that are not a recognised colour syntax fall back to the symbol's default colour — an
+ordinary colour or opacity fraction renders exactly as before.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.24 and §6.
+```
+
+### #103 `fdd-route-auth-tests-e377`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the request-level auth gate these tests require is the
+F6 finding, skipped as accepted risk (§11.2), and the test file was not taken.
+
+**Finding (F6, missing authorization on the fault-diagnostics routes):** `DELETE /api/fdd/faults`, `POST /api/fdd/rules`,
+`PUT /api/fdd/rules/{rule_id}`, `POST /api/fdd/rules/{rule_id}/toggle`, `DELETE /api/fdd/rules/{rule_id}`,
+`GET /api/fdd/rules`, `GET /api/fdd/faults` and `POST /api/fdd/analyze` all run without any credential — an anonymous
+caller, or a web page on the host, could read the rule catalog and stored findings, insert/replace/toggle/delete rules
+(including `ECON-6` and `SAT-HIGH`), clear fault history and persist new findings.
+
+**Why it is not fixed:** the same reason as F2/F12/F3/F4 — the only gate available is the shared `secret` that ships
+in the bundle, and CORS `allow_any_origin` + `allow_headers(Any)` lets any web page or LAN client pass it. It would
+stop blind callers only, and the worst case for these routes is rule edits and a findings wipe, not controller
+control. The fix branch `fdd-routes-require-auth-34cf` has **no PR** and stays unapplied; a real login on `/api` is
+the fix for this and the whole family.
+
+Recorded for when it is revisited: the branch's client half is wrong as written — `process.env.LOCAL_API_SECRET_KEY ?? ''`
+sends an empty header when the variable is unset at build time while the server default is `"secret"`, so every FDD
+call would 401 in a local build (`|| 'secret'`, as in `src/lib/shared/utils/api.js`, is what it should be).
+
+**This branch:** `api/tests/fdd_route_auth.rs` stays unused — not taken onto `review/security-bot-branches`.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.2 and §6.
+```
+
+### #104 `clipboard-paste-xss-tests-0277`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (F29, §11.25).
+Closing this PR without merging: the files are already on the branch.
+
+**What is on the branch:** `test/security/clipboard-html-paste.test.mjs` (322 lines) and
+`test/security/clipboard-html-paste-harness.ts` (192 lines) — identical to this PR's versions — taken with
+`clipboard-paste-xss-fix-612d` (PR #110). They were run: `node test/security/clipboard-html-paste.test.mjs` →
+`ok chrome-react`, `ok chrome-vue`, `ok firefox-ua-react`, `ok firefox-ua-vue`, "pasted clipboard HTML did not run".
+
+**Finding (F29, XSS through pasted HTML in the drawing clipboard):** `T3Clipboard.GetHTMLAsObject` built the pasted
+fragment with `$("<html><body>…</body></html>")` — a detached `<div>.innerHTML` of the **live** document — so an
+`<img src=x onerror=…>` in HTML copied from another application started loading and ran its handler, which could then
+call the local controller the same way the page's own scripts do. Both shipped engines (`src/lib/t3-hvac` and
+`src/lib/vue/T3000/Hvac`) were affected, through all three paste paths: `PasteChrome` (also used by Safari), `PasteFF`
+and `PasteUsingAsynchClipboardAPIDoPaste`.
+
+**Fix on the branch (`clipboard-paste-xss-fix-612d`, both copies of `Opt/Clipboard/T3Clipboard.ts`):**
+
+- `GetHTMLAsObject(htmlString)` parses with
+  `new DOMParser().parseFromString("<html><body>" + cleaned + "</body></html>", "text/html")` and returns
+  `$(Array.from(inertDocument.body.childNodes))` — a document without a browsing context, so nothing in the pasted
+  markup loads or fires.
+- New `T3Clipboard.EscapeHTMLText(text)` (`& < > " '` → entities) applied to the text a Text shape puts into the
+  clipboard HTML (`GetCutCopyHTML`), so copied text can no longer break out as markup.
+
+`GetHTMLAsObject` has exactly two callers, both `T3Clipboard.Paste()` in the same files; nothing else in `src` calls it.
+
+**"Not covered" — status on the branch:** `PasteIE` and `OnCBEvent` share the same `GetHTMLAsObject`, so they get the
+same inert parse — no separate change was needed.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.25 and §6.
+```
+
+### #105 `point-tag-sql-injection-fix-8003`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F17, §11.5) — closing without merging. The fix was taken from this branch
+as-is: `api/src/haystack/tags_service.rs`, +27/−23. The paired test branch #96 was not taken.
+
+**Finding (F17, SQL injection through an unsanitized point type in tag lookup):** `get_point_tags` and
+`search_points` pasted caller-supplied point types and tag names into SQLite queries inside single quotes,
+unescaped, so a value that closes the quote can append a `UNION SELECT` over any table in the local device database.
+`POST /api/haystack/point-tags/read` passes the JSON `pointType` straight through, and `search_points` receives raw
+`point_types` / `tags` from the MCP tool `t3000_haystack_search_points`; neither route requires authentication, so
+anyone who can reach `:9103` could read the `Password` columns of `USERS`, `WIFI_SETTINGS` and `EMAIL_ALARMS`.
+
+**Applied on the branch:**
+
+- new `placeholders(n)` helper → `?,?,…`;
+- `get_point_tags` — `serial_numbers` (i32) bound into `IN (?,…)`, `point_type` bound as `AND point_type = ?`;
+- `search_points` — SQL built incrementally, `device_serials`, `point_types` and `tag_filter` bound through
+  `Vec<sea_orm::Value>`;
+- only the placeholder count is formatted into the SQL. No allow-list of point types: `batch_update_point_tags` stores
+  whatever type the caller writes, so an allow-list could hide existing rows — binding removes the injection whatever
+  the value is. A value containing a quote now matches literally instead of erroring or injecting; exact equality and
+  `IN` semantics for well-formed input are unchanged.
+
+**"Not fixed here" — status on the branch:**
+
+- the Haystack and MCP routes still require no authentication and the service still binds all interfaces — F2/F12
+  accepted risk (§11.2); a login on `/api` is the fix.
+- `api/src/t3_device/haystack_tags_service.rs` still interpolates (`point_type = '{}'` at `:294`), but
+  `api/src/t3_device/mod.rs` declares neither that module nor `haystack_tags_routes`, so it is not compiled — dead
+  code. Its `reseed_standard_tags` was parameterised as a follow-up (§11.34).
+- `api/src/mcp/dispatch.rs` still formats the point type into brick-class queries, but only after mapping it to
+  `INPUT` / `OUTPUT` / `VARIABLE` (`:442`), and anything else answers "Invalid point_type: … Use INPUT, OUTPUT or
+  VARIABLE" (`:458`).
+
+**Tests:** the paired test branch #96 (`api/tests/point_tag_sql_injection.rs`) stays unused — not taken onto
+`review/security-bot-branches`.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.5, §11.34 and §6.
+```
+
+### #106 `hvac-symbol-color-xss-fix-3e68`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F28, §11.24) — closing without merging. The fix was taken from this branch
+for both copies of `Basic/B.Symbol.ts` (`src/lib/t3-hvac` and `src/lib/vue/T3000/Hvac`). The paired test branch #102
+was taken as well (9 cases, identical file on the branch).
+
+**Finding (F28, XSS through unsanitized symbol colors in HVAC graphics):** `B.Symbol` pasted a drawing's fill colour,
+stroke colour and opacities into the built-in SVG markup for symbols such as LEDs, boilers and pumps, then parsed that
+string and inserted the nodes into the page. A colour containing a quote could close the attribute and add an SVG
+`<image>` whose `onerror` handler runs — script in the webview origin, which is the T3000 service on `:9103`, so it
+can call the local device API as the operator.
+
+**Applied on the branch:**
+
+- Only the built-in template is parsed as markup. `RebuildSymbol` parses it first and then
+  `Symbol.ApplyPlaceholders(root, groups)` substitutes the placeholder values inside already-parsed attributes with
+  `setAttributeNS` — so they can no longer create elements or attributes. `srcSymbolSvg` still comes from the fixed
+  switch over built-in SVG strings (`ToolSvgData.GetSvgDataString`; unknown name → `""`), so no drawing data reaches
+  the template.
+- `Symbol.SanitizeColor` accepts `#hex` (3–8), `rgb()/rgba()`, `hsl()/hsla()` with numeric arguments, `url(#id)` and a
+  single keyword (`red`, `none`, `currentColor`, `transparent`); `Symbol.SanitizeNumber` requires a finite number.
+  Anything else falls back to the template default.
+- `ReplacePlaceholder` uses `split().join()` instead of `new RegExp(placeholder)`.
+- `SetFillColor` applies the colour to `solidFills` only when the sanitized value starts with `#`, as before.
+
+Behaviour: a value that is not plain paint syntax (or a non-numeric opacity) renders with the symbol's default colour —
+an ordinary colour or opacity fraction renders exactly as before. `SetFillColor` no longer throws on a non-string
+colour, and `GetSvgSymbol()` still returns a string (serialized from the parsed tree).
+
+Not verified at the time of the merge: rendering in the real WebView2 host, saved drawings that use colour formats
+outside the accepted syntax, and the legacy Vue entry under the default Vitest config — the tests run under happy-dom.
+
+**Tests:** `test/vitest/__tests__/symbol-color-xss.test.ts` and its 9 cases are on the branch, identical to PR #102.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.24 and §6.
+```
+
+### #107 `upload-path-confinement-tests-2ca6`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the confinement these tests require is already applied on
+`review/security-bot-branches` (F23, §11.10); the test file was not taken.
+
+**Finding (F23, file upload creates directories outside uploads):** `POST /api/file` joined the `path` query onto the
+uploads root and called `create_dir_all` **before** the containment check, so a parent-directory query, a
+percent-encoded one, an absolute path or a symlink inside the uploads root left folders outside `<SPA_DIR>/uploads`
+behind even when the handler then answered 400.
+
+**Applied on the branch (`upload-path-confinement-fix-aa71`, `api/src/file/routes.rs`, +63/−20):**
+
+- `safe_sub_dir(raw)` — splits the query into plain folder names; rejects `..`, root / UNC / drive prefixes and drops
+  `.`. Validation now runs **before** `uploads_root` or any `create_dir_all`.
+- `create_sub_dirs(root, parts)` — walks one level at a time; reuses an entry only when it is a real directory
+  (`symlink_metadata`, so a symlink, junction or file → 400 "Invalid upload path"); handles the `AlreadyExists` race.
+- The collision loop uses `fs::symlink_metadata(...).is_ok()`, and the file is written with
+  `OpenOptions::new().write(true).create_new(true)` — no overwrite, no link following.
+- `file_path` (the URL stored in `files`) is rebuilt from the validated parts, so it is normalised.
+
+Caller in the app — the Modbus Register page image upload only (`ModbusRegister/IndexPage.vue` →
+`FileUploadS3.vue` → `POST /api/file?path=modbus-register/devices`). Same folder, URL, DB row and response as before;
+invalid paths are rejected before anything is created.
+
+**This branch:** `api/tests/upload_path_confinement.rs` stays unused — not taken onto `review/security-bot-branches`. Its
+fix branch #114 `upload-path-confinement-fix-aa71` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.10 and §6.
+```
+
+### #108 `local-only-activity-log-wipe-8c6e`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F9, §11.14) — closing without merging. The `local_operator` guard was taken
+from this branch with one deliberate change (the host's own LAN addresses count as "this machine"); its
+`api/tests/local_operator_guard.rs` came across with it.
+
+**Finding (F9, unauthenticated activity-log wipe):** `POST /api/flows/clear-all` deleted every flow, step and payload
+row, the payload files and the local `T3_APP_LOG` — and the central SQL Server `T3_APP_LOG` when shared-database mode
+is connected — with no caller check on `0.0.0.0:9103`. `POST /api/flows/purge`, `POST /api/develop/logs/clear` and
+`POST /api/develop/database/query` (any SQL) did the same / could do the same.
+
+**Applied on the branch (`local-only-activity-log-wipe-8c6e`):** new `api/src/local_operator.rs` with
+`require_local_operator`, used as a `route_layer` on its own router merged into the route table, so only these four
+routes are gated:
+
+- `POST /api/flows/clear-all`, `POST /api/flows/purge` (`api/src/logging/flow_api.rs`, `operator_only` router);
+- `POST /api/develop/logs/clear`, `POST /api/develop/database/query` (`api/src/t3_develop/mod.rs`).
+
+A refused request answers **403 before the handler runs**, so no row and no payload file is touched.
+
+**The one deliberate change from this PR:** the peer may be **this machine** — loopback or one of the PC's own
+interface addresses — not loopback only. Opened through the PC's own LAN IP (`http://<pc-ip>:9103`), the host operator
+would have been refused as "another PC" by a loopback-only rule; a real other PC still connects with its own address,
+which is not ours. `Host` must be local (loopback / own host name / own address), and `Origin`, when present, must be
+local — those are what stop DNS rebinding and a cross-site form post.
+
+`api/src/server.rs` already serves `into_make_service_with_connect_info` (from F1), so the listener change was not
+needed.
+
+**"Not fixed here" — status on the branch:**
+
+- the developer file browser (`GET /api/develop/files/list`, `/files/read`) is **host-only** since §11.33 — it reads
+  the whole runtime tree, so it got the same guard.
+- the device-write routes on `/api/t3_device` still have no caller check — that is F3/F4, skipped by decision
+  (§11.2); a login on `/api` is the fix.
+
+**Tests:** `api/tests/local_operator_guard.rs` is on the branch (HTTP-level: network peer → 403, loopback → 200, plus
+unit tests for authorities, origins and own-address handling). The paired test branch #97 was not taken.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.14, §11.33 and §6.
+```
+
+### #109 `ai-settings-disclosure-tests-9a65`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (F15, §11.17).
+Closing this PR without merging: the file is already on the branch.
+
+**What is on the branch:** `api/tests/ai_settings_disclosure.rs` — the same file as this PR (313 lines, identical
+content) — taken with `hide-ai-provider-secrets-aa49` (PR #115).
+
+**Finding (F15, credential disclosure through the AI settings routes):** `GET /api/ai/settings` returned the stored
+settings object with `api_key` in plain text and `GET /api/ai/mcp-servers` returned every tool-server `api_key`;
+`PUT /api/ai/settings` logged the whole body (`info!("[AI] Settings updated: {:?}")`), so the key also landed in the
+log files the log page serves. All of these routes are unauthenticated, the server listens on `0.0.0.0:9103` and CORS
+is `Any`.
+
+**Fix on the branch (`hide-ai-provider-secrets-aa49`):**
+
+- `redact_settings()` removes `api_key` and adds `api_key_set` on both the normal and the empty-settings responses;
+  the MCP server list returns `{id, name, url, enabled, has_api_key}`; the log line prints only provider and model.
+- A `PUT` without a key keeps the stored one only when provider and endpoint are unchanged; `ChatPanel` seeds its
+  `apiKey` from the per-provider `localStorage` cache (matched on endpoint) instead of the server response.
+- Added on top: `api/src/ai/session.rs::resolve_api_key` — a chat request that arrives without an `api_key` uses the
+  **stored** key, but only when the request's provider and endpoint equal the stored ones, so a caller can never point
+  the stored key at another server. The key still never leaves the server.
+
+Behaviour: the key is no longer handed to a browser that has never seen it — the browser that saved it keeps working
+from its own `localStorage`, a fresh browser shows an empty field but can still chat with the configured provider.
+`ToolsDrawer` / `useMcpServers` never read `api_key` back from the list, so the MCP UI is unchanged.
+
+**Residual (noted in §11.17):** `ai_settings.json` still stores the key in plain text, and `/api/ai/*` is still
+unauthenticated — on the branch the settings-writing AI routes are host-only since §11.31 (`PUT /api/ai/settings`,
+`POST /api/ai/mcp-servers`, …), and a login on `/api` is the fix for the rest (F12/F13 family, §11.2).
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.17, §11.31 and §6.
 ```
