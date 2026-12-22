@@ -363,8 +363,9 @@ If this is ever revisited, the branch content is sound (token in `T3000_MCP_TOKE
 (a) move the `/api/mcp/current-device` routes **above** the `route_layer` — today the layer is registered
 before them so they would stay open; (b) accept the local API secret as well as the bearer token (the T3000 UI
 posts to `/api/mcp/current-device` from `deviceTreeStore.ts:1169/1194` without any header), and add that
-header to those two fetches; (c) the token file sits under the runtime tree that the unauthenticated developer
-file browser (`/api/develop/files/*`, §8) can read — that gap has to close first. A cheaper alternative that
+header to those two fetches; (c) the token file sat under the runtime tree that the developer file browser
+(`/api/develop/files/*`, §8) could read — **now closed**: the file browser is host-only since §11.33. A cheaper
+alternative that
 needs no client change is the loopback/`Host`/`Origin` gate used for Full Sim in §11.1, which blocks web pages
 and other PCs but keeps local MCP clients working.
 
@@ -1370,6 +1371,9 @@ has not been done yet. All comments say the same three things: what the bug was,
 | PR | Branch | Comment written | Posted | Outcome |
 |---|---|---|---|---|
 | #61 | `db-backend-auth-tests-e36e` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F10 accepted risk (§11.2) |
+| #62 | `develop-log-clear-auth-tests-db71` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F8 duplicate of F9, already gated (§11.14) |
+| #63 | `mcp-unauth-control-tests-2855` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F2 accepted risk (§11.2) |
+| #64 | `device-table-sqli-tests-f5c9` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F16 fix already applied (§11.4) |
 | #70 | `escape-drawing-background-color-0377` | 2026-12-22 | — | close without merging — fix applied on `review/security-bot-branches` (§11.22) |
 
 ### #61 `db-backend-auth-tests-e36e`
@@ -1400,6 +1404,103 @@ the stored database password. A real login on `/api` is the fix for the whole F2
 sweeps local subnets.
 
 Review record: `docs/t3000/security/security-branch-review.md` §11.2 (decision) and §6 (draft-test table).
+```
+
+### #62 `develop-log-clear-auth-tests-db71`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: this is F8, the duplicate of F9, and the route is
+already gated on `review/security-bot-branches`.
+
+**Finding (F8):** `POST /api/develop/logs/clear` is mounted on the production router with no authorization and
+deletes every file under the webview log directory, so any PC on the LAN could wipe the T3000 diagnostic logs.
+
+**Already fixed on the branch (F9, §11.14):** `local-only-activity-log-wipe-8c6e` added `api/src/local_operator.rs`
+(`require_local_operator`) as a `route_layer` on its own router, covering `POST /api/develop/logs/clear` and
+`POST /api/develop/database/query` in `api/src/t3_develop/mod.rs` plus `POST /api/flows/clear-all` and
+`POST /api/flows/purge` in `api/src/logging/flow_api.rs`. The rule is "operator at the host": the peer must be this
+machine (loopback **or** one of the PC's own interface addresses), `Host` must be local, `Origin` local or absent —
+any other PC gets 403 before the handler runs, so the log files are never touched. Reading logs, listing flows and
+the database viewer stay open to the LAN as before.
+
+**This branch:** `api/tests/develop_log_clear_auth.rs` stays unused — it was not taken onto
+`review/security-bot-branches`; the guard's own HTTP-level tests came with F9 as
+`api/tests/local_operator_guard.rs`. Same outcome for the duplicate fix branch #85
+`restrict-log-deletion-to-local-operator-c524` and the sibling test branch #97 `flow-log-clear-auth-tests-f725`.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.14 and §6.
+```
+
+### #63 `mcp-unauth-control-tests-2855`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the tests are not taken, because finding F2 was not
+fixed — it is accepted risk.
+
+**Finding (F2, critical):** `POST /api/mcp` answers JSON-RPC `tools/call` with no credential, so any PC on the LAN —
+and any web page open on the T3000 host, since CORS is `Any` — can drive the destructive MCP tools these tests
+cover: `t3000_device_delete`, `t3000_device_control` (`reboot`, `reset_defaults`), `t3000_settings_write`,
+`t3000_point_write` (OUTPUT and INPUT) and `t3000_point_write_batch`. The task / memory / rule / alarm / scan tools
+listed as not covered are on the same unauthenticated endpoint.
+
+**Why it is not fixed:** the endpoint exists to be called by external clients — VS Code, Claude via `mcp-remote`,
+operator scripts — with the configuration they already have; a bearer token (the fix branch #74,
+`require-mcp-auth-0437`) would make every one of them add an `Authorization` header first. The token check itself is
+sound (token in `T3000_MCP_TOKEN` or `ai-assistant/mcp_access_token`, constant-time compare, fails closed) but it
+still needs the `/api/mcp/current-device` routes moved above the `route_layer` and the local API secret accepted
+alongside the bearer (the T3000 UI's two `deviceTreeStore.ts` fetches send no header). The third blocker — the
+developer file browser being able to read the token file — is closed on the branch: `/api/develop/files/*` is
+host-only since §11.33.
+
+**Cheaper alternative on the record:** the loopback / `Host` / `Origin` gate used for Full Sim (§11.1), which keeps
+local MCP clients working and refuses web pages and other PCs.
+
+**This branch:** `api/tests/mcp_unauthenticated_control.rs` stays unused — not taken onto
+`review/security-bot-branches`. Its sibling fix branch #74 closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.2 (decision) and §6 (draft-test table).
+```
+
+### #64 `device-table-sqli-tests-f5c9`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the fix these tests guard is already applied on
+`review/security-bot-branches` (F16, §11.4); the test branch itself was not taken.
+
+**Finding (F16, SQL injection through unsanitized identifiers):** `POST`, `PUT`, `DELETE` and `GET` under
+`/api/t3_device` interpolated the table name, search text, serial and JSON field names into SQL, so an
+unauthenticated caller could read or rewrite rows of any table in the device database — including the `USERS`
+password column — and a serial filter could return another device's rows.
+
+**Applied on the branch (`device-table-sql-injection-fix-0192`, +173/−68 in `api/src/t3_device/routes.rs`):**
+
+- `allowlisted_table()` — a requested table must match `get_valid_table_names()` exactly, else `400`; `USERS` and
+  `EMAIL_ALARMS` are not in that list, so they are no longer reachable through the generic endpoints.
+- `bind_placeholder()`, `table_column_names()` (PRAGMA / information_schema) and `resolve_payload_columns()` —
+  insert/update keys must be real columns of the table.
+- Values bound with `?` instead of interpolated in `get_table_data`, `get_table_records`,
+  `get_device_table_data`, `create/update/delete_table_record`, `get_device_capacity` and `count_records` /
+  `count_records_with_desc`.
+
+That covers each case these tests check: a search value or table segment cannot change the rows a `SELECT`/`COUNT`
+returns, a table segment or field name cannot copy or rewrite user rows, a delete only removes the addressed id,
+and the legacy table search no longer returns the password column.
+
+**Known residual (noted in §11.4):** the MSSQL center-DB branch of `get_table_data` / `get_table_records` /
+`export_table` still runs through `mssql_generic_crud`, whose `VALID_TABLES` contains `USERS` and `EMAIL_ALARMS` —
+its SQL is parameterised, but a generic dump of those two tables remains possible in a server + center-DB install.
+Also unchanged: the device table API itself is still unauthenticated after F16 (that is F3/F4, skipped §11.2).
+
+**This branch:** `api/tests/device_table_sql_injection.rs` stays unused — not taken onto
+`review/security-bot-branches`.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.4 and §6.
 ```
 
 ### #70 `escape-drawing-background-color-0377`
