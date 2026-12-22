@@ -1422,6 +1422,23 @@ has not been done yet. All comments say the same three things: what the bug was,
 | #107 | `upload-path-confinement-tests-2ca6` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F23 already applied (§11.10) |
 | #108 | `local-only-activity-log-wipe-8c6e` | 2026-12-22 | — | close without merging — fix applied as-is, widened to the host's own addresses (§11.14) |
 | #109 | `ai-settings-disclosure-tests-9a65` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.17) |
+| #110 | `clipboard-paste-xss-fix-612d` | 2026-12-22 | — | close without merging — fix applied to both HVAC copies, tests #104 taken (§11.25) |
+| #111 | `fdd-rules-sql-parameters-bd3e` | 2026-12-22 | — | close without merging — fix applied as-is on `review/security-bot-branches` (§11.6) |
+| #112 | `bound-fdd-trend-history-load-f2a1` | 2026-12-22 | — | close without merging — fix applied by hand on top of F18 (§11.9) |
+| #113 | `docs-page-traversal-fix-63ef` | 2026-12-22 | — | close without merging — fix applied and extended (GitHub link fallback, §11.11) |
+| #114 | `upload-path-confinement-fix-aa71` | 2026-12-22 | — | close without merging — fix applied as-is on `review/security-bot-branches` (§11.10) |
+| #115 | `hide-ai-provider-secrets-aa49` | 2026-12-22 | — | close without merging — fix applied, tests #109 taken with it (§11.17) |
+| #116 | `report-send-operator-key-a0b1` | 2026-12-22 | — | close without merging — fix applied by hand (operator key + token, §11.18) |
+| #117 | `config-route-auth-tests-6704` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F10 accepted risk (§11.2) |
+| #118 | `flow-payload-path-tests-d4b1` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; payload containment already applied (§11.13) |
+| #119 | `font-extract-bounds-tests-69f9` | 2026-12-22 | — | close without merging — tests **taken** with the fix and extended for size/bpp (§11.29, §11.35) |
+| #120 | `logging-switch-auth-tests-02bb` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; `protect-logging-switch-aef6` has no PR, gate skipped (§11.2) |
+| #121 | `dashboard-archive-expansion-tests-8271` | 2026-12-22 | — | close without merging — tests **taken** with the fix (§11.28) |
+| #122 | `hvac-drawing-auth-tests-541e` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; no fix branch, accepted risk (§3.4) |
+| #123 | `ping-client-ssrf-tests-b990` | 2026-12-22 | — | close without merging — tests **taken** with the fix (§11.15) |
+| #127 | `dashboard-table-xss-tests-8da5` | 2026-12-22 | — | close without merging — tests **taken** with the fix (§11.26) |
+| #126 | `tabulator-print-header-xss-tests-2118` | 2026-12-22 | — | close without merging — tests **taken** with the fix (§11.27) |
+| #125 | `font-bitmap-oob-tests-fca1` | 2026-12-22 | — | close without merging — tests **taken** with the fix (§11.30) |
 
 ### #61 `db-backend-auth-tests-e36e`
 
@@ -3330,4 +3347,558 @@ unauthenticated — on the branch the settings-writing AI routes are host-only s
 `POST /api/ai/mcp-servers`, …), and a login on `/api` is the fix for the rest (F12/F13 family, §11.2).
 
 Review record: `docs/t3000/security/security-branch-review.md` §11.17, §11.31 and §6.
+```
+
+### #110 `clipboard-paste-xss-fix-612d`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F29, §11.25) — closing without merging. The fix was taken from this branch
+for both copies of `Opt/Clipboard/T3Clipboard.ts` (`src/lib/t3-hvac` and `src/lib/vue/T3000/Hvac`). The paired test
+branch #104 was taken as well (4 cases, identical files on the branch; all pass).
+
+**Finding (F29, XSS through pasted HTML in the drawing clipboard):** the HVAC drawing view registers a page-wide paste
+listener; when it opens, the listener stores the clipboard's `text/html`, and `T3Clipboard.Paste` passes that HTML to
+`GetHTMLAsObject`, which parsed it with the jQuery HTML constructor **in the live page**. An element event handler in
+that HTML — e.g. `<img onerror>` — then ran in the webview origin and could call the local controller API the way the
+page itself does. The React and the legacy Vue engines had the same code.
+
+**Applied on the branch:**
+
+- `GetHTMLAsObject(htmlString)` parses with
+  `new DOMParser().parseFromString("<html><body>" + cleaned + "</body></html>", "text/html")` and returns
+  `$(Array.from(inertDocument.body.childNodes))` — a document with no browsing context, so its scripts, event handlers
+  and image loads never run. Before, `$("<html><body>…</body></html>")` built the fragment with a detached
+  `<div>.innerHTML` of the live document.
+- New `T3Clipboard.EscapeHTMLText(text)` (`& < > " '` → entities) applied to the text a Text shape puts into the
+  clipboard HTML (`GetCutCopyHTML`), so the engine text clipboard — which can come from pasted plain text — can no
+  longer break out as markup before the IE copy branches write it with `.html()`.
+
+`GetHTMLAsObject` has exactly two callers, both `T3Clipboard.Paste()` in the same files; `Paste` only checks the
+result for null and passes it to `GetHeaderFromHTML`, which ignores it and returns `""` — the paste flow is unchanged.
+
+Behaviour: copied text containing `<`, `>`, `&` or quotes is now entity-encoded in the `text/html` clipboard format.
+Not verified at the time of the merge: real Firefox / Safari / IE (Chromium with a Firefox user agent was used), the
+IE-only copy branch, and the embedded T3000 host webview.
+
+**Tests:** `test/security/clipboard-html-paste.test.mjs` (322 lines) and `clipboard-html-paste-harness.ts` (192 lines)
+are on the branch, identical to PR #104.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.25 and §6.
+```
+
+### #111 `fdd-rules-sql-parameters-bd3e`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F18, §11.6) — closing without merging. The fix was taken from this branch
+as-is: `api/src/fdd/rules.rs` + `api/src/fdd/series.rs`. The paired test branch #98 was not taken.
+
+**Finding (F18, SQL injection through interpolated fields in fault-detection rules):** `api/src/fdd/rules.rs` built
+statements by pasting request text into SQL — the `category` filter on `GET /api/fdd/rules` unescaped, and rule
+create/update/import put the `required_roles` and `params` JSON inside quoted literals without escaping. These routes
+and the MCP tools sharing the code are unauthenticated on `:9103`, so a caller could read other tables in the same
+database, including the `Password` columns of `USERS`, `WIFI_SETTINGS` and `EMAIL_ALARMS`, and run extra statements
+that change those rows.
+
+**Applied on the branch:**
+
+- Every `FDD_RULES` and `FDD_FINDINGS` statement now passes values as bound parameters through
+  `Statement::from_sql_and_values` — the category filter, all rule text and JSON columns, rule ids, the findings
+  filters and `LIMIT`. Only constant DDL is still sent as a plain string. New `stmt()` helper, `INSERT_RULE_SQL` /
+  `insert_rule_stmt()`, and fixed `col = ?` clauses for create/update.
+- `api/src/fdd/series.rs` — the trendlog lookups that interpolated a stored `point_type` string are bound too
+  (`serial`, `point_type`, `point_index`, `parent_id`, `start`).
+- Parameters instead of the existing `replace('\'', "''")` escaping, for the reason given in the PR: escaping has to
+  be remembered for every field and the JSON fields were the ones missed. Stored values and query results are the same
+  for normal input; handler signatures are unchanged.
+
+On top of this branch's version, F30 (§11.9) adds the 744 h clamp and newest-2880 `LIMIT` to `load_series` with the
+`samples_truncated` flag — both are on the branch together.
+
+**"Not fixed here" — status on the branch:**
+
+- the FDD routes still have no authentication, and the server still binds all interfaces with permissive CORS —
+  F6/F12 accepted risk (§11.2); a login on `/api` is the fix.
+- `api/src/mcp/dispatch.rs` still builds SQL with `format!` (`t3000_settings_read` / `t3000_settings_write`, around
+  `:3504` and `:3601–3645`), outside the FDD code and not reviewed here. What guards it today: the table and column list
+  come from a fixed category → `(table, columns)` match, `serial` is an `i32` parsed from JSON, field names must be in
+  the category's allowlist, and string values are quote-escaped (`s.replace('\'', "''")`). One consequence worth noting
+  separately: the `email` category's column list includes `Password`, so the MCP settings reader still returns the SMTP
+  password (F5 guard half skipped, §11.3; F2 accepted risk, §11.2).
+
+**Tests:** the paired test branch #98 (`api/tests/fdd_sql_injection.rs`) stays unused — not taken onto
+`review/security-bot-branches`.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.6, §11.9 and §6.
+```
+
+### #112 `bound-fdd-trend-history-load-f2a1`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F30, §11.9) — closing without merging. The fix was merged by hand onto the
+F18-parameterized `load_series` (the branch was cut from main before F18). The paired test branch #101 was not taken.
+
+**Finding (F30, unbounded trend load in fault analysis):** `POST /api/fdd/analyze` and the MCP tool `t3000_fdd_analyze`
+took a caller-supplied `rangeHours` and loaded every `TRENDLOG_DATA_DETAIL` row after the window start into an
+in-memory map, with no row limit — on an unauthenticated route with the listener on all interfaces. Repeating it across
+devices grows memory in the 32-bit T3000 host process until the building webview stops responding; even inside the
+default 24-hour window a dense series was loaded in full.
+
+**Applied on the branch (`bound-fdd-trend-history-load-f2a1`, `api/src/fdd/series.rs`):**
+
+- `MAX_RANGE_HOURS = 744` (31 days) and `effective_range_hours()` — a larger `rangeHours` is treated as 744 and the
+  echoed `range_hours` reflects that.
+- `MAX_SAMPLES_PER_POINT = 2_880` — the detail query is a sub-select `… ORDER BY LoggingTime_Fmt DESC LIMIT ?` read
+  back in ascending order with `[parent_id, start, MAX_SAMPLES_PER_POINT + 1]`, so the newest 2,880 samples per mapped
+  point are kept and the extra row sets `truncated`. A role map holds at most one point per role, so one request's
+  working set is bounded.
+- `analyze()` in `api/src/fdd/mod.rs` and the MCP tool in `api/src/mcp/tools.rs` return `samples_truncated` and
+  `max_samples_per_point`; `fddApi.ts` types them and `FddPage.tsx` shows an amber line when history was cut.
+
+A range cap alone was not enough — dense history inside a short window still loaded in full — which is why the row
+limit is there too. Callers checked: `run_analyze` (`api/src/fdd/routes.rs`) and the MCP dispatch are the only callers
+of `fdd::analyze`. The FDD page's 24/48/72/168/720 h ranges are all ≤ 744 and are not clamped.
+
+Not verified at the time of the merge: real device sampling rates (whether 2,880 per point is enough for long windows),
+the frontend's handling of the new fields, and a Windows build.
+
+**"Not fixed here" — status on the branch:** `TrendlogDataService::execute_history_query`
+(`api/src/t3_device/trendlog_data_service.rs`) still uses a caller-supplied `request.limit` verbatim in
+`LIMIT {}` (`:333–334`) with only a 50,000 default when it is absent (`:332`) — no upper bound. Unchanged, still open.
+
+**Tests:** `api/tests/fdd_unbounded_trend_load.rs` (PR #101) was not taken; the bound is on the branch without it.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.9, §11.6 and §6.
+```
+
+### #113 `docs-page-traversal-fix-63ef`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F22, §11.11) — closing without merging. The validation is taken from this
+branch unchanged, and extended for an installed copy that ships no `docs` folder. The paired test branch #100 was not
+taken.
+
+**Finding (F22, path traversal through the page id in the documentation reader):** `docs_index::page` joined the
+caller's page `id` onto the docs root, added `.md` and read that file without checking the result — `../` segments or
+an absolute path (which replaces the root in `Path::join`) returned any `.md` file the service account could read.
+`GET /api/docs/page` and the MCP tool `t3000_report_docs_page` both passed the id straight through; the routes are
+merged without `require_auth` on a listener bound to `0.0.0.0`.
+
+**Applied on the branch (`docs-page-traversal-fix-63ef`, `api/src/docs_index.rs`):**
+
+- `relative_page_id(id)` — rejects empty, leading `/`, empty segments, `:` (drive / ADS) and control characters, and a
+  trailing `.` or space (Windows trims those, so `.. ` would become `..`). `..` therefore never reaches the join.
+- `resolve_inside(root, relative)` — canonical root, then canonical target, accepted only when it is a file **inside**
+  that root. Both the in-memory index hit and the fallback for pages added after startup go through it, which also
+  catches a symlink inside the docs tree pointing outside — the gap found while retrying the technique.
+- `GET /api/docs/page`, the MCP `t3000_report_docs_page` tool and `t3000_doc_read` all use them; `t3000_doc_read` no
+  longer strips `..` with a string replace (which also closes drive-letter paths on Windows) — a path that used to be
+  rewritten is now refused.
+
+An invalid id answers **400** on the HTTP route. Ids made of normal segments (the UI and `search` return them, e.g.
+`t3000/page`) resolve as before.
+
+**Extension added on top:** an installed copy ships **no** `docs` folder — the web app reads its markdown from GitHub
+(`useMarkdownContent.ts` fetches `/docs/<page>.md`, then falls back to `githubRawUrl`) — so on a user machine the old
+code answered 404 for every page. Now `docs_index::github_url(id)` (validated through `relative_page_id` first) gives
+`https://github.com/temcocontrols/T3000Webview/blob/main/docs/<id>.md`, a page not on disk returns
+`{id, url, source: "github"}` on the HTTP route and the link plus a note to the MCP tools, and
+`DOCS_CONFIG.githubRawUrl` points at `main` instead of the stale `feature/lvgl-svg-renderer` branch.
+`api/tests/support_routes.rs` was updated for the new shape.
+
+Not verified at the time of the merge: Windows path behaviour (drive letters, `\\?\` canonical paths) and external
+callers of the MCP tools — the crate only builds on Windows and the test run used local shims.
+
+**Tests:** `api/tests/docs_page_path_traversal.rs` (PR #100) was not taken.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.11 and §6.
+```
+
+### #114 `upload-path-confinement-fix-aa71`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F23, §11.10) — closing without merging. The fix was taken from this branch
+as-is: `api/src/file/routes.rs`, +63/−20. The paired test branch #107 was not taken.
+
+**Finding (F23, path traversal through early directory creation in file upload):** `POST /api/file` joined the `path`
+query onto `<SPA_DIR>/uploads` and ran `create_dir_all` on the result, and only then canonicalised and checked that it
+stayed inside the root. `../x`, a percent-encoded `..` or an absolute path got a 400 response — but the folder it
+named had already been created, anywhere the T3000 webview process can write.
+
+**Applied on the branch:**
+
+- `safe_sub_dir(raw)` validates the query **before anything touches the disk** — splits it into plain folder names,
+  rejects `..` and root / UNC / drive prefixes, drops `.`.
+- `create_sub_dirs(root, parts)` creates folders one level at a time under the canonical uploads root and reuses an
+  existing entry only when `symlink_metadata` reports a real directory, so a symlink or junction inside uploads is
+  never followed; the `AlreadyExists` race is handled.
+- The stored file is opened with `OpenOptions::new().write(true).create_new(true)` — an existing link at the final name
+  is never written through; the collision loop uses `fs::symlink_metadata(...).is_ok()`.
+- `file_path` (the URL stored in `files`) is rebuilt from the cleaned segments, so `a/./b/` is stored as
+  `/uploads/a/b/`.
+- The canonicalise-and-compare step after creation was dropped on purpose: any check that runs after `create_dir_all`
+  still leaves the folders behind.
+
+A `path` containing `..` anywhere, or an absolute path, now gets 400 even if it would have resolved back inside
+uploads. Caller in the repo: `src/t3-vue/components/Hvac/FileUploadS3.vue` (default `files`) is unaffected;
+`ModbusRegister/IndexPage.vue` posts without `path`.
+
+Not verified at the time of the merge: real Windows/NTFS junction and symlink semantics (the tests ran cross-compiled
+for `x86_64-pc-windows-gnu` under Wine) and external API clients.
+
+**"Not fixed here" — status on the branch:** `api/src/eez_studio/mod.rs` `make_folder` / `write_text_file` /
+`write_atomic` — since F21 (§11.20) each of those handlers resolves its path with `resolve_in_data_root` first (rejects
+`Prefix` / `RootDir` components — drive letters, UNC shares, `C:file` — and `..` escapes; an absolute path is accepted
+only under a folder the host picked in a native dialog, and only from the host) and answers 403 on refusal. What is
+left as written: `create_dir_all` (`write_atomic` `:417`, `make_folder` `:523`) does not re-check components with
+`symlink_metadata`, so a symlink already inside the allowed root would be followed — same class as the upload fix,
+noted for a follow-up.
+
+**Tests:** `api/tests/upload_path_confinement.rs` (PR #107) was not taken.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.10, §11.20 and §6.
+```
+
+### #115 `hide-ai-provider-secrets-aa49`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F15, §11.17) — closing without merging. The fix was taken from this branch
+(`api/src/ai/routes.rs`, `src/t3-react/features/ai-chat/components/ChatPanel.tsx`) plus one addition; the paired test
+branch #109 was taken as well (3 tests, identical file on the branch).
+
+**Finding (F15, credential disclosure through the AI settings routes):** the AI assistant saves the operator's
+language-model API key in `settings.json` and each MCP server's bearer token in `mcp-servers.json`;
+`GET /api/ai/settings` returned the stored `api_key` and `GET /api/ai/mcp-servers` returned each server's `api_key` —
+neither route checks authentication, the AI routes are merged without `require_auth` and the server binds `0.0.0.0`.
+`PUT /api/ai/settings` also wrote the whole settings body, key included, to the service log.
+
+**Applied on the branch:**
+
+- `redact_settings()` drops `api_key` and adds `api_key_set` on both the normal and the empty-settings responses; the
+  MCP server list returns `{id, name, url, enabled, has_api_key}`; the `PUT` log line prints only provider and model.
+- A save that arrives without a key keeps the stored key **only if provider and endpoint are unchanged** — otherwise a
+  caller could point the stored key at an endpoint they control.
+- `ChatPanel` keeps the key this browser already saved for the same provider and endpoint (its per-provider
+  `localStorage` cache) instead of taking it from the server response; `aiDraft.ts` never sent it and
+  `useMcpServers` never read it from the list.
+
+**Added on top:** `api/src/ai/session.rs::resolve_api_key` — a chat request that arrives without an `api_key` (a
+browser that has never seen the key) uses the **stored** key, but only when the request's provider and endpoint equal
+the stored ones. The key still never leaves the server; it is only used for the provider call. So a fresh browser can
+chat with the configured provider without re-typing the key, while the settings drawer still asks for it once before
+saving.
+
+**"Not fixed here" — status on the branch:**
+
+- the settings-writing AI routes are **host-only** since §11.31 (`PUT /api/ai/settings`, `POST /api/ai/mcp-servers`,
+  `POST /api/ai/mcp-servers/test`, `PATCH /api/ai/mcp-servers/{id}/activate`, `POST /api/ai/activate-mcp-server` behind
+  `require_local_operator`), and the chat endpoint is pinned to the saved settings so a caller cannot point it
+  elsewhere; chat itself is still unauthenticated — F2/F12 accepted risk (§11.2), a login on `/api` is the fix.
+- keys are still stored in plaintext JSON under the webview data directory (noted in §11.17), not in an OS secret
+  store.
+- keys already written to existing API logs remain there and should be rotated.
+
+**Tests:** `api/tests/ai_settings_disclosure.rs` and its 3 tests are on the branch, identical to PR #109.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.17, §11.31 and §6.
+```
+
+### #116 `report-send-operator-key-a0b1`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Applied on `review/security-bot-branches` (F11, §11.18) — closing without merging. Applied by hand: F22 had already
+edited `api/src/support/routes.rs` and `api/tests/support_routes.rs`, so only the `send_handler` hunks were merged. The
+paired test branch #99 was not taken.
+
+**Finding (F11, unauthenticated support-report issue filing):** with `T3000_REPORT_GITHUB_TOKEN` set,
+`POST /api/report/send` filed a GitHub issue with that token, taking the title, body and labels from the request and
+doing no authentication check — on `0.0.0.0:9103` with CORS open to any origin. Anyone who could reach the port could
+publish any content they chose, as the operator's GitHub identity, in the repository named by
+`T3000_REPORT_GITHUB_REPO`.
+
+**Applied on the branch:**
+
+- `is_report_operator(&HeaderMap)` — true only when `T3000_REPORT_SEND_KEY` is set **and** the request carries
+  `Authorization: Bearer <key>` (constant-time compare); with no key configured nobody qualifies.
+- `send_handler` now takes the `HeaderMap`. It files the issue server-side only when **both** the token and the operator
+  key are present; otherwise it logs a warning and returns the prefilled `github.com/.../issues/new` URL — the same
+  fallback it already used when no token is configured, and the token is never used on that path.
+- The direct `send_handler` calls in `api/tests/support_routes.rs` pass an empty `HeaderMap`.
+- The existing `require_auth` middleware was not reused, for the reason in the PR: it checks a compile-time key with a
+  fixed default value.
+
+Operational note: nothing in this repository sets `T3000_REPORT_GITHUB_TOKEN` (an operator/deployment variable) and
+the only in-repo caller, `reportApi.send` in `src/t3-react/features/report/services/reportApi.ts`, sends no
+`Authorization` header — so in practice the flag-off path (prefilled browser URL, `ReportPage.tsx:470-480`) is what the
+UI already used; with the token set, the outcome changes from "filed server-side" to "browser URL opens".
+
+Not verified at the time of the merge: whether the C++ host or any deployment can supply `T3000_REPORT_SEND_KEY` — CI
+runs the API tests on Windows only and the Linux build needed local uncommitted stubs.
+
+**"Not fixed here" — status on the branch:** as stated — a deployment that relies on server-side filing must set
+`T3000_REPORT_SEND_KEY` and give it to whatever calls the route; the web UI does not send it today.
+
+**Tests:** `api/tests/report_send_authorization.rs` + `.sh` (PR #99) were not taken; `api/tests/support_routes.rs` was
+updated for the new `send_handler` signature.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.18 and §6.
+```
+
+### #117 `config-route-auth-tests-6704`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the request-level gate these tests require is the F10
+finding, skipped as accepted risk (§11.2), and the test file was not taken.
+
+**Finding (F10, unauthenticated application configuration access):** the `/api/config/*` routes read, replace, import,
+export and delete stored settings — operator graphics, the sampling interval, rediscover interval, history — and the
+router `create_t3_app` builds applies none of the authentication middleware used by the file and user routes. A
+caller with no server secret gets the stored rows and can change them.
+
+**Why it is not fixed:** the available gate is the shared `LOCAL_API_SECRET_KEY` — it ships in the bundle and CORS
+lets the header through, so it only stops blind callers while breaking every other client that does not send it.
+F10's fix branch `require-auth-config-routes-ace6` has **no PR** and stays unapplied; a real login on `/api` is the fix
+for the whole F2/F12/F3/F4/F6/F10 family.
+
+**What reduces the real exposure instead:** F14 `random-db-credential-key-d32d` (§11.16) replaces the
+hostname-derived AES key with a random 32-byte per-user key (DPAPI-wrapped on Windows, `0600` elsewhere) and
+re-encrypts legacy rows — so the shared-database password stored through these routes is no longer recoverable from the
+hostname. Also on the branch: F16's table allowlist closes the generic-table path to `USERS` / `EMAIL_ALARMS`
+(§11.4), and the loopback gates cover the local-tool routes (developer SQL console §11.8, log deletion §11.14, studio
+store SQL §11.7, developer file browser §11.33, Full Sim §11.1).
+
+**This branch:** `api/tests/config_authorization.rs` (and its `api/Cargo.toml` entry) stays unused — not taken onto
+`review/security-bot-branches`.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.2 and §6.
+```
+
+### #118 `flow-payload-path-tests-d4b1`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: the containment these tests require is already applied on
+`review/security-bot-branches` (§11.13); the test file was not taken.
+
+**Finding (arbitrary file read/delete through unchecked payload paths in the activity log):** a caller could store a
+filesystem path on an activity-log step (`payload_ref`) or payload row (`file_path`), then
+`GET /api/flows/{flow_id}/payload/{seq}` returned that file — and `POST /api/flows/clear-all` /
+`POST /api/flows/purge` deleted every stored path.
+
+**Applied on the branch (`flow-payload-path-containment-5ddf`, PR #131, §11.13 — taken as-is, `api/src/logging/flow_api.rs`):**
+
+- `resolve_payload_path(stored)` — canonicalises the flow log root (`get_t3000_log_path()`) and the stored path (so
+  `..` and symlinks resolve), requires the result to be strictly inside the root and a regular file.
+- `same_file(a, b)` — unix `dev` + `ino`; Windows length + created + modified.
+- `read_payload_file(stored)` — opens the resolved path, compares the opened handle's identity with the checked
+  metadata (a swap between check and open is rejected), then reads through the handle; `get_payload` uses it.
+- `remove_payload_file(stored)` — the same checks before `remove_file`, so `clear-all` / `purge` skip a path that is
+  not a regular file inside the log directory instead of deleting it.
+
+The check is on the canonical result, not on the string: `..` text that resolves inside the log directory still works,
+and a symlink inside the directory is refused because its canonical target leaves the root.
+
+Two related points are closed on the branch as well: the generic device-table API (the write path named in the
+finding) no longer reaches those rows — `get_valid_table_names()` contains no `T3_FLOW*` table, so any such request is
+400 (F16, §11.4) — and `POST /api/flows/clear-all` / `/api/flows/purge` are host-only since F9 (§11.14).
+
+**This branch:** `api/tests/flow_payload_path_security.rs` stays unused — not taken onto `review/security-bot-branches`.
+Its fix branch #131 `flow-payload-path-containment-5ddf` closes the same way.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.13, §11.4, §11.14 and §6.
+```
+
+### #119 `font-extract-bounds-tests-69f9`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (§11.29), and extended.
+Closing this PR without merging: the file is already on the branch.
+
+**What is on the branch:** `api/tests/font_extract_bounds.rs` — this PR's 351 lines unchanged, plus the two tests added
+with the §11.35 size/bpp follow-up (`unsupported_size_and_bpp_are_refused`,
+`large_font_size_shrinks_the_codepoint_budget`) — taken with `bound-font-extract-codepoints-0601` (PR #128).
+
+**Finding (DoS through unbounded code-point ranges in font extraction):** `POST /api/eez-studio/extract-font` is
+mounted without authentication; the handler walked every code point in each caller-supplied range (and every character
+of `symbols`) into a vector before rasterising it, so a span of tens of millions of code points was fully allocated.
+
+**Fix on the branch (`api/src/eez_studio/mod.rs`):**
+
+- `extract_font` no longer materialises the ranges before checking them: `MAX_EXTRACT_CODEPOINTS = 32_768`,
+  `MAX_UNICODE_CODEPOINT = 0x10FFFF`; `range_bound()` rejects any bound that is not an integer in `0..=U+10FFFF`
+  (400) — so a JSON integer above `u32::MAX` cannot truncate into a wide span — and `collect_requested_codepoints()`
+  charges every range span (`to - from + 1`) and every `symbols` char against one shared budget **before** pushing,
+  summed over all ranges, symbols and font entries, pre-dedup; over budget answers `413 Payload Too Large`, an inverted
+  range `400`.
+- Nothing changes for requests inside the budget: a 26-point ASCII span still extracts 26 glyphs.
+- §11.35 follow-up on the same handler: `args.size` must be `1..=512` px (else 400, absent → 16) and `args.bpp` must
+  be `1 | 2 | 4 | 8` (else 400, absent → 4); the code-point budget scales with the font size
+  (`MAX_EXTRACT_PIXELS = 32768 × 32²`, `extract_budget(size)` → 8192 at 64 px, 512 at 256 px, 128 at 512 px). That
+  closes the residual the §11.29 note left open (a multi-gigabyte bitmap from one absurd `size`, and a `bpp > 8`
+  underflow).
+
+**Tests run on the branch:** `cargo test --manifest-path api/Cargo.toml --test font_extract_bounds` → 5/5 pass (a
+26-point ASCII span still extracts 26 glyphs; spans of 20 M code points, a later chunk/range, a `2^32` truncated end
+and a 20 M `symbols` string are refused without expanding: RSS growth under 48 MiB, reply under 5 s); with the §11.35
+tests the file is 7/7.
+
+**Residual:** the route itself is still unauthenticated — F2/F12 accepted risk (§11.2).
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.29, §11.35 and §6.
+```
+
+### #120 `logging-switch-auth-tests-02bb`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: these tests require a request-level gate on the activity-log switch routes, and the branch that adds it (`protect-logging-switch-aef6`) was **not applied** — skipped as accepted risk (§11.2). The test file was not taken onto `review/security-bot-branches`.
+
+**Finding:** an unauthenticated caller can turn the global activity log off (`PUT /api/logs/enabled`), replace category policy (`PUT /api/logs/settings`, `POST /api/logs/profile/apply`, `POST /api/logs/profile/disable`) or write the same `log.*` keys through the generic config API (`POST /api/config`, `POST /api/config/bulk`, `DELETE /api/config/log.global.enabled`, `DELETE /api/config/bulk`, `POST /api/config/import`, `POST /api/config/migrate-localstorage`). After that, non-error activity rows and new flow rows are no longer stored — the audit trail can be switched off remotely.
+
+**Why not fixed:** same shared-secret argument as F2 / F12 / F3 / F4 / F6 / F10 (§11.2). The only gate available is `auth.rs::require_auth`, whose key is the compiled `LOCAL_API_SECRET_KEY` with a public default, and the gate branch's own `configured_secret()` even falls back to `option_env!` — i.e. to that same compiled credential. The key ships in the bundle and CORS lets the header through, so it stops only blind callers, while breaking clients that send no header (the UI sends none). The log routes live in `api/src/logging/sync_health.rs` and `/api/config/*` in `api/src/server_db/config_api.rs`; neither is behind `require_auth`.
+
+**Note for a revisit:** the non-auth half of the skipped branch — the generic config writer refusing `log.*` keys — is worth taking later if any client still writes log policy through the generic API.
+
+**What is on the branch instead:** loopback (`local_operator`) gates on the local-tool routes — SQL console (§11.8), log deletion (§11.14), studio store SQL (§11.7), developer file browser (§11.33), Full Sim (§11.1) — plus the F14 per-user random DB credential key (§11.16) and the F16 table allowlist (§11.4).
+
+**This branch:** `api/tests/logging_switch_auth.rs` stays unused — not taken onto `review/security-bot-branches`.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.2 and §6.
+```
+
+### #121 `dashboard-archive-expansion-tests-8271`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Tests and fix are both already on `review/security-bot-branches`. Closing without merging because the tests landed together with the fix branch (`dashboard-archive-limits-3b58`, PR #124) rather than on their own.
+
+**Finding:** a few-kilobyte `.eez-dashboard` archive can declare/produce an 8 MiB (or far larger) unpacked body, so opening it exhausts the designer tab — denial of service through unbounded archive expansion.
+
+**Applied on `review/security-bot-branches` (§11.28, `dashboard-archive-limits-3b58`):**
+- `src/t3-eez-bridge/bridge/browser-polyfill.ts` — the `require("decompress")` shim is bounded: `MAX_ARCHIVE_BYTES = 64 MiB`, `MAX_ENTRIES = 1000`, `MAX_TOTAL_UNCOMPRESSED_BYTES = 128 MiB` (checked against the central directory's declared sizes **and** the bytes actually written), `MAX_COMPRESSION_RATIO = 100` per entry once it passes `RATIO_CHECK_THRESHOLD_BYTES = 1 MiB`. Each entry's output stream is counted while copied; the reader is cancelled and the entry refused ("Archive entry expands beyond the allowed size") as soon as a per-entry or total limit is crossed. Central-directory bounds are clamped and a local-header offset past the end is skipped.
+- `src/lib/eez-studio/project-editor/store/open-projects-manager.ts` — `_loadProject`'s URL branch refuses a project fetched from another origin (`isSameOriginUrl`), so the remote-URL cases cannot be pointed at a third-party host. Local files via the bridge are untouched.
+
+**Tests from this PR — taken** into `review/security-bot-branches`: `test/vitest/__tests__/dashboard-archive-expansion.test.ts`, plus the two aliases it needs (`main/settings`, `sha256`) and the `webview-dashboard-decompress` plugin in `vitest.config.mjs` (merged by hand into the config already carrying §11.26/§11.27). `npx vitest run test/vitest/__tests__/dashboard-archive-expansion.test.ts` → 5/5 pass — remote and local bombs refused, master project and imported archive refused, a small local archive still unpacks.
+
+**Not covered: `loadDebugInfo`** (`src/lib/eez-studio/project-editor/flow/runtime/debug-info-runtime.ts`) — noted in the PR description as out of scope, but it goes through the same bounded `decompress` shim (the shim is required in exactly two places, `open-projects-manager.ts` and `debug-info-runtime.ts`), so it inherits the caps.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.28 and §6.
+```
+
+### #122 `hvac-drawing-auth-tests-541e`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Draft tests only — no product code. Closing without merging: there is no fix branch paired with this one, and the gate these tests require was **decided against** — accepted risk, recorded in the review (§3.4, §11.2 decision table). The test file was not taken onto `review/security-bot-branches`.
+
+**Finding:** the design-hub HVAC drawing routes have no authorization. `GET/PUT/DELETE /api/design-hub/hvac-drawings` and `/api/design-hub/hvac-drawings/:id` (`api/src/eez_studio/mod.rs:2515–2518`, handlers `list_hvac_drawings` / `get_hvac_drawing` / `put_hvac_drawing` / `delete_hvac_drawing`) let any caller list, read, create, replace or delete a drawing stored on the station, with no auth extractor on the handlers.
+
+**Why not fixed:** the missing login, not a missing check. The only gate available on this branch is `local_operator` (host-only / loopback), and applying it would break the real cross-browser flow the product relies on: drawings live in the browser's `localStorage` with a best-effort disk mirror, and another browser or PC opens a drawing that exists only on disk via `GET .../:id` — a 403 there surfaces as "unavailable". Same exposure class as the rest of the unauthenticated `/api` surface (F2 / F12 / F3 / F4 / F6 / F10, §11.2); a user login is the real fix.
+
+**Tests:** `api/tests/hvac_drawing_authorization.rs` stays unused — not taken onto `review/security-bot-branches`. The tests are behaviour-agnostic (any refusal counts, no status code or error string required), so they are a fine acceptance gate to reuse if a login ever lands.
+
+Review record: `docs/t3000/security/security-branch-review.md` §3.4 and §6.
+```
+
+### #123 `ping-client-ssrf-tests-b990`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Tests and fix are both already on `review/security-bot-branches`. Closing without merging because the tests landed together with the fix branch (`restrict-client-ping-to-registered-clients-1713`, PR #133) rather than on their own.
+
+**Finding:** `GET /api/database/server/ping-client` made the process dial a host and port taken straight from the query, unauthenticated, and returned whether the TCP connect succeeded plus the OS error text — a TCP port scanner for anyone on the LAN or any visited web page (CORS is `Any`).
+
+**Applied on `review/security-bot-branches` (§11.15, `restrict-client-ping-to-registered-clients-1713`):**
+- `api/src/server_db/registry_service.rs` — `registered_client_addr(state, q)` refuses unless `server_db_enabled`, refuses any port other than `CLIENT_WEBVIEW_PORT = 9103`, parses `q.ip` as an IP address, requires that IP to exist in `SERVER_CLIENT_REGISTRY` (MSSQL `mssql_find_ips` or the SeaORM query), and builds the `SocketAddr` from the **stored** IP + 9103 — no DNS lookup, nothing caller-supplied is dialled.
+- `ping_client` now returns `(StatusCode, Json<PingClientResponse>)`: not registered → **403** "Target is not a registered client"; failed connect → generic "Not reachable" instead of the OS error text.
+- `receive_heartbeat` takes `Option<ConnectInfo<SocketAddr>>` and requires the claimed `ip_address` to equal the peer address, otherwise **403** — so a caller cannot plant a target in the registry for the ping route.
+
+**Tests from this PR — taken** into `review/security-bot-branches`: `api/tests/ping_client_ssrf.rs` (explicit port, the route's default port, a hostname resolving to the probe, a refused connection, open vs closed port — with the registry row deliberately a different address from the one requested, so authorizing the row does not authorize the dial).
+
+**UI:** the Ping button on Network Topology (`NetworkTopologyWidget.tsx:728-742`) calls `pingClient(entry.ip_address)` — a registry entry, port 9103 — so it keeps working; a non-2xx answer is caught and shown as a failed ping.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.15 and §6.
+```
+
+### #127 `dashboard-table-xss-tests-8da5`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Tests and fix are both already on `review/security-bot-branches`. Closing without merging because the tests landed together with the fix branch (`dashboard-table-xss-fix-bb29`, PR #132) rather than on their own.
+
+**Finding:** Tabulator writes cell data, column titles, group headers, `footerElement`, placeholder, langs and print header/footer with `innerHTML` (`html` / `lookup` / `money` / `tickCross` formatters), so a crafted dashboard project — a cell value like `<img src=x onerror=…>`, a column formatter set to `html`, free-form table configuration, a configuration footer, print header/footer markup, or tick/cross HTML — ran script in whoever opened the dashboard.
+
+**Applied on `review/security-bot-branches` (§11.26, `dashboard-table-xss-fix-bb29`):**
+- New `src/lib/eez-studio/eez-studio-shared/sanitize-tabulator.ts` — `sanitizeTabulatorHtml(value)` runs DOMPurify (own instance) but only when the string starts with markup (`/<[a-zA-Z!/?]/`), so plain values are untouched; `sanitizeTabulatorOptions(options)` walks data, column definitions and configuration recursively, sanitizes strings and object keys, keeps non-plain objects and functions (persistence callbacks) as they are, and swaps the `"link"` formatter for `safeLinkFormatter`, which strips an `href` whose scheme is not http/https/mailto/tel.
+- `project-editor/flow/components/widgets/dashboard/tabulator.tsx` — `options` and the `persistenceReaderFunc` result go through `sanitizeTabulatorOptions`.
+- `instrument/window/history/items/tabulator.tsx` — the stored options parsed from the history item (and its `persistenceReaderFunc` result) do too.
+
+**Tests from this PR — taken** into `review/security-bot-branches`: `test/vitest/__tests__/dashboard-table-html-xss.test.tsx` plus its harness (`chrome-html-handlers.mjs`, `dashboard-table-xss-entry.ts`), and the `test/vitest/setup-file.js` + `vitest.config.mjs` eez-studio aliases/stubs it needs. Harness tweaks for Windows: honour `CHROME_PATH` instead of a hard-coded `google-chrome`, run `npx.cmd` through a shell. `npx vitest run test/vitest/__tests__/dashboard-table-html-xss.test.tsx` → 6/6 pass — every case listed in the description (html column formatter, advanced JSON selecting `html`, free-form configuration with cells, configuration footer, print header/footer, tick/cross HTML) is covered.
+
+**Related:** the print header/footer insertion path is separately hardened in §11.27 (`tabulator-print-header-xss-fix-018a`, PR #130) — print markup is inserted as `textContent` and the print window document is sanitized (`src/lib/eez-studio/home/print.html`).
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.26 and §6.
+```
+
+### #126 `tabulator-print-header-xss-tests-2118`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Tests and fix are both already on `review/security-bot-branches`. Closing without merging because the tests landed together with the fix branch (`tabulator-print-header-xss-fix-018a`, PR #130) rather than on their own.
+
+**Finding:** a project `json` literal can set `printHeader` and `printFooter`. On print, that markup was assigned as HTML in the dashboard (`innerHTML`) and assigned again by the print document (`document.body.innerHTML = …`), and the print window has Node integration — so an image error handler in the header ran and could reach `POST /api/eez-studio/exec`, the local bridge that starts a process.
+
+**Applied on `review/security-bot-branches` (§11.27, `tabulator-print-header-xss-fix-018a`):**
+- `src/lib/eez-studio/project-editor/flow/components/widgets/dashboard/tabulator.tsx` — `printHeader` / `printFooter` are assigned with `textContent` (`headerEl.textContent` / `footerEl.textContent`), so the project markup is never parsed as HTML.
+- `src/lib/eez-studio/home/print.html` — before the received markup is attached, it is parsed in an inert `DOMParser` document: blocked elements are removed (`script`, `iframe`, `frame`, `frameset`, `object`, `embed`, `applet`, `link`, `meta`, `base`, `form`, `noscript`, `template`, SVG animation elements), `on*` attributes, `srcdoc` and URL attributes with a scheme other than `http(s)` / `data:image/` are stripped, then the nodes are imported and attached with `replaceChildren(...)` instead of `document.body.innerHTML = …`. This also covers callers that still hand the print window markup directly.
+
+**Tests from this PR — taken** into `review/security-bot-branches`: `test/vitest/__tests__/tabulator-print-header-xss.test.ts` plus its runner and browser entry (`print-xss-run.mjs`, `print-xss-browser-entry.ts`). The runner now honours `CHROME_PATH` and tolerates Chrome holding its temp profile on Windows during cleanup. `npx vitest run test/vitest/__tests__/tabulator-print-header-xss.test.ts` → 2/2 pass — the runner reports `markupRan: false` and `execCalls: []` for both header and footer, in the dashboard and in the print document.
+
+**Related:** the same `tabulator.tsx`/`tabulator-print` surface is covered for cells and table configuration in §11.26 (`dashboard-table-xss-fix-bb29`, PR #132). Running all five XSS test files together: 30 tests pass.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.27 and §6.
+```
+
+### #125 `font-bitmap-oob-tests-fca1`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Tests and fix are both already on `review/security-bot-branches`. Closing without merging because the tests landed together with the fix branch (`font-glyph-bitmap-oob-fix-f82c`, PR #129) rather than on their own.
+
+**Finding:** `POST /api/eez-studio/extract-font` takes the uploaded font, bpp and code points and hands them to `process_font`, which copied a glyph bitmap as `width * height` bytes — ignoring FreeType's row `pitch` and pixel format. A blank monochrome glyph is stored in fewer bytes than that, so the copy ran past the glyph bitmap into heap memory and returned it as "pixels" (at bpp 8 a blank monochrome glyph returned 999 nonzero pixels, at the route-default bpp 4 about 4300).
+
+**Applied on `review/security-bot-branches` (§11.30, `font-glyph-bitmap-oob-fix-f82c`):**
+- `api/src/eez_studio/font_extract.rs` — the bitmap is no longer read as a flat `width * height` slice. New `unsafe fn gray_bitmap_rows(bitmap)` accepts only `FT_PIXEL_MODE_GRAY` (8-bit), rejects a null buffer or `|pitch| < width`, uses `stride = |pitch|` and `len = stride * rows` (checked), copies `width` bytes per row and reverses row order for a negative pitch. A glyph that cannot be copied is logged to stderr and pushed as an empty glyph (advance 0, no pixels) instead of reading arbitrary memory — the same shape as the existing load-failure path.
+- Outline fonts render as 8-bit gray, so their pixels are unchanged (rows are now sliced by pitch rather than assumed packed); only monochrome / embedded-bitmap glyphs change, and their old output was heap bytes.
+
+**Tests from this PR — taken** into `review/security-bot-branches`: `api/tests/font_bitmap_oob/` (`Cargo.toml`, `Cargo.lock`, `src/lib.rs`) — the standalone crate that compiles the real `font_extract.rs`, which is what makes the suite runnable without the Windows-only handlers. `cargo test --manifest-path api/tests/font_bitmap_oob/Cargo.toml` → 2/2 pass: a blank monochrome glyph returns no bytes past its bitmap, and an 8-bit gray glyph returns exactly its bitmap bytes.
+
+**Note:** the route stays unauthenticated — that part is the accepted-risk family (F2 / F12 / F3 / F4 / F6 / F10, §11.2). This fix removes the memory disclosure, not the access.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.30 and §6.
 ```
