@@ -71,7 +71,14 @@ module.exports = configure(function (/* ctx */) {
         VERSION: process.env.npm_package_version,
         BUILD_TIME: Date.now(),
         BUILD_HASH: require('crypto').createHash('md5').update(Date.now().toString()).digest('hex').substring(0, 8),
-        ...require("dotenv").config().parsed,
+        // User-library (apps library / hvacTools) endpoints: the values this
+        // app shipped with before they were moved out of this block. A root
+        // `.env` still overrides them, but blank entries no longer wipe them.
+        API_URL: "https://user-lib.temcocontrols.com",
+        API_WS_URL: "wss://user-lib.temcocontrols.com/ws",
+        ...Object.fromEntries(
+          Object.entries(require("dotenv").config().parsed || {}).filter(([, value]) => value !== "")
+        ),
       },
       // rawDefine: {}
       // ignorePublicFolder: true,
