@@ -808,6 +808,16 @@ Paired test branch `ping-client-ssrf-tests-b990` (`api/tests/ping_client_ssrf.rs
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.
 
+Residual (checked on the branch against the PR's own "Not fixed here" list):
+- `POST /api/database/backend/test` (`api/src/server_db/db_backend_routes.rs:143`) still takes `host` / `port`
+  from the request body and dials them in `test_mssql_connection` (`:282`), with no auth and no `local_operator`
+  gate — `db_backend_routes()` is merged into the router unguarded (`api/src/server.rs:315`). Same SSRF class,
+  **still open**, not part of this finding.
+- The EEZ Studio proxy named there is already guarded on this branch: `/api/eez-studio/proxy-fetch` and
+  `proxy-fetch-binary` (F24, §11.19) check every URL with `proxy_url_allowed` + `proxy_check_resolved`
+  (`api/src/eez_studio/mod.rs:763`) and re-check each redirect hop.
+- The ping route itself stays unauthenticated, like the rest of `/api` (F2 / F12 / F3 / F4 / F6 / F10, §11.2).
+
 ### 11.16 Applied — F14 `random-db-credential-key-d32d`
 
 Taken from the branch (`api/src/server_db/db_backend_config.rs`, `db_backend_routes.rs`, `api/Cargo.toml`).
@@ -1439,6 +1449,13 @@ has not been done yet. All comments say the same three things: what the bug was,
 | #127 | `dashboard-table-xss-tests-8da5` | 2026-12-22 | — | close without merging — tests **taken** with the fix (§11.26) |
 | #126 | `tabulator-print-header-xss-tests-2118` | 2026-12-22 | — | close without merging — tests **taken** with the fix (§11.27) |
 | #125 | `font-bitmap-oob-tests-fca1` | 2026-12-22 | — | close without merging — tests **taken** with the fix (§11.30) |
+| #133 | `restrict-client-ping-to-registered-clients-1713` | 2026-12-23 | — | close without merging — fix **applied** (§11.15); tests #123 taken with it |
+| #132 | `dashboard-table-xss-fix-bb29` | 2026-12-23 | — | close without merging — fix **applied** (§11.26); tests #127 taken with it |
+| #131 | `flow-payload-path-containment-5ddf` | 2026-12-23 | — | close without merging — fix **applied** (§11.13); tests #118 not taken |
+| #124 | `dashboard-archive-limits-3b58` | 2026-12-23 | — | close without merging — fix **applied** (§11.28); tests #121 taken with it |
+| #130 | `tabulator-print-header-xss-fix-018a` | 2026-12-23 | — | close without merging — fix **applied** (§11.27); tests #126 taken with it |
+| #129 | `font-glyph-bitmap-oob-fix-f82c` | 2026-12-23 | — | close without merging — fix **applied** (§11.30); tests #125 taken with it |
+| #128 | `bound-font-extract-codepoints-0601` | 2026-12-23 | — | close without merging — fix **applied** (§11.29, extended §11.35); tests #119 taken with it |
 
 ### #61 `db-backend-auth-tests-e36e`
 
@@ -3901,4 +3918,165 @@ Tests and fix are both already on `review/security-bot-branches`. Closing withou
 **Note:** the route stays unauthenticated — that part is the accepted-risk family (F2 / F12 / F3 / F4 / F6 / F10, §11.2). This fix removes the memory disclosure, not the access.
 
 Review record: `docs/t3000/security/security-branch-review.md` §11.30 and §6.
+```
+
+### #133 `restrict-client-ping-to-registered-clients-1713`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Fix already applied on `review/security-bot-branches` (§11.15) together with its tests (from #123). Closing without merging.
+
+**Finding:** `GET /api/database/server/ping-client` dialled whatever `ip` and `port` the query named — hostnames resolved too — and returned the connect result plus the OS error text. The route is unauthenticated and the webview binds `0.0.0.0`, so the building PC could be used as a TCP port scanner for every network it can reach, including ones the attacker cannot reach directly.
+
+**Applied on `review/security-bot-branches` (§11.15, `restrict-client-ping-to-registered-clients-1713`):**
+- `api/src/server_db/registry_service.rs` — `registered_client_addr(state, q)`: requires `server_db_enabled`, refuses any port other than `CLIENT_WEBVIEW_PORT = 9103`, parses `q.ip` as an IP literal (no DNS lookup), requires a stored `SERVER_CLIENT_REGISTRY` row for that address (MSSQL `mssql_find_ips` or the SeaORM query), and builds the `SocketAddr` from the **stored** IP on 9103 — nothing caller-supplied is dialled.
+- `ping_client` returns `(StatusCode, Json<PingClientResponse>)`: not registered / wrong port / not an IP literal / standalone → **403** "Target is not a registered client" with no connect attempt; connect failure → "Not reachable"; 5 s timeout → "Timed out" — the raw OS error text is gone.
+- `receive_heartbeat` takes `Option<ConnectInfo<SocketAddr>>` and requires the claimed `ip_address` to equal the peer (`to_canonical()`, so an IPv4-mapped IPv6 peer matches), otherwise **403**; `server_start` now serves with `into_make_service_with_connect_info::<SocketAddr>()` (`api/src/server.rs:557`), so the heartbeat can no longer plant a target in the registry for the ping route.
+- UI: the Network Topology Ping button (`NetworkTopologyWidget.tsx:728-742`) calls `pingClient(entry.ip_address)` — a registry entry, port 9103 — so it keeps working; a non-2xx answer is caught and shown as a failed ping.
+
+**Tests:** `api/tests/ping_client_ssrf.rs` from #123 is on the branch and passes with the fix — 5 cases (explicit port, the route's default port, a hostname resolving to the probe, a refused connection, open vs closed port), each with the registry row deliberately on a different address than the one requested, so authorizing the row does not authorize the dial.
+
+**"Not fixed here" — status on the branch:**
+- `POST /api/database/backend/test` — still unauthenticated and still dials a host/port taken from the request body (`api/src/server_db/db_backend_routes.rs:143`, connect in `test_mssql_connection` at `:282`; the router is merged without a guard at `api/src/server.rs:315`). Same SSRF class, not part of this finding, open on the branch.
+- The EEZ Studio device proxy — **covered** on this branch: `/api/eez-studio/proxy-fetch` and `proxy-fetch-binary` validate every URL with `proxy_url_allowed` + `proxy_check_resolved` (the function at `api/src/eez_studio/mod.rs:763`) and re-check each redirect hop (F24, §11.19).
+- The ping route itself stays unauthenticated, like the rest of `/api` — accepted-risk family F2 / F12 / F3 / F4 / F6 / F10 (§11.2).
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.15 and §6.
+```
+
+### #132 `dashboard-table-xss-fix-bb29`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Fix already applied on `review/security-bot-branches` (§11.26) together with its tests (from #127). Closing without merging.
+
+**Finding:** the dashboard table widget handed project-controlled cell data, column settings and the free-form “Advanced options” JSON straight to Tabulator, which writes much of it with `innerHTML` (`html` / `lookup` / `money` / `tickCross` formatters, column titles, group headers, `footerElement`, `placeholder`, `langs`, print header/footer). A crafted dashboard project opened in the page editor ran script in the webview, and that script can reach the local device API on 9103.
+
+**Applied on `review/security-bot-branches` (§11.26, `dashboard-table-xss-fix-bb29`):**
+- New `src/lib/eez-studio/eez-studio-shared/sanitize-tabulator.ts`:
+  - `sanitizeTabulatorHtml(value)` — its own DOMPurify instance (`DOMPurify(window)`, so hooks registered elsewhere on the default instance cannot widen it) and only when the string can start markup (`/<[a-zA-Z!/?]/`), so plain text such as `a < b & c` is left unchanged and the `plaintext` formatter still escapes it correctly.
+  - `sanitizeTabulatorOptions(options)` — walks data, keys, column definitions, configuration and persisted state recursively; functions and non-plain objects (persistence callbacks) are kept as they are; object keys are sanitized too.
+  - `"link"` formatters are swapped for `safeLinkFormatter`, which drops an `href` whose scheme is not http / https / mailto / tel (`isSafeTabulatorHref`, control characters stripped first).
+- `project-editor/flow/components/widgets/dashboard/tabulator.tsx` — options (:312) and the `persistenceReaderFunc` result (:316) go through `sanitizeTabulatorOptions`.
+- `instrument/window/history/items/tabulator.tsx` — the stored history options (:108) and its persistence reader (:124) do too. Those are the only two `new Tabulator(...)` call sites in the repo (`tabulator.tsx:139` and `:397`).
+- Print header / footer: on this branch they are written with `textContent` (`headerEl.textContent` :346, `footerEl.textContent` :361 — §11.27) rather than the sanitize-on-write the description mentions; same effect, and the project markup is never parsed as HTML. The print window document is sanitized in `src/lib/eez-studio/home/print.html` (§11.27).
+
+**Tests:** `test/vitest/__tests__/dashboard-table-html-xss.test.tsx` from #127 is on the branch with its harness (`chrome-html-handlers.mjs`, `dashboard-table-xss-entry.ts`, `test/vitest/setup-file.js` and the `vitest.config.mjs` aliases); 6/6 pass — html column formatter, advanced JSON selecting `html`, free-form configuration with cells, configuration footer, print header/footer, tick/cross HTML.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.26 and §6.
+```
+
+### #131 `flow-payload-path-containment-5ddf`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Fix already applied on `review/security-bot-branches` (§11.13). Closing without merging.
+
+**Finding:** `GET /api/flows/{flow_id}/payload/{seq}` read whatever path sat in `T3_FLOW_STEP.payload_ref` and returned it, and `POST /api/flows/clear-all` / `POST /api/flows/purge` deleted every path in `payload_ref` and `T3_FLOW_PAYLOAD.file_path` — unauthenticated, on a service bound to `0.0.0.0:9103`. With a row planted through the generic device-table route that is any text file the service account can open, or any file it can delete.
+
+**Applied on `review/security-bot-branches` (§11.13, `flow-payload-path-containment-5ddf`, taken as-is, `api/src/logging/flow_api.rs`):**
+- `resolve_payload_path(stored)` (:352) — canonicalises `get_t3000_log_path()` and the stored path (so `..` and symlinks are resolved), requires the result to be strictly inside the log root and a regular file.
+- `same_file` (:366 unix `dev`+`ino`; :372 Windows length+created+modified).
+- `read_payload_file(stored)` (:378) — opens the resolved path, compares the opened handle's metadata with the checked metadata (a swap between check and open is rejected), and reads from that handle; `get_payload` maps `Rejected` to **404** "no offloaded payload for this step" (:320-322).
+- `remove_payload_file(stored)` (:393) — re-checks type and identity before `remove_file`; `purge_flows` and `clear_all_flows` use it for both `T3_FLOW_PAYLOAD.file_path` and `T3_FLOW_STEP.payload_ref` (:508, :523, :575, :586).
+
+**"Not fixed here" — status on the branch:**
+- `POST/PUT/DELETE /api/t3_device/{table}` — the "any table and column name" half is **closed** here by F16 (§11.4): every generic table route maps the name through `allowlisted_table()` (:116; called at :2137, :2204, :2237, :2284, :2336) against `get_valid_table_names()`, and values are bound. `T3_FLOW_STEP` / `T3_FLOW_PAYLOAD` are **not** in the allow-list, so the planting step the description relies on no longer works through this route. Authentication there — accepted-risk family (§11.2).
+- Flow routes: `/api/flows/purge` and `/api/flows/clear-all` are behind `require_local_operator` (§11.14, F9); the read routes, `client-step`, `frontend-start` / `frontend-done` are still unauthenticated, like the rest of `/api` (§11.2).
+
+**Behaviour:** a payload row pointing outside the log root (or a missing file) answers **404** instead of `500 could not read payload file`, and `clear-all` / `purge` skip those rows (not counted in `deleted_payloads`). The only in-repo writer, `write_detail_file` (`api/src/logging/flow.rs:193`), writes under the log root, so real payloads still read and delete.
+
+**Tests:** the paired tests from #118 (`api/tests/flow_payload_path_security.rs`) were **not taken** onto this branch — the file is not there; the containment is verified from the code path above (§6).
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.13 and §6.
+```
+
+### #124 `dashboard-archive-limits-3b58`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Fix already applied on `review/security-bot-branches` (§11.28) together with its tests (from #121). Closing without merging.
+
+**Finding:** the browser zip unpacker behind `require("decompress")` in `src/t3-eez-bridge/bridge/browser-polyfill.ts` inflated every entry fully into memory with no limit on uncompressed size, entry count or ratio, and `_loadProject` could take the project path from an http(s) URL on any origin (`?open=`, master path, import path). A few-kilobyte `.eez-dashboard` could expand until the designer tab ran out of memory (an 8 MiB body from a zip under 1% of that size).
+
+**Applied on `review/security-bot-branches` (§11.28, `dashboard-archive-limits-3b58`):**
+- `src/t3-eez-bridge/bridge/browser-polyfill.ts` — the `decompress` shim is bounded on what it actually inflates: `MAX_ARCHIVE_BYTES = 64 MiB` (:372), `MAX_ENTRIES = 1000` (:373), `MAX_TOTAL_UNCOMPRESSED_BYTES = 128 MiB` (:374), `MAX_COMPRESSION_RATIO = 100` (:375) past `RATIO_CHECK_THRESHOLD_BYTES = 1 MiB` (:376). Declared sizes from the central directory are summed and rejected early (:415); per entry the limit is `min(declared size, remaining total, max(1 MiB, compressedLen × 100))`, and the `DecompressionStream` reader is cancelled and the entry refused ("Archive entry expands beyond the allowed size") the moment it is crossed (:471). Stored (uncompressed) entries are counted too. Central-directory bounds are clamped (`cdEnd = min(cdOffset + cdSize, data.length)`) and a local-header offset past the end is skipped.
+- `src/lib/eez-studio/project-editor/store/open-projects-manager.ts` — `_loadProject`'s URL branch only fetches http(s) from the page's own origin: `isSameOriginUrl` (:457, used at :299) requires `location.origin` to be non-empty and not `"null"`, and equal to `new URL(url).origin`.
+
+**Both callers covered:** `require("decompress")` appears in exactly two places — `open-projects-manager.ts:327` (project load) and `debug-info-runtime.ts:33` (`loadDebugInfo`) — and both go through the same bounded shim.
+
+**Tests:** `test/vitest/__tests__/dashboard-archive-expansion.test.ts` from #121 is on the branch with its aliases (`main/settings`, `sha256`) and the `webview-dashboard-decompress` plugin in `vitest.config.mjs`; 5/5 pass — the 8 MiB bomb is refused via remote URL, local file, master path and import path, and a small local archive still unpacks.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.28 and §6.
+```
+
+### #130 `tabulator-print-header-xss-fix-018a`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Fix already applied on `review/security-bot-branches` (§11.27) together with its tests (from #126). Closing without merging.
+
+**Finding:** the dashboard table widget put a project's `printHeader` / `printFooter` strings into the page with `innerHTML`, and `home/print.html` then assigned the resulting markup to `innerHTML` again — in a window created with Node integration on and context isolation off. A crafted project whose flow prints that table could run script in both windows, i.e. start programs as the operator and read local projects and stored controller credentials.
+
+**Applied on `review/security-bot-branches` (§11.27, `tabulator-print-header-xss-fix-018a`):**
+- `src/lib/eez-studio/project-editor/flow/components/widgets/dashboard/tabulator.tsx` — `printHtml` (:339) inserts the header and footer with `textContent` (`headerEl.textContent` :346, `footerEl.textContent` :361), so tags in those strings print as literal text.
+- `src/lib/eez-studio/home/print.html` — second layer: the incoming markup is parsed in an inert `DOMParser` document and `sanitizePrintContent` removes script-capable elements (`script, iframe, frame, frameset, object, embed, applet, link, meta, base, form, noscript, template, portal`, SVG animation elements), strips `on*` attributes, `srcdoc` and URL attributes whose scheme is not `http` / `https` / `data:image/`; the nodes are imported and attached with `document.body.replaceChildren(...)` (:76) instead of `innerHTML`. Styles and images survive; the content only arrives from the `printPDF` IPC handler.
+
+**Tests:** `test/vitest/__tests__/tabulator-print-header-xss.test.ts` from #126 is on the branch with its runner (`print-xss-run.mjs`, `print-xss-browser-entry.ts`); 2/2 pass — `markupRan: false`, `execCalls: []` for header and footer, in the dashboard and in the print document.
+
+**"Not fixed here" — status on the branch:**
+- Node integration / context isolation in the studio windows: **unchanged** — `main/window.ts:70-75` (and `eez-studio-shared/service.ts:160-165`, `instrument/connection/file-type.ts:74-79`) still set `nodeIntegration: true`, `contextIsolation: false`; that needs the preload API redesign.
+- Table cells with Tabulator's `html` formatter: **closed on this branch** by §11.26 (`dashboard-table-xss-fix-bb29`) — every string in the Tabulator options (cells, columns, configuration, persisted state) goes through `sanitizeTabulatorHtml` before Tabulator sees it, so handlers and scripts are stripped in the dashboard too, not only in the print window.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.27 and §6.
+```
+
+### #129 `font-glyph-bitmap-oob-fix-f82c`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Fix already applied on `review/security-bot-branches` (§11.30) together with its tests (from #125). Closing without merging.
+
+**Finding:** `process_font` in `api/src/eez_studio/font_extract.rs` copied every FreeType glyph bitmap as `width * height` tightly packed bytes — ignoring row `pitch` and pixel mode. Embedded bitmap glyphs (monochrome BDF, 2/4-bit gray, BGRA) hold far fewer bytes than that, so the copy ran past the bitmap into adjacent heap memory and returned it as glyph `pixels` on `POST /api/eez-studio/extract-font` (unauthenticated, `0.0.0.0:9103`). A blank 180×47 monochrome glyph returned over 1000 nonzero bytes.
+
+**Applied on `review/security-bot-branches` (§11.30, `font-glyph-bitmap-oob-fix-f82c`):**
+- `api/src/eez_studio/font_extract.rs` — new `unsafe fn gray_bitmap_rows(bitmap)` (:385) accepts only `FT_PIXEL_MODE_GRAY` (8-bit), a non-null buffer and `|pitch| >= width`; it builds the slice from `stride = |pitch|` times `rows` (`checked_mul`), copies `width` bytes per row and walks rows backwards when `pitch` is negative. Anything else returns `None`.
+- A glyph the helper rejects is logged to stderr (:149-152) and pushed as an empty glyph (advance 0, no pixels) — the same shape as the existing FreeType load-failure path; the function no longer reads out-of-bounds memory.
+- Outline fonts render as 8-bit gray, so their pixels are unchanged (rows are now sliced by pitch rather than assumed packed); monochrome and other embedded-bitmap glyphs change, and their old output was heap bytes.
+
+**Callers:** `process_font` is called from exactly one place — `extract_font` (`api/src/eez_studio/mod.rs:1297`).
+
+**Tests:** `api/tests/font_bitmap_oob/` from #125 (`Cargo.toml`, `Cargo.lock`, `src/lib.rs` — standalone crate compiling the real `font_extract.rs`) is on the branch; `cargo test --manifest-path api/tests/font_bitmap_oob/Cargo.toml` → 2/2 pass (a blank monochrome glyph returns no bytes past its bitmap; an 8-bit gray glyph returns exactly its bitmap bytes).
+
+**Residual:** the route itself stays unauthenticated — accepted-risk family F2 / F12 / F3 / F4 / F6 / F10 (§11.2). This fix removes the memory disclosure, not the access.
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.30 and §6.
+```
+
+### #128 `bound-font-extract-codepoints-0601`
+
+Comment to post on the PR, then **Close pull request** (do not merge):
+
+```markdown
+Fix already applied on `review/security-bot-branches` (§11.29, extended in §11.35) together with its tests (from #119). Closing without merging.
+
+**Finding:** `POST /api/eez-studio/extract-font` expanded every caller-supplied `[from, to]` range and every character of `symbols` into a `Vec<u32>` with no limit, then rasterized each entry — unauthenticated, on `0.0.0.0:9103`, inside the 32-bit T3000 host process. A small JSON body could ask for tens of millions of code points.
+
+**Applied on `review/security-bot-branches` (§11.29, `bound-font-extract-codepoints-0601`):**
+- `api/src/eez_studio/mod.rs` — `MAX_EXTRACT_CODEPOINTS = 32_768` (:1154), `MAX_UNICODE_CODEPOINT = 0x10FFFF` (:1167); `range_bound()` (:1177) rejects any bound that is not an integer in `0..=U+10FFFF` with **400**; `collect_requested_codepoints()` (:1188) charges every range span and every `symbols` char against one budget **before** pushing, summed over all ranges, symbols and font entries, and answers **413 Payload Too Large** when exceeded (and 400 for an inverted range).
+- Extended on the branch beyond the description (§11.35): `MAX_FONT_SIZE_PX = 512` refuses a larger pixel size with 400, and `extract_budget(size)` (:1170) shrinks the code-point budget with the font size — `MAX_EXTRACT_PIXELS = 32768 × 32²`, i.e. 8192 code points at 64 px, 512 at 256 px, 128 at 512 px (`size <= 32` px keeps 32 768). This closes the "`size` is still unbounded" item the description lists as not fixed.
+
+**Caller:** `font-extract/lvgl.ts` only, whose ranges come from `getEncodings` in `font.tsx` (already rejects negative and inverted ranges); normal requests below the caps are unchanged.
+
+**Tests:** `api/tests/font_extract_bounds.rs` from #119 is on the branch and was extended in §11.35 — 7/7 pass: a 26-point ASCII span still extracts 26 glyphs; a 20 M code-point span, a later chunk, a `2^32` truncated end and a 20 M `symbols` string are refused without expanding; a 100 000 px size, 0 px and bpp 3 answer 400; and 500 code points at 512 px answer 413 without rasterizing.
+
+**Residual:** the route stays unauthenticated — accepted-risk family F2 / F12 / F3 / F4 / F6 / F10 (§11.2).
+
+Review record: `docs/t3000/security/security-branch-review.md` §11.29, §11.35 and §6.
 ```
