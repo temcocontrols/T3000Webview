@@ -388,6 +388,21 @@ async fn unauthenticated_status_and_sql_routes_do_not_reveal_shared_password() {
             .unwrap(),
     )
     .await;
+    if query_code == StatusCode::FORBIDDEN {
+        // This branch makes the develop SQL console host-only (F7 §11.8 + F9 §11.14).
+        // The router built here carries no ConnectInfo, so the gate refuses the caller
+        // before any SQL runs - the stronger outcome for the property under test.
+        let text = query_body.to_string();
+        assert!(
+            !text.contains(&stored.postgres_password)
+                && !text.contains(&stored.mssql_password)
+                && !text.contains(&stored.mysql_password),
+            "the refusal must not carry the stored database secrets"
+        );
+        unsafe { std::env::remove_var("T3000_DATABASE_PATH") };
+        let _ = std::fs::remove_dir_all(&stored.dir);
+        return;
+    }
     assert_eq!(
         query_code,
         StatusCode::OK,

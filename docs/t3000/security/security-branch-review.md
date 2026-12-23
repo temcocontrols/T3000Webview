@@ -3,20 +3,21 @@
 Technical review of the branches the automated agents created for the security remediation work.
 Baseline: `main` @ `3d2e73f9` (webview 26.1217.01).
 
-Status: all 37 fix branches are triaged (26 applied, 3 partly applied, 6 skipped as accepted risk,
-1 rejected, 1 duplicate) and the gap items are closed — everything is on `review/security-bot-branches`.
-The 73 bot PRs (`#61–#133`) are superseded by that branch and should be closed.
+Status (23 Dec 2026): all 37 fix branches are triaged (26 applied, 3 partly applied, 6 skipped as accepted
+risk, 1 rejected, 1 duplicate) and the gap items are closed — everything is on `review/security-bot-branches`.
+The 73 bot PRs (`#61–#133`) were closed without merging; that branch holds the work.
 
-Per-branch decision table (branch / real bug / close / reason / detail): **§12** at the end of this document.
+Per-branch decision table (branch / real bug / disposition / reason / detail): **§12** at the end of this document.
 (The former §4 counts table was folded into §12, hence the numbering skips 4.)
 
 ## 1. Scope
 
 - **77 `origin/cursor/*` branches**, all authored by *Cursor Agent* on 14–15 Dec 2026:
   **37 fix / implementation branches** and **40 draft-test branches** (`*-tests-*`).
-- **PR state (17 Dec 2026, GitHub search)**: **73 open** PRs = every number `#61` … `#133`;
+- **PR state**: on 17 Dec 2026 GitHub showed **73 open** PRs = every number `#61` … `#133`;
   58 closed, all of them historical (`≤ #60`, none of them a remediation PR) — nothing of the
-  remediation work is merged or closed. `#61–#116` are the 56 PRs the Security review analysed;
+  remediation work was merged. All 73 were closed without merging on 23 Dec 2026 (the work is on
+  `review/security-bot-branches`, §10). `#61–#116` are the 56 PRs the Security review analysed;
   `#117–#133` (17 PRs, opened 15 Dec) cover the newer batch in §5. Four branches have **no PR**:
   `require-auth-device-writes-5833`, `fdd-routes-require-auth-34cf`, `require-auth-config-routes-ace6`,
   `protect-logging-switch-aef6` (77 branches − 4 = 73 PRs).
@@ -321,6 +322,23 @@ All items below are applied; the list records the order they were landed in and 
 10. **`local-only-activity-log-wipe-8c6e` applied (§11.14)** — one `local_operator` module, also on `/api/develop/logs/clear` and
     `/api/develop/database/query` (F8 is its duplicate, not taken).
     **`restrict-client-ping-to-registered-clients-1713` applied (§11.15)**; **`bound-font-extract-codepoints-0601` applied (§11.29)**; **`font-glyph-bitmap-oob-fix-f82c` applied (§11.30)**; **AI endpoint guard applied (§11.31)**; **screenshot path read applied (§11.32)**; **developer file browser host-only applied (§11.33)**; **follow-ups applied (§11.34)**; **font size/bpp bound applied (§11.35)**.
+
+### Verification (23 Dec 2026, branch head `64c6f99b`)
+
+`cargo check --manifest-path api/Cargo.toml --tests` clean. Rust suites, all green:
+`ai_endpoint_guard` 3/3, `ai_settings_disclosure` 3/3, `develop_database_viewer_guard` 2/2,
+`develop_files_guard` 1/1, `eez_bridge_guards` 11/11, `eez_store_attach_guard` 1/1,
+`local_operator_guard` 3/3, `support_routes` 9/9, `font_extract_bounds` 7/7, `font_bitmap_oob` 2/2,
+`hostname_derived_db_key` 2/2.
+
+Environment-bound, not code failures:
+- `ping_client_ssrf` 4/5 — the fifth test binds a probe on `127.0.0.2:9103` and fails (os error 10013)
+  while `T3000.exe` holds `0.0.0.0:9103` on the test PC; re-run with the app closed.
+- `catalog_proxy_ssrf` 0/9 — the harness needs `sudo` to build its proxy lab (Linux only).
+
+Front end: vitest `dashboard-archive-expansion` + `symbol-color-xss` + `markdown-xss` +
+`design-hub-background-xss` 27/27; `dashboard-table-html-xss` + `tabulator-print-header-xss` 8/8
+(needs `CHROME_PATH`); `node test/security/clipboard-html-paste.test.mjs` pass.
 
 ## 11. Applied changes (by entry)
 
@@ -848,6 +866,12 @@ with the fix, including its 8 dev-dependency entries in `api/Cargo.toml`.
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm run typecheck` → *no
 regressions*.
 
+Assertion adapted on the branch (23 Dec 2026): `unauthenticated_status_and_sql_routes_do_not_reveal_shared_password`
+expected `POST /api/develop/database/query` → **200**, but that console is host-only on this branch
+(F7 §11.8 + F9 §11.14) and the test router carries no `ConnectInfo`, so the caller is refused with **403**.
+The test now accepts the 403 and checks that the refusal body carries none of the stored secrets —
+`cargo test --manifest-path api/Cargo.toml --test hostname_derived_db_key` → 2/2 pass.
+
 ### 11.17 Applied — F15 `hide-ai-provider-secrets-aa49`
 
 Taken from the branch (`api/src/ai/routes.rs`, `src/t3-react/features/ai-chat/components/ChatPanel.tsx`).
@@ -1285,13 +1309,13 @@ regressions*.
 413 without rasterizing; the same span at 32 px → 200).
 Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean.
 
-## 12. Summary — every fix branch and the 73 open PRs
+## 12. Summary — every bot branch and its disposition
 
-`PR`, `Branch` and the GitHub PR title for all 73 open bot PRs (`#61–#133`) — PR head SHA matched to the branch tip with `git ls-remote` (22 Dec 2026). The GitHub pull-request page shows the `PR title`, not the branch name; the branch (`cursor/<name>`) is only visible inside the PR, so search the title words to find it.
+`PR`, `Branch` and the GitHub PR title for the 73 bot PRs (`#61–#133`), all closed without merging on 23 Dec 2026 — PR head SHA matched to the branch tip with `git ls-remote` (22 Dec 2026). The GitHub pull-request page shows the `PR title`, not the branch name; the branch (`cursor/<name>`) is only visible inside the PR, so search the title words to find it.
 
-`Real bug`, `Close`, `Reason` and `Summary detail` are the per-branch close decision for the 37 fix branches; the 40 draft-test rows point at §6 (`Summary detail` is that table's files + rule/pair).
+`Real bug`, `Disposition`, `Reason` and `Summary detail` are the per-branch decision for the 37 fix branches — `Disposition` `Yes` means *closed without merging*, and the bracketed qualifier names the exception (rejected / won't fix / duplicate); the 40 draft-test rows point at §6 (`Summary detail` is that table's files + rule/pair).
 
-| PR | Branch | GitHub PR title | Real bug | Close | Reason | Summary detail |
+| PR | Branch | GitHub PR title | Real bug | Disposition | Reason | Summary detail |
 |---|---|---|---|---|---|---|
 | #61 | `db-backend-auth-tests-e36e` | Test unauthenticated shared-database configuration changes | — | Yes | draft-test branch — see §6 | `api/tests/db_backend_auth.rs` — F10 (gate skipped — §11.2) |
 | #62 | `develop-log-clear-auth-tests-db71` | Test unauthenticated developer log deletion | — | Yes | draft-test branch — see §6 | `api/tests/develop_log_clear_auth.rs` — F8 (duplicate — covered by F9 §11.14) |
@@ -1371,95 +1395,96 @@ Compile state: `cargo check --manifest-path api/Cargo.toml --tests` → clean.
 | — | `protect-logging-switch-aef6` | — (no PR) | Yes (small) | Yes (won't fix) | same; falls back to the compiled key | gates log settings routes, blocks `log.*` via generic config writer |
 | — | `require-auth-config-routes-ace6` | — (no PR) | Yes — F10 | Yes (won't fix) | same; credential protected by F14 | `require_auth` on `/api/config/*` |
 
-All 40 draft-test branches also close — see the draft-test branch table in §6.
+All 40 draft-test branches were closed the same way — see the draft-test branch table in §6.
 Count: 37 fix branches — 26 applied, 3 partly applied, 6 skipped (accepted risk), 1 rejected, 1 duplicate.
 
 ## 13. Close comments posted on the PRs (tracking)
 
-One row per PR as the close comment is written. **Comment written** = the text is ready in this doc (see the
-`###` block for that PR below); **Posted** = the comment is on the PR and the PR is closed. A PR with no row here
-has not been done yet. All comments say the same three things: what the bug was, what was applied on
-`review/security-bot-branches`, and where it is recorded in this file.
+One row per PR. **Comment written** = the text is ready in this doc (see the
+`###` block for that PR below); **Posted** = the comment is on the PR and the PR is closed without merging.
+All 73 bot PRs were closed without merging on 23 Dec 2026 — the `Outcome` column records the decision for each.
+Every comment says the same three things: what the bug was, what was applied on `review/security-bot-branches`,
+and where it is recorded in this file.
 
 | PR | Branch | Comment written | Posted | Outcome |
 |---|---|---|---|---|
-| #61 | `db-backend-auth-tests-e36e` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F10 accepted risk (§11.2) |
-| #62 | `develop-log-clear-auth-tests-db71` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F8 duplicate of F9, already gated (§11.14) |
-| #63 | `mcp-unauth-control-tests-2855` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F2 accepted risk (§11.2) |
-| #64 | `device-table-sqli-tests-f5c9` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F16 fix already applied (§11.4) |
-| #65 | `variable-update-auth-tests-efef` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F4 accepted risk (§11.2) |
-| #66 | `develop-sql-console-tests-f27a` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F7 applied (read-only console, §11.8) + F9 host-only (§11.14) |
-| #67 | `client-shipped-api-secret-tests-9dee` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F12/F13 accepted risk (§11.2) |
-| #68 | `design-hub-background-xss-tests-801b` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.22) |
-| #69 | `store-sql-exec-tests-ec80` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F19 partly applied (ATTACH limit only, §11.7) |
-| #70 | `escape-drawing-background-color-0377` | 2026-12-22 | — | close without merging — fix applied on `review/security-bot-branches`, diff identical to this PR (§11.22) |
-| #71 | `stop-shipped-api-key-bypass-d83a` | 2026-12-22 | — | close without merging — fix **rejected**: needs the operator to enter a key by hand, no UI for it (F13, §11.2) |
-| #72 | `device-route-auth-tests-be35` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F3 accepted risk (§11.2), secret-echo half fixed by F5 (§11.3) |
-| #73 | `open-panel-route-auth-tests-adf1` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F5 secret-hiding half applied (§11.3), guard half skipped |
-| #74 | `require-mcp-auth-0437` | 2026-12-22 | — | close without merging — fix **skipped** (accepted risk): a bearer token makes every MCP client add a header (F2, §11.2) |
-| #75 | `develop-log-path-traversal-tests-5f99` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F20 already applied (§11.12) |
-| #76 | `catalog-proxy-ssrf-tests-87db` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.19) |
-| #77 | `studio-path-traversal-tests-1f29` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F21 already applied (§11.20) |
-| #78 | `lock-down-develop-sql-console-3b99` | 2026-12-22 | — | close without merging — fix **partly applied**: console kept read-only + host-only (§11.8, §11.14) |
-| #79 | `log-viewer-path-traversal-fix-ca3c` | 2026-12-22 | — | close without merging — fix applied as-is on `review/security-bot-branches` (§11.12) |
-| #80 | `store-sql-loopback-only-a864` | 2026-12-22 | — | close without merging — fix **partly applied**: ATTACH limit only, loopback gate skipped (§11.7) |
-| #81 | `hostname-derived-db-key-tests-916a` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.16) |
-| #82 | `device-table-sql-injection-fix-0192` | 2026-12-22 | — | close without merging — fix applied as-is on `review/security-bot-branches` (§11.4) |
-| #83 | `auth-bypass-tests-42ed` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F12 accepted risk (§11.2) |
-| #84 | `markdown-xss-tests-95bc` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical files on the branch (§11.23) |
-| #85 | `restrict-log-deletion-to-local-operator-c524` | 2026-12-22 | — | close without merging — **duplicate** of F9, already gated by `local_operator` (§11.14) |
-| #86 | `eez-studio-exec-authz-tests-4d1d` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F1 endpoint already removed (§11.1) |
-| #87 | `device-proxy-ssrf-tests-1322` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F25 already applied (§11.21) |
-| #88 | `sanitize-project-markdown-0e9c` | 2026-12-22 | — | close without merging — fix applied, tests #84 taken with it (§11.23) |
-| #89 | `confine-studio-bridge-paths-04d2` | 2026-12-22 | — | close without merging — fix applied (picked folder host-only, §11.20) |
-| #90 | `catalog-proxy-ssrf-fix-62f3` | 2026-12-22 | — | close without merging — fix applied (system proxy kept), tests #76 taken (§11.19) |
-| #91 | `random-db-credential-key-d32d` | 2026-12-22 | — | close without merging — fix applied, tests #81 taken with it (§11.16) |
-| #92 | `per-install-api-secret-47c3` | 2026-12-22 | — | close without merging — fix **skipped** (accepted risk): LAN browsers could fetch the token too (F12, §11.2) |
-| #93 | `device-proxy-discovered-only-17f0` | 2026-12-22 | — | close without merging — fix applied (discovered devices only, §11.21) |
-| #94 | `require-auth-panel-secrets-reset-f31d` | 2026-12-22 | — | close without merging — fix **partly applied**: password hiding only (§11.3) |
-| #95 | `remove-studio-exec-endpoint-a0ec` | 2026-12-22 | — | close without merging — fix applied as-is, route removed (§11.1) |
-| #96 | `point-tag-sql-injection-tests-ff5c` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F17 already applied (§11.5) |
-| #97 | `flow-log-clear-auth-tests-f725` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F9 already applied (§11.14) |
-| #98 | `fdd-sql-injection-tests-e47c` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F18 already applied (§11.6) |
-| #99 | `report-send-authz-tests-0c07` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F11 already applied (§11.18) |
-| #100 | `docs-page-traversal-tests-24a0` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F22 already applied (§11.11) |
-| #101 | `fdd-unbounded-trend-load-tests-ee97` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F30 already applied (§11.9) |
-| #102 | `symbol-color-xss-tests-e0fc` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.24) |
-| #103 | `fdd-route-auth-tests-e377` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F6 accepted risk (§11.2) |
-| #104 | `clipboard-paste-xss-tests-0277` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical files on the branch (§11.25) |
-| #105 | `point-tag-sql-injection-fix-8003` | 2026-12-22 | — | close without merging — fix applied as-is on `review/security-bot-branches` (§11.5) |
-| #106 | `hvac-symbol-color-xss-fix-3e68` | 2026-12-22 | — | close without merging — fix applied to both HVAC copies, tests #102 taken (§11.24) |
-| #107 | `upload-path-confinement-tests-2ca6` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F23 already applied (§11.10) |
-| #108 | `local-only-activity-log-wipe-8c6e` | 2026-12-22 | — | close without merging — fix applied as-is, widened to the host's own addresses (§11.14) |
-| #109 | `ai-settings-disclosure-tests-9a65` | 2026-12-22 | — | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.17) |
-| #110 | `clipboard-paste-xss-fix-612d` | 2026-12-22 | — | close without merging — fix applied to both HVAC copies, tests #104 taken (§11.25) |
-| #111 | `fdd-rules-sql-parameters-bd3e` | 2026-12-22 | — | close without merging — fix applied as-is on `review/security-bot-branches` (§11.6) |
-| #112 | `bound-fdd-trend-history-load-f2a1` | 2026-12-22 | — | close without merging — fix applied by hand on top of F18 (§11.9) |
-| #113 | `docs-page-traversal-fix-63ef` | 2026-12-22 | — | close without merging — fix applied and extended (GitHub link fallback, §11.11) |
-| #114 | `upload-path-confinement-fix-aa71` | 2026-12-22 | — | close without merging — fix applied as-is on `review/security-bot-branches` (§11.10) |
-| #115 | `hide-ai-provider-secrets-aa49` | 2026-12-22 | — | close without merging — fix applied, tests #109 taken with it (§11.17) |
-| #116 | `report-send-operator-key-a0b1` | 2026-12-22 | — | close without merging — fix applied by hand (operator key + token, §11.18) |
-| #117 | `config-route-auth-tests-6704` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; F10 accepted risk (§11.2) |
-| #118 | `flow-payload-path-tests-d4b1` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; payload containment already applied (§11.13) |
-| #119 | `font-extract-bounds-tests-69f9` | 2026-12-22 | — | close without merging — tests **taken** with the fix and extended for size/bpp (§11.29, §11.35) |
-| #120 | `logging-switch-auth-tests-02bb` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; `protect-logging-switch-aef6` has no PR, gate skipped (§11.2) |
-| #121 | `dashboard-archive-expansion-tests-8271` | 2026-12-22 | — | close without merging — tests **taken** with the fix (§11.28) |
-| #122 | `hvac-drawing-auth-tests-541e` | 2026-12-22 | — | close without merging — draft-test branch, tests not taken; no fix branch, accepted risk (§3.4) |
-| #123 | `ping-client-ssrf-tests-b990` | 2026-12-22 | — | close without merging — tests **taken** with the fix (§11.15) |
-| #127 | `dashboard-table-xss-tests-8da5` | 2026-12-22 | — | close without merging — tests **taken** with the fix (§11.26) |
-| #126 | `tabulator-print-header-xss-tests-2118` | 2026-12-22 | — | close without merging — tests **taken** with the fix (§11.27) |
-| #125 | `font-bitmap-oob-tests-fca1` | 2026-12-22 | — | close without merging — tests **taken** with the fix (§11.30) |
-| #133 | `restrict-client-ping-to-registered-clients-1713` | 2026-12-23 | — | close without merging — fix **applied** (§11.15); tests #123 taken with it |
-| #132 | `dashboard-table-xss-fix-bb29` | 2026-12-23 | — | close without merging — fix **applied** (§11.26); tests #127 taken with it |
-| #131 | `flow-payload-path-containment-5ddf` | 2026-12-23 | — | close without merging — fix **applied** (§11.13); tests #118 not taken |
-| #124 | `dashboard-archive-limits-3b58` | 2026-12-23 | — | close without merging — fix **applied** (§11.28); tests #121 taken with it |
-| #130 | `tabulator-print-header-xss-fix-018a` | 2026-12-23 | — | close without merging — fix **applied** (§11.27); tests #126 taken with it |
-| #129 | `font-glyph-bitmap-oob-fix-f82c` | 2026-12-23 | — | close without merging — fix **applied** (§11.30); tests #125 taken with it |
-| #128 | `bound-font-extract-codepoints-0601` | 2026-12-23 | — | close without merging — fix **applied** (§11.29, extended §11.35); tests #119 taken with it |
+| #61 | `db-backend-auth-tests-e36e` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F10 accepted risk (§11.2) |
+| #62 | `develop-log-clear-auth-tests-db71` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F8 duplicate of F9, already gated (§11.14) |
+| #63 | `mcp-unauth-control-tests-2855` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F2 accepted risk (§11.2) |
+| #64 | `device-table-sqli-tests-f5c9` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F16 fix already applied (§11.4) |
+| #65 | `variable-update-auth-tests-efef` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F4 accepted risk (§11.2) |
+| #66 | `develop-sql-console-tests-f27a` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F7 applied (read-only console, §11.8) + F9 host-only (§11.14) |
+| #67 | `client-shipped-api-secret-tests-9dee` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F12/F13 accepted risk (§11.2) |
+| #68 | `design-hub-background-xss-tests-801b` | 2026-12-22 | 2026-12-23 | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.22) |
+| #69 | `store-sql-exec-tests-ec80` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F19 partly applied (ATTACH limit only, §11.7) |
+| #70 | `escape-drawing-background-color-0377` | 2026-12-22 | 2026-12-23 | close without merging — fix applied on `review/security-bot-branches`, diff identical to this PR (§11.22) |
+| #71 | `stop-shipped-api-key-bypass-d83a` | 2026-12-22 | 2026-12-23 | close without merging — fix **rejected**: needs the operator to enter a key by hand, no UI for it (F13, §11.2) |
+| #72 | `device-route-auth-tests-be35` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F3 accepted risk (§11.2), secret-echo half fixed by F5 (§11.3) |
+| #73 | `open-panel-route-auth-tests-adf1` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F5 secret-hiding half applied (§11.3), guard half skipped |
+| #74 | `require-mcp-auth-0437` | 2026-12-22 | 2026-12-23 | close without merging — fix **skipped** (accepted risk): a bearer token makes every MCP client add a header (F2, §11.2) |
+| #75 | `develop-log-path-traversal-tests-5f99` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F20 already applied (§11.12) |
+| #76 | `catalog-proxy-ssrf-tests-87db` | 2026-12-22 | 2026-12-23 | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.19) |
+| #77 | `studio-path-traversal-tests-1f29` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F21 already applied (§11.20) |
+| #78 | `lock-down-develop-sql-console-3b99` | 2026-12-22 | 2026-12-23 | close without merging — fix **partly applied**: console kept read-only + host-only (§11.8, §11.14) |
+| #79 | `log-viewer-path-traversal-fix-ca3c` | 2026-12-22 | 2026-12-23 | close without merging — fix applied as-is on `review/security-bot-branches` (§11.12) |
+| #80 | `store-sql-loopback-only-a864` | 2026-12-22 | 2026-12-23 | close without merging — fix **partly applied**: ATTACH limit only, loopback gate skipped (§11.7) |
+| #81 | `hostname-derived-db-key-tests-916a` | 2026-12-22 | 2026-12-23 | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.16) |
+| #82 | `device-table-sql-injection-fix-0192` | 2026-12-22 | 2026-12-23 | close without merging — fix applied as-is on `review/security-bot-branches` (§11.4) |
+| #83 | `auth-bypass-tests-42ed` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F12 accepted risk (§11.2) |
+| #84 | `markdown-xss-tests-95bc` | 2026-12-22 | 2026-12-23 | close without merging — tests **taken** with the fix, byte-identical files on the branch (§11.23) |
+| #85 | `restrict-log-deletion-to-local-operator-c524` | 2026-12-22 | 2026-12-23 | close without merging — **duplicate** of F9, already gated by `local_operator` (§11.14) |
+| #86 | `eez-studio-exec-authz-tests-4d1d` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F1 endpoint already removed (§11.1) |
+| #87 | `device-proxy-ssrf-tests-1322` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F25 already applied (§11.21) |
+| #88 | `sanitize-project-markdown-0e9c` | 2026-12-22 | 2026-12-23 | close without merging — fix applied, tests #84 taken with it (§11.23) |
+| #89 | `confine-studio-bridge-paths-04d2` | 2026-12-22 | 2026-12-23 | close without merging — fix applied (picked folder host-only, §11.20) |
+| #90 | `catalog-proxy-ssrf-fix-62f3` | 2026-12-22 | 2026-12-23 | close without merging — fix applied (system proxy kept), tests #76 taken (§11.19) |
+| #91 | `random-db-credential-key-d32d` | 2026-12-22 | 2026-12-23 | close without merging — fix applied, tests #81 taken with it (§11.16) |
+| #92 | `per-install-api-secret-47c3` | 2026-12-22 | 2026-12-23 | close without merging — fix **skipped** (accepted risk): LAN browsers could fetch the token too (F12, §11.2) |
+| #93 | `device-proxy-discovered-only-17f0` | 2026-12-22 | 2026-12-23 | close without merging — fix applied (discovered devices only, §11.21) |
+| #94 | `require-auth-panel-secrets-reset-f31d` | 2026-12-22 | 2026-12-23 | close without merging — fix **partly applied**: password hiding only (§11.3) |
+| #95 | `remove-studio-exec-endpoint-a0ec` | 2026-12-22 | 2026-12-23 | close without merging — fix applied as-is, route removed (§11.1) |
+| #96 | `point-tag-sql-injection-tests-ff5c` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F17 already applied (§11.5) |
+| #97 | `flow-log-clear-auth-tests-f725` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F9 already applied (§11.14) |
+| #98 | `fdd-sql-injection-tests-e47c` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F18 already applied (§11.6) |
+| #99 | `report-send-authz-tests-0c07` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F11 already applied (§11.18) |
+| #100 | `docs-page-traversal-tests-24a0` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F22 already applied (§11.11) |
+| #101 | `fdd-unbounded-trend-load-tests-ee97` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F30 already applied (§11.9) |
+| #102 | `symbol-color-xss-tests-e0fc` | 2026-12-22 | 2026-12-23 | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.24) |
+| #103 | `fdd-route-auth-tests-e377` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F6 accepted risk (§11.2) |
+| #104 | `clipboard-paste-xss-tests-0277` | 2026-12-22 | 2026-12-23 | close without merging — tests **taken** with the fix, byte-identical files on the branch (§11.25) |
+| #105 | `point-tag-sql-injection-fix-8003` | 2026-12-22 | 2026-12-23 | close without merging — fix applied as-is on `review/security-bot-branches` (§11.5) |
+| #106 | `hvac-symbol-color-xss-fix-3e68` | 2026-12-22 | 2026-12-23 | close without merging — fix applied to both HVAC copies, tests #102 taken (§11.24) |
+| #107 | `upload-path-confinement-tests-2ca6` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F23 already applied (§11.10) |
+| #108 | `local-only-activity-log-wipe-8c6e` | 2026-12-22 | 2026-12-23 | close without merging — fix applied as-is, widened to the host's own addresses (§11.14) |
+| #109 | `ai-settings-disclosure-tests-9a65` | 2026-12-22 | 2026-12-23 | close without merging — tests **taken** with the fix, byte-identical file on the branch (§11.17) |
+| #110 | `clipboard-paste-xss-fix-612d` | 2026-12-22 | 2026-12-23 | close without merging — fix applied to both HVAC copies, tests #104 taken (§11.25) |
+| #111 | `fdd-rules-sql-parameters-bd3e` | 2026-12-22 | 2026-12-23 | close without merging — fix applied as-is on `review/security-bot-branches` (§11.6) |
+| #112 | `bound-fdd-trend-history-load-f2a1` | 2026-12-22 | 2026-12-23 | close without merging — fix applied by hand on top of F18 (§11.9) |
+| #113 | `docs-page-traversal-fix-63ef` | 2026-12-22 | 2026-12-23 | close without merging — fix applied and extended (GitHub link fallback, §11.11) |
+| #114 | `upload-path-confinement-fix-aa71` | 2026-12-22 | 2026-12-23 | close without merging — fix applied as-is on `review/security-bot-branches` (§11.10) |
+| #115 | `hide-ai-provider-secrets-aa49` | 2026-12-22 | 2026-12-23 | close without merging — fix applied, tests #109 taken with it (§11.17) |
+| #116 | `report-send-operator-key-a0b1` | 2026-12-22 | 2026-12-23 | close without merging — fix applied by hand (operator key + token, §11.18) |
+| #117 | `config-route-auth-tests-6704` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; F10 accepted risk (§11.2) |
+| #118 | `flow-payload-path-tests-d4b1` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; payload containment already applied (§11.13) |
+| #119 | `font-extract-bounds-tests-69f9` | 2026-12-22 | 2026-12-23 | close without merging — tests **taken** with the fix and extended for size/bpp (§11.29, §11.35) |
+| #120 | `logging-switch-auth-tests-02bb` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; `protect-logging-switch-aef6` has no PR, gate skipped (§11.2) |
+| #121 | `dashboard-archive-expansion-tests-8271` | 2026-12-22 | 2026-12-23 | close without merging — tests **taken** with the fix (§11.28) |
+| #122 | `hvac-drawing-auth-tests-541e` | 2026-12-22 | 2026-12-23 | close without merging — draft-test branch, tests not taken; no fix branch, accepted risk (§3.4) |
+| #123 | `ping-client-ssrf-tests-b990` | 2026-12-22 | 2026-12-23 | close without merging — tests **taken** with the fix (§11.15) |
+| #127 | `dashboard-table-xss-tests-8da5` | 2026-12-22 | 2026-12-23 | close without merging — tests **taken** with the fix (§11.26) |
+| #126 | `tabulator-print-header-xss-tests-2118` | 2026-12-22 | 2026-12-23 | close without merging — tests **taken** with the fix (§11.27) |
+| #125 | `font-bitmap-oob-tests-fca1` | 2026-12-22 | 2026-12-23 | close without merging — tests **taken** with the fix (§11.30) |
+| #133 | `restrict-client-ping-to-registered-clients-1713` | 2026-12-23 | 2026-12-23 | close without merging — fix **applied** (§11.15); tests #123 taken with it |
+| #132 | `dashboard-table-xss-fix-bb29` | 2026-12-23 | 2026-12-23 | close without merging — fix **applied** (§11.26); tests #127 taken with it |
+| #131 | `flow-payload-path-containment-5ddf` | 2026-12-23 | 2026-12-23 | close without merging — fix **applied** (§11.13); tests #118 not taken |
+| #124 | `dashboard-archive-limits-3b58` | 2026-12-23 | 2026-12-23 | close without merging — fix **applied** (§11.28); tests #121 taken with it |
+| #130 | `tabulator-print-header-xss-fix-018a` | 2026-12-23 | 2026-12-23 | close without merging — fix **applied** (§11.27); tests #126 taken with it |
+| #129 | `font-glyph-bitmap-oob-fix-f82c` | 2026-12-23 | 2026-12-23 | close without merging — fix **applied** (§11.30); tests #125 taken with it |
+| #128 | `bound-font-extract-codepoints-0601` | 2026-12-23 | 2026-12-23 | close without merging — fix **applied** (§11.29, extended §11.35); tests #119 taken with it |
 
 ### #61 `db-backend-auth-tests-e36e`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the tests are not taken, because the underlying
@@ -1489,7 +1514,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.2 (decision)
 
 ### #62 `develop-log-clear-auth-tests-db71`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: this is F8, the duplicate of F9, and the route is
@@ -1516,7 +1541,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.14 and §6.
 
 ### #63 `mcp-unauth-control-tests-2855`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the tests are not taken, because finding F2 was not
@@ -1548,7 +1573,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.2 (decision)
 
 ### #64 `device-table-sqli-tests-f5c9`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the fix these tests guard is already applied on
@@ -1586,7 +1611,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.4 and §6.
 
 ### #65 `variable-update-auth-tests-efef`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the tests are not taken, because finding F4 was not
@@ -1616,7 +1641,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.2 (decision)
 
 ### #66 `develop-sql-console-tests-f27a`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the console is already locked down on
@@ -1655,7 +1680,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.8, §11.14 a
 
 ### #67 `client-shipped-api-secret-tests-9dee`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the credential these tests want refused is still
@@ -1687,7 +1712,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.2 (decision)
 
 ### #68 `design-hub-background-xss-tests-801b`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (F26, §11.22).
@@ -1716,7 +1741,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.22 and §6.
 
 ### #69 `store-sql-exec-tests-ec80`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the store endpoint is only **partly** locked down on
@@ -1750,7 +1775,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.7 and §6.
 
 ### #70 `escape-drawing-background-color-0377`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Fixed and applied on branch `review/security-bot-branches` — closing this PR without merging. The change on the
@@ -1789,7 +1814,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.22.
 
 ### #71 `stop-shipped-api-key-bypass-d83a`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Not applied — closing without merging. The direction is right, but the client half leaves no way for an operator to
@@ -1827,7 +1852,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.2 and §6.
 
 ### #72 `device-route-auth-tests-be35`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the request-level auth gate these tests require is the
@@ -1862,7 +1887,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.2, §11.3, �
 
 ### #73 `open-panel-route-auth-tests-adf1`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the guard half of this finding (an `Authorization` /
@@ -1901,7 +1926,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.3, §11.4 an
 
 ### #74 `require-mcp-auth-0437`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Not applied — closing without merging. The branch is sound and stays on the record for a revisit, but F2 was skipped
@@ -1952,7 +1977,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.2 and §6.
 
 ### #75 `develop-log-path-traversal-tests-5f99`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the confinement these tests require is already applied
@@ -1990,7 +2015,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.12 and §6.
 
 ### #76 `catalog-proxy-ssrf-tests-87db`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (F24, §11.19).
@@ -2029,7 +2054,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.19 and §6.
 
 ### #77 `studio-path-traversal-tests-1f29`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the confinement these tests require is already applied
@@ -2069,7 +2094,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.20 and §6.
 
 ### #78 `lock-down-develop-sql-console-3b99`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Partly applied on `review/security-bot-branches` — closing without merging. This PR deletes the SQL console route;
@@ -2123,7 +2148,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.8, §11.14, 
 
 ### #79 `log-viewer-path-traversal-fix-ca3c`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F20, §11.12) — closing without merging. The fix was taken from this branch
@@ -2168,7 +2193,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.12, §11.14,
 
 ### #80 `store-sql-loopback-only-a864`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Partly applied on `review/security-bot-branches` (F19, §11.7) — closing without merging. The engine-level ATTACH limit
@@ -2214,7 +2239,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.7, §11.4, �
 
 ### #81 `hostname-derived-db-key-tests-916a`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (F14, §11.16).
@@ -2248,7 +2273,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.16 and §6.
 
 ### #82 `device-table-sql-injection-fix-0192`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F16, §11.4) — closing without merging. The fix was taken from this branch
@@ -2292,7 +2317,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.4 and §6.
 
 ### #83 `auth-bypass-tests-42ed`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the credential these tests want refused is still
@@ -2331,7 +2356,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.2 and §6.
 
 ### #84 `markdown-xss-tests-95bc`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (F27, §11.23).
@@ -2367,7 +2392,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.23 and §6.
 
 ### #85 `restrict-log-deletion-to-local-operator-c524`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Not taken — closing without merging: this is the duplicate F8, and the same routes are already gated on
@@ -2405,7 +2430,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.14, §11.33 
 
 ### #86 `eez-studio-exec-authz-tests-4d1d`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the endpoint these tests attack is gone from
@@ -2444,7 +2469,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.1 (F1) and �
 
 ### #87 `device-proxy-ssrf-tests-1322`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the restriction these tests require is already applied
@@ -2486,7 +2511,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.21 and §6.
 
 ### #88 `sanitize-project-markdown-0e9c`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F27, §11.23) — closing without merging. The fix was taken from this branch:
@@ -2532,7 +2557,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.23 and §6.
 
 ### #89 `confine-studio-bridge-paths-04d2`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F21, §11.20) — closing without merging. The confinement was taken from this
@@ -2581,7 +2606,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.20, §11.1, 
 
 ### #90 `catalog-proxy-ssrf-fix-62f3`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F24, §11.19) — closing without merging. The checks were taken from this
@@ -2630,7 +2655,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.19, §11.21 
 
 ### #91 `random-db-credential-key-d32d`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F14, §11.16) — closing without merging. The fix was taken from this branch
@@ -2679,7 +2704,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.16, §11.8, 
 
 ### #92 `per-install-api-secret-47c3`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Not applied — closing without merging. The branch is sound and stays on the record for a revisit, but F12 was skipped
@@ -2726,7 +2751,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.2 and §6.
 
 ### #93 `device-proxy-discovered-only-17f0`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F25, §11.21) — closing without merging. The fix was taken from this branch
@@ -2772,7 +2797,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.21, §11.19 
 
 ### #94 `require-auth-panel-secrets-reset-f31d`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Partly applied on `review/security-bot-branches` (F5, §11.3) — closing without merging. The password-hiding half was
@@ -2822,7 +2847,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.3, §11.4 an
 
 ### #95 `remove-studio-exec-endpoint-a0ec`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F1, §11.1) — closing without merging. The removal was taken from this branch
@@ -2867,7 +2892,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.1 (F1), §11
 
 ### #96 `point-tag-sql-injection-tests-ff5c`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the injection these tests target is already fixed on
@@ -2902,7 +2927,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.5 and §6.
 
 ### #97 `flow-log-clear-auth-tests-f725`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the routes these tests attack are already gated on
@@ -2938,7 +2963,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.14 and §6.
 
 ### #98 `fdd-sql-injection-tests-e47c`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the injection these tests target is already fixed on
@@ -2970,7 +2995,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.6, §11.9 an
 
 ### #99 `report-send-authz-tests-0c07`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the guard these tests require is already applied on
@@ -3003,7 +3028,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.18 and §6.
 
 ### #100 `docs-page-traversal-tests-24a0`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the confinement these tests require is already applied on
@@ -3034,7 +3059,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.11 and §6.
 
 ### #101 `fdd-unbounded-trend-load-tests-ee97`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the bound these tests require is already applied on
@@ -3070,7 +3095,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.9, §11.6 an
 
 ### #102 `symbol-color-xss-tests-e0fc`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (F28, §11.24).
@@ -3103,7 +3128,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.24 and §6.
 
 ### #103 `fdd-route-auth-tests-e377`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the request-level auth gate these tests require is the
@@ -3132,7 +3157,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.2 and §6.
 
 ### #104 `clipboard-paste-xss-tests-0277`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (F29, §11.25).
@@ -3169,7 +3194,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.25 and §6.
 
 ### #105 `point-tag-sql-injection-fix-8003`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F17, §11.5) — closing without merging. The fix was taken from this branch
@@ -3212,7 +3237,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.5, §11.34 a
 
 ### #106 `hvac-symbol-color-xss-fix-3e68`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F28, §11.24) — closing without merging. The fix was taken from this branch
@@ -3252,7 +3277,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.24 and §6.
 
 ### #107 `upload-path-confinement-tests-2ca6`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the confinement these tests require is already applied on
@@ -3285,7 +3310,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.10 and §6.
 
 ### #108 `local-only-activity-log-wipe-8c6e`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F9, §11.14) — closing without merging. The `local_operator` guard was taken
@@ -3330,7 +3355,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.14, §11.33 
 
 ### #109 `ai-settings-disclosure-tests-9a65`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (F15, §11.17).
@@ -3368,7 +3393,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.17, §11.31 
 
 ### #110 `clipboard-paste-xss-fix-612d`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F29, §11.25) — closing without merging. The fix was taken from this branch
@@ -3407,7 +3432,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.25 and §6.
 
 ### #111 `fdd-rules-sql-parameters-bd3e`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F18, §11.6) — closing without merging. The fix was taken from this branch
@@ -3454,7 +3479,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.6, §11.9 an
 
 ### #112 `bound-fdd-trend-history-load-f2a1`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F30, §11.9) — closing without merging. The fix was merged by hand onto the
@@ -3495,7 +3520,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.9, §11.6 an
 
 ### #113 `docs-page-traversal-fix-63ef`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F22, §11.11) — closing without merging. The validation is taken from this
@@ -3540,7 +3565,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.11 and §6.
 
 ### #114 `upload-path-confinement-fix-aa71`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F23, §11.10) — closing without merging. The fix was taken from this branch
@@ -3587,7 +3612,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.10, §11.20 
 
 ### #115 `hide-ai-provider-secrets-aa49`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F15, §11.17) — closing without merging. The fix was taken from this branch
@@ -3633,7 +3658,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.17, §11.31 
 
 ### #116 `report-send-operator-key-a0b1`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Applied on `review/security-bot-branches` (F11, §11.18) — closing without merging. Applied by hand: F22 had already
@@ -3676,7 +3701,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.18 and §6.
 
 ### #117 `config-route-auth-tests-6704`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the request-level gate these tests require is the F10
@@ -3707,7 +3732,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.2 and §6.
 
 ### #118 `flow-payload-path-tests-d4b1`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: the containment these tests require is already applied on
@@ -3743,7 +3768,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.13, §11.4, 
 
 ### #119 `font-extract-bounds-tests-69f9`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Tests taken — merged into `review/security-bot-branches` together with the fix they belong to (§11.29), and extended.
@@ -3784,7 +3809,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.29, §11.35 
 
 ### #120 `logging-switch-auth-tests-02bb`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: these tests require a request-level gate on the activity-log switch routes, and the branch that adds it (`protect-logging-switch-aef6`) was **not applied** — skipped as accepted risk (§11.2). The test file was not taken onto `review/security-bot-branches`.
@@ -3804,7 +3829,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.2 and §6.
 
 ### #121 `dashboard-archive-expansion-tests-8271`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Tests and fix are both already on `review/security-bot-branches`. Closing without merging because the tests landed together with the fix branch (`dashboard-archive-limits-3b58`, PR #124) rather than on their own.
@@ -3824,7 +3849,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.28 and §6.
 
 ### #122 `hvac-drawing-auth-tests-541e`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Draft tests only — no product code. Closing without merging: there is no fix branch paired with this one, and the gate these tests require was **decided against** — accepted risk, recorded in the review (§3.4, §11.2 decision table). The test file was not taken onto `review/security-bot-branches`.
@@ -3840,7 +3865,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §3.4 and §6.
 
 ### #123 `ping-client-ssrf-tests-b990`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Tests and fix are both already on `review/security-bot-branches`. Closing without merging because the tests landed together with the fix branch (`restrict-client-ping-to-registered-clients-1713`, PR #133) rather than on their own.
@@ -3861,7 +3886,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.15 and §6.
 
 ### #127 `dashboard-table-xss-tests-8da5`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Tests and fix are both already on `review/security-bot-branches`. Closing without merging because the tests landed together with the fix branch (`dashboard-table-xss-fix-bb29`, PR #132) rather than on their own.
@@ -3882,7 +3907,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.26 and §6.
 
 ### #126 `tabulator-print-header-xss-tests-2118`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Tests and fix are both already on `review/security-bot-branches`. Closing without merging because the tests landed together with the fix branch (`tabulator-print-header-xss-fix-018a`, PR #130) rather than on their own.
@@ -3902,7 +3927,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.27 and §6.
 
 ### #125 `font-bitmap-oob-tests-fca1`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Tests and fix are both already on `review/security-bot-branches`. Closing without merging because the tests landed together with the fix branch (`font-glyph-bitmap-oob-fix-f82c`, PR #129) rather than on their own.
@@ -3922,7 +3947,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.30 and §6.
 
 ### #133 `restrict-client-ping-to-registered-clients-1713`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Fix already applied on `review/security-bot-branches` (§11.15) together with its tests (from #123). Closing without merging.
@@ -3947,7 +3972,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.15 and §6.
 
 ### #132 `dashboard-table-xss-fix-bb29`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Fix already applied on `review/security-bot-branches` (§11.26) together with its tests (from #127). Closing without merging.
@@ -3970,7 +3995,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.26 and §6.
 
 ### #131 `flow-payload-path-containment-5ddf`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Fix already applied on `review/security-bot-branches` (§11.13). Closing without merging.
@@ -3996,7 +4021,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.13 and §6.
 
 ### #124 `dashboard-archive-limits-3b58`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Fix already applied on `review/security-bot-branches` (§11.28) together with its tests (from #121). Closing without merging.
@@ -4016,7 +4041,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.28 and §6.
 
 ### #130 `tabulator-print-header-xss-fix-018a`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Fix already applied on `review/security-bot-branches` (§11.27) together with its tests (from #126). Closing without merging.
@@ -4038,7 +4063,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.27 and §6.
 
 ### #129 `font-glyph-bitmap-oob-fix-f82c`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Fix already applied on `review/security-bot-branches` (§11.30) together with its tests (from #125). Closing without merging.
@@ -4061,7 +4086,7 @@ Review record: `docs/t3000/security/security-branch-review.md` §11.30 and §6.
 
 ### #128 `bound-font-extract-codepoints-0601`
 
-Comment to post on the PR, then **Close pull request** (do not merge):
+Comment posted on the PR, then closed without merging:
 
 ```markdown
 Fix already applied on `review/security-bot-branches` (§11.29, extended in §11.35) together with its tests (from #119). Closing without merging.
