@@ -18,7 +18,7 @@
 // ============================================================================
 
 use axum::{
-    extract::{Query as AxumQuery, State},
+    extract::{ConnectInfo, Query as AxumQuery, State},
     http::StatusCode,
     response::Json,
     routing::{get, post},
@@ -27,6 +27,7 @@ use axum::{
 use sea_orm::*;
 use sea_orm::sea_query::Expr;
 use serde::{Deserialize, Serialize};
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
@@ -245,12 +246,28 @@ async fn get_registry(
 /// POST /api/database/server/heartbeat — receives heartbeat from a client PC.
 async fn receive_heartbeat(
     State(state): State<T3AppState>,
+    peer: Option<ConnectInfo<SocketAddr>>,
     Json(req): Json<HeartbeatRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     // Validate role
     let role = req.role.to_lowercase();
     if role != "server" && role != "client" {
         return Err((StatusCode::BAD_REQUEST, "Invalid role".to_string()));
+    }
+
+    // The registry IP is what ping-client dials, so a sender may only register
+    // its own address.
+    let Some(ConnectInfo(peer)) = peer else {
+        return Err((StatusCode::FORBIDDEN, "Sender address unavailable".to_string()));
+    };
+    let claimed: IpAddr = req.ip_address.trim().parse().map_err(|_| {
+        (StatusCode::BAD_REQUEST, "ip_address must be an IP address".to_string())
+    })?;
+    if claimed.to_canonical() != peer.ip().to_canonical() {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "ip_address must match the sender's address".to_string(),
+        ));
     }
 
     // MSSQL path
@@ -337,39 +354,94 @@ pub struct PingClientResponse {
     pub message: String,
 }
 
+/// The only port the relay will dial: the webview port every client PC serves.
+const CLIENT_WEBVIEW_PORT: u16 = 9103;
+
 /// GET /api/database/server/ping-client?ip=x.x.x.x&port=9103
-/// Server relays a TCP connect attempt to the target client's port.
+/// Server relays a TCP connect attempt to a registered client's webview port.
 async fn ping_client(
+    State(state): State<T3AppState>,
     AxumQuery(q): AxumQuery<PingClientQuery>,
-) -> Json<PingClientResponse> {
-    let port = q.port.unwrap_or(9103);
-    let addr = format!("{}:{}", q.ip, port);
+) -> (StatusCode, Json<PingClientResponse>) {
+    let target = match registered_client_addr(&state, &q).await {
+        Some(addr) => addr,
+        None => {
+            return (
+                StatusCode::FORBIDDEN,
+                Json(PingClientResponse {
+                    reachable: false,
+                    latency_ms: None,
+                    message: "Target is not a registered client".to_string(),
+                }),
+            );
+        }
+    };
+
     let start = std::time::Instant::now();
     let result = tokio::time::timeout(
         std::time::Duration::from_secs(5),
-        tokio::net::TcpStream::connect(&addr),
+        tokio::net::TcpStream::connect(target),
     )
     .await;
-    match result {
+    let response = match result {
         Ok(Ok(_)) => {
             let latency = start.elapsed().as_millis() as u64;
-            Json(PingClientResponse {
+            PingClientResponse {
                 reachable: true,
                 latency_ms: Some(latency),
                 message: format!("Reachable ({}ms)", latency),
-            })
+            }
         }
-        Ok(Err(e)) => Json(PingClientResponse {
+        Ok(Err(_)) => PingClientResponse {
             reachable: false,
             latency_ms: None,
-            message: e.to_string(),
-        }),
-        Err(_) => Json(PingClientResponse {
+            message: "Not reachable".to_string(),
+        },
+        Err(_) => PingClientResponse {
             reachable: false,
             latency_ms: None,
             message: "Timed out".to_string(),
-        }),
+        },
+    };
+    (StatusCode::OK, Json(response))
+}
+
+/// Resolve the ping target to a socket address built from the IP stored in the
+/// registry, never from the query string, so no hostname lookup happens and
+/// only registered client PCs on the webview port can be dialed.
+async fn registered_client_addr(
+    state: &T3AppState,
+    q: &PingClientQuery,
+) -> Option<SocketAddr> {
+    if !state.server_db_enabled {
+        return None;
     }
+    if q.port.unwrap_or(CLIENT_WEBVIEW_PORT) != CLIENT_WEBVIEW_PORT {
+        return None;
+    }
+    let requested: IpAddr = q.ip.trim().parse().ok()?;
+    let requested_text = requested.to_string();
+
+    let stored: Vec<String> = if let Some(ref pool) = state.mssql_pool {
+        mssql_find_ips(pool, &requested_text).await.ok()?
+    } else {
+        let conn = state.t3_device_conn.as_ref()?;
+        let db = conn.lock().await;
+        server_client_registry::Entity::find()
+            .filter(server_client_registry::Column::IpAddress.eq(requested_text.as_str()))
+            .all(&*db)
+            .await
+            .ok()?
+            .into_iter()
+            .map(|row| row.ip_address)
+            .collect()
+    };
+
+    stored
+        .iter()
+        .filter_map(|ip| ip.trim().parse::<IpAddr>().ok())
+        .find(|ip| *ip == requested)
+        .map(|ip| SocketAddr::new(ip, CLIENT_WEBVIEW_PORT))
 }
 
 // ============================================================================
@@ -465,6 +537,27 @@ async fn mssql_upsert_entry(
     .map_err(|e| format!("MSSQL registry upsert failed: {}", e))?;
 
     Ok(())
+}
+
+/// Registry IP addresses equal to `ip` (MSSQL).
+async fn mssql_find_ips(pool: &MssqlPool, ip: &str) -> Result<Vec<String>, String> {
+    let mut conn = pool.get().await.map_err(|e| format!("Pool error: {}", e))?;
+
+    let rows = conn
+        .query(
+            "SELECT ip_address FROM SERVER_CLIENT_REGISTRY WHERE ip_address = @P1",
+            &[&ip],
+        )
+        .await
+        .map_err(|e| format!("MSSQL registry query failed: {}", e))?
+        .into_first_result()
+        .await
+        .map_err(|e| format!("MSSQL result fetch failed: {}", e))?;
+
+    Ok(rows
+        .iter()
+        .filter_map(|row| row.get::<&str, _>("ip_address").map(|s| s.to_string()))
+        .collect())
 }
 
 /// Mark stale clients offline (MSSQL).

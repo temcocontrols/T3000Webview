@@ -254,18 +254,73 @@ pub fn search(query: &str, limit: usize) -> Vec<DocMatch> {
     scored
 }
 
-/// Raw markdown for one page, re-read from disk.
-pub fn page(id: &str) -> Option<(String, String)> {
-    let wanted = id.replace('\\', "/");
-    // Prefer the index (it holds the resolved path), then fall back to a direct join so a
-    // page added after startup is still readable.
-    if let Some(entry) = index().iter().find(|d| d.id == wanted) {
-        if let Ok(text) = std::fs::read_to_string(&entry.path) {
-            return Some((title_of(&text, &entry.path), text));
+/// Where the documentation is published on GitHub. An installed copy ships no `docs` folder, so
+/// this is the link a caller hands the user instead of a dead end.
+pub const GITHUB_DOCS_BLOB: &str = "https://github.com/temcocontrols/T3000Webview/blob/main/docs";
+
+/// Normalises a caller-supplied page id to `segment/segment/...` form, or `None` when it could
+/// name anything outside the docs root: absolute paths, drive letters, `.`/`..` segments, and
+/// segments Windows would trim into one of those (trailing dots or spaces).
+pub fn relative_page_id(id: &str) -> Option<String> {
+    let normalized = id.trim().replace('\\', "/");
+    if normalized.is_empty() || normalized.starts_with('/') {
+        return None;
+    }
+    for segment in normalized.split('/') {
+        if segment.is_empty()
+            || segment.ends_with('.')
+            || segment.ends_with(' ')
+            || segment.contains(':')
+            || segment.chars().any(|c| c.is_control())
+        {
+            return None;
         }
     }
+    Some(normalized)
+}
+
+/// Resolves `relative` under `root` and returns the canonical path only when it is still inside
+/// the canonical root, so symlinks cannot lead out of it either.
+pub fn resolve_inside(root: &Path, relative: &str) -> Option<PathBuf> {
+    let relative = relative_page_id(relative)?;
+    let root = root.canonicalize().ok()?;
+    let mut path = root.clone();
+    for segment in relative.split('/') {
+        path.push(segment);
+    }
+    let resolved = path.canonicalize().ok()?;
+    if resolved.starts_with(&root) && resolved.is_file() {
+        Some(resolved)
+    } else {
+        None
+    }
+}
+
+/// Public GitHub link for a docs-relative page id (`t3000/guides/troubleshooting`), so a caller
+/// can give the user something to click when the markdown is not on this machine.
+pub fn github_url(id: &str) -> Option<String> {
+    let id = relative_page_id(id)?;
+    let stem = id
+        .strip_suffix(".md")
+        .or_else(|| id.strip_suffix(".MD"))
+        .unwrap_or(&id);
+    Some(format!("{}/{}.md", GITHUB_DOCS_BLOB, stem))
+}
+
+/// Raw markdown for one page, re-read from disk. `None` when the id is not a valid page id or the
+/// file is not there — callers that also serve installed copies pair it with [`github_url`].
+pub fn page(id: &str) -> Option<(String, String)> {
+    let wanted = relative_page_id(id)?;
     let root = root()?;
-    let path = root.join(format!("{}.md", wanted));
+    // Prefer the index (it knows the file's real extension), then fall back to the docs root so
+    // a page added after startup is still readable. Either way the file must resolve inside root.
+    let relative = index()
+        .iter()
+        .find(|d| d.id == wanted)
+        .and_then(|entry| entry.path.strip_prefix(&root).ok())
+        .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_else(|| format!("{}.md", wanted));
+    let path = resolve_inside(&root, &relative)?;
     let text = std::fs::read_to_string(&path).ok()?;
     Some((title_of(&text, &path), text))
 }

@@ -130,7 +130,7 @@ export function drawingToSvg(drawing: any): string {
     .filter(Boolean)
     .join('\n');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">` +
-    `<rect x="0" y="0" width="${w}" height="${h}" fill="${bg}"/>${body}</svg>`;
+    `<rect x="0" y="0" width="${w}" height="${h}" fill="${escapeXml(bg)}"/>${body}</svg>`;
 }
 
 /** Fetch a drawing by project id (raw localStorage entry). */

@@ -6,7 +6,16 @@
 //! on our own origin and this server forwards the request to the device
 //! server-side (server → device has no CORS restrictions).
 //!
+//! The proxy only talks to discovered devices (DEVICES table) on port 80, never
+//! loopback. The proxy tests therefore re-exec under
+//! `unshare --net --map-root-user`, give `lo` the device address `10.9.8.7`, and
+//! run the mock device on port 80 inside that private network namespace.
+//!
 //! Run with: `cargo test --test eez_studio`
+
+use std::net::SocketAddr;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 use axum::{
     body::Bytes,
@@ -14,12 +23,18 @@ use axum::{
     routing::{any, get, put},
     Router,
 };
+use sea_orm::{ConnectionTrait, Database};
+use t3_webview_api::app_state::T3AppState;
 use t3_webview_api::eez_studio::parse_squareline::{
     canonical_screen_name, parse_screens, split_screen_blocks,
 };
 use t3_webview_api::eez_studio::proxy_device_rest;
 
-/// A client for talking to the loopback test servers.
+const NETNS_FLAG: &str = "T3_EEZ_PROXY_NETNS";
+/// Address of the discovered mock device inside the test network namespace.
+const DEVICE_IP: &str = "10.9.8.7";
+
+/// A client for talking to the test servers.
 ///
 /// `no_proxy()` is required: `reqwest::Client::new()` picks up the host's system
 /// proxy, so on a developer machine running a local proxy client every request to
@@ -28,19 +43,126 @@ use t3_webview_api::eez_studio::proxy_device_rest;
 fn loopback_client() -> reqwest::Client {
     reqwest::Client::builder()
         .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(8))
         .build()
         .expect("build loopback http client")
 }
 
-/// Starts a mock "device" REST server on an ephemeral port and a proxy router
-/// on another ephemeral port, then verifies the proxy forwards the request
-/// (method + path) to the device and returns its status/body.
-///
-/// The `x-device-port` header lets the test point the proxy at the mock's
-/// ephemeral port instead of the default device port 80.
+/// Re-run `test_name` alone inside a fresh network namespace. Returns `true` in
+/// the outer process, which must then return without doing anything else.
+fn rerun_in_netns(test_name: &str) -> bool {
+    if std::env::var_os(NETNS_FLAG).is_some() {
+        return false;
+    }
+    let status = std::process::Command::new("unshare")
+        .args(["--net", "--map-root-user", "--"])
+        .arg(std::env::current_exe().expect("current test binary"))
+        .args(["--test-threads=1", "--nocapture", "--exact", test_name])
+        .env(NETNS_FLAG, "1")
+        .status()
+        .unwrap_or_else(|err| panic!("re-exec {test_name} in a network namespace: {err}"));
+    assert!(status.success(), "{test_name} failed inside the network namespace");
+    true
+}
+
+/// Bring up `lo` and give it `DEVICE_IP` (namespace-local, via netlink).
+fn assign_device_address() {
+    let script = r#"
+import socket, struct, sys
+def nl(typ, flags, payload):
+    sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, 0)
+    sock.bind((0, 0))
+    sock.send(struct.pack("IHHII", 16 + len(payload), typ, flags, 1, 0) + payload)
+    resp = sock.recv(4096)
+    kind = struct.unpack_from("IHHII", resp)[1]
+    code = struct.unpack_from("i", resp, 16)[0] if kind == 2 else 0
+    sock.close()
+    if code not in (0, -17):
+        raise SystemExit(f"netlink type {typ} failed with {code}")
+def rta(typ, data):
+    ln = 4 + len(data)
+    return struct.pack("HH", ln, typ) + data + b"\x00" * ((4 - ln % 4) % 4)
+nl(16, 1 | 4, struct.pack("BBHiII", 0, 0, 0, 1, 1, 1))
+raw = socket.inet_aton(sys.argv[1])
+nl(20, 1 | 4 | 0x400 | 0x200, struct.pack("BBBBi", 2, 32, 0, 0, 1) + rta(2, raw) + rta(1, raw))
+"#;
+    let output = std::process::Command::new("python3")
+        .args(["-c", script, DEVICE_IP])
+        .output()
+        .expect("python3");
+    assert!(
+        output.status.success(),
+        "could not assign {DEVICE_IP}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// Proxy router whose DEVICES table lists exactly `discovered`.
+async fn spawn_proxy(discovered: &[&str]) -> SocketAddr {
+    let conn = Database::connect("sqlite::memory:").await.expect("in-memory db");
+    conn.execute_unprepared("CREATE TABLE DEVICES (ip_address TEXT)")
+        .await
+        .expect("create DEVICES");
+    for ip in discovered {
+        conn.execute_unprepared(&format!("INSERT INTO DEVICES (ip_address) VALUES ('{ip}')"))
+            .await
+            .expect("insert device");
+    }
+    let conn = Arc::new(tokio::sync::Mutex::new(conn));
+    let state = T3AppState {
+        conn: Arc::clone(&conn),
+        t3_device_conn: Some(conn),
+        local_config_conn: None,
+        mssql_pool: None,
+        server_db_enabled: false,
+        server_db_role: String::new(),
+        server_db_connected: false,
+    };
+    let router = Router::new()
+        .route("/api/device-rest/:device_ip/*path", any(proxy_device_rest))
+        .with_state(state);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, router).await.unwrap();
+    });
+    addr
+}
+
+async fn spawn_device(bind: &str, app: Router) -> SocketAddr {
+    let listener = tokio::net::TcpListener::bind(bind)
+        .await
+        .unwrap_or_else(|e| panic!("bind {bind}: {e}"));
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    addr
+}
+
+/// A server that counts every request it receives.
+async fn spawn_counter(bind: &str) -> (SocketAddr, Arc<AtomicUsize>) {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let h = Arc::clone(&hits);
+    let app = Router::new().fallback(move || {
+        let h = Arc::clone(&h);
+        async move {
+            h.fetch_add(1, Ordering::SeqCst);
+            (StatusCode::OK, "COUNTER_BODY")
+        }
+    });
+    (spawn_device(bind, app).await, hits)
+}
+
+/// The proxy forwards method, path and body to the discovered device on port 80
+/// and returns its status and body.
 #[tokio::test]
 async fn device_proxy_forwards_get_and_preserves_body() {
-    // --- Mock device (what the ESP32 would serve on :80) ---
+    if rerun_in_netns("device_proxy_forwards_get_and_preserves_body") {
+        return;
+    }
+    assign_device_address();
     let mock = Router::new()
         .route(
             "/api/eez-device/screens",
@@ -52,55 +174,20 @@ async fn device_proxy_forwards_get_and_preserves_body() {
                 (StatusCode::OK, format!("received:{}", body.len()))
             }),
         );
-    let device_listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .unwrap();
-    let device_addr = device_listener.local_addr().unwrap();
-    tokio::spawn(async move {
-        axum::serve(device_listener, mock).await.unwrap();
-    });
-
-    // --- Proxy router under test ---
-    let proxy_router =
-        Router::new().route("/api/device-rest/:device_ip/*path", any(proxy_device_rest));
-    let proxy_listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .unwrap();
-    let proxy_addr = proxy_listener.local_addr().unwrap();
-    tokio::spawn(async move {
-        axum::serve(proxy_listener, proxy_router).await.unwrap();
-    });
-
-    // Let both servers bind before issuing requests.
+    spawn_device(&format!("{DEVICE_IP}:80"), mock).await;
+    let proxy_addr = spawn_proxy(&[DEVICE_IP]).await;
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
 
     let client = loopback_client();
-
-    // GET through the proxy → should reach the mock device and return its body.
-    let url = format!(
-        "http://{}/api/device-rest/127.0.0.1/api/eez-device/screens",
-        proxy_addr
-    );
-    let resp = client
-        .get(&url)
-        .header("x-device-port", device_addr.port().to_string())
-        .send()
-        .await
-        .expect("GET through proxy failed");
+    let url = format!("http://{proxy_addr}/api/device-rest/{DEVICE_IP}/api/eez-device/screens");
+    let resp = client.get(&url).send().await.expect("GET through proxy failed");
     assert_eq!(resp.status(), StatusCode::OK);
-    assert_eq!(
-        resp.text().await.unwrap(),
-        "{\"screens\":[{\"name\":\"A\"}]}"
-    );
+    assert_eq!(resp.text().await.unwrap(), "{\"screens\":[{\"name\":\"A\"}]}");
 
-    // PUT with a body through the proxy → method + body must be forwarded.
-    let url_put = format!(
-        "http://{}/api/device-rest/127.0.0.1/api/eez-device/screens/foo",
-        proxy_addr
-    );
+    let url_put =
+        format!("http://{proxy_addr}/api/device-rest/{DEVICE_IP}/api/eez-device/screens/foo");
     let resp = client
         .put(&url_put)
-        .header("x-device-port", device_addr.port().to_string())
         .body("hello")
         .send()
         .await
@@ -114,41 +201,29 @@ async fn device_proxy_forwards_get_and_preserves_body() {
 /// to the device or it answers `400 missing_path`.
 #[tokio::test]
 async fn device_proxy_forwards_the_query_string() {
+    if rerun_in_netns("device_proxy_forwards_the_query_string") {
+        return;
+    }
+    assign_device_address();
     async fn echo_path(
         axum::extract::RawQuery(q): axum::extract::RawQuery,
     ) -> (StatusCode, String) {
         (StatusCode::OK, q.unwrap_or_default())
     }
-
     let mock = Router::new().route("/api/eez-device/deploy/x/file", put(echo_path));
-    let device_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let device_addr = device_listener.local_addr().unwrap();
-    tokio::spawn(async move {
-        axum::serve(device_listener, mock).await.unwrap();
-    });
-
-    let proxy_router =
-        Router::new().route("/api/device-rest/:device_ip/*path", any(proxy_device_rest));
-    let proxy_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let proxy_addr = proxy_listener.local_addr().unwrap();
-    tokio::spawn(async move {
-        axum::serve(proxy_listener, proxy_router).await.unwrap();
-    });
-
+    spawn_device(&format!("{DEVICE_IP}:80"), mock).await;
+    let proxy_addr = spawn_proxy(&[DEVICE_IP]).await;
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
 
     let url = format!(
-        "http://{}/api/device-rest/127.0.0.1/api/eez-device/deploy/x/file?path=screens%2FHome",
-        proxy_addr
+        "http://{proxy_addr}/api/device-rest/{DEVICE_IP}/api/eez-device/deploy/x/file?path=screens%2FHome"
     );
     let resp = loopback_client()
         .put(&url)
-        .header("x-device-port", device_addr.port().to_string())
         .body("{}")
         .send()
         .await
         .expect("PUT through proxy failed");
-
     assert_eq!(resp.status(), StatusCode::OK);
     assert_eq!(
         resp.text().await.unwrap(),
@@ -157,51 +232,51 @@ async fn device_proxy_forwards_the_query_string() {
     );
 }
 
-/// The proxy must also honor a port embedded in the ip segment
-/// (`/api/device-rest/127.0.0.1:8080/...`). This is how the frontend reaches a
-/// mock device running on a non-standard port (e.g. `device_mock_server`) with
-/// no extra headers.
+/// Undiscovered hosts, loopback (even when listed in DEVICES), host names,
+/// caller-chosen ports and redirects must never reach anything but the device.
 #[tokio::test]
-async fn device_proxy_honors_port_in_ip_segment() {
-    // --- Mock device on an ephemeral port ---
-    let mock = Router::new().route(
-        "/api/eez-device/screens",
-        get(|| async { (StatusCode::OK, "{\"screens\":[]}") }),
-    );
-    let device_listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .unwrap();
-    let device_addr = device_listener.local_addr().unwrap();
-    tokio::spawn(async move {
-        axum::serve(device_listener, mock).await.unwrap();
+async fn device_proxy_only_reaches_discovered_devices_on_the_device_port() {
+    if rerun_in_netns("device_proxy_only_reaches_discovered_devices_on_the_device_port") {
+        return;
+    }
+    assign_device_address();
+    let (internal, internal_hits) = spawn_counter("127.0.0.1:0").await;
+    let (_, loopback80_hits) = spawn_counter("127.0.0.1:80").await;
+    let (alt, alt_hits) = spawn_counter(&format!("{DEVICE_IP}:0")).await;
+    // The device answers every request with a redirect to the internal service.
+    let location = format!("http://{internal}/admin");
+    let device = Router::new().fallback(move || {
+        let location = location.clone();
+        async move { (StatusCode::FOUND, [(axum::http::header::LOCATION, location)], "") }
     });
-
-    // --- Proxy router under test ---
-    let proxy_router =
-        Router::new().route("/api/device-rest/:device_ip/*path", any(proxy_device_rest));
-    let proxy_listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .unwrap();
-    let proxy_addr = proxy_listener.local_addr().unwrap();
-    tokio::spawn(async move {
-        axum::serve(proxy_listener, proxy_router).await.unwrap();
-    });
-
+    spawn_device(&format!("{DEVICE_IP}:80"), device).await;
+    let proxy_addr = spawn_proxy(&[DEVICE_IP, "127.0.0.1"]).await;
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
 
-    // NO x-device-port header — the port is embedded in the ip segment.
-    let url = format!(
-        "http://{}/api/device-rest/127.0.0.1:{}/api/eez-device/screens",
-        proxy_addr,
-        device_addr.port()
-    );
-    let resp = loopback_client()
-        .get(&url)
-        .send()
-        .await
-        .expect("GET through proxy failed");
-    assert_eq!(resp.status(), StatusCode::OK);
-    assert_eq!(resp.text().await.unwrap(), "{\"screens\":[]}");
+    let client = loopback_client();
+    let base = format!("http://{proxy_addr}/api/device-rest");
+    let cases: Vec<(String, Option<u16>)> = vec![
+        (format!("{base}/127.0.0.1/admin"), None),
+        (format!("{base}/127.0.0.1:{}/admin", internal.port()), None),
+        (format!("{base}/localhost/admin"), None),
+        (format!("{base}/{DEVICE_IP}:{}/admin", alt.port()), None),
+        (format!("{base}/{DEVICE_IP}/admin"), Some(alt.port())),
+        (format!("{base}/{DEVICE_IP}/admin"), Some(internal.port())),
+        (format!("{base}/10.9.8.8/admin"), None),
+    ];
+    for (url, header_port) in cases {
+        let mut req = client.get(&url);
+        if let Some(port) = header_port {
+            req = req.header("x-device-port", port.to_string());
+        }
+        let resp = req.send().await.expect("proxy request");
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        assert!(!body.contains("COUNTER_BODY"), "{url} ({header_port:?}) leaked: {status} {body}");
+    }
+    assert_eq!(internal_hits.load(Ordering::SeqCst), 0, "internal service reached");
+    assert_eq!(loopback80_hits.load(Ordering::SeqCst), 0, "loopback :80 reached");
+    assert_eq!(alt_hits.load(Ordering::SeqCst), 0, "caller-chosen device port reached");
 }
 
 // ── Firmware screen parser ───────────────────────────────────────────

@@ -946,7 +946,7 @@ lazy_static::lazy_static! {
     ToolDef {
         name: "t3000_doc_read",
         title: "Read Documentation",
-        description: "Read the full content of a T3000 documentation page by path (from doc_list). Returns the markdown content. Fetches from local filesystem in dev mode, falls back to GitHub raw in production.",
+        description: "Read the full content of a T3000 documentation page by path (from doc_list). Returns the markdown content plus its GitHub link. Fetches from local filesystem in dev mode, falls back to GitHub raw in production.",
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -1144,7 +1144,7 @@ lazy_static::lazy_static! {
             "properties": {
                 "serial_number": { "type": "integer", "description": "Device serial number" },
                 "equipment": { "type": "string", "description": "Optional: equipment name (e.g. AHU-1) for context" },
-                "range_hours": { "type": "integer", "description": "Optional: hours of history to analyze (default 24)" },
+                "range_hours": { "type": "integer", "description": "Optional: hours of history to analyze (default 24, max 744; newest 2880 samples per point)" },
                 "rules": {
                     "type": "array",
                     "items": { "type": "string" },
@@ -1367,7 +1367,7 @@ lazy_static::lazy_static! {
     ToolDef {
         name: "t3000_report_docs_page",
         title: "Read Local Documentation Page",
-        description: "Read one documentation page by the id returned from t3000_report_docs_search. Returns the title and raw markdown.",
+        description: "Read one documentation page by the id returned from t3000_report_docs_search. Returns the title, raw markdown and the GitHub link. When the page is not on this machine (installed copies ship no docs folder) it returns the GitHub link instead.",
         input_schema: json!({
             "type": "object",
             "properties": {

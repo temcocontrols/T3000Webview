@@ -8,7 +8,7 @@ pub mod lvgl_img_extract;
 
 use axum::{
     body::Bytes,
-    extract::{Path, Query},
+    extract::{Path, Query, State},
     http::{header, HeaderMap, Method, StatusCode},
     response::{IntoResponse, Response},
     routing::{any, delete, get, patch, post, put},
@@ -95,39 +95,124 @@ struct DeleteFileQuery {
 // Helpers
 ////////////////////////////////////////////////////////////////////////////////
 
+lazy_static::lazy_static! {
+    /// Absolute folders the local user chose in a native picker dialog. A drive
+    /// path is honoured only when it lies under one of these **and** the caller
+    /// is on the host machine (the bridge is reachable over the network).
+    static ref PICKED_ROOTS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+}
+
+/// Allow later bridge calls to reach `dir`, which the local user picked.
+pub fn remember_picked_root(dir: &FsPath) {
+    if !dir.is_absolute() || dir.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return;
+    }
+    let mut roots = PICKED_ROOTS.lock().unwrap_or_else(|e| e.into_inner());
+    if !roots.iter().any(|root| root == dir) {
+        roots.push(dir.to_path_buf());
+    }
+}
+
+fn is_picked_path(path: &FsPath) -> bool {
+    PICKED_ROOTS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .any(|root| path.starts_with(root))
+}
+
+/// A path component that `PathBuf::push` would treat as a new absolute or
+/// drive-relative path (e.g. `C:` on Windows), discarding everything before it.
+fn component_escapes(part: &std::ffi::OsStr) -> bool {
+    let as_path = FsPath::new(part);
+    as_path.has_root()
+        || as_path.is_absolute()
+        || (cfg!(windows) && part.to_string_lossy().contains(':'))
+}
+
 /// Resolve a user-supplied path to an absolute path under
-/// `ResourceFile/webview/t3web/t3-eez`.
+/// `ResourceFile/webview/t3web/t3-eez`, or `None` when it must be refused.
 ///
-/// `PathBuf::join` does NOT normalise `..` components, so we do it manually.
-/// Additionally, the LVGL WASM runtime prepends a virtual `/wasm/` prefix to
-/// paths — if `..` components would escape `data_root()`, we cap them so the
-/// result always stays within `data_root()`.
-pub fn resolve_path(base: &str, user_path: &str) -> PathBuf {
-    let cleaned = user_path.trim_start_matches('/').trim_start_matches('\\');
-    let joined = PathBuf::from(base).join(cleaned);
+/// Leading `/` and `\` are virtual-root markers and are stripped. `..` is
+/// capped at the root (the LVGL WASM runtime prepends a virtual `/wasm/`
+/// prefix). A drive or UNC path is accepted only when it lies under a folder
+/// the local user picked through a native dialog (`remember_picked_root`);
+/// every other result must stay under `base`.
+pub fn resolve_path(base: &str, user_path: &str) -> Option<PathBuf> {
+    resolve_path_for(base, user_path, true)
+}
+
+/// `resolve_path`, with the picked-folder escape hatch usable only when
+/// `allow_picked` is true (the caller is on the host machine).
+fn resolve_path_for(base: &str, user_path: &str, allow_picked: bool) -> Option<PathBuf> {
+    use std::path::Component;
 
     let root = PathBuf::from(base);
-    let root_depth = root.components().count();
+    let cleaned = FsPath::new(user_path.trim_start_matches(['/', '\\']));
 
-    let mut normalized = PathBuf::new();
-    let mut depth: usize = 0;
-    for component in joined.components() {
-        match component {
-            std::path::Component::ParentDir => {
-                // Don't pop past data_root() — cap at the root boundary
-                if depth > root_depth {
-                    normalized.pop();
-                    depth -= 1;
+    if cleaned.has_root() || cleaned.components().any(|c| matches!(c, Component::Prefix(_))) {
+        // Drive-relative (`C:file`) and `..` forms are never valid here.
+        if !allow_picked || !cleaned.is_absolute() {
+            return None;
+        }
+        let mut absolute = PathBuf::new();
+        for component in cleaned.components() {
+            match component {
+                Component::Prefix(_) | Component::RootDir => absolute.push(component),
+                Component::CurDir => {}
+                Component::ParentDir => return None,
+                Component::Normal(part) => {
+                    if component_escapes(part) {
+                        return None;
+                    }
+                    absolute.push(part);
                 }
             }
-            std::path::Component::CurDir => {}
-            other => {
-                normalized.push(other);
-                depth += 1;
+        }
+        return if is_picked_path(&absolute) { Some(absolute) } else { None };
+    }
+
+    let mut relative = PathBuf::new();
+    for component in cleaned.components() {
+        match component {
+            Component::ParentDir => {
+                relative.pop();
             }
+            Component::CurDir => {}
+            Component::Normal(part) => {
+                if component_escapes(part) {
+                    return None;
+                }
+                relative.push(part);
+            }
+            Component::Prefix(_) | Component::RootDir => return None,
         }
     }
-    normalized
+
+    let resolved = root.join(&relative);
+    if resolved.starts_with(&root) {
+        Some(resolved)
+    } else {
+        None
+    }
+}
+
+/// `resolve_path` against `data_root()`; a picked folder only for a host caller.
+fn resolve_in_data_root(user_path: &str, allow_picked: bool) -> Option<PathBuf> {
+    let resolved = resolve_path_for(&data_root().to_string_lossy(), user_path, allow_picked);
+    if resolved.is_none() {
+        warn!("refusing bridge path outside the design root: {}", user_path);
+    }
+    resolved
+}
+
+/// Whether the bridge request comes from the host machine.
+fn bridge_caller_is_host(
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: &HeaderMap,
+) -> bool {
+    let addr = peer.map(|axum::extract::ConnectInfo(addr)| addr);
+    crate::local_operator::caller_is_host(addr, headers)
 }
 
 /// Data root for the EEZ Studio bridge: `<T3000 root>/ResourceFile/webview/t3web/t3-eez`.
@@ -348,8 +433,11 @@ pub async fn write_atomic(full_path: &FsPath, bytes: &[u8]) -> std::io::Result<(
 
 async fn read_text_file(
     Query(q): Query<PathQuery>,
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
 ) -> Result<String, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let full_path = resolve_in_data_root(&q.path, host).ok_or(StatusCode::FORBIDDEN)?;
     info!("read_text_file: raw={} → resolved={}", q.path, full_path.display());
     match fs::read_to_string(&full_path).await {
         Ok(content) => Ok(content),
@@ -362,8 +450,11 @@ async fn read_text_file(
 
 async fn read_file(
     Query(q): Query<PathQuery>,
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
 ) -> Result<(axum::http::HeaderMap, Vec<u8>), StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let full_path = resolve_in_data_root(&q.path, host).ok_or(StatusCode::FORBIDDEN)?;
     match fs::read(&full_path).await {
         Ok(data) => {
             let mime = mime_guess::from_path(&full_path).first_or_octet_stream();
@@ -383,9 +474,12 @@ async fn read_file(
 
 async fn write_file(
     Query(q): Query<PathQuery>,
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
     body: axum::body::Bytes,
 ) -> Result<StatusCode, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let full_path = resolve_in_data_root(&q.path, host).ok_or(StatusCode::FORBIDDEN)?;
     match write_atomic(&full_path, &body).await {
         Ok(_) => {
             info!("write_file: {} ({} bytes)", full_path.display(), body.len());
@@ -400,9 +494,12 @@ async fn write_file(
 
 async fn write_text_file(
     Query(q): Query<PathQuery>,
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
     body: String,
 ) -> Result<StatusCode, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let full_path = resolve_in_data_root(&q.path, host).ok_or(StatusCode::FORBIDDEN)?;
     match write_atomic(&full_path, body.as_bytes()).await {
         Ok(_) => {
             info!("write_text_file: {} ({} chars)", full_path.display(), body.len());
@@ -416,10 +513,13 @@ async fn write_text_file(
 }
 
 async fn make_folder(
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
     Json(body): Json<MakeFolderBody>,
 ) -> Result<StatusCode, StatusCode> {
     info!("bridge_api::make_folder called: path={}", body.path);
-    let full_path = resolve_path(&data_root().to_string_lossy(), &body.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let full_path = resolve_in_data_root(&body.path, host).ok_or(StatusCode::FORBIDDEN)?;
     match fs::create_dir_all(&full_path).await {
         Ok(_) => {
             info!("make_folder: {}", full_path.display());
@@ -434,16 +534,25 @@ async fn make_folder(
 
 async fn file_exists(
     Query(q): Query<PathQuery>,
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
 ) -> Json<FileExistsResponse> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let Some(full_path) = resolve_in_data_root(&q.path, host) else {
+        return Json(FileExistsResponse { exists: false });
+    };
     let exists = fs::metadata(&full_path).await.map(|m| m.is_file() || m.is_dir()).unwrap_or(false);
     Json(FileExistsResponse { exists })
 }
 
 async fn delete_file(
     Query(q): Query<DeleteFileQuery>,
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
 ) -> Result<StatusCode, (StatusCode, String)> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let full_path = resolve_in_data_root(&q.path, host)
+        .ok_or((StatusCode::FORBIDDEN, "path is outside the design folder".to_string()))?;
     guard_destructive_target(&full_path)?;
     guard_project_delete(&full_path, q.allow_project)?;
     // Try file first, then empty directory
@@ -477,8 +586,11 @@ async fn delete_file(
 
 async fn list_files(
     Query(q): Query<PathQuery>,
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
 ) -> Result<Json<Vec<String>>, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let full_path = resolve_in_data_root(&q.path, host).ok_or(StatusCode::FORBIDDEN)?;
     let mut entries = Vec::new();
     if let Ok(mut dir) = fs::read_dir(&full_path).await {
         while let Ok(Some(entry)) = dir.next_entry().await {
@@ -492,8 +604,11 @@ async fn list_files(
 
 async fn file_size(
     Query(q): Query<PathQuery>,
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
 ) -> Result<Json<FileSizeResponse>, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let full_path = resolve_in_data_root(&q.path, host).ok_or(StatusCode::FORBIDDEN)?;
     match fs::metadata(&full_path).await {
         Ok(meta) => Ok(Json(FileSizeResponse { size: meta.len() })),
         Err(_) => Err(StatusCode::NOT_FOUND),
@@ -502,8 +617,11 @@ async fn file_size(
 
 async fn list_files_detailed(
     Query(q): Query<PathQuery>,
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
 ) -> Result<Json<ListFilesDetailedResponse>, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let full_path = resolve_in_data_root(&q.path, host).ok_or(StatusCode::FORBIDDEN)?;
     let mut entries = Vec::new();
     if let Ok(mut dir) = fs::read_dir(&full_path).await {
         while let Ok(Some(entry)) = dir.next_entry().await {
@@ -518,8 +636,12 @@ async fn list_files_detailed(
 
 async fn delete_recursive(
     Query(q): Query<DeleteRecursiveQuery>,
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
 ) -> Result<StatusCode, (StatusCode, String)> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let full_path = resolve_in_data_root(&q.path, host)
+        .ok_or((StatusCode::FORBIDDEN, "path is outside the design folder".to_string()))?;
     // Never remove project data by accident: the caller has to say it means to (see `guard_project_delete`).
     guard_destructive_target(&full_path)?;
     guard_project_delete(&full_path, q.allow_project)?;
@@ -545,8 +667,13 @@ async fn delete_recursive(
 
 async fn stat_file(
     Query(q): Query<PathQuery>,
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
 ) -> Json<StatResponse> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let Some(full_path) = resolve_in_data_root(&q.path, host) else {
+        return Json(StatResponse { exists: false, size: 0, is_directory: false });
+    };
     match fs::metadata(&full_path).await {
         Ok(meta) => Json(StatResponse {
             exists: true,
@@ -563,8 +690,13 @@ async fn stat_file(
 
 async fn is_directory(
     Query(q): Query<PathQuery>,
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
 ) -> Json<IsDirectoryResponse> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &q.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let Some(full_path) = resolve_in_data_root(&q.path, host) else {
+        return Json(IsDirectoryResponse { is_directory: false });
+    };
     let is_dir = fs::metadata(&full_path).await.map(|m| m.is_dir()).unwrap_or(false);
     Json(IsDirectoryResponse { is_directory: is_dir })
 }
@@ -583,26 +715,127 @@ const PROXY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 /// Extension catalogs and model zips are big, but not unlimited.
 const PROXY_MAX_BYTES: usize = 32 * 1024 * 1024;
 
+const PROXY_MAX_REDIRECTS: usize = 10;
+
 lazy_static::lazy_static! {
+    // Redirects are followed by `proxy_get`, one checked hop at a time, so the
+    // client itself never follows them. The system proxy is left enabled: a proxy
+    // resolves the name itself, so `proxy_check_resolved` resolves and checks the
+    // host before each request, and `PublicOnlyResolver` is the second gate for
+    // the direct (no-proxy) case.
     static ref PROXY_CLIENT: reqwest::Client = reqwest::Client::builder()
         .timeout(PROXY_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
+        .dns_resolver(std::sync::Arc::new(PublicOnlyResolver))
         .build()
-        .unwrap_or_default();
+        .expect("catalog proxy http client");
 }
 
-/// Loopback/link-local/private targets are reachable from the user's network but
-/// are not what an extension catalog download is for.
-fn proxy_target_allowed(url: &str) -> bool {
-    if std::env::var_os("T3_PROXY_ALLOW_PRIVATE").is_some() {
-        return true;
+fn proxy_allow_private() -> bool {
+    std::env::var_os("T3_PROXY_ALLOW_PRIVATE").is_some()
+}
+
+struct PublicOnlyResolver;
+
+impl reqwest::dns::Resolve for PublicOnlyResolver {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let host = name.as_str().to_string();
+        Box::pin(async move {
+            let addrs: Vec<std::net::SocketAddr> =
+                tokio::net::lookup_host((host.as_str(), 0)).await?.collect();
+            if !proxy_allow_private() {
+                if let Some(bad) = addrs.iter().find(|a| is_blocked_ip(a.ip())) {
+                    warn!("proxy_fetch: {} resolves to blocked address {}", host, bad.ip());
+                    return Err(format!("{} resolves to a blocked address", host).into());
+                }
+            }
+            if addrs.is_empty() {
+                return Err(format!("{} did not resolve", host).into());
+            }
+            Ok(Box::new(addrs.into_iter()) as reqwest::dns::Addrs)
+        })
     }
-    let parsed = match reqwest::Url::parse(url) {
-        Ok(u) => u,
-        Err(_) => return false,
+}
+
+/// Resolve the host ourselves before sending, so a name that points at a private
+/// address is refused even when the request goes through a system proxy — behind
+/// a proxy the client never sees the address it actually connects to.
+async fn proxy_check_resolved(url: &reqwest::Url) -> Result<(), StatusCode> {
+    if proxy_allow_private() {
+        return Ok(());
+    }
+    let Some(host) = url.host_str() else {
+        return Err(StatusCode::FORBIDDEN);
     };
-    match parsed.host_str() {
-        // Bare IPs are classified; host names are resolved by DNS later, so they
-        // are left to the network layer.
+    if host.parse::<std::net::IpAddr>().is_ok() {
+        return Ok(()); // literal IPs are classified by `proxy_url_allowed`
+    }
+    let port = url.port_or_known_default().unwrap_or(80);
+    match tokio::net::lookup_host((host, port)).await {
+        Ok(iter) => {
+            let addrs: Vec<std::net::SocketAddr> = iter.collect();
+            if addrs.is_empty() {
+                warn!("proxy_fetch: {} did not resolve", host);
+                return Err(StatusCode::BAD_GATEWAY);
+            }
+            if let Some(bad) = addrs.iter().find(|a| is_blocked_ip(a.ip())) {
+                warn!("proxy_fetch: {} resolves to blocked address {}", host, bad.ip());
+                return Err(StatusCode::FORBIDDEN);
+            }
+            Ok(())
+        }
+        Err(e) => {
+            warn!("proxy_fetch: {} could not be resolved: {}", host, e);
+            Err(StatusCode::BAD_GATEWAY)
+        }
+    }
+}
+
+/// One catalog fetch, checking the target and every redirect hop before it is
+/// sent — the same rules whether the request goes direct or through the proxy.
+async fn proxy_get(url: &str) -> Result<reqwest::Response, StatusCode> {
+    let mut current = reqwest::Url::parse(url).map_err(|_| StatusCode::FORBIDDEN)?;
+    for _ in 0..=PROXY_MAX_REDIRECTS {
+        if !proxy_url_allowed(&current) {
+            warn!("proxy_fetch: refused target {}", current);
+            return Err(StatusCode::FORBIDDEN);
+        }
+        proxy_check_resolved(&current).await?;
+        let resp = PROXY_CLIENT.get(current.clone()).send().await.map_err(|e| {
+            error!("proxy_fetch failed: {} — {:?}", current, e);
+            StatusCode::BAD_GATEWAY
+        })?;
+        if resp.status().is_redirection() {
+            let next = resp
+                .headers()
+                .get(reqwest::header::LOCATION)
+                .and_then(|v| v.to_str().ok());
+            if let Some(next) = next {
+                match current.join(next) {
+                    Ok(target) => {
+                        current = target;
+                        continue;
+                    }
+                    Err(_) => return Err(StatusCode::BAD_GATEWAY),
+                }
+            }
+        }
+        return Ok(resp);
+    }
+    warn!("proxy_fetch: too many redirects for {}", url);
+    Err(StatusCode::BAD_GATEWAY)
+}
+
+/// Literal IP hosts are classified here; host names by `proxy_check_resolved`
+/// (and `PublicOnlyResolver` when the connection is direct).
+fn proxy_url_allowed(url: &reqwest::Url) -> bool {
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+    if proxy_allow_private() {
+        return url.host().is_some();
+    }
+    match url.host_str() {
         Some(host) => match host
             .trim_start_matches('[')
             .trim_end_matches(']')
@@ -615,22 +848,52 @@ fn proxy_target_allowed(url: &str) -> bool {
     }
 }
 
+fn is_blocked_ipv4(v4: std::net::Ipv4Addr) -> bool {
+    let o = v4.octets();
+    v4.is_loopback()
+        || v4.is_private()
+        || v4.is_link_local()
+        || v4.is_unspecified()
+        || v4.is_broadcast()
+        || v4.is_documentation()
+        || v4.is_multicast()
+        || o[0] == 0
+        || (o[0] == 100 && (o[1] & 0xc0) == 64)
+        || (o[0] == 198 && (o[1] & 0xfe) == 18)
+        || o[0] >= 240
+}
+
 fn is_blocked_ip(ip: std::net::IpAddr) -> bool {
     match ip {
-        std::net::IpAddr::V4(v4) => {
-            v4.is_loopback()
-                || v4.is_private()
-                || v4.is_link_local()
-                || v4.is_unspecified()
-                || v4.is_broadcast()
-                || v4.is_documentation()
-        }
+        std::net::IpAddr::V4(v4) => is_blocked_ipv4(v4),
         std::net::IpAddr::V6(v6) => {
-            let first = v6.segments()[0];
+            let seg = v6.segments();
+            let first = seg[0];
+            // ::ffff:a.b.c.d (mapped), ::a.b.c.d (compatible) and 64:ff9b::a.b.c.d
+            // (NAT64) all reach the embedded IPv4 address.
+            let embedded_v4 = if seg[..5] == [0, 0, 0, 0, 0] && (seg[5] == 0 || seg[5] == 0xffff)
+                || seg[..6] == [0x64, 0xff9b, 0, 0, 0, 0]
+            {
+                Some(std::net::Ipv4Addr::new(
+                    (seg[6] >> 8) as u8,
+                    seg[6] as u8,
+                    (seg[7] >> 8) as u8,
+                    seg[7] as u8,
+                ))
+            } else {
+                None
+            };
+            if let Some(v4) = embedded_v4 {
+                if is_blocked_ipv4(v4) {
+                    return true;
+                }
+            }
             v6.is_loopback()
                 || v6.is_unspecified()
+                || v6.is_multicast()
                 || (first & 0xfe00) == 0xfc00
                 || (first & 0xffc0) == 0xfe80
+                || (first & 0xffc0) == 0xfec0
         }
     }
 }
@@ -668,11 +931,7 @@ async fn read_body_capped(res: reqwest::Response) -> Result<Vec<u8>, StatusCode>
 async fn proxy_fetch(
     Query(q): Query<ProxyFetchQuery>,
 ) -> Result<String, StatusCode> {
-    if !proxy_target_allowed(&q.url) {
-        warn!("proxy_fetch: refused target {}", q.url);
-        return Err(StatusCode::FORBIDDEN);
-    }
-    match PROXY_CLIENT.get(&q.url).send().await {
+    match proxy_get(&q.url).await {
         Ok(resp) => match read_body_capped(resp).await {
             Ok(body) => Ok(String::from_utf8_lossy(&body).into_owned()),
             Err(status) => {
@@ -680,21 +939,14 @@ async fn proxy_fetch(
                 Err(status)
             }
         },
-        Err(e) => {
-            error!("proxy_fetch failed: {} — {:?}", q.url, e);
-            Err(StatusCode::BAD_GATEWAY)
-        }
+        Err(status) => Err(status),
     }
 }
 
 async fn proxy_fetch_binary(
     Query(q): Query<ProxyFetchQuery>,
 ) -> Result<Vec<u8>, StatusCode> {
-    if !proxy_target_allowed(&q.url) {
-        warn!("proxy_fetch_binary: refused target {}", q.url);
-        return Err(StatusCode::FORBIDDEN);
-    }
-    match PROXY_CLIENT.get(&q.url).send().await {
+    match proxy_get(&q.url).await {
         Ok(resp) => match read_body_capped(resp).await {
             Ok(body) => Ok(body),
             Err(status) => {
@@ -702,10 +954,7 @@ async fn proxy_fetch_binary(
                 Err(status)
             }
         },
-        Err(e) => {
-            error!("proxy_fetch_binary failed: {} — {:?}", q.url, e);
-            Err(StatusCode::BAD_GATEWAY)
-        }
+        Err(status) => Err(status),
     }
 }
 
@@ -719,48 +968,101 @@ async fn proxy_fetch_binary(
 // device's status + body to the browser as a same-origin response.
 ////////////////////////////////////////////////////////////////////////////////
 
-/// Device REST port (ESP32 dynamic-display API).
+/// Device REST port (ESP32 dynamic-display API). The only port the proxy uses.
 const DEVICE_REST_PORT: u16 = 80;
 
-/// Forward any method + body to `http://{host}:{port}/{path}`.
+/// Addresses that can never be a controller on the building network, even if a
+/// row in DEVICES claims otherwise.
+fn device_ip_eligible(ip: std::net::Ipv4Addr) -> bool {
+    !(ip.is_loopback()
+        || ip.is_link_local()
+        || ip.is_unspecified()
+        || ip.is_broadcast()
+        || ip.is_multicast())
+}
+
+/// True when `ip` is the address of a device this installation has discovered
+/// (a row in the T3 device database's DEVICES table).
+async fn is_discovered_device(state: &T3AppState, ip: std::net::Ipv4Addr) -> bool {
+    use crate::entity::t3_device::devices;
+    use sea_orm::{EntityTrait, QuerySelect};
+
+    let db = if let Some(conn) = &state.t3_device_conn {
+        conn.lock().await.clone()
+    } else {
+        match crate::db_connection::establish_t3_device_connection().await {
+            Ok(conn) => conn,
+            Err(e) => {
+                warn!("[device-proxy] device database unavailable: {}", e);
+                return false;
+            }
+        }
+    };
+    let rows: Vec<Option<String>> = match devices::Entity::find()
+        .select_only()
+        .column(devices::Column::IpAddress)
+        .into_tuple()
+        .all(&db)
+        .await
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            warn!("[device-proxy] could not read DEVICES: {}", e);
+            return false;
+        }
+    };
+    rows.iter()
+        .flatten()
+        .any(|stored| stored.trim().parse::<std::net::Ipv4Addr>().ok() == Some(ip))
+}
+
+/// Forward any method + body to `http://{device ip}:80/{path}`.
 ///
-/// Browser → `/api/device-rest/<ip>[:port]/api/eez-device/<path>` → this server
+/// Browser → `/api/device-rest/<ip>/api/eez-device/<path>` → this server
 /// → device. Method, Content-Type and body are forwarded; status, body and
 /// Content-Type are passed back.
 ///
-/// Port resolution precedence:
-///   1. `x-device-port` header (explicit override, used by tests)
-///   2. port embedded in the ip segment, e.g. `/api/device-rest/127.0.0.1:8080/...`
-///   3. default device port 80
-///
-/// `#[doc(hidden)] pub` — exposed so the integration test in `tests/eez_studio/`
-/// can mount the handler on a plain router (keeps this file test-free).
+/// `<ip>` must be a bare IPv4 address of a discovered device (DEVICES table).
+/// Host names, embedded ports and the `x-device-port` header are not accepted:
+/// this route is unauthenticated, and anything looser makes it an open relay
+/// into the building network.
 #[doc(hidden)]
 pub async fn proxy_device_rest(
+    State(state): State<T3AppState>,
     Path((device_ip, path)): Path<(String, String)>,
     axum::extract::RawQuery(query): axum::extract::RawQuery,
     method: Method,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let header_port = headers
-        .get("x-device-port")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.parse::<u16>().ok());
-    let (host, ip_port) = match device_ip.rsplit_once(':') {
-        Some((h, p)) => (h.to_string(), p.parse::<u16>().ok()),
-        None => (device_ip, None),
+    let refuse = |status: StatusCode, msg: &str| {
+        (status, Json(serde_json::json!({ "error": msg }))).into_response()
     };
-    let port = header_port.or(ip_port).unwrap_or(DEVICE_REST_PORT);
+    let ip = match device_ip.parse::<std::net::Ipv4Addr>() {
+        Ok(ip) if device_ip_eligible(ip) => ip,
+        _ => {
+            warn!("[device-proxy] refused target {:?}", device_ip);
+            return refuse(StatusCode::BAD_REQUEST, "device proxy target must be a device IPv4 address");
+        }
+    };
+    if !is_discovered_device(&state, ip).await {
+        warn!("[device-proxy] refused undiscovered device {}", ip);
+        return refuse(StatusCode::FORBIDDEN, "device proxy target is not a discovered device");
+    }
+
+    let mut target = reqwest::Url::parse(&format!("http://{}:{}/", ip, DEVICE_REST_PORT))
+        .expect("an IPv4 address and port always form a valid URL");
+    target.set_path(&path);
     // The query string has to travel too: `PUT deploy/<id>/file?path=screens/Foo`
     // is how every staged file is named, and dropping `?path=` made the device
     // answer `400 missing_path`, so a real deploy failed on its first file.
-    let url = match query.as_deref() {
-        Some(q) if !q.is_empty() => format!("http://{}:{}/{}?{}", host, port, path, q),
-        _ => format!("http://{}:{}/{}", host, port, path),
-    };
+    target.set_query(query.as_deref().filter(|q| !q.is_empty()));
+    let url = target.to_string();
 
     let client = match reqwest::Client::builder()
+        // A redirect from the device would send this request to a host that was
+        // never checked above.
+        .redirect(reqwest::redirect::Policy::none())
         // `no_proxy()` is REQUIRED here: reqwest uses the host's system proxy by
         // default (Windows: the WinINET/registry setting), so on a PC running a
         // local proxy client (e.g. 127.0.0.1:7892) every device call was sent to
@@ -845,6 +1147,95 @@ struct FontExtractRequest {
     output: String,
 }
 
+/// Most code points one extract-font request may rasterize, summed over every
+/// range and symbol of every font entry, before deduplication. Large enough for
+/// the CJK Unified Ideographs block (U+4E00..=U+9FFF) plus Latin; each code
+/// point becomes a rasterized glyph in the 32-bit host process.
+const MAX_EXTRACT_CODEPOINTS: u64 = 32_768;
+
+/// Most rasterized pixels one request may produce: `MAX_EXTRACT_CODEPOINTS`
+/// code points at 32 px (`32768 × 32²`). A glyph at `size` px takes roughly
+/// `size × size` bytes, so the code-point budget shrinks for larger sizes:
+/// 64 px allows 8192 code points, 256 px 512, 512 px 128. Without this a small
+/// request at a huge size would still rasterize gigabytes in the 32-bit host.
+const MAX_EXTRACT_PIXELS: f64 = (MAX_EXTRACT_CODEPOINTS as f64) * 32.0 * 32.0;
+
+/// Largest font size (pixels) the extractor will rasterize. Real LVGL UI fonts
+/// are well under this; anything above is refused.
+const MAX_FONT_SIZE_PX: f64 = 512.0;
+
+const MAX_UNICODE_CODEPOINT: u64 = 0x10FFFF;
+
+/// Code points one request may ask for at the given font size.
+fn extract_budget(size: f64) -> u64 {
+    if size <= 32.0 {
+        return MAX_EXTRACT_CODEPOINTS;
+    }
+    ((MAX_EXTRACT_PIXELS / (size * size)) as u64).clamp(1, MAX_EXTRACT_CODEPOINTS)
+}
+
+fn range_bound(value: &Value) -> Result<u32, StatusCode> {
+    match value.as_u64() {
+        Some(v) if v <= MAX_UNICODE_CODEPOINT => Ok(v as u32),
+        _ => Err(StatusCode::BAD_REQUEST),
+    }
+}
+
+/// Validates every font entry's ranges and symbols against `budget` and
+/// returns each entry's sorted, deduplicated code points. The budget is
+/// charged before anything is pushed, so an oversized request is refused
+/// before any code point is materialized or rasterized.
+fn collect_requested_codepoints(
+    font_entries: &[Value],
+    budget: u64,
+) -> Result<Vec<Vec<u32>>, StatusCode> {
+    let mut total: u64 = 0;
+    let mut charge = |count: u64| -> Result<(), StatusCode> {
+        total = total.saturating_add(count);
+        if total > budget {
+            warn!(
+                "extract_font: refused, request asks for more than {} code points",
+                budget
+            );
+            Err(StatusCode::PAYLOAD_TOO_LARGE)
+        } else {
+            Ok(())
+        }
+    };
+
+    let mut per_entry = Vec::with_capacity(font_entries.len());
+    for entry in font_entries {
+        let mut codepoints: Vec<u32> = Vec::new();
+        if let Some(ranges) = entry["ranges"].as_array() {
+            for range_item in ranges {
+                if let Some(range_arr) = range_item["range"].as_array() {
+                    for chunk in range_arr.chunks(3) {
+                        if chunk.len() >= 2 {
+                            let from = range_bound(&chunk[0])?;
+                            let to = range_bound(&chunk[1])?;
+                            if to < from {
+                                return Err(StatusCode::BAD_REQUEST);
+                            }
+                            charge(u64::from(to - from) + 1)?;
+                            codepoints.extend(from..=to);
+                        }
+                    }
+                }
+                if let Some(symbols) = range_item["symbols"].as_str() {
+                    for c in symbols.chars() {
+                        charge(1)?;
+                        codepoints.push(c as u32);
+                    }
+                }
+            }
+        }
+        codepoints.sort_unstable();
+        codepoints.dedup();
+        per_entry.push(codepoints);
+    }
+    Ok(per_entry)
+}
+
 async fn extract_font(
     Json(req): Json<FontExtractRequest>,
 ) -> Result<Json<Value>, StatusCode> {
@@ -867,8 +1258,16 @@ async fn extract_font(
         );
     }
 
-    let size = req.args["size"].as_f64().unwrap_or(16.0) as f32;
-    let bpp = req.args["bpp"].as_u64().unwrap_or(4) as u8;
+    let size = match req.args["size"].as_f64() {
+        None => 16.0,
+        Some(v) if v.is_finite() && (1.0..=MAX_FONT_SIZE_PX).contains(&v) => v,
+        Some(_) => return Err(StatusCode::BAD_REQUEST),
+    };
+    let bpp = match req.args["bpp"].as_u64() {
+        None => 4,
+        Some(v) if matches!(v, 1 | 2 | 4 | 8) => v as u8,
+        Some(_) => return Err(StatusCode::BAD_REQUEST),
+    };
     let no_compress = req.args["no_compress"].as_bool().unwrap_or(true);
     let lcd = req.args["lcd"].as_bool().unwrap_or(false);
     let lcd_v = req.args["lcd_v"].as_bool().unwrap_or(false);
@@ -882,7 +1281,9 @@ async fn extract_font(
     let mut last_source = String::new();
     let mut last_diag_tables = serde_json::Value::Null;
 
-    for entry in font_entries {
+    let entry_codepoints = collect_requested_codepoints(font_entries, extract_budget(size))?;
+
+    for (entry_index, entry) in font_entries.iter().enumerate() {
         let source_bin_base64 = entry["source_bin_base64"]
             .as_str()
             .ok_or(StatusCode::BAD_REQUEST)?;
@@ -891,28 +1292,10 @@ async fn extract_font(
         let preview: String = source_bin_base64.chars().take(80).collect();
         info!("extract_font: source_bin_base64 preview: {}", preview);
 
-        let mut codepoints: Vec<u32> = Vec::new();
-        if let Some(ranges) = entry["ranges"].as_array() {
-            for range_item in ranges {
-                if let Some(range_arr) = range_item["range"].as_array() {
-                    for chunk in range_arr.chunks(3) {
-                        if chunk.len() >= 2 {
-                            let from = chunk[0].as_u64().unwrap_or(0) as u32;
-                            let to = chunk[1].as_u64().unwrap_or(0) as u32;
-                            for c in from..=to { codepoints.push(c); }
-                        }
-                    }
-                }
-                if let Some(symbols) = range_item["symbols"].as_str() {
-                    for c in symbols.chars() { codepoints.push(c as u32); }
-                }
-            }
-        }
-        codepoints.sort();
-        codepoints.dedup();
+        let codepoints = &entry_codepoints[entry_index];
 
         let result = font_extract::process_font(
-            source_bin_base64, size, bpp, &codepoints, &req.output,
+            source_bin_base64, size as f32, bpp, codepoints, &req.output,
             no_compress, lcd, lcd_v, no_kerning, no_prefilter,
         ).map_err(|e| {
             error!("extract_font: process_font FAILED: {}", e);
@@ -986,37 +1369,146 @@ async fn health() -> Json<HealthResponse> {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Command execution — proxies child_process calls from browser to real OS
+// LVGL "Full Sim" — the only program the studio may ask the backend to run
 ////////////////////////////////////////////////////////////////////////////////
+//
+// `/api/eez-studio/exec` ran whatever program the browser named (no auth, LAN +
+// CORS-any reachable). The one feature that used it is the LVGL "Full Sim"
+// Docker build, so it gets its own endpoint here: the caller supplies Docker
+// arguments only — never a program name — only the Docker subcommands the build
+// needs are accepted, the working directory and `docker cp` sources must stay
+// inside the T3000 data folder, and the request must come from this machine
+// (loopback peer + loopback Host and Origin).
 
 #[derive(Debug, Deserialize)]
-struct ExecRequest {
-    cmd: String,
+struct SimExecRequest {
     args: Vec<String>,
     #[serde(default)]
     cwd: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
-struct ExecResponse {
+struct SimExecResponse {
     status: i32,
     stdout: String,
     stderr: String,
 }
 
-/// How long a child process may run before it is killed.
-///
-/// `Command::output()` waits forever, so one wedged `docker build` kept a
-/// blocking thread (and the request) alive indefinitely.
-fn exec_timeout() -> std::time::Duration {
-    std::env::var("T3_EXEC_TIMEOUT_SECS")
-        .ok()
-        .and_then(|s| s.parse::<u64>().ok())
-        .map(std::time::Duration::from_secs)
-        .unwrap_or(std::time::Duration::from_secs(15 * 60))
+const SIM_DOCKER_SUBCOMMANDS: &[&str] = &["compose", "exec", "cp", "stop", "ps", "--version"];
+const SIM_DOCKER_COMPOSE_SUBCOMMANDS: &[&str] =
+    &["build", "down", "run", "up", "ps", "stop", "logs", "exec"];
+const SIM_DOCKER_FLAGS: &[&str] = &[
+    "-c", "-d", "-f", "-p", "-rf", "--rm", "--remove-orphans", "--version",
+];
+
+fn sim_host_is_loopback(host: &str) -> bool {
+    let trimmed = host.trim();
+    let name = if let Some(rest) = trimmed.strip_prefix('[') {
+        match rest.split_once(']') {
+            Some((inner, _)) => inner,
+            None => return false,
+        }
+    } else {
+        trimmed.rsplit_once(':').map(|(h, _)| h).unwrap_or(trimmed)
+    };
+    if name.eq_ignore_ascii_case("localhost") {
+        return true;
+    }
+    name.parse::<std::net::IpAddr>()
+        .map(|ip| ip.is_loopback())
+        .unwrap_or(false)
 }
 
-fn run_with_timeout(cmd: &mut Command) -> std::io::Result<std::process::Output> {
+fn sim_caller_is_local(peer: Option<std::net::SocketAddr>, headers: &HeaderMap) -> bool {
+    let Some(peer) = peer else { return false };
+    if !peer.ip().is_loopback() {
+        return false;
+    }
+    let host_ok = headers
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .map(sim_host_is_loopback)
+        .unwrap_or(false);
+    if !host_ok {
+        return false;
+    }
+    match headers.get(header::ORIGIN) {
+        None => true,
+        Some(value) => value
+            .to_str()
+            .map(|origin| {
+                let rest = origin
+                    .strip_prefix("http://")
+                    .or_else(|| origin.strip_prefix("https://"))
+                    .unwrap_or("");
+                !rest.is_empty() && !rest.contains('/') && sim_host_is_loopback(rest)
+            })
+            .unwrap_or(false),
+    }
+}
+
+/// Resolve `path_text` (relative to the data root, or absolute) and accept it
+/// only when the canonical path stays inside the canonical data root.
+fn sim_path_inside_data_root(path_text: &str) -> Option<PathBuf> {
+    let root = data_root().canonicalize().ok()?;
+    let candidate = FsPath::new(path_text).to_path_buf();
+    let candidate = if candidate.is_absolute() {
+        candidate
+    } else {
+        data_root().join(candidate)
+    };
+    let canonical = candidate.canonicalize().ok()?;
+    if canonical.starts_with(&root) {
+        Some(canonical)
+    } else {
+        None
+    }
+}
+
+fn sim_args_allowed(req: &SimExecRequest) -> Result<(), String> {
+    if req.args.is_empty() || req.args.len() > 64 {
+        return Err("Full Sim: expected between 1 and 64 docker arguments".to_string());
+    }
+    for arg in &req.args {
+        if arg.len() > 8192 || arg.contains('\0') || arg.contains('\n') || arg.contains('\r') {
+            return Err("Full Sim: invalid docker argument".to_string());
+        }
+    }
+    let first = req.args[0].as_str();
+    if !SIM_DOCKER_SUBCOMMANDS.contains(&first) {
+        return Err(format!("Full Sim: 'docker {}' is not allowed", first));
+    }
+    if first == "compose" {
+        let ok = req
+            .args
+            .get(1)
+            .map(|s| SIM_DOCKER_COMPOSE_SUBCOMMANDS.contains(&s.as_str()))
+            .unwrap_or(false);
+        if !ok {
+            return Err("Full Sim: 'docker compose' subcommand is not allowed".to_string());
+        }
+    }
+    for arg in &req.args {
+        if arg.starts_with('-') && !SIM_DOCKER_FLAGS.contains(&arg.as_str()) {
+            return Err(format!("Full Sim: docker flag '{}' is not allowed", arg));
+        }
+    }
+    if first == "cp" {
+        let source = req
+            .args
+            .get(1)
+            .map(|s| s.trim_matches('"'))
+            .unwrap_or("");
+        if sim_path_inside_data_root(source).is_none() {
+            return Err(
+                "Full Sim: docker cp source must be inside the T3000 data folder".to_string(),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn sim_run_with_timeout(cmd: &mut Command) -> std::io::Result<std::process::Output> {
     use std::process::Stdio;
     use std::time::Instant;
 
@@ -1026,7 +1518,7 @@ fn run_with_timeout(cmd: &mut Command) -> std::io::Result<std::process::Output> 
         .stderr(Stdio::piped())
         .spawn()?;
 
-    let deadline = Instant::now() + exec_timeout();
+    let deadline = Instant::now() + std::time::Duration::from_secs(15 * 60);
     loop {
         if child.try_wait()?.is_some() {
             return child.wait_with_output();
@@ -1036,53 +1528,69 @@ fn run_with_timeout(cmd: &mut Command) -> std::io::Result<std::process::Output> 
             let _ = child.wait();
             return Err(std::io::Error::new(
                 std::io::ErrorKind::TimedOut,
-                format!("timed out after {:?}", exec_timeout()),
+                "docker command timed out",
             ));
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
 }
 
-async fn exec_command(Json(req): Json<ExecRequest>) -> Json<ExecResponse> {
-    // `std::process::Command` is blocking, and a docker build can run for
-    // minutes — keep it off the async worker threads.
-    let cwd = req
-        .cwd
-        .as_ref()
-        // Relative paths resolve through data_root() (like the other bridge
-        // endpoints); absolute paths (e.g. from Electron) pass through unchanged.
-        .map(|cwd| resolve_path(&data_root().to_string_lossy(), cwd));
+async fn lvgl_sim_exec(
+    connect_info: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
+    Json(req): Json<SimExecRequest>,
+) -> Response {
+    if !sim_caller_is_local(connect_info.map(|ci| ci.0), &headers) {
+        return (
+            StatusCode::FORBIDDEN,
+            "Full Sim commands are only accepted from the T3000 host machine",
+        )
+            .into_response();
+    }
+    if let Err(reason) = sim_args_allowed(&req) {
+        return (StatusCode::BAD_REQUEST, reason).into_response();
+    }
 
-    let name = req.cmd.clone();
+    let cwd = match req.cwd.as_deref().map(|c| c.trim_matches('"')) {
+        Some(dir) if !dir.is_empty() => match sim_path_inside_data_root(dir) {
+            Some(path) => Some(path),
+            None => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    "Full Sim: working directory is outside the T3000 data folder",
+                )
+                    .into_response();
+            }
+        },
+        _ => None,
+    };
+
+    let args = req.args.clone();
     let result = tokio::task::spawn_blocking(move || {
-        let mut cmd = Command::new(&req.cmd);
-        cmd.args(&req.args);
+        let mut cmd = Command::new("docker");
+        cmd.args(&args);
         if let Some(dir) = cwd {
             cmd.current_dir(dir);
         }
-        run_with_timeout(&mut cmd)
+        sim_run_with_timeout(&mut cmd)
     })
     .await;
 
-    let failed = |stderr: String| Json(ExecResponse {
-        status: -1,
-        stdout: String::new(),
-        stderr,
-    });
-
-    let joined = match result {
-        Ok(joined) => joined,
-        Err(e) => return failed(format!("Failed to run {}: {}", name, e)),
+    let (status, stdout, stderr) = match result {
+        Ok(Ok(output)) => (
+            output.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&output.stdout).to_string(),
+            String::from_utf8_lossy(&output.stderr).to_string(),
+        ),
+        Ok(Err(e)) => (-1, String::new(), format!("Failed to run docker: {e}")),
+        Err(e) => (-1, String::new(), format!("Failed to run docker: {e}")),
     };
-
-    match joined {
-        Ok(output) => Json(ExecResponse {
-            status: output.status.code().unwrap_or(-1),
-            stdout: String::from_utf8_lossy(&output.stdout).to_string(),
-            stderr: String::from_utf8_lossy(&output.stderr).to_string(),
-        }),
-        Err(e) => failed(format!("Failed to execute: {}", e)),
-    }
+    Json(SimExecResponse {
+        status,
+        stdout,
+        stderr,
+    })
+    .into_response()
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1102,9 +1610,12 @@ struct ShowItemInFolderResponse {
 }
 
 async fn show_item_in_folder(
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
     Json(body): Json<ShowItemInFolderBody>,
 ) -> Result<Json<ShowItemInFolderResponse>, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &body.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let full_path = resolve_in_data_root(&body.path, host).ok_or(StatusCode::FORBIDDEN)?;
 
     // On Windows, use "explorer /select,<path>" to select the file in Explorer.
     // On macOS, use "open -R <path>".
@@ -1234,6 +1745,8 @@ struct PickFileResponse {
 /// Opens a native OS file-open dialog and returns the selected file path.
 /// If the user cancels, returns `{ cancelled: true }`.
 async fn pick_open_file(
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
     Json(req): Json<PickFileRequest>,
 ) -> Result<Json<PickFileResponse>, StatusCode> {
     let result = tokio::task::spawn_blocking(move || {
@@ -1261,6 +1774,11 @@ async fn pick_open_file(
 
     match result {
         Some(path) => {
+            if bridge_caller_is_host(peer, &headers) {
+                if let Some(parent) = path.parent() {
+                    remember_picked_root(parent);
+                }
+            }
             let path_str = path.to_string_lossy().to_string();
             info!("pick_open_file: selected {}", path_str);
             Ok(Json(PickFileResponse {
@@ -1281,6 +1799,8 @@ async fn pick_open_file(
 /// Opens a native OS file-save dialog and returns the chosen file path.
 /// If the user cancels, returns `{ cancelled: true }`.
 async fn pick_save_file(
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
     Json(req): Json<PickFileRequest>,
 ) -> Result<Json<PickFileResponse>, StatusCode> {
     let result = tokio::task::spawn_blocking(move || {
@@ -1311,6 +1831,11 @@ async fn pick_save_file(
 
     match result {
         Some(path) => {
+            if bridge_caller_is_host(peer, &headers) {
+                if let Some(parent) = path.parent() {
+                    remember_picked_root(parent);
+                }
+            }
             let path_str = path.to_string_lossy().to_string();
             info!("pick_save_file: selected {}", path_str);
             Ok(Json(PickFileResponse {
@@ -1330,6 +1855,8 @@ async fn pick_save_file(
 
 /// Opens a native OS directory-picker dialog and returns the selected folder path.
 async fn pick_directory(
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
     Json(req): Json<PickFileRequest>,
 ) -> Result<Json<PickFileResponse>, StatusCode> {
     let result = tokio::task::spawn_blocking(move || {
@@ -1352,6 +1879,9 @@ async fn pick_directory(
 
     match result {
         Some(path) => {
+            if bridge_caller_is_host(peer, &headers) {
+                remember_picked_root(&path);
+            }
             let path_str = path.to_string_lossy().to_string();
             info!("pick_directory: selected {}", path_str);
             Ok(Json(PickFileResponse {
@@ -1381,9 +1911,12 @@ struct VacuumResponse {
 }
 
 async fn vacuum_database(
+    peer: Option<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    headers: HeaderMap,
     Json(body): Json<ShowItemInFolderBody>,
 ) -> Result<Json<VacuumResponse>, StatusCode> {
-    let full_path = resolve_path(&data_root().to_string_lossy(), &body.path);
+    let host = bridge_caller_is_host(peer, &headers);
+    let full_path = resolve_in_data_root(&body.path, host).ok_or(StatusCode::FORBIDDEN)?;
 
     info!("vacuum_database: vacuuming {}", full_path.display());
 
@@ -1430,6 +1963,7 @@ lazy_static::lazy_static! {
         info!("store_db: opening {}", db_path.display());
         match rusqlite::Connection::open(&db_path) {
             Ok(conn) => {
+                forbid_attach(&conn);
                 if conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;").is_err() {
                     warn!("store_db: failed to set pragmas, continuing");
                 }
@@ -1442,6 +1976,16 @@ lazy_static::lazy_static! {
             }
         }
     };
+}
+
+/// The store runs SQL written by the studio frontend; with no attach slots that
+/// SQL can only ever reach storage.db, never another file on the machine.
+/// Engine-level replacement for the textual `store_exec_refused` check, which an
+/// obfuscated `ATT/**/ACH` script slips past.
+pub fn forbid_attach(conn: &rusqlite::Connection) {
+    unsafe {
+        rusqlite::ffi::sqlite3_limit(conn.handle(), rusqlite::ffi::SQLITE_LIMIT_ATTACHED, 0);
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -1937,7 +2481,8 @@ pub fn bridge_routes(router: Router<T3AppState>) -> Router<T3AppState> {
     info!("bridge_api: registering /api/eez-studio/* routes");
     router
         .route("/api/eez-studio/health", get(health))
-        .route("/api/eez-studio/exec", post(exec_command))
+        // LVGL "Full Sim" Docker commands — the generic /exec route was removed (F1).
+        .route("/api/eez-studio/lvgl-sim/exec", post(lvgl_sim_exec))
         .route("/api/eez-studio/detect-python", get(detect_python))
         .route("/api/eez-studio/show-item-in-folder", post(show_item_in_folder))
         .route("/api/eez-studio/pick-open-file", post(pick_open_file))

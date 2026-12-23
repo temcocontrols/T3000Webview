@@ -72,15 +72,18 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ variant = 'full' }) => {
           data?.provider === 'anthropic' || data?.provider === 'gemini' || data?.provider === 'local'
             ? data.provider
             : 'local';
+        // The server never returns the stored key; keep the one this browser
+        // saved for the same provider and endpoint.
+        const cache = loadProviderCache();
+        const cached = cache[provider];
         const serverSettings: AiProviderSettings = {
           provider,
           endpoint,
           model,
-          apiKey: typeof data?.api_key === 'string' ? data.api_key : '',
+          apiKey: cached && cached.endpoint === endpoint ? cached.apiKey || '' : '',
         };
         setAiSettings(serverSettings);
         localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(serverSettings));
-        const cache = loadProviderCache();
         cache[serverSettings.provider] = {
           endpoint: serverSettings.endpoint,
           model: serverSettings.model,

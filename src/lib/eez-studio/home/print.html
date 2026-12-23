@@ -15,8 +15,67 @@
         <script>
             const ipcRenderer = require("electron").ipcRenderer;
 
+            // This window has Node integration, so the incoming markup is
+            // parsed in an inert document and stripped of anything that can
+            // run script before it is attached to the live page.
+            const BLOCKED_ELEMENTS =
+                "script, iframe, frame, frameset, object, embed, applet, " +
+                "link, meta, base, form, noscript, template, portal, " +
+                "animate, set, animateMotion, animateTransform, " +
+                "animatemotion, animatetransform";
+            const URL_ATTRIBUTES = [
+                "href",
+                "src",
+                "srcset",
+                "xlink:href",
+                "action",
+                "formaction",
+                "data",
+                "poster",
+                "background",
+                "lowsrc",
+                "dynsrc"
+            ];
+
+            function sanitizePrintContent(content) {
+                const parsed = new DOMParser().parseFromString(
+                    "<body>" + String(content ?? "") + "</body>",
+                    "text/html"
+                );
+                parsed
+                    .querySelectorAll(BLOCKED_ELEMENTS)
+                    .forEach(el => el.remove());
+                parsed.querySelectorAll("*").forEach(el => {
+                    for (const attr of Array.from(el.attributes)) {
+                        const name = attr.name.toLowerCase();
+                        const value = attr.value
+                            .replace(/[\u0000-\u0020\u007f-\u009f]/g, "")
+                            .toLowerCase();
+                        const scheme = /^([a-z][a-z0-9+.-]*):/.exec(value)?.[1];
+                        const unsafeUrl =
+                            URL_ATTRIBUTES.includes(name) &&
+                            scheme !== undefined &&
+                            scheme !== "http" &&
+                            scheme !== "https" &&
+                            !value.startsWith("data:image/");
+                        if (
+                            name.startsWith("on") ||
+                            name === "srcdoc" ||
+                            unsafeUrl
+                        ) {
+                            el.removeAttribute(attr.name);
+                        }
+                    }
+                });
+                return Array.from(parsed.body.childNodes).map(node =>
+                    document.importNode(node, true)
+                );
+            }
+
             ipcRenderer.on("printPDF", (event, content) => {
-                document.body.innerHTML = content;
+                document.body.replaceChildren(
+                    ...sanitizePrintContent(content)
+                );
                 setTimeout(() => ipcRenderer.send("readyToPrintPDF"), 300);
             });
         </script>

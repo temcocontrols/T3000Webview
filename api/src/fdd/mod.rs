@@ -30,12 +30,14 @@ pub async fn analyze(
     rule_ids: &[String],
 ) -> Result<Value, String> {
     rules::ensure_schema(db).await?;
+    let range_hours = series::effective_range_hours(range_hours);
 
     // 1. tags → roles
     let role_map = roles::load_role_map(db, serial).await?;
 
     // 2. trendlogs → samples (wide, one row per timestamp)
-    let series = series::load_series(db, serial, &role_map, range_hours).await?;
+    let series::Series { samples: series, truncated } =
+        series::load_series(db, serial, &role_map, range_hours).await?;
 
     // 3. rules → findings
     let rules_list = rules::get_rules(db, rule_ids).await?;
@@ -107,6 +109,8 @@ pub async fn analyze(
         "range_hours": range_hours,
         "roles_found": roles_found,
         "sample_count": series.len(),
+        "samples_truncated": truncated,
+        "max_samples_per_point": series::MAX_SAMPLES_PER_POINT,
         "findings": findings,
     }))
 }

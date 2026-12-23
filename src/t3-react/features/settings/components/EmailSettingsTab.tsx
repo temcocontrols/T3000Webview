@@ -229,6 +229,7 @@ export const EmailSettingsTab: React.FC<EmailSettingsTabProps> = ({
             <span className={styles.label}>Password</span>
             <Input className={styles.control} size="small" style={{ fontSize: '12px' }} type="password"
               value={emailSettings.password ?? ''} maxLength={20}
+              placeholder="Leave blank to keep current"
               onChange={(_, d) => set({ password: d.value })} />
           </div>
 
@@ -327,6 +328,7 @@ export const EmailSettingsTab: React.FC<EmailSettingsTabProps> = ({
         <div className={styles.inputWrapper}>
           <Input size="small" style={{ fontSize: '13px' }} type="password"
             value={emailSettings.password ?? ''} maxLength={20}
+            placeholder="Leave blank to keep current"
             onChange={(_, d) => set({ password: d.value })} />
         </div>
       </div>

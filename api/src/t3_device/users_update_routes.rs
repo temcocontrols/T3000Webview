@@ -74,8 +74,9 @@ pub async fn get_users_by_serial(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {}", e)))?;
 
     // Build a fixed 8-slot array; missing entries stay blank
+    // Stored passwords are write-only: `password` is always blank, `has_password` says whether one is set.
     let mut slots: Vec<Value> = (0..8)
-        .map(|_| json!({ "name": "", "password": "", "access_level": 1 }))
+        .map(|_| json!({ "name": "", "password": "", "has_password": false, "access_level": 1 }))
         .collect();
 
     for record in records {
@@ -86,7 +87,8 @@ pub async fn get_users_by_serial(
         if idx < 8 {
             slots[idx] = json!({
                 "name":         record.name.unwrap_or_default(),
-                "password":     record.password.unwrap_or_default(),
+                "password":     "",
+                "has_password": record.password.as_deref().is_some_and(|p| !p.is_empty()),
                 "access_level": record.access_level.unwrap_or(1),
             });
         }
@@ -138,7 +140,19 @@ pub async fn update_user_full(
 
     // Snapshot fields so they can be used for both FFI JSON and DB save
     let name          = payload.name.clone().unwrap_or_default();
-    let password      = payload.password.clone().unwrap_or_default();
+    // Clients never receive the stored password, so a blank one on a named user means "unchanged".
+    let password = match payload.password.clone().filter(|p| !p.is_empty()) {
+        Some(p) => p,
+        None if name.is_empty() => String::new(),
+        None => users::Entity::find()
+            .filter(users::Column::SerialNumber.eq(serial))
+            .filter(users::Column::UserIndex.eq(index.to_string()))
+            .one(&db_connection)
+            .await
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {}", e)))?
+            .and_then(|u| u.password)
+            .unwrap_or_default(),
+    };
     let access_level  = payload.access_level.unwrap_or(0);
     let rights_access = payload.rights_access.unwrap_or(0);
     let default_panel = payload.default_panel.unwrap_or(0);

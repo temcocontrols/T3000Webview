@@ -23,6 +23,7 @@ import { TABULATOR_ICON } from "project-editor/ui-components/icons";
 
 import { HistoryItemPreview } from "instrument/window/history/item-preview";
 import { readTextFile, writeTextFile } from "eez-studio-shared/util-electron";
+import { sanitizeTabulatorOptions } from "eez-studio-shared/sanitize-tabulator";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -104,7 +105,9 @@ export const TabulatorHistoryItemComponent = observer(
             if (this.tabulatorDivRef.current) {
                 const Tabulator = getTabulator();
 
-                const options = JSON.parse(JSON.stringify(this.options || {}));
+                const options = sanitizeTabulatorOptions(
+                    JSON.parse(JSON.stringify(this.options || {}))
+                );
 
                 //
                 options.persistence = true;
@@ -118,7 +121,7 @@ export const TabulatorHistoryItemComponent = observer(
                 };
 
                 options.persistenceReaderFunc = (id: any, type: any) => {
-                    return this.persistance[type];
+                    return sanitizeTabulatorOptions(this.persistance[type]);
                 };
                 //
 

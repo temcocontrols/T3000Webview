@@ -148,13 +148,18 @@ pub async fn refresh_users(
 
                 error!("Device refresh failed: {}", error_msg);
                 debug!("C++ response (truncated): {}", crate::t3_socket::server::truncate_for_log(&serde_json::to_string(&response_json).unwrap_or_default(), 512));
-                return Err((StatusCode::INTERNAL_SERVER_ERROR, format!("{} (Full response: {})", error_msg, response)));
+                return Err((StatusCode::INTERNAL_SERVER_ERROR, error_msg.to_string()));
             }
 
             // Extract items array from response
-            let items = response_json.get("items")
+            let mut items = response_json.get("items")
                 .and_then(|v| v.as_array()).cloned()
                 .unwrap_or_default();
+            for item in items.iter_mut() {
+                if let Some(obj) = item.as_object_mut() {
+                    obj.remove("password");
+                }
+            }
 
             let count = items.len() as i32;
 

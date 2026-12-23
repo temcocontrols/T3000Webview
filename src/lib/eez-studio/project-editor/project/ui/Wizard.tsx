@@ -5,6 +5,7 @@ import path from "path";
 import { SimpleGitProgressEvent } from "simple-git";
 import React from "react";
 import showdown from "showdown";
+import { sanitizeMarkdownHtml } from "eez-studio-shared/markdown-html";
 import packageJSON from "../../../package.json";
 import ReactDOM from "react-dom";
 import classNames from "classnames";
@@ -2662,8 +2663,10 @@ function PlatformDescription({ wizardModel }: { wizardModel: WizardModel }) {
 
     const converter = new showdown.Converter();
     const html = {
-        __html: converter.makeHtml(
-            wizardModel.selectedProjectType.targetPlatform || ""
+        __html: sanitizeMarkdownHtml(
+            converter.makeHtml(
+                wizardModel.selectedProjectType.targetPlatform || ""
+            )
         )
     };
 

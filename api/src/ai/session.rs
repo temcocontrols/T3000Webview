@@ -31,6 +31,60 @@ pub struct Session {
     pub last_active: Instant,
 }
 
+/// Non-empty string field of the stored settings object.
+fn stored_text(stored: &serde_json::Value, key: &str) -> Option<String> {
+    stored
+        .get(key)
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+}
+
+/// The provider key for this turn: the one the browser sent, or — for a browser
+/// that has no copy (another PC, cleared storage) — the key saved through the AI
+/// settings page, but only when the request is for the same provider and
+/// endpoint, so a caller can never point the stored key at a different server.
+/// The key stays on the server; it is only used to talk to the provider.
+fn resolve_api_key(req: &ChatRequest, provider: &str, endpoint: &str) -> Option<String> {
+    let from_request = req
+        .settings
+        .as_ref()
+        .and_then(|s| s.api_key.as_deref())
+        .map(str::trim)
+        .filter(|k| !k.is_empty())
+        .map(|k| k.to_string());
+    if from_request.is_some() {
+        return from_request;
+    }
+    let stored = super::session_store::load_ai_settings().ok()?;
+    if stored_text(&stored, "provider").as_deref() != Some(provider) {
+        return None;
+    }
+    if stored_text(&stored, "endpoint").as_deref() != Some(endpoint.trim()) {
+        return None;
+    }
+    stored_text(&stored, "api_key")
+}
+
+/// The endpoint an AI chat request may reach: only the one the operator saved
+/// through the (host-only) settings page, never a URL from the request body.
+///
+/// The server dials whatever this returns, so a caller on the LAN must not be
+/// able to point the assistant at arbitrary addresses. `None` when nothing is
+/// stored for `provider` — a request for a provider other than the configured
+/// one is refused instead of using a URL the browser supplied.
+pub fn stored_endpoint_for(provider: &str) -> Option<String> {
+    let stored = super::session_store::load_ai_settings().ok()?;
+    let requested = provider.trim();
+    let requested = if requested.is_empty() { "local" } else { requested };
+    let configured = stored_text(&stored, "provider").unwrap_or_else(|| "local".to_string());
+    if configured != requested {
+        return None;
+    }
+    stored_text(&stored, "endpoint")
+}
+
 /// Thread-safe session store.
 #[derive(Clone)]
 pub struct SessionManager {
@@ -48,7 +102,9 @@ impl SessionManager {
     }
 
     /// Create a new session from a chat request, or resume an existing one.
-    pub async fn create_or_resume(&self, req: &ChatRequest) -> Session {
+    /// `endpoint` is the operator-saved endpoint (`stored_endpoint_for`), never
+    /// a URL taken from the request.
+    pub async fn create_or_resume(&self, req: &ChatRequest, endpoint: &str) -> Session {
         let mut sessions = self.sessions.lock().await;
 
         // Resume an existing session if requested — from the in-memory cache,
@@ -67,16 +123,8 @@ impl SessionManager {
                         id: f.id.clone(),
                         provider: f.provider.clone(),
                         model: f.model.clone(),
-                        endpoint: req
-                            .settings
-                            .as_ref()
-                            .and_then(|s| s.endpoint.clone())
-                            .unwrap_or_default(),
-                        api_key: req
-                            .settings
-                            .as_ref()
-                            .and_then(|s| s.api_key.clone())
-                            .filter(|k| !k.is_empty()),
+                        endpoint: endpoint.to_string(),
+                        api_key: resolve_api_key(req, &f.provider, endpoint),
                         messages: f.messages,
                         created_at: Instant::now(),
                         last_active: Instant::now(),
@@ -117,23 +165,13 @@ impl SessionManager {
         }
 
         // Create new session
-        let endpoint = req
-            .settings
-            .as_ref()
-            .and_then(|s| s.endpoint.clone())
-            .unwrap_or_default();
-
-        let api_key = req
-            .settings
-            .as_ref()
-            .and_then(|s| s.api_key.clone())
-            .filter(|k| !k.is_empty());
+        let api_key = resolve_api_key(req, &req.provider, endpoint);
 
         let session = Session {
             id: Uuid::new_v4().to_string(),
             provider: req.provider.clone(),
             model: req.model.clone(),
-            endpoint,
+            endpoint: endpoint.to_string(),
             api_key,
             messages: req.messages.clone(),
             created_at: Instant::now(),

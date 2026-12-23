@@ -1,6 +1,10 @@
 // Browser implementation of Node.js 'child_process' API.
-// Routes commands through the Rust backend (`POST /api/eez-studio/exec`).
-// If backend is unreachable, falls back to static failure messages.
+// The backend no longer runs a program the browser names (the generic
+// `/api/eez-studio/exec` route was removed). The only external tool the studio
+// uses is Docker for the LVGL "Full Sim" build, so `docker` is forwarded to its
+// own narrow endpoint (`POST /api/eez-studio/lvgl-sim/exec`: Docker arguments
+// only, accepted from the host machine only); every other command reports that
+// it is not available.
 interface SpawnResult {
     status: number;
     stdout: string;
@@ -24,31 +28,48 @@ const UNAVAILABLE: Record<string, string> = {
     emcc: "Emscripten is not available.",
 };
 
-async function runViaBackend(cmd: string, args: string[], cwd?: string): Promise<SpawnResult> {
-    try {
-        const resp = await fetch("/api/eez-studio/exec", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cmd, args, cwd: cwd || null }),
-        });
-        if (resp.ok) return await resp.json() as SpawnResult;
-    } catch {}
+function unavailable(cmd: string): SpawnResult {
     const msg = UNAVAILABLE[cmd] || `${cmd}: command not available`;
     return { status: 1, stdout: "", stderr: msg };
 }
 
+const SIM_DOCKER_ENDPOINT = "/api/eez-studio/lvgl-sim/exec";
+
+async function runViaBackend(cmd: string, args: string[], cwd?: string): Promise<SpawnResult> {
+    if (cmd !== "docker") {
+        return unavailable(cmd);
+    }
+    try {
+        const resp = await fetch(SIM_DOCKER_ENDPOINT, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ args, cwd: cwd || null }),
+        });
+        if (resp.ok) {
+            return (await resp.json()) as SpawnResult;
+        }
+        return { status: 1, stdout: "", stderr: (await resp.text()) || UNAVAILABLE.docker };
+    } catch {
+        return unavailable(cmd);
+    }
+}
+
 function runSync(cmd: string, args: string[] = [], cwd?: string): SpawnResult {
+    if (cmd !== "docker") {
+        return unavailable(cmd);
+    }
     try {
         const xhr = new XMLHttpRequest();
-        xhr.open("POST", "/api/eez-studio/exec", false); // false = synchronous
+        xhr.open("POST", SIM_DOCKER_ENDPOINT, false); // false = synchronous
         xhr.setRequestHeader("Content-Type", "application/json");
-        xhr.send(JSON.stringify({ cmd, args, cwd: cwd || null }));
+        xhr.send(JSON.stringify({ args, cwd: cwd || null }));
         if (xhr.status === 200) {
             return JSON.parse(xhr.responseText) as SpawnResult;
         }
-    } catch {}
-    const msg = UNAVAILABLE[cmd] || `${cmd}: command not available`;
-    return { status: 1, stdout: "", stderr: msg };
+        return { status: 1, stdout: "", stderr: xhr.responseText || UNAVAILABLE.docker };
+    } catch {
+        return unavailable(cmd);
+    }
 }
 
 export function spawn(cmd: string, args?: string[], opts?: any): SpawnProcess {

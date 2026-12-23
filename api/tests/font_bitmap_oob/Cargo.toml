@@ -1,0 +1,14 @@
+[package]
+name = "font_bitmap_oob"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Compiles the real font extractor on its own. The T3000 API crate also pulls in
+# Windows-only handlers, so this package is what runs the glyph-bitmap tests.
+
+[dependencies]
+base64 = "0.22"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+freetype = "0.7"

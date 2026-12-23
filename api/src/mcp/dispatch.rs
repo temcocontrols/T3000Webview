@@ -4318,14 +4318,15 @@ pub async fn execute_tool(
 
             let doc_path = args.get("path").and_then(|v| v.as_str())
                 .ok_or_else(|| "path required".to_string())?;
-            // Sanitize: prevent directory traversal
-            let safe_path = doc_path.replace("..", "").replace("\\", "/").trim_matches('/').to_string();
+            // The id must stay inside the docs folder: no `..`, no absolute path, no drive letter.
+            let safe_path = crate::support::docs_index::relative_page_id(doc_path.trim_matches('/'))
+                .ok_or_else(|| format!("Invalid doc path: {}", doc_path))?;
             let md_filename = format!("{}.md", safe_path);
+            let page_url = crate::support::docs_index::github_url(&format!("t3000/{}", safe_path));
 
             // Try local filesystem first (dev mode)
             let docs_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("docs").join("t3000");
-            let local_path = docs_dir.join(&md_filename);
-            let content = if local_path.exists() {
+            let content = if let Some(local_path) = crate::support::docs_index::resolve_inside(&docs_dir, &md_filename) {
                 std::fs::read_to_string(&local_path)
                     .map_err(|e| format!("Failed to read {}: {}", local_path.display(), e))?
             } else {
@@ -4340,7 +4341,12 @@ pub async fn execute_tool(
                     .send().await
                     .map_err(|e| format!("Failed to fetch doc: {}", e))?;
                 if !resp.status().is_success() {
-                    return Err(format!("Doc not found: {} (HTTP {})", doc_path, resp.status().as_u16()));
+                    return Err(format!(
+                        "Doc not found: {} (HTTP {}) - view it at {}",
+                        doc_path,
+                        resp.status().as_u16(),
+                        page_url.clone().unwrap_or_default()
+                    ));
                 }
                 resp.text().await
                     .map_err(|e| format!("Failed to read response: {}", e))?
@@ -4356,6 +4362,7 @@ pub async fn execute_tool(
             serde_json::to_string_pretty(&json!({
                 "path": doc_path,
                 "title": title,
+                "url": page_url,
                 "content": content,
             }))
             .map_err(|e| format!("Serialize error: {}", e))
@@ -5244,14 +5251,28 @@ pub async fn execute_tool(
             let id = args.get("id")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| "id required".to_string())?;
-            match crate::support::docs_index::page(id) {
+            let safe_id = crate::support::docs_index::relative_page_id(id)
+                .ok_or_else(|| format!("Invalid doc id: {}", id))?;
+            let url = crate::support::docs_index::github_url(&safe_id);
+            match crate::support::docs_index::page(&safe_id) {
                 Some((title, markdown)) => serde_json::to_string_pretty(&json!({
                     "id": id,
                     "title": title,
                     "markdown": markdown,
+                    "url": url,
                 }))
                 .map_err(|e| format!("Serialize error: {}", e)),
-                None => Err(format!("document not found: {}", id)),
+                // Installed copies ship no docs folder: hand the link over so the user can still
+                // open the page on GitHub.
+                None => match url {
+                    Some(url) => serde_json::to_string_pretty(&json!({
+                        "id": id,
+                        "url": url,
+                        "note": "This page is not stored on this machine. Share the link so the user can read it on GitHub.",
+                    }))
+                    .map_err(|e| format!("Serialize error: {}", e)),
+                    None => Err(format!("document not found: {}", id)),
+                },
             }
         }
 

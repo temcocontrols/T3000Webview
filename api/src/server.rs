@@ -550,8 +550,12 @@ pub async fn server_start(
     println!("   Open http://localhost:{} in your browser", server_port);
     debug_log(&format!("   Open http://localhost:{} in your browser", server_port));
 
-    // Start the server with graceful shutdown
-    match axum::serve(listener, app)
+    // Start the server with graceful shutdown. The connect info (peer address) is
+    // recorded so handlers can restrict host-only actions to loopback callers.
+    match axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
         .with_graceful_shutdown(shutdown_signal_t3(state))
         .await {
         Ok(_) => {
