@@ -625,10 +625,9 @@ export const helpMenu: MenuItem = {
     },
     {
       id: 'help-documentation',
-      label: 'New T3000 Help',
+      label: 'User Guide',
       type: 'item',
       action: MenuAction.OpenDocumentation,
-      shortcut: 'F1',
       icon: 'Book',
     },
     {

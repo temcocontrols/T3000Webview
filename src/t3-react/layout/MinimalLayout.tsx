@@ -48,7 +48,7 @@ export const MinimalLayout: React.FC = () => {
   const styles = useStyles();
   const globalMessage = useUIStore((state) => state.globalMessage);
   const dismissGlobalMessage = useUIStore((state) => state.dismissGlobalMessage);
-  // `?embed=1`: opened by the C++ host in its own window (New T3000 Help), where the application
+  // `?embed=1`: opened by the C++ host in its own window (User Guide), where the application
   // menu bar would be a dead end - keep the page only.
   const [searchParams] = useSearchParams();
   const embedded = searchParams.get('embed') === '1';
