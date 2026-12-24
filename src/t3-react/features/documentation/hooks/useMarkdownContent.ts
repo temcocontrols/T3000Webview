@@ -2,8 +2,10 @@
  * Hook to load and parse markdown content
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { DOCS_CONFIG } from '@t3-react/config/constants';
+import { useAppConfigStore } from '@t3-react/store/appConfigStore';
+import { brandMarkdown, docBrandFromConfig } from '../utils/docBranding';
 
 interface MarkdownResult {
   content: string;
@@ -69,6 +71,8 @@ export function useMarkdownContent(path: string): MarkdownResult {
   const [content, setContent] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<Error | null>(null);
+  // Build identity: when the exe is branded (AppConfig.props), the docs say the same name.
+  const appConfig = useAppConfigStore((s) => s.config);
 
   useEffect(() => {
     let isMounted = true;
@@ -117,5 +121,11 @@ export function useMarkdownContent(path: string): MarkdownResult {
     };
   }, [path]);
 
-  return { content, loading, error };
+  // Swap "T3000" for the running build's name (no-op when the host sent no identity).
+  const brandedContent = useMemo(
+    () => brandMarkdown(content, docBrandFromConfig(appConfig)),
+    [content, appConfig]
+  );
+
+  return { content: brandedContent, loading, error };
 }

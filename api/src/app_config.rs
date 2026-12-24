@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use regex::Regex;
 use serde::Serialize;
 use serde_json::{json, Value};
 use tokio::sync::RwLock;
@@ -78,7 +79,7 @@ impl Resolved {
 
 /// The answer used when the host cannot be asked. Empty fields tell the web UI to keep its own
 /// defaults; the exe name still comes from the running process so it is never wrong.
-fn fallback_config() -> Value {
+pub fn fallback_config() -> Value {
     let stem = host::app_name();
     json!({
         "action": "APP_CONFIG_RES",
@@ -181,10 +182,161 @@ pub async fn prefetch() {
     tracing::warn!("[app_config] host never answered action 23 — serving fallback identity");
 }
 
+/// Cached identity without calling the host (the start-up prefetch fills the cache). Never blocks.
+pub fn snapshot() -> Resolved {
+    match cache().try_read() {
+        Ok(guard) => match *guard {
+            Some(ref cached) => Resolved { source: cached.source, config: cached.config.clone() },
+            None => Resolved { source: "fallback", config: fallback_config() },
+        },
+        Err(_) => Resolved { source: "fallback", config: fallback_config() },
+    }
+}
+
+/// `(title, name, exe)` of this build, or `None` when the host never answered (or sent nothing),
+/// in which case the shipped "T3000" wording stays.
+fn brand_values(cfg: &Resolved) -> Option<(String, String, String)> {
+    if cfg.source != "ffi" {
+        return None;
+    }
+    let field = |key: &str| cfg.str_field(key).unwrap_or("").trim().to_string();
+    let title = field("AppTitleString");
+    let mut name = field("AppOutputName");
+    if name.is_empty() {
+        name = field("AppOutputString");
+    }
+    let exe = field("AppExeOutputName");
+    if title.is_empty() && name.is_empty() && exe.is_empty() {
+        return None;
+    }
+    Some((title, name, exe))
+}
+
+pub fn slugify(value: &str) -> String {
+    let mut out = String::new();
+    let mut pending_dash = false;
+    for ch in value.chars() {
+        if ch.is_ascii_alphanumeric() {
+            if pending_dash && !out.is_empty() {
+                out.push('-');
+            }
+            out.push(ch.to_ascii_lowercase());
+            pending_dash = false;
+        } else {
+            pending_dash = true;
+        }
+    }
+    out
+}
+
+/// Whole-word `T3000` that is a product name — not `T3000_*`, `T3000x`, `T3000-x`, `T3000.db`.
+fn replace_product_word(text: &str, name: &str) -> String {
+    const NEEDLE: &str = "T3000";
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0usize;
+    while i < text.len() {
+        if text[i..].starts_with(NEEDLE) {
+            let before_ok = match text[..i].chars().next_back() {
+                Some(ch) => !(ch.is_alphanumeric() || ch == '_' || ch == '-'),
+                None => true,
+            };
+            let mut after = text[i + NEEDLE.len()..].chars();
+            let after_ok = match after.next() {
+                None => true,
+                Some(ch) if ch.is_alphanumeric() || ch == '_' || ch == '-' => false,
+                Some('.') => !matches!(after.next(), Some(c) if c.is_alphanumeric() || c == '_'),
+                Some(_) => true,
+            };
+            if before_ok && after_ok {
+                out.push_str(name);
+                i += NEEDLE.len();
+                continue;
+            }
+        }
+        let ch = text[i..].chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+fn brand_prose(text: &str, title: &str, name: &str, exe: &str) -> String {
+    let mut out = text.to_string();
+    if !title.is_empty() {
+        out = out.replace("T3000 Building Automation System", title);
+    }
+    if !exe.is_empty() {
+        out = out.replace("T3000.exe", exe);
+    }
+    if !name.is_empty() {
+        out = replace_product_word(&out, name);
+        // Heading anchors: a branded heading has a new slug, keep `#t3000-…` links pointing at it.
+        let slug = slugify(name);
+        if !slug.is_empty() && slug != "t3000" {
+            out = out.replace("#t3000-", &format!("#{}-", slug));
+        }
+    }
+    out
+}
+
+/// The same word swap the in-app documentation page applies (`docBranding.ts`):
+/// "T3000 Building Automation System" → `AppTitleString`, "T3000.exe" → `AppExeOutputName`,
+/// whole-word "T3000" → `AppOutputName`, `#t3000-…` anchors → `#<slug>-…`.
+///
+/// Prose only: fenced code and inline code are untouched (inline code keeps everything except the
+/// exe file name); `T3000.db`, `T3000_*`, `/api/t3000` and `t3000_*` stay literal. Returns the
+/// text unchanged when the host has not answered, so the shipped docs keep their "T3000" wording.
+pub fn brand_text(text: &str) -> String {
+    if text.is_empty() {
+        return String::new();
+    }
+    let Some((title, name, exe)) = brand_values(&snapshot()) else {
+        return text.to_string();
+    };
+    brand_text_with(text, &title, &name, &exe)
+}
+
+/// Pure part of [`brand_text`]: `title`/`name`/`exe` are the values of the running build.
+pub fn brand_text_with(text: &str, title: &str, name: &str, exe: &str) -> String {
+    if text.is_empty() {
+        return String::new();
+    }
+
+    static CODE_SPAN: OnceLock<Regex> = OnceLock::new();
+    let code_span = CODE_SPAN
+        .get_or_init(|| Regex::new("(?s)```.*?```|`[^`\\n]*`").expect("code span regex"));
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0usize;
+    for found in code_span.find_iter(text) {
+        out.push_str(&brand_prose(&text[last..found.start()], title, name, exe));
+        let segment = found.as_str();
+        if segment.starts_with("```") || exe.is_empty() {
+            out.push_str(segment);
+        } else {
+            out.push_str(&segment.replace("T3000.exe", exe));
+        }
+        last = found.end();
+    }
+    out.push_str(&brand_prose(&text[last..], title, name, exe));
+    out
+}
+
+/// Search terms a user might type for this build, mapped to the wording the shipped docs use:
+/// searching "t1111" should find the pages that say "T3000".
+pub fn doc_query_aliases() -> Vec<(String, String)> {
+    let Some((_, name, _)) = brand_values(&snapshot()) else {
+        return Vec::new();
+    };
+    let alias = name.trim().to_lowercase();
+    if alias.is_empty() || alias == "t3000" {
+        return Vec::new();
+    }
+    vec![(alias, "t3000".to_string())]
+}
+
 async fn get_app_config() -> Json<Resolved> {
     Json(current().await)
 }
-
 async fn post_refresh_app_config() -> Json<Resolved> {
     Json(refresh().await)
 }
@@ -194,49 +346,4 @@ pub fn app_config_routes() -> Router<T3AppState> {
     Router::new()
         .route("/api/app-config", get(get_app_config))
         .route("/api/app-config/refresh", post(post_refresh_app_config))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn fallback_leaves_branding_empty_and_names_the_running_exe() {
-        let cfg = fallback_config();
-        assert_eq!(cfg["action"], "APP_CONFIG_RES");
-        // Empty fields = "the web UI keeps its own default".
-        assert_eq!(cfg["AppTitleString"], "");
-        assert_eq!(cfg["AppConfigName"], "");
-        let exe = cfg["AppExeOutputName"].as_str().unwrap_or("");
-        if !host::app_name().is_empty() {
-            assert!(exe.ends_with(".exe"), "exe name should be <stem>.exe, got {exe:?}");
-        }
-    }
-
-    #[test]
-    fn host_values_win_and_empty_values_fall_back() {
-        let full = Resolved {
-            source: "ffi",
-            config: json!({
-                "AppTitleString": "T1111 Building Automation System",
-                "AppExeOutputName": "T1111.exe",
-                "Version": "2019.3.8.0",
-                "Locale": 1033
-            }),
-        };
-        assert_eq!(full.title(), "T1111 Building Automation System");
-        assert_eq!(full.exe_name(), "T1111.exe");
-        assert_eq!(full.str_field("Version"), Some("2019.3.8.0"));
-
-        let empty = Resolved { source: "fallback", config: json!({}) };
-        assert_eq!(empty.title(), host::app_name());
-        assert_eq!(empty.exe_name(), format!("{}.exe", host::app_name()));
-    }
-
-    #[test]
-    fn resolved_serialises_as_source_plus_config() {
-        let v = serde_json::to_value(Resolved { source: "ffi", config: json!({"AppTitleString": "X"}) }).unwrap();
-        assert_eq!(v["source"], "ffi");
-        assert_eq!(v["config"]["AppTitleString"], "X");
-    }
 }

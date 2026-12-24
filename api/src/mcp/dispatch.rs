@@ -3211,6 +3211,8 @@ pub async fn execute_tool(
                     .map_err(|e| format!("Failed to read response: {}", e))?
             };
             let content = strip_front_matter(&content);
+            // Say the running build's name instead of the shipped "T3000" wording.
+            let content = crate::app_config::brand_text(&content);
 
             // Extract title from the first markdown heading (any level: #, ##, ...)
             let title = content.lines()

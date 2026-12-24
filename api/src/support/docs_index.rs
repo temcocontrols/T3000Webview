@@ -215,7 +215,14 @@ pub fn search(query: &str, limit: usize) -> Vec<DocMatch> {
     let terms: Vec<String> = query
         .split(|c: char| !c.is_alphanumeric() && c != '-' && c != '_')
         .filter(|t| t.len() >= 3)
-        .map(|t| t.to_string())
+        .map(|t| {
+            // Searching for this build's own name ("t1111") must match the pages that say "T3000".
+            crate::app_config::doc_query_aliases()
+                .into_iter()
+                .find(|(alias, _)| alias == t)
+                .map(|(_, doc_word)| doc_word)
+                .unwrap_or_else(|| t.to_string())
+        })
         .collect();
     if terms.is_empty() {
         return Vec::new();
@@ -243,9 +250,9 @@ pub fn search(query: &str, limit: usize) -> Vec<DocMatch> {
         if score > 0 {
             scored.push(DocMatch {
                 id: doc.id.clone(),
-                title: doc.title.clone(),
+                title: crate::app_config::brand_text(&doc.title),
                 score,
-                excerpt: excerpt_of(doc, &terms),
+                excerpt: crate::app_config::brand_text(&excerpt_of(doc, &terms)),
             });
         }
     }
@@ -322,7 +329,10 @@ pub fn page(id: &str) -> Option<(String, String)> {
         .unwrap_or_else(|| format!("{}.md", wanted));
     let path = resolve_inside(&root, &relative)?;
     let text = std::fs::read_to_string(&path).ok()?;
-    Some((title_of(&text, &path), text))
+    Some((
+        crate::app_config::brand_text(&title_of(&text, &path)),
+        crate::app_config::brand_text(&text),
+    ))
 }
 
 /// Number of indexed pages — surfaced so the UI can say "searched N pages".
