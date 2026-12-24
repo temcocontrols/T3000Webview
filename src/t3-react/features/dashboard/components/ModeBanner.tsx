@@ -24,6 +24,7 @@ import { useNavigate } from 'react-router-dom';
 import { IniConfig, saveIniConfig } from '../../database/services/databaseConfigApi';
 import { SyncHealthData } from '../services/syncHealthApi';
 import { isCenterDbDegraded, isSamplingDegraded } from '../services/severityRules';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 
 // ---------------------------------------------------------------------------
 // Styles
@@ -504,6 +505,7 @@ export const ModeBanner: React.FC<ModeBannerProps> = ({
   configFrom = 'dashboard',
 }) => {
   const s = useStyles();
+  const brand = useBrandText();
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
@@ -574,7 +576,7 @@ export const ModeBanner: React.FC<ModeBannerProps> = ({
         <span>
           Select how this workstation stores and shares T3000 data.{' '}
           <strong>Standalone</strong> uses a local SQLite database with no network dependency.{' '}
-          <strong>Shared DB</strong> connects multiple T3000 PCs to a shared central database
+          <strong>Shared DB</strong> connects multiple {brand('T3000')} PCs to a shared central database
           (SQL Server), with one PC designated as the Server.
         </span>
       </div>
@@ -608,7 +610,7 @@ export const ModeBanner: React.FC<ModeBannerProps> = ({
             </div>
           ) : (restartPending && iniMode === 'standalone' && savedStandalone) ? (
             <div className={s.inlineRestart}>
-              <span>&#8635; Standalone saved — restart T3000 to apply.</span>
+              <span>&#8635; Standalone saved — restart {brand('T3000')} to apply.</span>
             </div>
           ) : pendingAction === 'switchToStandalone' ? (
             <div className={s.inlineConfirmBox} onClick={(e) => e.stopPropagation()}>

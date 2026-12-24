@@ -32,6 +32,7 @@ import reportApi from '../services/reportApi';
 import type { StoredReport } from '../types';
 import { openReportForm, reportFormHref } from '../services/reportRoutes';
 import styles from './ReportHistoryPage.module.css';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 
 /** `2026-11-17T15:04:22+08:00` → `2026-11-17 15:04`. */
 function formatWhen(value: string): string {
@@ -57,6 +58,7 @@ function statusOf(report: StoredReport): { label: string; tone: StatusTone } {
 }
 
 export const ReportHistoryPage: React.FC = () => {
+  const brand = useBrandText();
   const [reports, setReports] = useState<StoredReport[]>([]);
   const [dir, setDir] = useState('');
   const [loading, setLoading] = useState(true);
@@ -292,7 +294,7 @@ export const ReportHistoryPage: React.FC = () => {
                   ))}
                 </ul>
               ) : (
-                <div className={styles.drawerMeta}>The file list needs a newer T3000 build.</div>
+                <div className={styles.drawerMeta}>{brand('The file list needs a newer T3000 build.')}</div>
               )}
 
               {copied ? <div className={styles.copied}>Copied: {copied}</div> : null}

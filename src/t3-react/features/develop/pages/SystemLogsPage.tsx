@@ -38,6 +38,7 @@ import {
   PlugDisconnectedRegular,
 } from '@fluentui/react-icons';
 import styles from './SystemLogsPage.module.css';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import { API_BASE_URL as BASE_URL } from '../../../config/constants';
 import LogUtil from '@hvac/Util/LogUtil';
 
@@ -70,6 +71,7 @@ interface DateFolder {
 }
 
 export const SystemLogsPage: React.FC = () => {
+  const brand = useBrandText();
   const [loading, setLoading] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>('');
@@ -330,7 +332,7 @@ export const SystemLogsPage: React.FC = () => {
       <div className={styles.header}>
         <div className={styles.headerLeft}>
           <ClipboardTextLtrRegular style={{ fontSize: '18px', marginRight: '4px' }} />
-          <Text size={400} weight="semibold">T3000 Logs - Live Monitor</Text>
+          <Text size={400} weight="semibold">{brand('T3000 Logs - Live Monitor')}</Text>
           <Tag appearance="filled" color="informative" size="extra-small" shape="square" style={{ fontSize: '11px', padding: '2px 6px' }}>
             {logFiles.length} files • {formatSize(totalSize)}
           </Tag>

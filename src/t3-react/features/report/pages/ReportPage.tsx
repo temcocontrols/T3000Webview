@@ -83,6 +83,7 @@ import type {
   Suggestion,
 } from '../types';
 import styles from './ReportPage.module.css';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 
 const AREAS = [
   'Inputs',
@@ -230,6 +231,7 @@ const emptyContext = (): ClientContext => ({
 });
 
 export const ReportPage: React.FC = () => {
+  const brand = useBrandText();
   /* The form is restored from the last session: with the menu bar on screen, leaving the page
      (Help, another menu, a reload) is one click away and must not throw the draft away. */
   const restore = useMemo(loadStoredDraft, []);
@@ -775,7 +777,7 @@ export const ReportPage: React.FC = () => {
                 Skip the check
               </Button>
             </div>
-            {!contextReady ? <div className={styles.muted}>Reading T3000 details…</div> : null}
+            {!contextReady ? <div className={styles.muted}>{brand('Reading T3000 details')}…</div> : null}
           </div>
         ) : null}
 
@@ -858,7 +860,7 @@ export const ReportPage: React.FC = () => {
           <div className={styles.panel}>
             <div className={styles.sectionHeader}>
               <div>
-                <div className={styles.sectionTitle}>Attach what T3000 already knows</div>
+                <div className={styles.sectionTitle}>{brand('Attach what T3000 already knows')}</div>
                 <div className={styles.muted}>
                   Screenshots and the last 200 runtime messages. You can paste an image with Ctrl+V.
                 </div>

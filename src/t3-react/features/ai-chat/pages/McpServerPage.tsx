@@ -16,6 +16,7 @@ import {
 } from '@fluentui/react-icons';
 import { useLocation } from 'react-router-dom';
 import { API_BASE_URL } from '../../../config/constants';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import styles from '../../haystack/pages/AutoTaggingMcpPage.module.css';
 
 // ═══ Page Component ═══
@@ -177,6 +178,7 @@ function useMcpToolCatalog() {
 
 const McpTab: React.FC = () => {
   const [copied, setCopied] = useState<string | null>(null);
+  const brand = useBrandText();
   const { tools, error: toolError, loading: toolsLoading, reload: reloadTools } = useMcpToolCatalog();
   const toolSections = React.useMemo(() => groupTools(tools), [tools]);
   const toolCount = toolsLoading || toolError ? null : tools.length;
@@ -195,8 +197,8 @@ const McpTab: React.FC = () => {
         <div style={{ fontSize: 12, lineHeight: 1.6, color: 'var(--colorNeutralForeground2)' }}>
           <strong style={{ fontSize: 13, color: 'var(--colorNeutralForeground1)' }}>Model Context Protocol (MCP) Server — Streamable HTTP</strong>
           <br />
-          The T3000 MCP server lets LLM agents (Claude Desktop, VS Code Copilot, Cursor, Cline, etc.) query devices, read/write points, manage Haystack tags, and run analytics via MCP Streamable HTTP on port 9103.
-          Runs <strong>inside the T3000 API</strong>.
+          {brand('The T3000 MCP server lets LLM agents (Claude Desktop, VS Code Copilot, Cursor, Cline, etc.) query devices, read/write points, manage Haystack tags, and run analytics via MCP Streamable HTTP on port 9103.')}
+          Runs <strong>{brand('inside the T3000 API')}</strong>.
         </div>
       </div>
 
@@ -206,7 +208,7 @@ const McpTab: React.FC = () => {
           <SettingsRegular style={{ fontSize: 14 }} /> How to Connect
         </div>
         <div style={{ fontSize: 12, color: 'var(--colorNeutralForeground2)', marginBottom: 10, lineHeight: 1.6 }}>
-          Copy the config below into your MCP client. Replace <code>&lt;host&gt;</code> with <code>localhost</code> (local) or the machine's LAN IP (remote). The T3000 API must be running on port <code>9103</code>.
+          Copy the config below into your MCP client. Replace <code>&lt;host&gt;</code> with <code>localhost</code> (local) or the machine's LAN IP (remote). {brand('The T3000 API must be running on port')} <code>9103</code>.
         </div>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'stretch' }}>
           {/* Claude / Cursor config */}
@@ -298,7 +300,7 @@ const McpTab: React.FC = () => {
               <li>Open your MCP settings (Cursor: <code>.cursor/mcp.json</code>, Cline: MCP Servers view, Continue: <code>config.json</code>)</li>
               <li>Use the <strong>Claude Desktop</strong> config (left) — same <code>mcp-remote</code> approach</li>
               <li>Restart or reload the extension</li>
-              <li>Verify: ask "list T3000 devices" — it should call <code>t3000_device_list</code></li>
+              <li>Verify: {brand('ask "list T3000 devices"')} — it should call <code>t3000_device_list</code></li>
             </ol>
           </div>
         </div>

@@ -11,6 +11,7 @@
 
 import React from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import {
   makeStyles,
   Button,
@@ -157,14 +158,15 @@ export const PageHeader: React.FC<PageHeaderProps> = ({ title }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const brand = useBrandText();
 
   // Back navigation
   const backTo = searchParams.get('backTo');
 
   // Get breadcrumb info from route
   const breadcrumbInfo = routeToBreadcrumb[location.pathname];
-  const pageTitle = title || breadcrumbInfo?.label || 'T3000';
-  const subtitle = breadcrumbInfo?.subtitle;
+  const pageTitle = brand(title || breadcrumbInfo?.label || 'T3000');
+  const subtitle = breadcrumbInfo?.subtitle ? brand(breadcrumbInfo.subtitle) : undefined;
 
   return (
     <div className={styles.container}>

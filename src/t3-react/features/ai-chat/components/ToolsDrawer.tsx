@@ -23,6 +23,7 @@ import {
   ErrorCircleRegular,
 } from '@fluentui/react-icons';
 import type { McpServerInfo } from '../hooks/useMcpServers';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import styles from '../AiChat.module.css';
 
 interface Props {
@@ -107,6 +108,7 @@ export const ToolsDrawer: React.FC<Props> = ({
   onActivateServer,
   onTestServer,
 }) => {
+  const brand = useBrandText();
   const [search, setSearch] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
   const [showAllCategories, setShowAllCategories] = useState(false);
@@ -201,7 +203,7 @@ export const ToolsDrawer: React.FC<Props> = ({
           <div className={styles.drawerSection}>
             <div className={styles.drawerSectionHeader}>
               <BoxRegular fontSize={16} style={{ opacity: 0.6 }} />
-              <span className={styles.drawerSectionTitle}>Built-in T3000 MCP</span>
+              <span className={styles.drawerSectionTitle}>{brand('Built-in T3000 MCP')}</span>
               <span className={styles.drawerSectionCount}>{visibleToolCount} tools</span>
             </div>
 

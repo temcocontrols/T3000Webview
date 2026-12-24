@@ -20,6 +20,7 @@ import {
 import { useDeviceTreeStore } from '../../store/deviceTreeStore';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';
 import styles from './TreeToolbar.module.css';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import LogUtil from '@hvac/Util/LogUtil';
 
 /**
@@ -34,6 +35,7 @@ interface TreeToolbarProps {
  * TreeToolbar Component
  */
 export const TreeToolbar: React.FC<TreeToolbarProps> = (_props) => {
+  const brand = useBrandText();
   const { viewMode, setViewMode, scanForDevices, loadDevicesWithSync, fetchDevices } = useDeviceTreeStore();
   const setMessage = useStatusBarStore((state) => state.setMessage);
   const [isRefreshing, setIsRefreshing] = React.useState(false);
@@ -81,7 +83,7 @@ export const TreeToolbar: React.FC<TreeToolbarProps> = (_props) => {
           size="small"
         >
           <ToolbarButton
-            aria-label="Scan network for T3000 devices"
+            aria-label={brand('Scan network for T3000 devices')}
             icon={<ArrowSyncRegular fontSize={18} className={isRefreshing ? styles.spinIcon : undefined} />}
             onClick={handleRefresh}
             appearance="subtle"

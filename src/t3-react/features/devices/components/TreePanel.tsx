@@ -23,6 +23,7 @@ import { useDeviceTreeStore } from '../store/deviceTreeStore';
 import { useDeviceStatusMonitor } from '@t3-react/shared/hooks/useDeviceStatusMonitor';
 import { useDeviceSyncService } from '@t3-react/shared/hooks/useDeviceSyncService';
 import { useStatusBarStore } from '../../../store/statusBarStore';
+import { brandNow, useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import styles from './TreePanel.module.css';
 
 /**
@@ -30,6 +31,7 @@ import styles from './TreePanel.module.css';
  */
 export const TreePanel: React.FC = () => {
   const { viewMode, fetchDevices, loadDevicesWithSync, scanForDevices, fetchProjectPointTree, isLoading, error, devices, treeData } = useDeviceTreeStore();
+  const brand = useBrandText();
   const [showFilter, setShowFilter] = React.useState(false);
   // True while the first paint passes (panel list + UDP scan) are still running.
   // A cold start must not flash "No Devices Found" at the user for ~200 ms
@@ -68,13 +70,13 @@ export const TreePanel: React.FC = () => {
         // it lands; the final message and the authoritative DB re-read happen once
         // both are done (see the merge in scanForDevices / loadDevicesWithSync).
         const { setMessage } = useStatusBarStore.getState();
-        setMessage('Loading device list (T3000 panel list + network scan)...', 'info');
+        setMessage(brandNow('Loading device list (T3000 panel list + network scan)...'), 'info');
 
         const panelListDone = loadDevicesWithSync({ skipInitialFetch: true, quiet: true });
         const scanDone = scanForDevices({ timeout: 8, mode: 'udp', quiet: true });
 
         panelListDone
-          .then(() => setMessage('T3000 panel list received...', 'info'))
+          .then(() => setMessage(brandNow('T3000 panel list received...'), 'info'))
           .catch(() => {});
         scanDone
           .then(() => setMessage('Network scan finished...', 'info'))
@@ -146,7 +148,7 @@ export const TreePanel: React.FC = () => {
           <div className={styles.errorContainer}>
             <div className={styles.errorTitle}>No devices to display</div>
             <div className={styles.errorMessage}>
-              There was a problem connecting to the server (T3000). Please check whether the T3000 application is running and try again.
+              {brand('There was a problem connecting to the server (T3000). Please check whether the T3000 application is running and try again.')}
             </div>
             <button
               className={styles.retryButton}

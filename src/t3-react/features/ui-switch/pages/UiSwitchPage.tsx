@@ -36,6 +36,7 @@ import {
     tokens
 } from "@fluentui/react-components";
 import { ArrowRightRegular, DesktopRegular, SparkleRegular } from "@fluentui/react-icons";
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 
 import {
     CLASSIC_VIEW_HASH,
@@ -370,6 +371,7 @@ const NEW_VIEW_HIGHLIGHTS: string[][] = [
 
 export const UiSwitchPage: React.FC = () => {
     const styles = useStyles();
+    const brand = useBrandText();
 
     /**
      * Ticked by default: the boss's flow is *download → install → run*, so the common case must be the
@@ -389,7 +391,7 @@ export const UiSwitchPage: React.FC = () => {
      * only while the title is still ours, so it cannot clobber one another page has set in the meantime.
      */
     useEffect(() => {
-        const pageTitle = "Choose your view — T3000";
+        const pageTitle = brand("Choose your view — T3000");
         const previous = document.title;
         document.title = pageTitle;
         return () => {
@@ -417,7 +419,7 @@ export const UiSwitchPage: React.FC = () => {
     return (
         <div className={styles.root}>
             <header className={styles.header}>
-                <span className={styles.wordmark}>T3000</span>
+                <span className={styles.wordmark}>{brand('T3000')}</span>
                 <Caption1 className={styles.headerNote}>Building Automation System</Caption1>
                 <Badge className={styles.headerBadge} appearance="tint" color="brand" size="small">
                     New View preview

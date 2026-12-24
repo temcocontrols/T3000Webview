@@ -11,6 +11,7 @@
  */
 
 import { REPORT_ACTIONS, type CaptureResult, type T3000Context } from '../types';
+import { brandNow } from '@t3-react/shared/hooks/useBrandText';
 
 interface WebviewEvent {
   data: unknown;
@@ -76,7 +77,7 @@ function call<T>(action: number, payload: Record<string, unknown>, responseActio
     };
 
     const timer = window.setTimeout(() => {
-      finish(() => reject(new Error(`T3000 did not answer ${responseAction} in time`)));
+      finish(() => reject(new Error(`${brandNow('T3000')} did not answer ${responseAction} in time`)));
     }, timeoutMs);
 
     host.addEventListener('message', listener);

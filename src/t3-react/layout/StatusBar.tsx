@@ -19,6 +19,7 @@ import {
 import { ArrowClockwiseRegular, DismissRegular, Info16Regular } from '@fluentui/react-icons';
 import type { MessageType } from '@t3-react/store/statusBarStore';
 import { isSerialMismatchMessage } from '@t3-react/shared/services/panelDataRefreshService';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import { PAGE_REFRESH_EVENT } from '@t3-react/shared/hooks/usePageRefresh';
 
 const useStyles = makeStyles({
@@ -182,6 +183,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   messageType = 'info',
 }) => {
   const styles = useStyles();
+  const brand = useBrandText();
   const [helpOpen, setHelpOpen] = useState(false);
 
   // The panel-mismatch error can only be fixed in T3000 itself: the device has to be
@@ -261,7 +263,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             type="button"
             className={styles.helpLink}
             onClick={() => setHelpOpen(true)}
-            title="How to refresh this device from T3000"
+            title={brand('How to refresh this device from T3000')}
           >
             How to refresh
           </button>
@@ -306,16 +308,16 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           </DrawerHeader>
           <DrawerBody>
             <p className={styles.helpIntro}>
-              T3000 has not loaded <strong>{helpDeviceName}</strong> yet. Could you help retry with these
+              {brand('T3000')} has not loaded <strong>{helpDeviceName}</strong> yet. Could you help retry with these
               steps:
             </p>
             <ol className={styles.helpSteps}>
-              <li>Double-click <strong>{helpDeviceName}</strong> in the T3000 device tree.</li>
+              <li>Double-click <strong>{helpDeviceName}</strong> in the {brand('T3000')} device tree.</li>
               <li>Wait for the status bar to show 100% loaded.</li>
               <li>Click Refresh on the front panel to reload.</li>
             </ol>
             <p className={styles.helpNote}>
-              The message clears as soon as T3000 has loaded the device and the data is refreshed.
+              The message clears as soon as {brand('T3000')} has loaded the device and the data is refreshed.
             </p>
             <div className={styles.helpFooter}>
               <Button

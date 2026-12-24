@@ -25,11 +25,13 @@ import {
 import { useReportCommands } from '../services/reportCommands';
 import { openReportHistory } from '../services/reportRoutes';
 import styles from './ReportCommandBar.module.css';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 
 type CommandName = 'capture' | 'copyShot' | 'check' | 'draft' | 'clearShots' | 'toggleDetails';
 
 export const ReportCommandBar: React.FC = () => {
   const { state, handlers } = useReportCommands();
+  const brand = useBrandText();
   const { pathname } = useLocation();
   // History keeps its own "Back to the report" link, so the button that leads there has no twin here.
   const onHistoryPage = pathname.includes('/t3000/report/history');
@@ -54,7 +56,7 @@ export const ReportCommandBar: React.FC = () => {
           icon={<CameraRegular />}
           onClick={() => run('capture')}
           disabled={state.busy}
-          title="Capture the T3000 window as a PNG"
+          title={brand('Capture the T3000 window as a PNG')}
         >
           <span className={styles.label}>Capture</span>
         </Button>

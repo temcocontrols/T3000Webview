@@ -80,6 +80,7 @@ import { TrendChart, TrendSeries } from './TrendChart.tsx';
 import { TrendChartApiService, TrendDataRequest } from '../services/trendChartApi';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { API_BASE_URL } from '../../../config/constants';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import { getSyncHealth, SyncHealthData } from '../../dashboard/services/syncHealthApi';
 
 const useStyles = makeStyles({
@@ -1244,6 +1245,7 @@ const CHART_COLORS = [
 export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
   const styles = useStyles();
   const { selectedDevice } = useDeviceTreeStore();
+  const brand = useBrandText();
 
   const getColorClass = useCallback((color: string, hidden = false) => {
     if (hidden) {
@@ -3503,7 +3505,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
                         {loading && !loadingTimedOut ? (
                           <>
                             <Spinner size="small" />
-                            <Text size={200} block className={styles.mt8}>Loading T3000 device data...</Text>
+                            <Text size={200} block className={styles.mt8}>{brand('Loading T3000 device data...')}</Text>
                             <Text size={100} block className={mergeClasses(styles.textMuted, styles.mt4)}>
                               Connecting to your T3000 devices to retrieve trend data.
                             </Text>
@@ -3593,7 +3595,7 @@ export const TrendChartContent: React.FC<TrendChartContentProps> = (props) => {
                 {loading && !loadingTimedOut ? (
                   <>
                     <Spinner size="medium" />
-                    <Text size={400} weight="semibold" className={styles.mt16}>Loading T3000 device data...</Text>
+                    <Text size={400} weight="semibold" className={styles.mt16}>{brand('Loading T3000 device data...')}</Text>
                     <Text size={300} className={styles.textMuted}>
                       Connecting to your T3000 devices to retrieve trend data鈥?                    </Text>
                   </>

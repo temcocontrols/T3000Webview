@@ -91,6 +91,7 @@ import {
 } from '@fluentui/react-icons';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { getMenusForPath } from '@t3-react/config/menuConfig';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import { MenuAction } from '@t3-types/menu';
 import type { MenuItem as MenuItemConfig } from '@t3-types/menu';
 import { toolbarConfig } from '@t3-react/config/toolbarConfig';
@@ -299,6 +300,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
   const styles = useStyles();
   const navigate = useNavigate();
   const location = useLocation();
+  const brand = useBrandText();
 
   // Mode-based menu bar: T3000 menus by default; design tools swap to their
   // own menu set when their route is active (see getMenusForPath).
@@ -918,7 +920,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
             cursor: 'default',
           }}
         >
-          {item.label}
+          {brand(item.label)}
         </MenuItem>
       );
     }
@@ -941,7 +943,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
                 justifyContent: 'space-between',
               }}
             >
-              {item.label}
+              {brand(item.label)}
             </MenuItem>
           </MenuTrigger>
           <MenuPopover>
@@ -978,7 +980,7 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
           width: '100%',
           gap: '24px'
         }}>
-          <span>{item.label}</span>
+          <span>{brand(item.label)}</span>
           {item.shortcut && (
             <span className={styles.menuShortcut}>{item.shortcut}</span>
           )}
@@ -1004,14 +1006,14 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
                 style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
               >
                 {IconComponent ? <IconComponent /> : undefined}
-                {menu.label}
+                {brand(menu.label)}
               </div>
             );
           }
           return (
             <Menu key={menu.id}>
               <MenuTrigger>
-                <div className={styles.menuItem}>{menu.label}</div>
+                <div className={styles.menuItem}>{brand(menu.label)}</div>
               </MenuTrigger>
               <MenuPopover className={menu.id === 'tools' ? styles.menuPopover : undefined}>
                 <MenuList>
@@ -1040,9 +1042,9 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
           <Menu>
             <MenuTrigger>
               <div className={styles.userAvatar}>
-                <span className={styles.userName}>{user?.username || 'T3000'}</span>
+                <span className={styles.userName}>{user?.username || brand('T3000')}</span>
                 <Avatar
-                  name={user?.username || 'T3000'}
+                  name={user?.username || brand('T3000')}
                   color="brand"
                   size={28}
                 />
@@ -1119,9 +1121,9 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
                   content={{
                     children: (
                       <>
-                        {item.tooltip || item.label}
+                        {brand(item.tooltip || item.label)}
                         <br />
-                        {item.description}
+                        {brand(item.description)}
                       </>
                     ),
                     className: styles.wideTooltipContent,
@@ -1133,12 +1135,12 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
                     className={isActive ? styles.toolbarIconBtnActive : styles.toolbarIconBtn}
                     disabled={item.disabled}
                     onClick={() => handleToolbarClick(item)}
-                    aria-label={item.label}
+                    aria-label={brand(item.label)}
                     type="button"
                   >
                     <img
                       src={svgSrc}
-                      alt={item.label}
+                      alt={brand(item.label)}
                       className={
                         item.action === 'focusDesktopApp'
                           ? styles.toolbarIconImgDesktop

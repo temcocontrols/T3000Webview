@@ -11,6 +11,7 @@ import { Link } from 'react-router-dom';
 import { useMobilePage } from '../layout/MobilePageContext';
 import { MobileIcon, type MobileIconName } from '../components/MobileIcon/MobileIcon';
 import { useDeviceTreeStore } from '@t3-react/features/devices/store/deviceTreeStore';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import { useAlarmStore } from '@t3-react/features/alarms/store/alarmStore';
 
 interface MoreEntry {
@@ -93,6 +94,7 @@ const buildGroups = (alarmCount: number, deviceCount: number): Array<{ title: st
 ];
 
 export const MorePageMobile: React.FC = () => {
+  const brand = useBrandText();
   const devices = useDeviceTreeStore((s) => s.devices);
   const selectedDevice = useDeviceTreeStore((s) => s.selectedDevice);
   const activeAlarms = useAlarmStore((s) => s.activeAlarms);
@@ -154,7 +156,7 @@ export const MorePageMobile: React.FC = () => {
           T3
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <b style={{ display: 'block', font: '500 15px/20px var(--font)' }}>T3000 Web</b>
+          <b style={{ display: 'block', font: '500 15px/20px var(--font)' }}>{brand('T3000 Web')}</b>
           <span className="muted">
             {devices.length} devices
             {selectedDevice?.nameShowOnTree ? ` · ${selectedDevice.nameShowOnTree}` : ''}

@@ -21,6 +21,7 @@ import { GlobalMessageBar } from '@t3-react/shared/components/GlobalMessageBar';
 import { useUIStore } from '@t3-shared/store/uiStore';
 import { useAlarmStore } from '@t3-react/features/alarms/store/alarmStore';
 import { useDeviceTreeStore } from '@t3-react/features/devices/store/deviceTreeStore';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import '../styles/mobile.css';
 
 /** Tab roots: reached from the dock, so they never show a back arrow. */
@@ -30,6 +31,7 @@ const MobileShellInner: React.FC = () => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const meta = useMobilePageMeta();
+  const brand = useBrandText();
   const { theme, toggleTheme } = useMobileTheme();
 
   const globalMessage = useUIStore((s) => s.globalMessage);
@@ -58,8 +60,8 @@ const MobileShellInner: React.FC = () => {
   }, [fetchDevices, loadDevicesWithSync]);
 
   useEffect(() => {
-    document.title = meta.title ? `${meta.title} - T3000` : 'T3000';
-  }, [meta.title]);
+    document.title = meta.title ? `${brand(meta.title)} - ${brand('T3000')}` : brand('T3000');
+  }, [meta.title, brand]);
 
   const showBack = !TAB_ROOTS.includes(pathname.replace(/\/+$/, '') || '/');
   const handleBack = () => {
@@ -81,8 +83,8 @@ const MobileShellInner: React.FC = () => {
       <GlobalMessageBar message={globalMessage} onDismiss={dismissGlobalMessage} />
 
       <MobileAppBar
-        title={meta.title}
-        subtitle={meta.subtitle}
+        title={meta.title ? brand(meta.title) : meta.title}
+        subtitle={meta.subtitle ? brand(meta.subtitle) : meta.subtitle}
         chip={
           meta.deviceChip ? (
             <MobileDeviceChip

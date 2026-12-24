@@ -37,6 +37,7 @@ import {
   RegistryEntry,
 } from '../../database/services/databaseConfigApi';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 
 // ---------------------------------------------------------------------------
 // Styles
@@ -709,6 +710,7 @@ interface Props {
 
 export const NetworkTopologyWidget: React.FC<Props> = ({ currentTime, health, healthLoading, healthError, onRefreshOverview }) => {
   const s = useStyles();
+  const brand = useBrandText();
   const { devices, deviceStatuses } = useDeviceTreeStore();
 
   const [registry, setRegistry] = useState<RegistryEntry[]>([]);
@@ -973,7 +975,7 @@ export const NetworkTopologyWidget: React.FC<Props> = ({ currentTime, health, he
   // ── Devices strip (common to all scenarios) ──
   const DevicesStrip = () => (
     <div className={s.devicesStrip}>
-      <span className={s.deviceStripLabel}>T3000 Field Devices</span>
+      <span className={s.deviceStripLabel}>{brand('T3000 Field Devices')}</span>
       <span className={s.deviceStripItem}>
         <DatabaseRegular className={s.deviceStripDbIcon} />
         {devices.length} device{devices.length !== 1 ? 's' : ''}

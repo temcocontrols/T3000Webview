@@ -30,9 +30,11 @@ import { EezExamplesDrawer } from '../components/EezExamplesDrawer';
 import { ImportDialog } from '../components/ImportDialog';
 import { CommandPalette } from '../components/CommandPalette';
 import { HubIcon } from '../icons';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import styles from './DesignHubPage.module.css';
 
 export const DesignHubPage: React.FC = () => {
+  const brand = useBrandText();
   const navigate = useNavigate();
   const location = useLocation();
   const load = useDesignHubStore((s) => s.load);
@@ -366,7 +368,7 @@ export const DesignHubPage: React.FC = () => {
           >
             <ErrorCircleRegular style={{ fontSize: 16, flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 0, lineHeight: 1.5 }}>
-              <span style={{ fontWeight: 700 }}>T3000 backend unreachable — </span>
+              <span style={{ fontWeight: 700 }}>{brand('T3000')} backend unreachable — </span>
               {loadError}
             </div>
             <button

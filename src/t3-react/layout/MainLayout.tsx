@@ -19,6 +19,7 @@ import { StatusBar } from './StatusBar';
 import { GlobalMessageBar } from '../shared/components/GlobalMessageBar';
 import { useUIStore } from '../store/uiStore';
 import { useStatusBarStore } from '../store/statusBarStore';
+import { appConfigSelectors, useAppConfigStore } from '../store/appConfigStore';
 import { useResponsive } from '@t3-shared/core/hooks/useResponsive';
 import { MobileShell } from '@t3-mobile/layout/MobileShell';
 import { ChatPanel } from '../features/ai-chat/components/ChatPanel';
@@ -129,10 +130,11 @@ const DesktopLayout: React.FC<{ chatWidth?: number }> = ({ chatWidth = 500 }) =>
   const statusMessage = useStatusBarStore((state) => state.message);
   const statusMessageType = useStatusBarStore((state) => state.messageType);
 
-  // Set page title
+  // Set page title (the running build's own name; "T3000 …" until the host answers)
+  const appTitle = useAppConfigStore((s) => appConfigSelectors.appTitle(s, 'T3000 Building Automation System'));
   useEffect(() => {
-    document.title = 'T3000 Building Automation System';
-  }, []);
+    document.title = appTitle;
+  }, [appTitle]);
 
   useEffect(() => {
     if (leftPanelRef.current) leftPanelRef.current.style.width = `${leftPanelWidth}px`;

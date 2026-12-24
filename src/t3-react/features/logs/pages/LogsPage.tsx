@@ -39,6 +39,7 @@ import { FileLogsTab } from '../components/FileLogsTab';
 import { FlowLogTab } from '../components/FlowLogTab';
 import { LogSettingsTab } from '../components/LogSettingsTab';
 import { API_BASE_URL } from '@t3-react/config/constants';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import LogUtil from '@hvac/Util/LogUtil';
 
 const ACTIVITY_LOG_URL = `${API_BASE_URL}/api/sync/event-log`;
@@ -533,6 +534,7 @@ function readLogsHashParams(): { viewFiles: boolean; category: string } {
 
 export const LogsPage: React.FC = () => {
   const s = useStyles();
+  const brand = useBrandText();
   const initialHash = readLogsHashParams();
   const [, setLogData] = useState<EventLogResponse | null>(null);
   const [latestLog, setLatestLog] = useState<AppLogEntry | null>(null);
@@ -765,12 +767,12 @@ export const LogsPage: React.FC = () => {
         {/* Title with short description and info tooltip */}
         <div className={s.titleSection}>
           <div className={s.titleRow}>
-            <span className={s.title}>T3000 Logs</span>
+            <span className={s.title}>{brand('T3000 Logs')}</span>
             <Tooltip
               relationship="description"
-              content="Captures all T3000 service activity: sync cycles, device polling, error traces, FFI calls, and more. Use Advanced → Log Settings to control per-category recording."
+              content={brand("Captures all T3000 service activity: sync cycles, device polling, error traces, FFI calls, and more. Use Advanced → Log Settings to control per-category recording.")}
             >
-              <span tabIndex={0} className={s.infoIcon} aria-label="About T3000 Logs">
+              <span tabIndex={0} className={s.infoIcon} aria-label={brand('About T3000 Logs')}>
                 <InfoRegular className={s.drawerInfoIcon} />
               </span>
             </Tooltip>
@@ -1087,7 +1089,7 @@ export const LogsPage: React.FC = () => {
                   children: (
                     <div className={s.drawerPolicyTooltipContent}>
                       <div><strong>Log Settings</strong>: Per-category enable/disable, log level, detail mode, and sink targets.</div>
-                      <div><strong>File Mode</strong>: Raw text files written by the T3000 service process (ResourceFile/webview/t3web/logs).</div>
+                      <div><strong>File Mode</strong>: Raw text files written by the {brand('T3000')} service process (ResourceFile/webview/t3web/logs).</div>
                       <div><strong>Flow Mode</strong>: Step-by-step operation traces with timing and status.</div>
                     </div>
                   ),
