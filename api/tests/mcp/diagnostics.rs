@@ -9,17 +9,17 @@ use crate::mcp::common;
 
 #[test]
 fn test_diagnostics_tools_exist() {
-    assert!(common::all_tools().iter().any(|t| t.name == "t3000_device_diagnostics"));
-    assert!(common::all_tools().iter().any(|t| t.name == "t3000_device_diagnostics_batch"));
+    assert!(common::all_tools().iter().any(|t| t.name == "t3_device_diagnostics"));
+    assert!(common::all_tools().iter().any(|t| t.name == "t3_device_diagnostics_batch"));
 }
 
-// ═══ t3000_device_diagnostics ═══
+// ═══ t3_device_diagnostics ═══
 
 #[test]
 fn test_device_diagnostics_requires_serial() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_device_diagnostics")
+        .find(|t| t.name == "t3_device_diagnostics")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")
@@ -31,13 +31,13 @@ fn test_device_diagnostics_requires_serial() {
     assert_eq!(required.len(), 1, "only serial_number is required");
 }
 
-// ═══ t3000_device_diagnostics_batch ═══
+// ═══ t3_device_diagnostics_batch ═══
 
 #[test]
 fn test_device_diagnostics_batch_no_required_params() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_device_diagnostics_batch")
+        .find(|t| t.name == "t3_device_diagnostics_batch")
         .unwrap();
     let required = tool.input_schema.get("required");
     assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()),
@@ -48,7 +48,7 @@ fn test_device_diagnostics_batch_no_required_params() {
 fn test_device_diagnostics_batch_has_optional_serials() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_device_diagnostics_batch")
+        .find(|t| t.name == "t3_device_diagnostics_batch")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("serial_numbers"),
@@ -61,7 +61,7 @@ fn test_device_diagnostics_batch_has_optional_serials() {
 async fn test_device_diagnostics_returns_health() {
     common::with_db_or_skip("device_diagnostics_returns_health", |db| async move {
         // Resolve a real device serial from the list; skip if none present.
-        let list = common::execute_tool_json("t3000_device_list", &json!({}), &db)
+        let list = common::execute_tool_json("t3_device_list", &json!({}), &db)
             .await
             .expect("device_list should succeed");
         let serial = list
@@ -76,7 +76,7 @@ async fn test_device_diagnostics_returns_health() {
         };
 
         let result = common::execute_tool_json(
-            "t3000_device_diagnostics",
+            "t3_device_diagnostics",
             &json!({"serial_number": serial}),
             &db,
         )
@@ -96,7 +96,7 @@ async fn test_device_diagnostics_returns_health() {
 async fn test_device_diagnostics_batch_returns_summary() {
     common::with_db_or_skip("device_diagnostics_batch_returns_summary", |db| async move {
         let result = common::execute_tool_json(
-            "t3000_device_diagnostics_batch",
+            "t3_device_diagnostics_batch",
             &json!({"serial_numbers": [444]}),
             &db,
         ).await.expect("should succeed");
@@ -111,7 +111,7 @@ async fn test_device_diagnostics_batch_all_devices() {
     common::with_db_or_skip("device_diagnostics_batch_all_devices", |db| async move {
         // Omitting serial_numbers should diagnose all devices
         let result = common::execute_tool_json(
-            "t3000_device_diagnostics_batch",
+            "t3_device_diagnostics_batch",
             &json!({}),
             &db,
         ).await.expect("should succeed");

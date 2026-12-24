@@ -219,214 +219,214 @@ fn assert_has_required(tool_name: &str, param: &str) {
 
 #[test]
 fn test_ping_no_required_params() {
-    let tool = find_tool("t3000_ping").unwrap();
+    let tool = find_tool("t3_ping").unwrap();
     let required = tool.input_schema.get("required");
     assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()),
-        "t3000_ping should have no required params");
+        "t3_ping should have no required params");
 }
 
 #[test]
 fn test_get_version_no_required_params() {
-    let tool = find_tool("t3000_get_version").unwrap();
+    let tool = find_tool("t3_get_version").unwrap();
     let required = tool.input_schema.get("required");
     assert!(required.is_none() || required.unwrap().as_array().is_some_and(|a| a.is_empty()));
 }
 
 #[test]
 fn test_describe_tool_requires_tool_name() {
-    assert_has_required("t3000_describe_tool", "tool_name");
+    assert_has_required("t3_describe_tool", "tool_name");
 }
 
 // ── Haystack tools ──
 
 #[test]
 fn test_haystack_search_points_requires_tags() {
-    assert_has_required("t3000_haystack_search_points", "tags");
+    assert_has_required("t3_haystack_search_points", "tags");
 }
 
 #[test]
 fn test_haystack_auto_tag_requires_serial_numbers() {
-    assert_has_required("t3000_haystack_auto_tag", "serial_numbers");
+    assert_has_required("t3_haystack_auto_tag", "serial_numbers");
 }
 
 #[test]
 fn test_haystack_get_point_tags_requires_serial_numbers() {
-    assert_has_required("t3000_haystack_get_point_tags", "serial_numbers");
+    assert_has_required("t3_haystack_get_point_tags", "serial_numbers");
 }
 
 #[test]
 fn test_haystack_preview_tags_requires_serial_numbers() {
-    assert_has_required("t3000_haystack_preview_tags", "serial_numbers");
+    assert_has_required("t3_haystack_preview_tags", "serial_numbers");
 }
 
 #[test]
 fn test_haystack_get_brick_class_requires_serial_numbers() {
-    assert_has_required("t3000_haystack_get_brick_class", "serial_numbers");
+    assert_has_required("t3_haystack_get_brick_class", "serial_numbers");
 }
 
 // ── Data tools ──
 
 #[test]
 fn test_device_get_points_requires_serial_number() {
-    assert_has_required("t3000_device_get_points", "serial_number");
+    assert_has_required("t3_device_get_points", "serial_number");
 }
 
 #[test]
 fn test_point_get_metadata_requires_all_refs() {
-    assert_has_required("t3000_point_get_metadata", "serial_number");
-    assert_has_required("t3000_point_get_metadata", "point_type");
-    assert_has_required("t3000_point_get_metadata", "point_index");
+    assert_has_required("t3_point_get_metadata", "serial_number");
+    assert_has_required("t3_point_get_metadata", "point_type");
+    assert_has_required("t3_point_get_metadata", "point_index");
 }
 
 #[test]
 fn test_metadata_search_requires_query() {
-    assert_has_required("t3000_metadata_search", "query");
+    assert_has_required("t3_metadata_search", "query");
 }
 
 #[test]
 fn test_point_search_requires_query() {
-    assert_has_required("t3000_point_search", "query");
+    assert_has_required("t3_point_search", "query");
 }
 
 // ── Operational tools ──
 
 #[test]
 fn test_point_read_requires_all_refs() {
-    assert_has_required("t3000_point_read", "serial_number");
-    assert_has_required("t3000_point_read", "point_type");
-    assert_has_required("t3000_point_read", "point_index");
+    assert_has_required("t3_point_read", "serial_number");
+    assert_has_required("t3_point_read", "point_type");
+    assert_has_required("t3_point_read", "point_index");
 }
 
 #[test]
 fn test_point_write_requires_confirm() {
-    assert_has_required("t3000_point_write", "confirm");
+    assert_has_required("t3_point_write", "confirm");
 }
 
 #[test]
 fn test_point_read_batch_requires_points() {
-    assert_has_required("t3000_point_read_batch", "points");
+    assert_has_required("t3_point_read_batch", "points");
 }
 
 #[test]
 fn test_point_write_batch_requires_confirm() {
-    assert_has_required("t3000_point_write_batch", "confirm");
+    assert_has_required("t3_point_write_batch", "confirm");
 }
 
 // ── Navigation ──
 
 #[test]
 fn test_nav_search_requires_query() {
-    assert_has_required("t3000_nav_search", "query");
+    assert_has_required("t3_nav_search", "query");
 }
 
 #[test]
 fn test_nav_redirect_requires_page() {
-    assert_has_required("t3000_nav_redirect", "page");
+    assert_has_required("t3_nav_redirect", "page");
 }
 
 #[test]
 fn test_page_info_requires_page() {
-    assert_has_required("t3000_page_info", "page");
+    assert_has_required("t3_page_info", "page");
 }
 
 // ── Tasks ──
 
 #[test]
 fn test_task_create_requires_title() {
-    assert_has_required("t3000_task_create", "title");
+    assert_has_required("t3_task_create", "title");
 }
 
 #[test]
 fn test_task_update_requires_task_id() {
-    assert_has_required("t3000_task_update", "task_id");
+    assert_has_required("t3_task_update", "task_id");
 }
 
 #[test]
 fn test_task_delete_requires_task_id() {
-    assert_has_required("t3000_task_delete", "task_id");
+    assert_has_required("t3_task_delete", "task_id");
 }
 
 // ── Memory ──
 
 #[test]
 fn test_memory_save_requires_key_and_content() {
-    assert_has_required("t3000_memory_save", "key");
-    assert_has_required("t3000_memory_save", "content");
+    assert_has_required("t3_memory_save", "key");
+    assert_has_required("t3_memory_save", "content");
 }
 
 #[test]
 fn test_memory_delete_requires_key() {
-    assert_has_required("t3000_memory_delete", "key");
+    assert_has_required("t3_memory_delete", "key");
 }
 
 // ── Alarms ──
 
 #[test]
 fn test_alarm_acknowledge_requires_serial_and_id() {
-    assert_has_required("t3000_alarm_acknowledge", "serial_number");
-    assert_has_required("t3000_alarm_acknowledge", "alarm_id");
+    assert_has_required("t3_alarm_acknowledge", "serial_number");
+    assert_has_required("t3_alarm_acknowledge", "alarm_id");
 }
 
 #[test]
 fn test_trendlog_query_requires_serial_type_index_start() {
-    assert_has_required("t3000_trendlog_query", "serial_number");
-    assert_has_required("t3000_trendlog_query", "point_type");
-    assert_has_required("t3000_trendlog_query", "point_index");
-    assert_has_required("t3000_trendlog_query", "start");
+    assert_has_required("t3_trendlog_query", "serial_number");
+    assert_has_required("t3_trendlog_query", "point_type");
+    assert_has_required("t3_trendlog_query", "point_index");
+    assert_has_required("t3_trendlog_query", "start");
 }
 
 // ── Device operations ──
 
 #[test]
 fn test_device_control_requires_confirm() {
-    assert_has_required("t3000_device_control", "confirm");
+    assert_has_required("t3_device_control", "confirm");
 }
 
 #[test]
 fn test_settings_write_requires_confirm() {
-    assert_has_required("t3000_settings_write", "confirm");
+    assert_has_required("t3_settings_write", "confirm");
 }
 
 // ── Rules ──
 
 #[test]
 fn test_rule_toggle_requires_rule_id_and_enabled() {
-    assert_has_required("t3000_rule_toggle", "rule_id");
-    assert_has_required("t3000_rule_toggle", "enabled");
+    assert_has_required("t3_rule_toggle", "rule_id");
+    assert_has_required("t3_rule_toggle", "enabled");
 }
 
 #[test]
 fn test_rule_create_requires_name_pattern_category() {
-    assert_has_required("t3000_rule_create", "rule_name");
-    assert_has_required("t3000_rule_create", "pattern");
-    assert_has_required("t3000_rule_create", "category");
+    assert_has_required("t3_rule_create", "rule_name");
+    assert_has_required("t3_rule_create", "pattern");
+    assert_has_required("t3_rule_create", "category");
 }
 
 // ── Analytics ──
 
 #[test]
 fn test_haystack_export_requires_serial_numbers_and_format() {
-    assert_has_required("t3000_haystack_export", "serial_numbers");
-    assert_has_required("t3000_haystack_export", "format");
+    assert_has_required("t3_haystack_export", "serial_numbers");
+    assert_has_required("t3_haystack_export", "format");
 }
 
 // ── Docs ──
 
 #[test]
 fn test_doc_read_requires_path() {
-    assert_has_required("t3000_doc_read", "path");
+    assert_has_required("t3_doc_read", "path");
 }
 
 // ── Device-specific ──
 
 #[test]
 fn test_trendlog_export_requires_serial_trendlog_start() {
-    assert_has_required("t3000_trendlog_export", "serial_number");
-    assert_has_required("t3000_trendlog_export", "trendlog_id");
-    assert_has_required("t3000_trendlog_export", "start");
+    assert_has_required("t3_trendlog_export", "serial_number");
+    assert_has_required("t3_trendlog_export", "trendlog_id");
+    assert_has_required("t3_trendlog_export", "start");
 }
 
 #[test]
 fn test_set_chat_device_requires_serial_number() {
-    assert_has_required("t3000_set_chat_device", "serial_number");
+    assert_has_required("t3_set_chat_device", "serial_number");
 }

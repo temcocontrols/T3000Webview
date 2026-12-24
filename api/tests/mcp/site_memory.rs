@@ -9,7 +9,7 @@ use crate::mcp::common;
 
 #[test]
 fn test_memory_tools_exist() {
-    for name in &["t3000_memory_save", "t3000_memory_list", "t3000_memory_delete"] {
+    for name in &["t3_memory_save", "t3_memory_list", "t3_memory_delete"] {
         assert!(
             common::all_tools().iter().any(|t| t.name == *name),
             "Tool '{}' must be defined",
@@ -18,13 +18,13 @@ fn test_memory_tools_exist() {
     }
 }
 
-// ═══ t3000_memory_save ═══
+// ═══ t3_memory_save ═══
 
 #[test]
 fn test_memory_save_requires_key_and_content() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_memory_save")
+        .find(|t| t.name == "t3_memory_save")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")
@@ -40,19 +40,19 @@ fn test_memory_save_requires_key_and_content() {
 fn test_memory_save_has_optional_category() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_memory_save")
+        .find(|t| t.name == "t3_memory_save")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("category"), "should have optional 'category'");
 }
 
-// ═══ t3000_memory_list ═══
+// ═══ t3_memory_list ═══
 
 #[test]
 fn test_memory_list_no_required_params() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_memory_list")
+        .find(|t| t.name == "t3_memory_list")
         .unwrap();
     let required = tool.input_schema.get("required");
     assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()));
@@ -62,20 +62,20 @@ fn test_memory_list_no_required_params() {
 fn test_memory_list_has_filter_params() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_memory_list")
+        .find(|t| t.name == "t3_memory_list")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("category"), "should have optional 'category' filter");
     assert!(props.contains_key("search"), "should have optional 'search' filter");
 }
 
-// ═══ t3000_memory_delete ═══
+// ═══ t3_memory_delete ═══
 
 #[test]
 fn test_memory_delete_requires_key() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_memory_delete")
+        .find(|t| t.name == "t3_memory_delete")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")

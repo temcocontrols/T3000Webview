@@ -13,13 +13,13 @@ use crate::mcp::common;
 #[test]
 fn test_haystack_tools_exist() {
     let names = [
-        "t3000_haystack_list_tags",
-        "t3000_haystack_get_point_tags",
-        "t3000_haystack_search_points",
-        "t3000_haystack_auto_tag",
-        "t3000_haystack_preview_tags",
-        "t3000_haystack_list_rules",
-        "t3000_haystack_get_brick_class",
+        "t3_haystack_list_tags",
+        "t3_haystack_get_point_tags",
+        "t3_haystack_search_points",
+        "t3_haystack_auto_tag",
+        "t3_haystack_preview_tags",
+        "t3_haystack_list_rules",
+        "t3_haystack_get_brick_class",
     ];
     for name in &names {
         assert!(
@@ -30,38 +30,38 @@ fn test_haystack_tools_exist() {
     }
 }
 
-// ═══ t3000_haystack_list_tags ═══
+// ═══ t3_haystack_list_tags ═══
 
 #[test]
 fn test_haystack_list_tags_has_filter_param() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_haystack_list_tags")
+        .find(|t| t.name == "t3_haystack_list_tags")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("filter"), "should have optional 'filter' param");
 }
 
-// ═══ t3000_haystack_search_points ═══
+// ═══ t3_haystack_search_points ═══
 
 #[test]
 fn test_haystack_search_points_has_filter_params() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_haystack_search_points")
+        .find(|t| t.name == "t3_haystack_search_points")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("serial_numbers"), "should have optional 'serial_numbers'");
     assert!(props.contains_key("point_types"), "should have optional 'point_types'");
 }
 
-// ═══ t3000_haystack_export: format enum ═══
+// ═══ t3_haystack_export: format enum ═══
 
 #[test]
 fn test_haystack_export_format_param() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_haystack_export")
+        .find(|t| t.name == "t3_haystack_export")
         .unwrap();
     let format_prop = tool.input_schema
         .get("properties")
@@ -78,7 +78,7 @@ fn test_haystack_export_format_param() {
 #[tokio::test]
 async fn test_list_tags_returns_data() {
     common::with_db_or_skip("list_tags_returns_data", |db| async move {
-        let result = common::execute_tool_json("t3000_haystack_list_tags", &json!({}), &db)
+        let result = common::execute_tool_json("t3_haystack_list_tags", &json!({}), &db)
             .await
             .expect("list_tags should succeed");
         let total = common::get_i64(&result, "total").expect("should have total");
@@ -96,7 +96,7 @@ async fn test_list_tags_returns_data() {
 async fn test_list_tags_filter_by_category() {
     common::with_db_or_skip("list_tags_filter_by_category", |db| async move {
         let result = common::execute_tool_json(
-            "t3000_haystack_list_tags",
+            "t3_haystack_list_tags",
             &json!({"filter": "haystack"}),
             &db,
         ).await.expect("should succeed");
@@ -128,7 +128,7 @@ async fn test_list_tags_filter_matches_tag_names() {
         };
 
         let result = common::execute_tool_json(
-            "t3000_haystack_list_tags",
+            "t3_haystack_list_tags",
             &json!({"filter": "TEMP"}),
             &db,
         )
@@ -150,7 +150,7 @@ async fn test_list_tags_filter_matches_tag_names() {
 #[tokio::test]
 async fn test_get_point_tags_requires_serials() {
     common::with_db_or_skip("get_point_tags_requires_serials", |db| async move {
-        let err = common::execute_tool_json("t3000_haystack_get_point_tags", &json!({}), &db)
+        let err = common::execute_tool_json("t3_haystack_get_point_tags", &json!({}), &db)
             .await
             .expect_err("omitting serial_numbers must be an error, not 'all devices'");
         assert!(err.contains("serial_numbers"), "got: {}", err);
@@ -161,7 +161,7 @@ async fn test_get_point_tags_requires_serials() {
 #[tokio::test]
 async fn test_search_points_requires_tags() {
     common::with_db_or_skip("search_points_requires_tags", |db| async move {
-        let err = common::execute_tool_json("t3000_haystack_search_points", &json!({}), &db)
+        let err = common::execute_tool_json("t3_haystack_search_points", &json!({}), &db)
             .await
             .expect_err("omitting tags must be an error, not 'no filter'");
         assert!(err.contains("tags"), "got: {}", err);
@@ -172,7 +172,7 @@ async fn test_search_points_requires_tags() {
 #[tokio::test]
 async fn test_get_brick_class_requires_serials() {
     common::with_db_or_skip("get_brick_class_requires_serials", |db| async move {
-        let err = common::execute_tool_json("t3000_haystack_get_brick_class", &json!({}), &db)
+        let err = common::execute_tool_json("t3_haystack_get_brick_class", &json!({}), &db)
             .await
             .expect_err("omitting serial_numbers must be an error");
         assert!(err.contains("serial_numbers"), "got: {}", err);
@@ -184,7 +184,7 @@ async fn test_get_point_tags_returns_data() {
     common::with_db_or_skip("get_point_tags_returns_data", |db| async move {
         // Use device 444 (T3-NB-ESP) which has 192 points each
         let result = common::execute_tool_json(
-            "t3000_haystack_get_point_tags",
+            "t3_haystack_get_point_tags",
             &json!({"serial_numbers": [444]}),
             &db,
         ).await.expect("should succeed");
@@ -219,7 +219,7 @@ async fn test_get_point_tags_exposes_one_based_index() {
         };
 
         let result = common::execute_tool_json(
-            "t3000_haystack_get_point_tags",
+            "t3_haystack_get_point_tags",
             &json!({"serial_numbers": [serial]}),
             &db,
         ).await.expect("get_point_tags should succeed");
@@ -249,7 +249,7 @@ async fn test_get_point_tags_exposes_one_based_index() {
 async fn test_search_points_by_tag() {
     common::with_db_or_skip("search_points_by_tag", |db| async move {
         let result = common::execute_tool_json(
-            "t3000_haystack_search_points",
+            "t3_haystack_search_points",
             &json!({"tags": ["temp"]}),
             &db,
         ).await.expect("should succeed");
@@ -263,7 +263,7 @@ async fn test_search_points_by_tag() {
 #[tokio::test]
 async fn test_list_rules_returns_data() {
     common::with_db_or_skip("list_rules_returns_data", |db| async move {
-        let result = common::execute_tool_json("t3000_haystack_list_rules", &json!({}), &db)
+        let result = common::execute_tool_json("t3_haystack_list_rules", &json!({}), &db)
             .await
             .expect("list_rules should succeed");
         let total = common::get_i64(&result, "total").expect("should have total");
@@ -280,7 +280,7 @@ async fn test_list_rules_returns_data() {
 async fn test_get_brick_class_returns_data() {
     common::with_db_or_skip("get_brick_class_returns_data", |db| async move {
         let result = common::execute_tool_json(
-            "t3000_haystack_get_brick_class",
+            "t3_haystack_get_brick_class",
             &json!({"serial_numbers": [444]}),
             &db,
         ).await.expect("should succeed");
@@ -295,7 +295,7 @@ async fn test_get_brick_class_returns_data() {
 async fn test_preview_tags_returns_matches() {
     common::with_db_or_skip("preview_tags_returns_matches", |db| async move {
         let result = common::execute_tool_json(
-            "t3000_haystack_preview_tags",
+            "t3_haystack_preview_tags",
             &json!({"serial_numbers": [444]}),
             &db,
         ).await.expect("should succeed");

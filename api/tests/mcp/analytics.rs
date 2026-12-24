@@ -12,17 +12,17 @@ use crate::mcp::common;
 
 #[test]
 fn test_analytics_tools_exist() {
-    assert!(common::all_tools().iter().any(|t| t.name == "t3000_haystack_validate"));
-    assert!(common::all_tools().iter().any(|t| t.name == "t3000_haystack_export"));
+    assert!(common::all_tools().iter().any(|t| t.name == "t3_haystack_validate"));
+    assert!(common::all_tools().iter().any(|t| t.name == "t3_haystack_export"));
 }
 
-// ═══ t3000_haystack_validate ═══
+// ═══ t3_haystack_validate ═══
 
 #[test]
 fn test_haystack_validate_no_required_params() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_haystack_validate")
+        .find(|t| t.name == "t3_haystack_validate")
         .unwrap();
     let required = tool.input_schema.get("required");
     assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()),
@@ -33,20 +33,20 @@ fn test_haystack_validate_no_required_params() {
 fn test_haystack_validate_has_optional_serials() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_haystack_validate")
+        .find(|t| t.name == "t3_haystack_validate")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("serial_numbers"),
         "should have optional 'serial_numbers' — omit to validate all devices");
 }
 
-// ═══ t3000_haystack_export ═══
+// ═══ t3_haystack_export ═══
 
 #[test]
 fn test_haystack_export_format_property() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_haystack_export")
+        .find(|t| t.name == "t3_haystack_export")
         .unwrap();
     let format_desc = tool.input_schema
         .get("properties")
@@ -97,7 +97,7 @@ fn point_ids(result: &serde_json::Value) -> Vec<String> {
 #[tokio::test]
 async fn test_haystack_validate_returns_results() {
     common::with_db_or_skip("haystack_validate_returns_results", |db| async move {
-        let result = common::execute_tool_json("t3000_haystack_validate", &json!({}), &db)
+        let result = common::execute_tool_json("t3_haystack_validate", &json!({}), &db)
             .await
             .expect("validate should succeed");
 
@@ -124,7 +124,7 @@ async fn test_haystack_validate_returns_results() {
 #[tokio::test]
 async fn test_haystack_validate_serial_filter_only_reports_that_device() {
     common::with_db_or_skip("haystack_validate_serial_filter", |db| async move {
-        let unfiltered = common::execute_tool_json("t3000_haystack_validate", &json!({}), &db)
+        let unfiltered = common::execute_tool_json("t3_haystack_validate", &json!({}), &db)
             .await
             .expect("validate should succeed");
 
@@ -149,7 +149,7 @@ async fn test_haystack_validate_serial_filter_only_reports_that_device() {
         let target = devices[0];
         let other = devices[1];
         let filtered = common::execute_tool_json(
-            "t3000_haystack_validate",
+            "t3_haystack_validate",
             &json!({"serial_numbers": [target]}),
             &db,
         )
@@ -176,7 +176,7 @@ async fn test_haystack_export_json_format() {
     common::with_db_or_skip("haystack_export_json_format", |db| async move {
         let serial = pick_tagged_serial(&db).await.expect("a tagged device is needed");
         let raw = common::execute_tool(
-            "t3000_haystack_export",
+            "t3_haystack_export",
             &json!({"serial_numbers": [serial], "format": "haystack-json"}),
             &db,
         )
@@ -205,7 +205,7 @@ async fn test_haystack_export_csv_flat_format() {
     common::with_db_or_skip("haystack_export_csv_flat_format", |db| async move {
         let serial = pick_tagged_serial(&db).await.expect("a tagged device is needed");
         let parsed = common::execute_tool_json(
-            "t3000_haystack_export",
+            "t3_haystack_export",
             &json!({"serial_numbers": [serial], "format": "csv-flat"}),
             &db,
         )
@@ -263,7 +263,7 @@ async fn test_haystack_export_brick_formats_report_missing_classes() {
 
         for format in ["brick-ttl", "brick-jsonld"] {
             let parsed = common::execute_tool_json(
-                "t3000_haystack_export",
+                "t3_haystack_export",
                 &json!({"serial_numbers": [serial], "format": format}),
                 &db,
             )
@@ -290,7 +290,7 @@ async fn test_haystack_export_brick_formats_report_missing_classes() {
 async fn test_haystack_export_rejects_missing_and_unknown_serials() {
     common::with_db_or_skip("haystack_export_rejects_bad_serials", |db| async move {
         let err = common::execute_tool_json(
-            "t3000_haystack_export",
+            "t3_haystack_export",
             &json!({"serial_numbers": [], "format": "haystack-json"}),
             &db,
         )
@@ -299,7 +299,7 @@ async fn test_haystack_export_rejects_missing_and_unknown_serials() {
         assert!(err.to_lowercase().contains("serial_numbers"), "got: {}", err);
 
         let err = common::execute_tool_json(
-            "t3000_haystack_export",
+            "t3_haystack_export",
             &json!({"serial_numbers": [987654], "format": "csv-flat"}),
             &db,
         )
@@ -316,7 +316,7 @@ async fn test_haystack_export_rejects_unknown_format() {
     common::with_db_or_skip("haystack_export_unknown_format", |db| async move {
         let serial = pick_tagged_serial(&db).await.expect("a tagged device is needed");
         let err = common::execute_tool_json(
-            "t3000_haystack_export",
+            "t3_haystack_export",
             &json!({"serial_numbers": [serial], "format": "yaml"}),
             &db,
         )

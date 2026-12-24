@@ -4,21 +4,21 @@
 
 use crate::mcp::common;
 
-// ═══ t3000_ping ═══
+// ═══ t3_ping ═══
 
 #[test]
 fn test_ping_tool_exists() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_ping");
-    assert!(tool.is_some(), "t3000_ping tool must be defined");
+        .find(|t| t.name == "t3_ping");
+    assert!(tool.is_some(), "t3_ping tool must be defined");
 }
 
 #[test]
 fn test_ping_schema_is_object_with_no_required_params() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_ping")
+        .find(|t| t.name == "t3_ping")
         .unwrap();
     assert_eq!(tool.input_schema.get("type").and_then(|v| v.as_str()), Some("object"));
     // ping should have no required params
@@ -26,41 +26,41 @@ fn test_ping_schema_is_object_with_no_required_params() {
     assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()));
 }
 
-// ═══ t3000_get_version ═══
+// ═══ t3_get_version ═══
 
 #[test]
 fn test_get_version_tool_exists() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_get_version");
-    assert!(tool.is_some(), "t3000_get_version tool must be defined");
+        .find(|t| t.name == "t3_get_version");
+    assert!(tool.is_some(), "t3_get_version tool must be defined");
 }
 
 #[test]
 fn test_get_version_schema_no_required_params() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_get_version")
+        .find(|t| t.name == "t3_get_version")
         .unwrap();
     let required = tool.input_schema.get("required");
     assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()));
 }
 
-// ═══ t3000_describe_tool ═══
+// ═══ t3_describe_tool ═══
 
 #[test]
 fn test_describe_tool_exists() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_describe_tool");
-    assert!(tool.is_some(), "t3000_describe_tool tool must be defined");
+        .find(|t| t.name == "t3_describe_tool");
+    assert!(tool.is_some(), "t3_describe_tool tool must be defined");
 }
 
 #[test]
 fn test_describe_tool_requires_tool_name() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_describe_tool")
+        .find(|t| t.name == "t3_describe_tool")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")
@@ -74,7 +74,7 @@ fn test_describe_tool_requires_tool_name() {
 fn test_describe_tool_has_tool_name_property() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_describe_tool")
+        .find(|t| t.name == "t3_describe_tool")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object());
     assert!(props.is_some(), "describe_tool must have properties");
@@ -85,7 +85,7 @@ fn test_describe_tool_has_tool_name_property() {
 fn test_describe_tool_tool_name_is_string_type() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_describe_tool")
+        .find(|t| t.name == "t3_describe_tool")
         .unwrap();
     let tool_name_prop = tool.input_schema
         .get("properties")

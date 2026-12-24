@@ -14,22 +14,22 @@ use crate::mcp::common;
 #[test]
 fn test_device_ops_tools_exist() {
     let names = [
-        "t3000_trendlog_list",
-        "t3000_trendlog_export",
-        "t3000_device_refresh",
-        "t3000_device_get",
-        "t3000_device_delete",
-        "t3000_schedule_list",
-        "t3000_settings_read",
-        "t3000_settings_write",
-        "t3000_device_control",
-        "t3000_program_list",
-        "t3000_program_read",
-        "t3000_pid_list",
-        "t3000_holiday_list",
-        "t3000_building_summary",
-        "t3000_users_list",
-        "t3000_graphics_list",
+        "t3_trendlog_list",
+        "t3_trendlog_export",
+        "t3_device_refresh",
+        "t3_device_get",
+        "t3_device_delete",
+        "t3_schedule_list",
+        "t3_settings_read",
+        "t3_settings_write",
+        "t3_device_control",
+        "t3_program_list",
+        "t3_program_read",
+        "t3_pid_list",
+        "t3_holiday_list",
+        "t3_building_summary",
+        "t3_users_list",
+        "t3_graphics_list",
     ];
     for name in &names {
         assert!(
@@ -40,39 +40,39 @@ fn test_device_ops_tools_exist() {
     }
 }
 
-// ═══ t3000_device_refresh ═══
+// ═══ t3_device_refresh ═══
 
 #[test]
 fn test_device_refresh_has_point_type_filter() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_device_refresh")
+        .find(|t| t.name == "t3_device_refresh")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("point_type"),
         "should have optional 'point_type' to refresh only specific types");
 }
 
-// ═══ t3000_settings_read ═══
+// ═══ t3_settings_read ═══
 
 #[test]
 fn test_settings_read_has_category_filter() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_settings_read")
+        .find(|t| t.name == "t3_settings_read")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("category"),
         "should have optional 'category' — network, communication, time, protocol, etc.");
 }
 
-// ═══ t3000_device_control ═══
+// ═══ t3_device_control ═══
 
 #[test]
 fn test_device_control_requires_command() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_device_control")
+        .find(|t| t.name == "t3_device_control")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")
@@ -86,7 +86,7 @@ fn test_device_control_requires_command() {
 fn test_device_control_command_is_string() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_device_control")
+        .find(|t| t.name == "t3_device_control")
         .unwrap();
     let cmd_type = tool.input_schema
         .get("properties")
@@ -96,13 +96,13 @@ fn test_device_control_command_is_string() {
     assert_eq!(cmd_type, Some("string"), "command must be string type");
 }
 
-// ═══ t3000_building_summary ═══
+// ═══ t3_building_summary ═══
 
 #[test]
 fn test_building_summary_no_params() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_building_summary")
+        .find(|t| t.name == "t3_building_summary")
         .unwrap();
     let required = tool.input_schema.get("required");
     assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()));
@@ -110,13 +110,13 @@ fn test_building_summary_no_params() {
     assert!(props.is_empty(), "building_summary should have empty properties");
 }
 
-// ═══ t3000_program_read ═══
+// ═══ t3_program_read ═══
 
 #[test]
 fn test_program_read_requires_program_id() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_program_read")
+        .find(|t| t.name == "t3_program_read")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")
@@ -126,13 +126,13 @@ fn test_program_read_requires_program_id() {
     assert!(required.contains(&"program_id"), "program_read must require 'program_id'");
 }
 
-// ═══ t3000_graphics_list ═══
+// ═══ t3_graphics_list ═══
 
 #[test]
 fn test_graphics_list_requires_serial_number() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_graphics_list")
+        .find(|t| t.name == "t3_graphics_list")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")
@@ -148,7 +148,7 @@ fn test_graphics_list_requires_serial_number() {
 async fn test_schedule_list_returns_data() {
     common::with_db_or_skip("schedule_list_returns_data", |db| async move {
         let result = common::execute_tool_json(
-            "t3000_schedule_list",
+            "t3_schedule_list",
             &json!({"serial_number": 444}),
             &db,
         ).await.expect("should succeed");
@@ -161,7 +161,7 @@ async fn test_schedule_list_returns_data() {
 async fn test_settings_read_returns_data() {
     common::with_db_or_skip("settings_read_returns_data", |db| async move {
         let result = common::execute_tool_json(
-            "t3000_settings_read",
+            "t3_settings_read",
             &json!({"serial_number": 444}),
             &db,
         ).await.expect("should succeed");
@@ -175,7 +175,7 @@ async fn test_settings_read_returns_data() {
 async fn test_settings_read_by_category() {
     common::with_db_or_skip("settings_read_by_category", |db| async move {
         let result = common::execute_tool_json(
-            "t3000_settings_read",
+            "t3_settings_read",
             &json!({"serial_number": 444, "category": "network"}),
             &db,
         ).await.expect("should succeed");
@@ -226,7 +226,7 @@ async fn assert_list_matches_db(db: &DatabaseConnection, tool: &str, table: &str
 #[tokio::test]
 async fn test_program_list_returns_data() {
     common::with_db_or_skip("program_list_returns_data", |db| async move {
-        assert_list_matches_db(&db, "t3000_program_list", "PROGRAMS", "programs").await;
+        assert_list_matches_db(&db, "t3_program_list", "PROGRAMS", "programs").await;
     })
     .await;
 }
@@ -234,7 +234,7 @@ async fn test_program_list_returns_data() {
 #[tokio::test]
 async fn test_pid_list_returns_data() {
     common::with_db_or_skip("pid_list_returns_data", |db| async move {
-        assert_list_matches_db(&db, "t3000_pid_list", "PID_TABLE", "pid_loops").await;
+        assert_list_matches_db(&db, "t3_pid_list", "PID_TABLE", "pid_loops").await;
     })
     .await;
 }
@@ -242,7 +242,7 @@ async fn test_pid_list_returns_data() {
 #[tokio::test]
 async fn test_holiday_list_returns_data() {
     common::with_db_or_skip("holiday_list_returns_data", |db| async move {
-        assert_list_matches_db(&db, "t3000_holiday_list", "HOLIDAYS", "holidays").await;
+        assert_list_matches_db(&db, "t3_holiday_list", "HOLIDAYS", "holidays").await;
     })
     .await;
 }
@@ -250,7 +250,7 @@ async fn test_holiday_list_returns_data() {
 #[tokio::test]
 async fn test_graphics_list_returns_data() {
     common::with_db_or_skip("graphics_list_returns_data", |db| async move {
-        assert_list_matches_db(&db, "t3000_graphics_list", "GRAPHICS", "graphics").await;
+        assert_list_matches_db(&db, "t3_graphics_list", "GRAPHICS", "graphics").await;
     })
     .await;
 }
@@ -280,7 +280,7 @@ async fn test_program_read_returns_the_stored_program() {
         let source_len: i64 = row.try_get("", "len").unwrap_or(0);
 
         let result = common::execute_tool_json(
-            "t3000_program_read",
+            "t3_program_read",
             &json!({"serial_number": serial, "program_id": program_id}),
             &db,
         )
@@ -296,7 +296,7 @@ async fn test_program_read_returns_the_stored_program() {
             "source must be the stored program text");
 
         let err = common::execute_tool_json(
-            "t3000_program_read",
+            "t3_program_read",
             &json!({"serial_number": serial, "program_id": "PRG_NOT_THERE"}),
             &db,
         )
@@ -319,7 +319,7 @@ async fn count_rows(db: &DatabaseConnection, sql: &str) -> i64 {
 #[tokio::test]
 async fn test_building_summary_matches_the_database() {
     common::with_db_or_skip("building_summary_matches_db", |db| async move {
-        let result = common::execute_tool_json("t3000_building_summary", &json!({}), &db)
+        let result = common::execute_tool_json("t3_building_summary", &json!({}), &db)
             .await
             .expect("should succeed");
 
@@ -351,7 +351,7 @@ async fn test_users_list_returns_data() {
     common::with_db_or_skip("users_list_returns_data", |db| async move {
         let serial = common::pick_device_with_inputs(&db).await.map(|(s, _)| s).unwrap_or(0);
         let result = common::execute_tool_json(
-            "t3000_users_list",
+            "t3_users_list",
             &json!({"serial_number": serial}),
             &db,
         ).await.expect("should succeed");
@@ -364,7 +364,7 @@ async fn test_users_list_returns_data() {
 async fn test_device_refresh_handles_call() {
     common::with_db_or_skip("device_refresh_handles_call", |db| async move {
         let result = common::execute_tool(
-            "t3000_device_refresh",
+            "t3_device_refresh",
             &json!({"serial_number": 444}),
             &db,
         ).await;
@@ -376,13 +376,13 @@ async fn test_device_refresh_handles_call() {
     }).await;
 }
 
-// ═══ t3000_device_get (single device query) ═══
+// ═══ t3_device_get (single device query) ═══
 
 #[test]
 fn test_device_get_requires_serial_number() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_device_get")
+        .find(|t| t.name == "t3_device_get")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")
@@ -396,7 +396,7 @@ fn test_device_get_requires_serial_number() {
 async fn test_device_get_returns_device() {
     common::with_db_or_skip("device_get_returns_device", |db| async move {
         // Find an existing device serial from the list, then query it.
-        let list = common::execute_tool_json("t3000_device_list", &json!({}), &db)
+        let list = common::execute_tool_json("t3_device_list", &json!({}), &db)
             .await
             .expect("device_list should succeed");
         let serial = list
@@ -408,7 +408,7 @@ async fn test_device_get_returns_device() {
         match serial {
             Some(s) => {
                 let result = common::execute_tool_json(
-                    "t3000_device_get",
+                    "t3_device_get",
                     &json!({"serial_number": s}),
                     &db,
                 )
@@ -420,7 +420,7 @@ async fn test_device_get_returns_device() {
                 );
                 let device = result.get("device").expect("should include the device record");
                 // device_get now returns the same snake_case shape as
-                // t3000_device_list, so the two can be compared directly.
+                // t3_device_list, so the two can be compared directly.
                 assert_eq!(
                     device.get("serial").and_then(|v| v.as_i64()),
                     Some(s),
@@ -455,7 +455,7 @@ async fn test_device_get_returns_device() {
 #[tokio::test]
 async fn test_device_get_unknown_serial_errors() {
     common::with_db_or_skip("device_get_unknown_serial_errors", |db| async move {
-        let error = common::execute_tool("t3000_device_get", &json!({"serial_number": 987654321}), &db)
+        let error = common::execute_tool("t3_device_get", &json!({"serial_number": 987654321}), &db)
             .await
             .expect_err("unknown serials must fail");
         assert!(
@@ -467,13 +467,13 @@ async fn test_device_get_unknown_serial_errors() {
     .await;
 }
 
-// ═══ t3000_device_delete (destructive — confirm guarded) ═══
+// ═══ t3_device_delete (destructive — confirm guarded) ═══
 
 #[test]
 fn test_device_delete_requires_serial_and_confirm() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_device_delete")
+        .find(|t| t.name == "t3_device_delete")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")
@@ -495,7 +495,7 @@ async fn test_device_delete_requires_confirmation() {
     common::with_db_or_skip("device_delete_requires_confirmation", |db| async move {
         // Missing confirm:true must be rejected before any delete happens.
         let result = common::execute_tool(
-            "t3000_device_delete",
+            "t3_device_delete",
             &json!({"serial_number": 444}),
             &db,
         )
@@ -513,7 +513,7 @@ async fn test_device_delete_requires_confirmation() {
 async fn test_device_delete_unknown_serial_is_not_found() {
     common::with_db_or_skip("device_delete_unknown_serial", |db| async move {
         let err = common::execute_tool(
-            "t3000_device_delete",
+            "t3_device_delete",
             &json!({"serial_number": 987654, "confirm": true}),
             &db,
         )
@@ -527,13 +527,13 @@ async fn test_device_delete_unknown_serial_is_not_found() {
     .await;
 }
 
-// ═══ t3000_settings_write / settings_read round trip ═══
+// ═══ t3_settings_write / settings_read round trip ═══
 
 #[tokio::test]
 async fn test_settings_write_rejects_unknown_device_and_field() {
     common::with_db_or_skip("settings_write_rejects_bad_input", |db| async move {
         let err = common::execute_tool(
-            "t3000_settings_write",
+            "t3_settings_write",
             &json!({"serial_number": 987654, "category": "network",
                     "fields": {"IP_Address": "1.2.3.4"}, "confirm": true}),
             &db,
@@ -547,7 +547,7 @@ async fn test_settings_write_rejects_unknown_device_and_field() {
             .expect("a device with points is needed");
 
         let err = common::execute_tool(
-            "t3000_settings_write",
+            "t3_settings_write",
             &json!({"serial_number": serial, "category": "network",
                     "fields": {"Nonsense_Field": 1}, "confirm": true}),
             &db,
@@ -557,7 +557,7 @@ async fn test_settings_write_rejects_unknown_device_and_field() {
         assert!(err.contains("not allowed"), "got: {}", err);
 
         let err = common::execute_tool(
-            "t3000_settings_write",
+            "t3_settings_write",
             &json!({"serial_number": serial, "category": "nonsense",
                     "fields": {"IP_Address": "1.2.3.4"}, "confirm": true}),
             &db,
@@ -567,7 +567,7 @@ async fn test_settings_write_rejects_unknown_device_and_field() {
         assert!(err.to_lowercase().contains("unknown category"), "got: {}", err);
 
         let err = common::execute_tool(
-            "t3000_settings_write",
+            "t3_settings_write",
             &json!({"serial_number": serial, "category": "network",
                     "fields": {"IP_Address": "1.2.3.4"}}),
             &db,
@@ -602,7 +602,7 @@ async fn test_settings_write_then_read_round_trip() {
         };
 
         common::execute_tool_json(
-            "t3000_settings_write",
+            "t3_settings_write",
             &json!({"serial_number": serial, "category": "network",
                     "fields": {"IP_Address": "10.11.12.13", "TCP_Type": 2},
                     "confirm": true}),
@@ -612,7 +612,7 @@ async fn test_settings_write_then_read_round_trip() {
         .expect("settings_write should succeed for a real device");
 
         let read = common::execute_tool_json(
-            "t3000_settings_read",
+            "t3_settings_read",
             &json!({"serial_number": serial, "category": "network"}),
             &db,
         )
@@ -650,7 +650,7 @@ async fn test_settings_read_explains_missing_data() {
         };
 
         let read = common::execute_tool_json(
-            "t3000_settings_read",
+            "t3_settings_read",
             &json!({"serial_number": serial}),
             &db,
         )
@@ -663,14 +663,14 @@ async fn test_settings_read_explains_missing_data() {
     .await;
 }
 
-// ═══ t3000_device_control ═══
+// ═══ t3_device_control ═══
 
 /// Only the rejection paths: a real reboot must never be sent by a test.
 #[tokio::test]
 async fn test_device_control_rejects_unknown_device_and_command() {
     common::with_db_or_skip("device_control_rejects", |db| async move {
         let err = common::execute_tool(
-            "t3000_device_control",
+            "t3_device_control",
             &json!({"serial_number": 987654, "command": "reboot", "confirm": true}),
             &db,
         )
@@ -683,7 +683,7 @@ async fn test_device_control_rejects_unknown_device_and_command() {
             .expect("a device with points is needed");
 
         let err = common::execute_tool(
-            "t3000_device_control",
+            "t3_device_control",
             &json!({"serial_number": serial, "command": "nonsense", "confirm": true}),
             &db,
         )
@@ -692,7 +692,7 @@ async fn test_device_control_rejects_unknown_device_and_command() {
         assert!(err.contains("Unknown command"), "got: {}", err);
 
         let err = common::execute_tool(
-            "t3000_device_control",
+            "t3_device_control",
             &json!({"serial_number": serial, "command": "reboot"}),
             &db,
         )
@@ -725,7 +725,7 @@ async fn test_schedule_list_matches_the_database() {
         let expected = row.try_get::<i32>("", "n").unwrap() as usize;
 
         let result = common::execute_tool_json(
-            "t3000_schedule_list",
+            "t3_schedule_list",
             &json!({"serial_number": serial}),
             &db,
         )

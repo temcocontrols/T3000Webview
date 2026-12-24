@@ -11,15 +11,15 @@ use crate::mcp::common;
 
 #[test]
 fn test_rules_tools_exist() {
-    assert!(common::all_tools().iter().any(|t| t.name == "t3000_rule_toggle"));
-    assert!(common::all_tools().iter().any(|t| t.name == "t3000_rule_create"));
+    assert!(common::all_tools().iter().any(|t| t.name == "t3_rule_toggle"));
+    assert!(common::all_tools().iter().any(|t| t.name == "t3_rule_create"));
 }
 
 #[test]
 fn test_rule_toggle_enabled_is_boolean() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_rule_toggle")
+        .find(|t| t.name == "t3_rule_toggle")
         .unwrap();
     let enabled_type = tool.input_schema
         .get("properties")
@@ -33,7 +33,7 @@ fn test_rule_toggle_enabled_is_boolean() {
 fn test_rule_create_has_optional_params() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_rule_create")
+        .find(|t| t.name == "t3_rule_create")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("brick_class"), "should have optional 'brick_class'");
@@ -47,7 +47,7 @@ fn test_rule_create_has_optional_params() {
 fn test_rule_create_category_param() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_rule_create")
+        .find(|t| t.name == "t3_rule_create")
         .unwrap();
     let cat_desc = tool.input_schema
         .get("properties")
@@ -82,7 +82,7 @@ async fn delete_rule_by_name(db: &DatabaseConnection, name: &str) {
 
 /// Read a rule's stored state back through the public list tool.
 async fn fetch_rule(db: &DatabaseConnection, rule_id: i64) -> Option<serde_json::Value> {
-    let list = common::execute_tool_json("t3000_haystack_list_rules", &json!({}), db)
+    let list = common::execute_tool_json("t3_haystack_list_rules", &json!({}), db)
         .await
         .expect("list_rules should succeed");
     list.get("rules")?
@@ -95,7 +95,7 @@ async fn fetch_rule(db: &DatabaseConnection, rule_id: i64) -> Option<serde_json:
 /// Create a test rule and return its id. The caller cleans up by name.
 async fn create_test_rule(db: &DatabaseConnection, name: &str) -> i64 {
     let created = common::execute_tool_json(
-        "t3000_rule_create",
+        "t3_rule_create",
         &json!({
             "rule_name": name,
             "pattern": "^MCP_TEST_POINT$",
@@ -130,7 +130,7 @@ async fn test_rule_toggle_sets_the_requested_state() {
         // Disable twice — the second call must not re-enable it.
         for attempt in 1..=2 {
             let out = common::execute_tool_json(
-                "t3000_rule_toggle",
+                "t3_rule_toggle",
                 &json!({"rule_id": rule_id, "enabled": false}),
                 &db,
             )
@@ -152,7 +152,7 @@ async fn test_rule_toggle_sets_the_requested_state() {
         // Enable twice — same rule in the other direction.
         for attempt in 1..=2 {
             common::execute_tool_json(
-                "t3000_rule_toggle",
+                "t3_rule_toggle",
                 &json!({"rule_id": rule_id, "enabled": true}),
                 &db,
             )
@@ -178,7 +178,7 @@ async fn test_rule_toggle_sets_the_requested_state() {
 async fn test_rule_toggle_unknown_id_is_an_error() {
     common::with_db_or_skip("rule_toggle_unknown_id", |db| async move {
         let err = common::execute_tool_json(
-            "t3000_rule_toggle",
+            "t3_rule_toggle",
             &json!({"rule_id": 999_999_999_i64, "enabled": true}),
             &db,
         )
@@ -194,7 +194,7 @@ async fn test_rule_toggle_unknown_id_is_an_error() {
 async fn test_rule_toggle_requires_enabled() {
     common::with_db_or_skip("rule_toggle_requires_enabled", |db| async move {
         let err = common::execute_tool_json(
-            "t3000_rule_toggle",
+            "t3_rule_toggle",
             &json!({"rule_id": 1}),
             &db,
         )
@@ -213,7 +213,7 @@ async fn test_rule_create_honours_priority() {
         delete_rule_by_name(&db, name).await;
 
         let created = common::execute_tool_json(
-            "t3000_rule_create",
+            "t3_rule_create",
             &json!({
                 "rule_name": name,
                 "pattern": "^MCP_PRIORITY$",
@@ -245,7 +245,7 @@ async fn test_rule_create_rejects_invalid_input() {
         let _guard = write_lock().lock().await;
         // Unknown category (the table only allows haystack / brick / range).
         let err = common::execute_tool_json(
-            "t3000_rule_create",
+            "t3_rule_create",
             &json!({"rule_name": "mcp_bad_cat", "pattern": "^X$", "category": "nonsense",
                     "haystack_tags": "x"}),
             &db,
@@ -256,7 +256,7 @@ async fn test_rule_create_rejects_invalid_input() {
 
         // Pattern is a regex — an invalid one would break auto-tagging later.
         let err = common::execute_tool_json(
-            "t3000_rule_create",
+            "t3_rule_create",
             &json!({"rule_name": "mcp_bad_regex", "pattern": "([unclosed", "category": "haystack",
                     "haystack_tags": "x"}),
             &db,
@@ -267,7 +267,7 @@ async fn test_rule_create_rejects_invalid_input() {
 
         // A haystack rule with no tags assigns nothing.
         let err = common::execute_tool_json(
-            "t3000_rule_create",
+            "t3_rule_create",
             &json!({"rule_name": "mcp_no_tags", "pattern": "^X$", "category": "haystack"}),
             &db,
         )
@@ -277,7 +277,7 @@ async fn test_rule_create_rejects_invalid_input() {
 
         // A brick rule without a class is equally useless.
         let err = common::execute_tool_json(
-            "t3000_rule_create",
+            "t3_rule_create",
             &json!({"rule_name": "mcp_no_brick", "pattern": "^X$", "category": "brick"}),
             &db,
         )
@@ -286,7 +286,7 @@ async fn test_rule_create_rejects_invalid_input() {
         assert!(err.to_lowercase().contains("brick_class"), "got: {}", err);
 
         // None of the rejected rules may have been persisted.
-        let list = common::execute_tool_json("t3000_haystack_list_rules", &json!({}), &db)
+        let list = common::execute_tool_json("t3_haystack_list_rules", &json!({}), &db)
             .await
             .expect("list_rules should succeed");
         let names: Vec<String> = list["rules"]
@@ -311,7 +311,7 @@ async fn test_rule_create_rejects_duplicate_name() {
         let _first = create_test_rule(&db, name).await;
 
         let err = common::execute_tool_json(
-            "t3000_rule_create",
+            "t3_rule_create",
             &json!({"rule_name": name, "pattern": "^OTHER$", "category": "haystack",
                     "haystack_tags": "dup"}),
             &db,

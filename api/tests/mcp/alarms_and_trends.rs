@@ -14,12 +14,12 @@ use crate::mcp::common;
 #[test]
 fn test_alarm_trend_tools_exist() {
     let names = [
-        "t3000_alarm_list",
-        "t3000_alarm_acknowledge",
-        "t3000_alarm_settings_read",
-        "t3000_trendlog_query",
-        "t3000_trendlog_list",
-        "t3000_trendlog_export",
+        "t3_alarm_list",
+        "t3_alarm_acknowledge",
+        "t3_alarm_settings_read",
+        "t3_trendlog_query",
+        "t3_trendlog_list",
+        "t3_trendlog_export",
     ];
     for name in &names {
         assert!(
@@ -34,7 +34,7 @@ fn test_alarm_trend_tools_exist() {
 fn test_alarm_list_has_filter_params() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_alarm_list")
+        .find(|t| t.name == "t3_alarm_list")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("active_only"), "should have optional 'active_only'");
@@ -45,7 +45,7 @@ fn test_alarm_list_has_filter_params() {
 fn test_alarm_acknowledge_alarm_id_is_string() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_alarm_acknowledge")
+        .find(|t| t.name == "t3_alarm_acknowledge")
         .unwrap();
     let id_type = tool.input_schema
         .get("properties")
@@ -59,7 +59,7 @@ fn test_alarm_acknowledge_alarm_id_is_string() {
 fn test_trendlog_query_has_limit_param() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_trendlog_query")
+        .find(|t| t.name == "t3_trendlog_query")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("limit"), "should have optional 'limit'");
@@ -70,7 +70,7 @@ fn test_trendlog_query_has_limit_param() {
 fn test_trendlog_export_format_param() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_trendlog_export")
+        .find(|t| t.name == "t3_trendlog_export")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("format"), "should have optional 'format' — csv or json");
@@ -151,7 +151,7 @@ async fn pick_logged_point(db: &DatabaseConnection) -> Option<(i64, String, i64)
     ))
 }
 
-// ═══ t3000_alarm_list ═══
+// ═══ t3_alarm_list ═══
 
 #[tokio::test]
 async fn test_alarm_list_returns_the_stored_alarm() {
@@ -162,7 +162,7 @@ async fn test_alarm_list_returns_the_stored_alarm() {
         insert_alarm(&db, serial, alarm_id, "0").await;
 
         let result = common::execute_tool_json(
-            "t3000_alarm_list",
+            "t3_alarm_list",
             &json!({"serial_numbers": [serial]}),
             &db,
         )
@@ -204,7 +204,7 @@ async fn test_alarm_list_active_only_excludes_acknowledged() {
         insert_alarm(&db, serial, done_id, "1").await;
 
         let active = common::execute_tool_json(
-            "t3000_alarm_list",
+            "t3_alarm_list",
             &json!({"serial_numbers": [serial], "active_only": true}),
             &db,
         )
@@ -224,7 +224,7 @@ async fn test_alarm_list_active_only_excludes_acknowledged() {
     .await;
 }
 
-// ═══ t3000_alarm_acknowledge ═══
+// ═══ t3_alarm_acknowledge ═══
 
 #[tokio::test]
 async fn test_alarm_acknowledge_sets_the_stored_flag() {
@@ -235,7 +235,7 @@ async fn test_alarm_acknowledge_sets_the_stored_flag() {
         insert_alarm(&db, serial, alarm_id, "0").await;
 
         let out = common::execute_tool_json(
-            "t3000_alarm_acknowledge",
+            "t3_alarm_acknowledge",
             &json!({"serial_number": serial, "alarm_id": alarm_id}),
             &db,
         )
@@ -257,7 +257,7 @@ async fn test_alarm_acknowledge_unknown_alarm_is_an_error() {
     common::with_db_or_skip("alarm_acknowledge_unknown", |db| async move {
         let serial = first_device_serial(&db).await;
         let err = common::execute_tool_json(
-            "t3000_alarm_acknowledge",
+            "t3_alarm_acknowledge",
             &json!({"serial_number": serial, "alarm_id": "MCP_SUITE_DOES_NOT_EXIST"}),
             &db,
         )
@@ -280,7 +280,7 @@ async fn test_alarm_acknowledge_input_is_parameterised() {
         insert_alarm(&db, serial, victim_id, "0").await;
 
         let err = common::execute_tool_json(
-            "t3000_alarm_acknowledge",
+            "t3_alarm_acknowledge",
             &json!({"serial_number": serial, "alarm_id": "X' OR '1'='1"}),
             &db,
         )
@@ -296,14 +296,14 @@ async fn test_alarm_acknowledge_input_is_parameterised() {
     .await;
 }
 
-// ═══ t3000_alarm_settings_read ═══
+// ═══ t3_alarm_settings_read ═══
 
 #[tokio::test]
 async fn test_alarm_settings_read_returns_data() {
     common::with_db_or_skip("alarm_settings_read_returns_data", |db| async move {
         let serial = first_device_serial(&db).await;
         let result = common::execute_tool_json(
-            "t3000_alarm_settings_read",
+            "t3_alarm_settings_read",
             &json!({"serial_number": serial}),
             &db,
         )
@@ -316,7 +316,7 @@ async fn test_alarm_settings_read_returns_data() {
     .await;
 }
 
-// ═══ t3000_trendlog_list ═══
+// ═══ t3_trendlog_list ═══
 
 #[tokio::test]
 async fn test_trendlog_list_matches_the_database() {
@@ -334,7 +334,7 @@ async fn test_trendlog_list_matches_the_database() {
         let expected = row.try_get::<i32>("", "n").unwrap() as usize;
 
         let result = common::execute_tool_json(
-            "t3000_trendlog_list",
+            "t3_trendlog_list",
             &json!({"serial_number": serial}),
             &db,
         )
@@ -363,7 +363,7 @@ async fn test_trendlog_list_matches_the_database() {
     .await;
 }
 
-// ═══ t3000_trendlog_query ═══
+// ═══ t3_trendlog_query ═══
 
 #[tokio::test]
 async fn test_trendlog_query_returns_only_the_requested_point() {
@@ -373,7 +373,7 @@ async fn test_trendlog_query_returns_only_the_requested_point() {
             .expect("the runtime DB must contain trendlog history");
 
         let result = common::execute_tool_json(
-            "t3000_trendlog_query",
+            "t3_trendlog_query",
             &json!({
                 "serial_number": serial,
                 "point_type": point_type,
@@ -411,7 +411,7 @@ async fn test_trendlog_query_on_an_unlogged_point_is_an_error() {
     common::with_db_or_skip("trendlog_query_unlogged", |db| async move {
         let serial = first_device_serial(&db).await;
         let err = common::execute_tool_json(
-            "t3000_trendlog_query",
+            "t3_trendlog_query",
             &json!({
                 "serial_number": serial,
                 "point_type": "PIDLOOP",
@@ -432,7 +432,7 @@ async fn test_trendlog_query_rejects_zero_point_index() {
     common::with_db_or_skip("trendlog_query_zero_index", |db| async move {
         let serial = first_device_serial(&db).await;
         let err = common::execute_tool_json(
-            "t3000_trendlog_query",
+            "t3_trendlog_query",
             &json!({
                 "serial_number": serial,
                 "point_type": "INPUT",
@@ -448,7 +448,7 @@ async fn test_trendlog_query_rejects_zero_point_index() {
     .await;
 }
 
-// ═══ t3000_trendlog_export ═══
+// ═══ t3_trendlog_export ═══
 
 #[tokio::test]
 async fn test_trendlog_export_contains_rows() {
@@ -475,7 +475,7 @@ async fn test_trendlog_export_contains_rows() {
         };
 
         let result = common::execute_tool_json(
-            "t3000_trendlog_export",
+            "t3_trendlog_export",
             &json!({
                 "serial_number": serial,
                 "trendlog_id": trendlog_id,
@@ -533,7 +533,7 @@ async fn test_trendlog_export_json_reports_the_same_counts() {
         };
 
         let result = common::execute_tool_json(
-            "t3000_trendlog_export",
+            "t3_trendlog_export",
             &json!({
                 "serial_number": serial,
                 "trendlog_id": trendlog_id,
@@ -579,7 +579,7 @@ async fn test_trendlog_export_rejects_unknown_format() {
         };
 
         let err = common::execute_tool_json(
-            "t3000_trendlog_export",
+            "t3_trendlog_export",
             &json!({
                 "serial_number": serial,
                 "trendlog_id": trendlog_id,
@@ -600,7 +600,7 @@ async fn test_trendlog_export_unknown_trendlog_is_an_error() {
     common::with_db_or_skip("trendlog_export_unknown", |db| async move {
         let serial = first_device_serial(&db).await;
         let err = common::execute_tool_json(
-            "t3000_trendlog_export",
+            "t3_trendlog_export",
             &json!({
                 "serial_number": serial,
                 "trendlog_id": "MCP_SUITE_NOPE",

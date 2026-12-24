@@ -12,14 +12,14 @@ use crate::mcp::common;
 #[test]
 fn test_fdd_tools_exist() {
     let names = [
-        "t3000_fdd_rules_list",
-        "t3000_fdd_analyze",
-        "t3000_fdd_rule_create",
-        "t3000_fdd_rule_update",
-        "t3000_fdd_rule_toggle",
-        "t3000_fdd_rule_export",
-        "t3000_fdd_rule_import",
-        "t3000_fdd_faults",
+        "t3_fdd_rules_list",
+        "t3_fdd_analyze",
+        "t3_fdd_rule_create",
+        "t3_fdd_rule_update",
+        "t3_fdd_rule_toggle",
+        "t3_fdd_rule_export",
+        "t3_fdd_rule_import",
+        "t3_fdd_faults",
     ];
     for name in &names {
         assert!(
@@ -36,7 +36,7 @@ fn test_fdd_tools_exist() {
 fn test_fdd_rules_list_has_optional_category() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_fdd_rules_list")
+        .find(|t| t.name == "t3_fdd_rules_list")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("category"), "should have optional 'category' filter");
@@ -51,7 +51,7 @@ fn test_fdd_rules_list_has_optional_category() {
 fn test_fdd_analyze_requires_serial_number() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_fdd_analyze")
+        .find(|t| t.name == "t3_fdd_analyze")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")
@@ -64,10 +64,10 @@ fn test_fdd_analyze_requires_serial_number() {
 #[test]
 fn test_fdd_write_tools_require_confirm() {
     let write_tools = [
-        "t3000_fdd_rule_create",
-        "t3000_fdd_rule_update",
-        "t3000_fdd_rule_toggle",
-        "t3000_fdd_rule_import",
+        "t3_fdd_rule_create",
+        "t3_fdd_rule_update",
+        "t3_fdd_rule_toggle",
+        "t3_fdd_rule_import",
     ];
     for name in &write_tools {
         let tool = common::all_tools().iter().find(|t| t.name == *name).unwrap();
@@ -81,7 +81,7 @@ fn test_fdd_write_tools_require_confirm() {
 #[tokio::test]
 async fn test_fdd_rules_list_returns_seeded_rules() {
     common::with_db_or_skip("fdd_rules_list_returns_seeded_rules", |db| async move {
-        let result = common::execute_tool_json("t3000_fdd_rules_list", &json!({}), &db)
+        let result = common::execute_tool_json("t3_fdd_rules_list", &json!({}), &db)
             .await
             .expect("rules_list should succeed");
         let rules = result.get("rules").and_then(|v| v.as_array());
@@ -115,7 +115,7 @@ async fn test_fdd_rule_lifecycle() {
 
         // Create requires confirm.
         let err = common::execute_tool_json(
-            "t3000_fdd_rule_create",
+            "t3_fdd_rule_create",
             &json!({"rule_id": rid, "rule_name": "Test", "rule_kind": "RangeBand"}),
             &db,
         )
@@ -125,7 +125,7 @@ async fn test_fdd_rule_lifecycle() {
 
         // Create with confirm.
         let created = common::execute_tool_json(
-            "t3000_fdd_rule_create",
+            "t3_fdd_rule_create",
             &json!({
                 "rule_id": rid,
                 "rule_name": "Test Range Rule",
@@ -144,7 +144,7 @@ async fn test_fdd_rule_lifecycle() {
 
         // Update params (merge) + disable.
         let updated = common::execute_tool_json(
-            "t3000_fdd_rule_update",
+            "t3_fdd_rule_update",
             &json!({"rule_id": rid, "params": {"lo": 65}, "enabled": false, "confirm": true}),
             &db,
         )
@@ -154,7 +154,7 @@ async fn test_fdd_rule_lifecycle() {
 
         // Toggle back on.
         let toggled = common::execute_tool_json(
-            "t3000_fdd_rule_toggle",
+            "t3_fdd_rule_toggle",
             &json!({"rule_id": rid, "enabled": true, "confirm": true}),
             &db,
         )
@@ -163,7 +163,7 @@ async fn test_fdd_rule_lifecycle() {
         assert_eq!(toggled.get("enabled").and_then(|v| v.as_bool()), Some(true));
 
         // Export includes the new rule.
-        let export = common::execute_tool_json("t3000_fdd_rule_export", &json!({}), &db)
+        let export = common::execute_tool_json("t3_fdd_rule_export", &json!({}), &db)
             .await
             .expect("export should succeed");
         let ids: Vec<&str> = export
@@ -189,7 +189,7 @@ async fn test_fdd_rule_lifecycle() {
 #[tokio::test]
 async fn test_fdd_faults_returns_findings_shape() {
     common::with_db_or_skip("fdd_faults_returns_findings_shape", |db| async move {
-        let result = common::execute_tool_json("t3000_fdd_faults", &json!({}), &db)
+        let result = common::execute_tool_json("t3_fdd_faults", &json!({}), &db)
             .await
             .expect("faults should succeed");
         assert!(result.get("findings").is_some(), "should have findings array");
@@ -202,7 +202,7 @@ async fn test_fdd_faults_returns_findings_shape() {
 async fn test_fdd_analyze_returns_findings_shape() {
     common::with_db_or_skip("fdd_analyze_returns_findings_shape", |db| async move {
         // Analyze the first device in the DB (or skip body assertions if none).
-        let list = common::execute_tool_json("t3000_device_list", &json!({}), &db)
+        let list = common::execute_tool_json("t3_device_list", &json!({}), &db)
             .await
             .expect("device_list should succeed");
         let serial = list
@@ -217,7 +217,7 @@ async fn test_fdd_analyze_returns_findings_shape() {
         };
 
         let result = common::execute_tool_json(
-            "t3000_fdd_analyze",
+            "t3_fdd_analyze",
             &json!({"serial_number": serial, "range_hours": 24}),
             &db,
         )
@@ -240,7 +240,7 @@ async fn test_fdd_rule_create_duplicate_id_is_explained() {
             sea_orm::DatabaseBackend::Sqlite, &cleanup)).await;
 
         common::execute_tool_json(
-            "t3000_fdd_rule_create",
+            "t3_fdd_rule_create",
             &json!({"rule_id": rid, "rule_name": "MCP suite dup", "rule_kind": "RangeBand",
                     "severity": "low", "category": "mcp", "confirm": true}),
             &db,
@@ -249,7 +249,7 @@ async fn test_fdd_rule_create_duplicate_id_is_explained() {
         .expect("the first create should succeed");
 
         let err = common::execute_tool_json(
-            "t3000_fdd_rule_create",
+            "t3_fdd_rule_create",
             &json!({"rule_id": rid, "rule_name": "MCP suite dup again", "rule_kind": "RangeBand",
                     "severity": "low", "category": "mcp", "confirm": true}),
             &db,

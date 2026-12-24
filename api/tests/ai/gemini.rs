@@ -140,7 +140,7 @@ fn captures_thought_signature_with_tool_call() {
         "candidates": [{
             "content": {
                 "parts": [{
-                    "functionCall": { "name": "t3000_device_current", "args": {}, "id": "call_499646" },
+                    "functionCall": { "name": "t3_device_current", "args": {}, "id": "call_499646" },
                     "thoughtSignature": "Ev0ECvoE..."
                 }],
                 "role": "model"
@@ -161,7 +161,7 @@ fn captures_thought_signature_with_tool_call() {
     match rx.try_recv().unwrap() {
         StreamEvent::ToolCall { id, name, arguments, thought_signature } => {
             assert_eq!(id, "call_499646");
-            assert_eq!(name, "t3000_device_current");
+            assert_eq!(name, "t3_device_current");
             assert_eq!(arguments, "{}");
             assert_eq!(thought_signature.as_deref(), Some("Ev0ECvoE..."));
         }

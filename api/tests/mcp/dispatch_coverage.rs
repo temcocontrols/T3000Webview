@@ -18,27 +18,27 @@ use crate::mcp::common;
 /// Tools not invoked with empty arguments: they write data, drive devices,
 /// scan the network, or block on FFI. They are exercised by their own modules.
 const SIDE_EFFECT_TOOLS: &[&str] = &[
-    "t3000_scan_network",
-    "t3000_scan_all",
-    "t3000_device_refresh",
-    "t3000_device_delete",
-    "t3000_device_control",
-    "t3000_point_write",
-    "t3000_point_write_batch",
-    "t3000_settings_write",
-    "t3000_rule_toggle",
-    "t3000_rule_create",
-    "t3000_task_create",
-    "t3000_task_update",
-    "t3000_task_delete",
-    "t3000_memory_save",
-    "t3000_memory_delete",
-    "t3000_alarm_acknowledge",
-    "t3000_set_chat_device",
-    "t3000_haystack_auto_tag",
-    "t3000_haystack_export",
-    "t3000_trendlog_export",
-    "t3000_report_self_check",
+    "t3_scan_network",
+    "t3_scan_all",
+    "t3_device_refresh",
+    "t3_device_delete",
+    "t3_device_control",
+    "t3_point_write",
+    "t3_point_write_batch",
+    "t3_settings_write",
+    "t3_rule_toggle",
+    "t3_rule_create",
+    "t3_task_create",
+    "t3_task_update",
+    "t3_task_delete",
+    "t3_memory_save",
+    "t3_memory_delete",
+    "t3_alarm_acknowledge",
+    "t3_set_chat_device",
+    "t3_haystack_auto_tag",
+    "t3_haystack_export",
+    "t3_trendlog_export",
+    "t3_report_self_check",
 ];
 
 /// In-memory database — the wiring check does not care whether the queries
@@ -107,7 +107,7 @@ async fn describe_tool_resolves_every_advertised_tool() {
 
     for tool in common::all_tools() {
         let result = t3_webview_api::mcp::execute_tool(
-            "t3000_describe_tool",
+            "t3_describe_tool",
             &json!({ "tool_name": tool.name }),
             &db,
         )
@@ -130,7 +130,7 @@ async fn describe_tool_reports_unknown_names() {
     let Some(db) = memory_db().await else { return };
 
     let error = t3_webview_api::mcp::execute_tool(
-        "t3000_describe_tool",
+        "t3_describe_tool",
         &json!({ "tool_name": "t3000_not_a_real_tool" }),
         &db,
     )

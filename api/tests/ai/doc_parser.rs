@@ -9,7 +9,7 @@ use regex::Regex;
 
 /// One tool section from the guide.
 pub struct ToolExample {
-    /// Tool name (e.g. `t3000_alarm_list`).
+    /// Tool name (e.g. `t3_alarm_list`).
     pub tool: String,
     /// The descriptive paragraph under the section header.
     pub description: String,

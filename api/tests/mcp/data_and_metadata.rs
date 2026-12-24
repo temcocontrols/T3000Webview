@@ -11,12 +11,12 @@ use crate::mcp::common;
 #[test]
 fn test_data_tools_exist() {
     let names = [
-        "t3000_device_list",
-        "t3000_device_get_points",
-        "t3000_point_get_metadata",
-        "t3000_metadata_search",
-        "t3000_point_search",
-        "t3000_point_batch_metadata",
+        "t3_device_list",
+        "t3_device_get_points",
+        "t3_point_get_metadata",
+        "t3_metadata_search",
+        "t3_point_search",
+        "t3_point_batch_metadata",
     ];
     for name in &names {
         assert!(
@@ -27,13 +27,13 @@ fn test_data_tools_exist() {
     }
 }
 
-// ═══ t3000_device_list ═══
+// ═══ t3_device_list ═══
 
 #[test]
 fn test_device_list_has_optional_filter() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_device_list")
+        .find(|t| t.name == "t3_device_list")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("filter_name"), "should have optional 'filter_name'");
@@ -42,25 +42,25 @@ fn test_device_list_has_optional_filter() {
         "device_list should have no required params");
 }
 
-// ═══ t3000_device_get_points ═══
+// ═══ t3_device_get_points ═══
 
 #[test]
 fn test_device_get_points_has_point_type_filter() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_device_get_points")
+        .find(|t| t.name == "t3_device_get_points")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("point_type"), "should have optional 'point_type' filter");
 }
 
-// ═══ t3000_metadata_search ═══
+// ═══ t3_metadata_search ═══
 
 #[test]
 fn test_metadata_search_has_limit_param() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_metadata_search")
+        .find(|t| t.name == "t3_metadata_search")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("limit"), "should have optional 'limit'");
@@ -68,26 +68,26 @@ fn test_metadata_search_has_limit_param() {
     assert!(props.contains_key("point_types"), "should have optional 'point_types'");
 }
 
-// ═══ t3000_point_search ═══
+// ═══ t3_point_search ═══
 
 #[test]
 fn test_point_search_has_limit_param() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_point_search")
+        .find(|t| t.name == "t3_point_search")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("limit"), "should have optional 'limit'");
     assert!(props.contains_key("serial_numbers"), "should have optional 'serial_numbers'");
 }
 
-// ═══ t3000_point_batch_metadata ═══
+// ═══ t3_point_batch_metadata ═══
 
 #[test]
 fn test_point_batch_metadata_requires_points() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_point_batch_metadata")
+        .find(|t| t.name == "t3_point_batch_metadata")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")
@@ -108,7 +108,7 @@ async fn pick_device_with_inputs(db: &sea_orm::DatabaseConnection) -> Option<(i6
 #[tokio::test]
 async fn test_device_list_returns_devices() {
     common::with_db_or_skip("device_list_returns_devices", |db| async move {
-        let result = common::execute_tool_json("t3000_device_list", &json!({}), &db)
+        let result = common::execute_tool_json("t3_device_list", &json!({}), &db)
             .await
             .expect("device_list should succeed");
         let total = common::get_i64(&result, "total").expect("should have total");
@@ -126,14 +126,14 @@ async fn test_device_list_returns_devices() {
 #[tokio::test]
 async fn test_device_list_filter_by_name() {
     common::with_db_or_skip("device_list_filter_by_name", |db| async move {
-        let all = common::execute_tool_json("t3000_device_list", &json!({}), &db)
+        let all = common::execute_tool_json("t3_device_list", &json!({}), &db)
             .await
             .expect("unfiltered list should succeed");
         let all_total = common::get_i64(&all, "total").unwrap_or(0);
         let all_devices = all.get("devices").and_then(|v| v.as_array()).cloned().unwrap_or_default();
 
         let filtered = common::execute_tool_json(
-            "t3000_device_list",
+            "t3_device_list",
             &json!({"filter_name": "T3"}),
             &db,
         ).await.expect("filtered list should succeed");
@@ -156,7 +156,7 @@ async fn test_device_list_filter_by_name() {
 
         // ... and it must be case-insensitive and narrower than the full list.
         let lower = common::execute_tool_json(
-            "t3000_device_list",
+            "t3_device_list",
             &json!({"filter_name": "t3"}),
             &db,
         ).await.expect("lowercase filter should succeed");
@@ -182,7 +182,7 @@ async fn test_device_list_filter_by_name() {
 #[tokio::test]
 async fn test_device_list_device_contract() {
     common::with_db_or_skip("device_list_device_contract", |db| async move {
-        let result = common::execute_tool_json("t3000_device_list", &json!({}), &db)
+        let result = common::execute_tool_json("t3_device_list", &json!({}), &db)
             .await
             .expect("device_list should succeed");
         let devices = result.get("devices").and_then(|v| v.as_array()).expect("devices array");
@@ -233,7 +233,7 @@ async fn test_device_get_points_returns_data() {
         };
 
         let result = common::execute_tool_json(
-            "t3000_device_get_points",
+            "t3_device_get_points",
             &json!({ "serial_number": serial }),
             &db,
         ).await.expect("should succeed");
@@ -242,7 +242,7 @@ async fn test_device_get_points_returns_data() {
         let points = result.get("points").and_then(|v| v.as_array()).expect("should have points");
         assert_eq!(points.len() as i64, total, "total must match the points array");
 
-        // Cross-check with t3000_device_list: the all-points total can never be
+        // Cross-check with t3_device_list: the all-points total can never be
         // smaller than the device's input count.
         assert!(
             total >= input_count,
@@ -268,7 +268,7 @@ async fn test_device_get_points_filter_by_type() {
         };
 
         let filtered = common::execute_tool_json(
-            "t3000_device_get_points",
+            "t3_device_get_points",
             &json!({ "serial_number": serial, "point_type": "INPUT" }),
             &db,
         ).await.expect("filtered call should succeed");
@@ -302,7 +302,7 @@ async fn test_point_get_metadata_returns_data() {
         };
 
         let result = common::execute_tool_json(
-            "t3000_point_get_metadata",
+            "t3_point_get_metadata",
             &json!({ "serial_number": serial, "point_type": "INPUT", "point_index": 1 }),
             &db,
         ).await.expect("should succeed");
@@ -362,7 +362,7 @@ async fn test_point_get_metadata_returns_data() {
 async fn test_metadata_search_finds_results() {
     common::with_db_or_skip("metadata_search_finds_results", |db| async move {
         let all = common::execute_tool_json(
-            "t3000_metadata_search",
+            "t3_metadata_search",
             &json!({ "query": "temp" }),
             &db,
         ).await.expect("unscoped search should succeed");
@@ -382,7 +382,7 @@ async fn test_metadata_search_finds_results() {
         // Scoping to one device can only narrow the search.
         if let Some((serial, _)) = pick_device_with_inputs(&db).await {
             let scoped = common::execute_tool_json(
-                "t3000_metadata_search",
+                "t3_metadata_search",
                 &json!({ "query": "temp", "serial_numbers": [serial] }),
                 &db,
             ).await.expect("scoped search should succeed");
@@ -403,7 +403,7 @@ async fn test_metadata_search_finds_results() {
 async fn test_point_search_returns_scored_results() {
     common::with_db_or_skip("point_search_returns_scored_results", |db| async move {
         let result = common::execute_tool_json(
-            "t3000_point_search",
+            "t3_point_search",
             &json!({ "query": "temperature sensor", "limit": 5 }),
             &db,
         ).await.expect("point_search should succeed");
@@ -440,7 +440,7 @@ async fn test_point_search_returns_scored_results() {
 async fn test_point_search_result_is_readable_by_point_read() {
     common::with_db_or_skip("point_search_result_is_readable_by_point_read", |db| async move {
         let hits = common::execute_tool_json(
-            "t3000_point_search",
+            "t3_point_search",
             &json!({ "query": "sensor", "limit": 1 }),
             &db,
         ).await.expect("search should succeed");
@@ -459,7 +459,7 @@ async fn test_point_search_result_is_readable_by_point_read() {
         let label = common::get_str(&hit, "label").unwrap_or("").to_string();
 
         let read = common::execute_tool_json(
-            "t3000_point_read",
+            "t3_point_read",
             &json!({ "serial_number": serial, "point_type": point_type, "point_index": index }),
             &db,
         ).await.expect("read should succeed");
@@ -490,7 +490,7 @@ async fn test_point_read_batch_echoes_requested_indexes() {
         }
 
         let result = common::execute_tool_json(
-            "t3000_point_read_batch",
+            "t3_point_read_batch",
             &json!({ "points": [
                 { "serial_number": serial, "point_type": "INPUT", "point_index": 1 },
                 { "serial_number": serial, "point_type": "INPUT", "point_index": 2 }
@@ -507,7 +507,7 @@ async fn test_point_read_batch_echoes_requested_indexes() {
                 "batch read must echo the requested 1-based index: {}",
                 entry
             );
-            // Same normalisation as t3000_point_read: full label + unit text.
+            // Same normalisation as t3_point_read: full label + unit text.
             assert!(
                 entry.get("label").and_then(|v| v.as_str()).is_some_and(|l| !l.is_empty()),
                 "batch read needs a label: {}", entry
@@ -520,7 +520,7 @@ async fn test_point_read_batch_echoes_requested_indexes() {
         // The batch entry must describe the point exactly like point_read does.
         let first = &results[0];
         let read = common::execute_tool_json(
-            "t3000_point_read",
+            "t3_point_read",
             &json!({ "serial_number": serial, "point_type": "INPUT", "point_index": 1 }),
             &db,
         ).await.expect("point_read should succeed");
@@ -552,7 +552,7 @@ async fn test_point_read_batch_echoes_requested_indexes() {
 async fn test_point_batch_metadata_returns_data() {
     common::with_db_or_skip("point_batch_metadata_returns_data", |db| async move {
         let result = common::execute_tool_json(
-            "t3000_point_batch_metadata",
+            "t3_point_batch_metadata",
             &json!({"points": [
                 {"serial_number": 444, "point_type": "INPUT", "point_index": 0},
                 {"serial_number": 444, "point_type": "INPUT", "point_index": 1}

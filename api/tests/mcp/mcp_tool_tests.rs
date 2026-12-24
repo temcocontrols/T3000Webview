@@ -20,7 +20,7 @@ use crate::mcp::common;
 
 // ═══ Core Tools ═══
 
-/// t3000_ping — no params, returns `{ status: "ok", timestamp, server }`.
+/// t3_ping — no params, returns `{ status: "ok", timestamp, server }`.
 #[tokio::test]
 async fn test_ping_returns_ok() {
     let Some(db) = common::memory_db().await else {
@@ -28,9 +28,9 @@ async fn test_ping_returns_ok() {
         return;
     };
 
-    let raw = t3_webview_api::mcp::execute_tool("t3000_ping", &json!({}), &db)
+    let raw = t3_webview_api::mcp::execute_tool("t3_ping", &json!({}), &db)
         .await
-        .expect("t3000_ping must succeed");
+        .expect("t3_ping must succeed");
     let payload: Value = serde_json::from_str(&raw).expect("ping payload must be JSON");
 
     assert_eq!(payload["status"], "ok", "got: {}", payload);
@@ -49,7 +49,7 @@ async fn test_ping_returns_ok() {
     );
 }
 
-/// t3000_get_version — no params, returns `{ name, version, protocolVersion, toolCount }`.
+/// t3_get_version — no params, returns `{ name, version, protocolVersion, toolCount }`.
 #[tokio::test]
 async fn test_get_version_returns_info() {
     let Some(db) = common::memory_db().await else {
@@ -57,9 +57,9 @@ async fn test_get_version_returns_info() {
         return;
     };
 
-    let raw = t3_webview_api::mcp::execute_tool("t3000_get_version", &json!({}), &db)
+    let raw = t3_webview_api::mcp::execute_tool("t3_get_version", &json!({}), &db)
         .await
-        .expect("t3000_get_version must succeed");
+        .expect("t3_get_version must succeed");
     let payload: Value = serde_json::from_str(&raw).expect("version payload must be JSON");
 
     assert_eq!(
@@ -94,9 +94,9 @@ async fn test_get_version_reports_the_api_version() {
         return;
     };
 
-    let raw = t3_webview_api::mcp::execute_tool("t3000_get_version", &json!({}), &db)
+    let raw = t3_webview_api::mcp::execute_tool("t3_get_version", &json!({}), &db)
         .await
-        .expect("t3000_get_version must succeed");
+        .expect("t3_get_version must succeed");
     let payload: Value = serde_json::from_str(&raw).expect("version payload must be JSON");
 
     assert_eq!(
@@ -116,7 +116,7 @@ async fn test_get_version_reports_the_api_version() {
     );
 }
 
-/// t3000_describe_tool — `tool_name` is required; an empty name is reported as
+/// t3_describe_tool — `tool_name` is required; an empty name is reported as
 /// a clear invalid-argument error instead of "Tool not found: ".
 #[tokio::test]
 async fn test_describe_tool_requires_name() {
@@ -125,7 +125,7 @@ async fn test_describe_tool_requires_name() {
         return;
     };
 
-    let error = t3_webview_api::mcp::execute_tool("t3000_describe_tool", &json!({}), &db)
+    let error = t3_webview_api::mcp::execute_tool("t3_describe_tool", &json!({}), &db)
         .await
         .expect_err("describing without a tool name must fail");
     assert!(
@@ -144,7 +144,7 @@ async fn test_describe_tool_suggests_close_names() {
     };
 
     let error = t3_webview_api::mcp::execute_tool(
-        "t3000_describe_tool",
+        "t3_describe_tool",
         &json!({ "tool_name": "t3000_device_lst" }),
         &db,
     )
@@ -153,13 +153,13 @@ async fn test_describe_tool_suggests_close_names() {
     assert!(error.starts_with("Tool not found: t3000_device_lst"), "got: {}", error);
     assert!(error.contains("Did you mean:"), "expected suggestions, got: {}", error);
     assert!(
-        error.contains("t3000_device_list"),
+        error.contains("t3_device_list"),
         "expected the real tool to be suggested, got: {}",
         error
     );
 }
 
-/// t3000_describe_tool with a valid name returns the full definition.
+/// t3_describe_tool with a valid name returns the full definition.
 #[tokio::test]
 async fn test_describe_tool_returns_schema() {
     let Some(db) = common::memory_db().await else {
@@ -168,15 +168,15 @@ async fn test_describe_tool_returns_schema() {
     };
 
     let raw = t3_webview_api::mcp::execute_tool(
-        "t3000_describe_tool",
-        &json!({ "tool_name": "t3000_device_list" }),
+        "t3_describe_tool",
+        &json!({ "tool_name": "t3_device_list" }),
         &db,
     )
     .await
     .expect("describing a known tool must succeed");
     let described: Value = serde_json::from_str(&raw).expect("description must be JSON");
 
-    assert_eq!(described["name"], "t3000_device_list");
+    assert_eq!(described["name"], "t3_device_list");
     assert!(described["title"].as_str().is_some_and(|t| !t.is_empty()), "got: {}", described);
     assert!(
         described["description"].as_str().is_some_and(|d| !d.is_empty()),
@@ -197,7 +197,7 @@ async fn test_describe_tool_returns_schema() {
     assert!(described["annotations"]["destructiveHint"].is_boolean());
 }
 
-/// t3000_ping with deep=true probes the backend instead of answering statically.
+/// t3_ping with deep=true probes the backend instead of answering statically.
 #[tokio::test]
 async fn test_ping_deep_reports_backend() {
     let Some(db) = common::memory_db().await else {
@@ -205,7 +205,7 @@ async fn test_ping_deep_reports_backend() {
         return;
     };
 
-    let raw = t3_webview_api::mcp::execute_tool("t3000_ping", &json!({ "deep": true }), &db)
+    let raw = t3_webview_api::mcp::execute_tool("t3_ping", &json!({ "deep": true }), &db)
         .await
         .expect("deep ping must succeed");
     let payload: Value = serde_json::from_str(&raw).expect("ping payload must be JSON");
@@ -228,7 +228,7 @@ async fn test_ping_shallow_has_no_backend_fields() {
         return;
     };
 
-    let raw = t3_webview_api::mcp::execute_tool("t3000_ping", &json!({}), &db)
+    let raw = t3_webview_api::mcp::execute_tool("t3_ping", &json!({}), &db)
         .await
         .expect("ping must succeed");
     let payload: Value = serde_json::from_str(&raw).expect("ping payload must be JSON");
@@ -246,7 +246,7 @@ async fn test_describe_tool_unknown_returns_error() {
     };
 
     let error = t3_webview_api::mcp::execute_tool(
-        "t3000_describe_tool",
+        "t3_describe_tool",
         &json!({ "tool_name": "t3000_unknown_tool" }),
         &db,
     )
@@ -258,7 +258,7 @@ async fn test_describe_tool_unknown_returns_error() {
 // ═══ Navigation Tools ═══
 
 async fn nav_all(db: &sea_orm::DatabaseConnection) -> serde_json::Value {
-    common::execute_tool_json("t3000_nav_list", &json!({}), db)
+    common::execute_tool_json("t3_nav_list", &json!({}), db)
         .await
         .expect("nav_list should succeed")
 }
@@ -294,7 +294,7 @@ async fn test_nav_list_filter_by_section() {
         let total_all = all["pages"].as_array().map(|a| a.len()).unwrap_or(0);
 
         let filtered = common::execute_tool_json(
-            "t3000_nav_list",
+            "t3_nav_list",
             &json!({"section": "points"}),
             &db,
         )
@@ -312,7 +312,7 @@ async fn test_nav_list_filter_by_section() {
         }
 
         let none = common::execute_tool_json(
-            "t3000_nav_list",
+            "t3_nav_list",
             &json!({"section": "no-such-section"}),
             &db,
         )
@@ -326,7 +326,7 @@ async fn test_nav_list_filter_by_section() {
 #[tokio::test]
 async fn test_nav_search_finds_alarm() {
     common::with_db_or_skip("nav_search_finds_alarm", |db| async move {
-        let result = common::execute_tool_json("t3000_nav_search", &json!({"query": "alarm"}), &db)
+        let result = common::execute_tool_json("t3_nav_search", &json!({"query": "alarm"}), &db)
             .await
             .expect("nav_search should succeed");
 
@@ -349,7 +349,7 @@ async fn test_nav_search_finds_alarm() {
 async fn test_nav_search_no_results() {
     common::with_db_or_skip("nav_search_no_results", |db| async move {
         let result = common::execute_tool_json(
-            "t3000_nav_search",
+            "t3_nav_search",
             &json!({"query": "xyzzy_nonexistent"}),
             &db,
         )
@@ -358,7 +358,7 @@ async fn test_nav_search_no_results() {
         assert_eq!(common::get_i64(&result, "total"), Some(0), "got: {}", result);
         assert_eq!(common::array_len(&result, "results"), 0);
 
-        let err = common::execute_tool_json("t3000_nav_search", &json!({}), &db)
+        let err = common::execute_tool_json("t3_nav_search", &json!({}), &db)
             .await
             .expect_err("query is required");
         assert!(err.to_lowercase().contains("query"), "got: {}", err);
@@ -369,7 +369,7 @@ async fn test_nav_search_no_results() {
 #[tokio::test]
 async fn test_nav_redirect_returns_url() {
     common::with_db_or_skip("nav_redirect_returns_url", |db| async move {
-        let result = common::execute_tool_json("t3000_nav_redirect", &json!({"page": "alarms"}), &db)
+        let result = common::execute_tool_json("t3_nav_redirect", &json!({"page": "alarms"}), &db)
             .await
             .expect("nav_redirect should succeed");
 
@@ -385,7 +385,7 @@ async fn test_nav_redirect_returns_url() {
 async fn test_nav_redirect_with_device() {
     common::with_db_or_skip("nav_redirect_with_device", |db| async move {
         let result = common::execute_tool_json(
-            "t3000_nav_redirect",
+            "t3_nav_redirect",
             &json!({"page": "alarms", "serial_number": 240488}),
             &db,
         )
@@ -402,7 +402,7 @@ async fn test_nav_redirect_with_device() {
 async fn test_nav_redirect_unknown_page() {
     common::with_db_or_skip("nav_redirect_unknown_page", |db| async move {
         let err = common::execute_tool_json(
-            "t3000_nav_redirect",
+            "t3_nav_redirect",
             &json!({"page": "nonexistent_page_xyz"}),
             &db,
         )
@@ -416,7 +416,7 @@ async fn test_nav_redirect_unknown_page() {
 #[tokio::test]
 async fn test_page_info_returns_details() {
     common::with_db_or_skip("page_info_returns_details", |db| async move {
-        let result = common::execute_tool_json("t3000_page_info", &json!({"page": "inputs"}), &db)
+        let result = common::execute_tool_json("t3_page_info", &json!({"page": "inputs"}), &db)
             .await
             .expect("page_info should succeed");
 
@@ -436,7 +436,7 @@ async fn test_page_info_returns_details() {
 async fn test_page_info_unknown_page() {
     common::with_db_or_skip("page_info_unknown_page", |db| async move {
         let err = common::execute_tool_json(
-            "t3000_page_info",
+            "t3_page_info",
             &json!({"page": "nonexistent_page_xyz"}),
             &db,
         )
@@ -453,7 +453,7 @@ async fn test_page_info_unknown_page() {
 async fn test_task_create_requires_title() {
     common::with_db_or_skip("task_create_requires_title", |db| async move {
         let err = common::execute_tool_json(
-            "t3000_task_create",
+            "t3_task_create",
             &json!({"description": "no title here"}),
             &db,
         )
@@ -461,7 +461,7 @@ async fn test_task_create_requires_title() {
         .expect_err("a task without a title must be rejected");
         assert!(err.to_lowercase().contains("title"), "got: {}", err);
 
-        let err = common::execute_tool_json("t3000_task_create", &json!({"title": "   "}), &db)
+        let err = common::execute_tool_json("t3_task_create", &json!({"title": "   "}), &db)
             .await
             .expect_err("a blank title must be rejected");
         assert!(err.to_lowercase().contains("title"), "got: {}", err);
@@ -475,7 +475,7 @@ async fn test_task_create_rejects_invalid_priority() {
         // The schema advertises low|normal|high|critical; anything else used to be
         // stored verbatim and echoed back to the caller.
         let err = common::execute_tool_json(
-            "t3000_task_create",
+            "t3_task_create",
             &json!({"title": "mcp-suite-invalid-priority", "priority": "nonsense"}),
             &db,
         )
@@ -484,7 +484,7 @@ async fn test_task_create_rejects_invalid_priority() {
         assert!(err.to_lowercase().contains("priority"), "got: {}", err);
         assert!(err.contains("normal"), "the error should list the valid values: {}", err);
 
-        let list = common::execute_tool_json("t3000_task_list", &json!({}), &db)
+        let list = common::execute_tool_json("t3_task_list", &json!({}), &db)
             .await
             .expect("task_list should succeed");
         let leaked = list["tasks"].as_array().map(|a| {
@@ -499,7 +499,7 @@ async fn test_task_create_rejects_invalid_priority() {
 async fn test_task_crud_flow() {
     common::with_db_or_skip("task_crud_flow", |db| async move {
         let created = common::execute_tool_json(
-            "t3000_task_create",
+            "t3_task_create",
             &json!({
                 "title": "mcp-suite-crud-task",
                 "description": "created by the MCP test suite",
@@ -521,7 +521,7 @@ async fn test_task_crud_flow() {
             "the response must echo the device reference: {}", created);
 
         let list = common::execute_tool_json(
-            "t3000_task_list",
+            "t3_task_list",
             &json!({"serial_number": 240488}),
             &db,
         )
@@ -536,7 +536,7 @@ async fn test_task_crud_flow() {
         assert_eq!(common::get_str(&task, "description"), Some("created by the MCP test suite"));
 
         let updated = common::execute_tool_json(
-            "t3000_task_update",
+            "t3_task_update",
             &json!({"task_id": task_id, "status": "completed"}),
             &db,
         )
@@ -546,7 +546,7 @@ async fn test_task_crud_flow() {
             "task_update must return the updated task: {}", updated);
 
         let err = common::execute_tool_json(
-            "t3000_task_update",
+            "t3_task_update",
             &json!({"task_id": task_id, "status": "done"}),
             &db,
         )
@@ -555,7 +555,7 @@ async fn test_task_crud_flow() {
         assert!(err.to_lowercase().contains("status"), "got: {}", err);
 
         let err = common::execute_tool_json(
-            "t3000_task_update",
+            "t3_task_update",
             &json!({"task_id": task_id, "priority": "urgent"}),
             &db,
         )
@@ -563,11 +563,11 @@ async fn test_task_crud_flow() {
         .expect_err("an unknown priority must be rejected");
         assert!(err.to_lowercase().contains("priority"), "got: {}", err);
 
-        common::execute_tool_json("t3000_task_delete", &json!({"task_id": task_id}), &db)
+        common::execute_tool_json("t3_task_delete", &json!({"task_id": task_id}), &db)
             .await
             .expect("task_delete should succeed");
 
-        let list = common::execute_tool_json("t3000_task_list", &json!({}), &db)
+        let list = common::execute_tool_json("t3_task_list", &json!({}), &db)
             .await
             .expect("task_list should succeed");
         let still_there = list["tasks"].as_array().map(|a| {
@@ -582,7 +582,7 @@ async fn test_task_crud_flow() {
 async fn test_task_update_not_found() {
     common::with_db_or_skip("task_update_not_found", |db| async move {
         let err = common::execute_tool_json(
-            "t3000_task_update",
+            "t3_task_update",
             &json!({"task_id": "00000000-0000-0000-0000-000000000000", "status": "completed"}),
             &db,
         )
@@ -597,7 +597,7 @@ async fn test_task_update_not_found() {
 async fn test_task_delete_not_found() {
     common::with_db_or_skip("task_delete_not_found", |db| async move {
         let err = common::execute_tool_json(
-            "t3000_task_delete",
+            "t3_task_delete",
             &json!({"task_id": "00000000-0000-0000-0000-000000000000"}),
             &db,
         )
@@ -614,7 +614,7 @@ async fn test_task_delete_not_found() {
 async fn test_memory_save_requires_key_and_content() {
     common::with_db_or_skip("memory_save_requires_key_and_content", |db| async move {
         let err = common::execute_tool_json(
-            "t3000_memory_save",
+            "t3_memory_save",
             &json!({"content": "no key"}),
             &db,
         )
@@ -623,7 +623,7 @@ async fn test_memory_save_requires_key_and_content() {
         assert!(err.to_lowercase().contains("key"), "got: {}", err);
 
         let err = common::execute_tool_json(
-            "t3000_memory_save",
+            "t3_memory_save",
             &json!({"key": "mcp-suite-no-content"}),
             &db,
         )
@@ -638,10 +638,10 @@ async fn test_memory_save_requires_key_and_content() {
 async fn test_memory_save_upserts() {
     common::with_db_or_skip("memory_save_upserts", |db| async move {
         let key = "mcp-suite-upsert";
-        let _ = common::execute_tool("t3000_memory_delete", &json!({"key": key}), &db).await;
+        let _ = common::execute_tool("t3_memory_delete", &json!({"key": key}), &db).await;
 
         common::execute_tool_json(
-            "t3000_memory_save",
+            "t3_memory_save",
             &json!({"key": key, "content": "first version", "category": "mcp-suite"}),
             &db,
         )
@@ -649,7 +649,7 @@ async fn test_memory_save_upserts() {
         .expect("first save should succeed");
 
         common::execute_tool_json(
-            "t3000_memory_save",
+            "t3_memory_save",
             &json!({"key": key, "content": "second version", "category": "mcp-suite"}),
             &db,
         )
@@ -657,7 +657,7 @@ async fn test_memory_save_upserts() {
         .expect("second save should succeed");
 
         let list = common::execute_tool_json(
-            "t3000_memory_list",
+            "t3_memory_list",
             &json!({"search": key}),
             &db,
         )
@@ -672,7 +672,7 @@ async fn test_memory_save_upserts() {
         assert_eq!(common::get_str(&entries[0], "content"), Some("second version"),
             "the second save must overwrite the first");
 
-        let _ = common::execute_tool("t3000_memory_delete", &json!({"key": key}), &db).await;
+        let _ = common::execute_tool("t3_memory_delete", &json!({"key": key}), &db).await;
     })
     .await;
 }
@@ -684,18 +684,18 @@ async fn test_memory_list_by_category() {
         let key_a = "mcp-suite-cat-a";
         let key_b = "mcp-suite-cat-b";
         for key in [key_a, key_b] {
-            let _ = common::execute_tool("t3000_memory_delete", &json!({"key": key}), &db).await;
+            let _ = common::execute_tool("t3_memory_delete", &json!({"key": key}), &db).await;
         }
 
         common::execute_tool_json(
-            "t3000_memory_save",
+            "t3_memory_save",
             &json!({"key": key_a, "content": "belongs to the category", "category": category}),
             &db,
         )
         .await
         .expect("save should succeed");
         common::execute_tool_json(
-            "t3000_memory_save",
+            "t3_memory_save",
             &json!({"key": key_b, "content": "other category", "category": "mcp-suite-other"}),
             &db,
         )
@@ -703,7 +703,7 @@ async fn test_memory_list_by_category() {
         .expect("save should succeed");
 
         let list = common::execute_tool_json(
-            "t3000_memory_list",
+            "t3_memory_list",
             &json!({"category": category}),
             &db,
         )
@@ -721,7 +721,7 @@ async fn test_memory_list_by_category() {
         }
 
         for key in [key_a, key_b] {
-            let _ = common::execute_tool("t3000_memory_delete", &json!({"key": key}), &db).await;
+            let _ = common::execute_tool("t3_memory_delete", &json!({"key": key}), &db).await;
         }
     })
     .await;
@@ -731,7 +731,7 @@ async fn test_memory_list_by_category() {
 async fn test_memory_delete_not_found() {
     common::with_db_or_skip("memory_delete_not_found", |db| async move {
         let err = common::execute_tool_json(
-            "t3000_memory_delete",
+            "t3_memory_delete",
             &json!({"key": "mcp-suite-never-saved"}),
             &db,
         )
@@ -739,7 +739,7 @@ async fn test_memory_delete_not_found() {
         .expect_err("deleting a memory that does not exist must fail");
         assert!(err.to_lowercase().contains("not found"), "got: {}", err);
 
-        let err = common::execute_tool_json("t3000_memory_delete", &json!({}), &db)
+        let err = common::execute_tool_json("t3_memory_delete", &json!({}), &db)
             .await
             .expect_err("key is required");
         assert!(err.to_lowercase().contains("key"), "got: {}", err);
@@ -751,10 +751,10 @@ async fn test_memory_delete_not_found() {
 async fn test_memory_crud_flow() {
     common::with_db_or_skip("memory_crud_flow", |db| async move {
         let key = "mcp-suite-crud";
-        let _ = common::execute_tool("t3000_memory_delete", &json!({"key": key}), &db).await;
+        let _ = common::execute_tool("t3_memory_delete", &json!({"key": key}), &db).await;
 
         let saved = common::execute_tool_json(
-            "t3000_memory_save",
+            "t3_memory_save",
             &json!({"key": key, "content": "remember this", "category": "mcp-suite"}),
             &db,
         )
@@ -764,7 +764,7 @@ async fn test_memory_crud_flow() {
         assert_eq!(common::get_str(&saved, "key"), Some(key));
         assert_eq!(common::get_str(&saved, "category"), Some("mcp-suite"));
 
-        let list = common::execute_tool_json("t3000_memory_list", &json!({"search": key}), &db)
+        let list = common::execute_tool_json("t3_memory_list", &json!({"search": key}), &db)
             .await
             .expect("memory_list should succeed");
         let entry = list["memories"]
@@ -773,12 +773,12 @@ async fn test_memory_crud_flow() {
             .unwrap_or_else(|| panic!("the saved memory must be listed: {}", list));
         assert_eq!(common::get_str(entry, "content"), Some("remember this"));
 
-        let deleted = common::execute_tool_json("t3000_memory_delete", &json!({"key": key}), &db)
+        let deleted = common::execute_tool_json("t3_memory_delete", &json!({"key": key}), &db)
             .await
             .expect("delete should succeed");
         assert_eq!(deleted.get("deleted").and_then(|v| v.as_bool()), Some(true), "{}", deleted);
 
-        let list = common::execute_tool_json("t3000_memory_list", &json!({"search": key}), &db)
+        let list = common::execute_tool_json("t3_memory_list", &json!({"search": key}), &db)
             .await
             .expect("memory_list should succeed");
         let still_there = list["memories"].as_array().map(|a| {

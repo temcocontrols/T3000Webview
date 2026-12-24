@@ -1,5 +1,5 @@
-//! Discovery & refresh tools — `t3000_scan_network`, `t3000_scan_all`,
-//! `t3000_device_refresh`.
+//! Discovery & refresh tools — `t3_scan_network`, `t3_scan_all`,
+//! `t3_device_refresh`.
 //!
 //! These three are excluded from `dispatch_coverage` because they touch the
 //! network / serial ports / FFI. The live scans are therefore `#[ignore]`d and
@@ -38,7 +38,7 @@ fn has_property(tool: &t3_webview_api::mcp::ToolDef, name: &str) -> bool {
 
 #[test]
 fn test_scan_network_schema() {
-    let tool = find("t3000_scan_network");
+    let tool = find("t3_scan_network");
     assert_eq!(tool.input_schema.get("type").and_then(|v| v.as_str()), Some("object"));
     assert!(required_params(tool).is_empty(), "scan_network takes only an optional timeout");
     assert!(has_property(tool, "timeout_seconds"));
@@ -46,7 +46,7 @@ fn test_scan_network_schema() {
 
 #[test]
 fn test_scan_all_schema() {
-    let tool = find("t3000_scan_all");
+    let tool = find("t3_scan_all");
     assert_eq!(tool.input_schema.get("type").and_then(|v| v.as_str()), Some("object"));
     assert!(required_params(tool).is_empty(), "scan_all takes only an optional timeout");
     assert!(has_property(tool, "timeout_seconds"));
@@ -54,7 +54,7 @@ fn test_scan_all_schema() {
 
 #[test]
 fn test_device_refresh_requires_serial_number() {
-    let tool = find("t3000_device_refresh");
+    let tool = find("t3_device_refresh");
     let required = required_params(tool);
     assert!(required.contains(&"serial_number".to_string()), "device_refresh must require serial_number");
     assert!(has_property(tool, "point_type"), "device_refresh should allow a point_type filter");
@@ -70,7 +70,7 @@ async fn test_device_refresh_unknown_serial_errors() {
     };
 
     let error = t3_webview_api::mcp::execute_tool(
-        "t3000_device_refresh",
+        "t3_device_refresh",
         &json!({ "serial_number": 987654321 }),
         &db,
     )
@@ -94,7 +94,7 @@ async fn test_device_refresh_reports_missing_ffi_cleanly() {
     };
 
     match t3_webview_api::mcp::execute_tool(
-        "t3000_device_refresh",
+        "t3_device_refresh",
         &json!({ "serial_number": 1028, "point_type": "INPUT" }),
         &db,
     )
@@ -162,7 +162,7 @@ async fn test_device_refresh_rejects_unknown_point_type() {
     let Some(db) = common::memory_db().await else { return };
 
     let error = t3_webview_api::mcp::execute_tool(
-        "t3000_device_refresh",
+        "t3_device_refresh",
         &json!({ "serial_number": 1028, "point_type": "INPUTS" }),
         &db,
     )
@@ -311,7 +311,7 @@ async fn live_scan_network_finds_adapters() {
 
     let started = std::time::Instant::now();
     let result = common::execute_tool_json(
-        "t3000_scan_network",
+        "t3_scan_network",
         &json!({ "timeout_seconds": 3 }),
         &db,
     )
@@ -357,7 +357,7 @@ async fn live_scan_all_reports_every_transport() {
 
     let started = std::time::Instant::now();
     let result = common::execute_tool_json(
-        "t3000_scan_all",
+        "t3_scan_all",
         &json!({ "timeout_seconds": 3 }),
         &db,
     )

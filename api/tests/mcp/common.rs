@@ -159,7 +159,7 @@ pub async fn execute_tool_json(
 /// First device in the runtime DB that actually has stored input points.
 /// Returns `(serial, input_count)`.
 pub async fn pick_device_with_inputs(db: &sea_orm::DatabaseConnection) -> Option<(i64, i64)> {
-    let list = execute_tool_json("t3000_device_list", &serde_json::json!({}), db).await.ok()?;
+    let list = execute_tool_json("t3_device_list", &serde_json::json!({}), db).await.ok()?;
     list.get("devices")?.as_array()?.iter().find_map(|device| {
         let inputs = device.get("input_count")?.as_i64()?;
         if inputs > 0 {

@@ -9,7 +9,7 @@ use crate::mcp::common;
 
 #[test]
 fn test_task_tools_exist() {
-    for name in &["t3000_task_create", "t3000_task_list", "t3000_task_update", "t3000_task_delete"] {
+    for name in &["t3_task_create", "t3_task_list", "t3_task_update", "t3_task_delete"] {
         assert!(
             common::all_tools().iter().any(|t| t.name == *name),
             "Tool '{}' must be defined",
@@ -18,13 +18,13 @@ fn test_task_tools_exist() {
     }
 }
 
-// ═══ t3000_task_create ═══
+// ═══ t3_task_create ═══
 
 #[test]
 fn test_task_create_requires_title() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_task_create")
+        .find(|t| t.name == "t3_task_create")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")
@@ -40,7 +40,7 @@ fn test_task_create_requires_title() {
 fn test_task_create_has_optional_params() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_task_create")
+        .find(|t| t.name == "t3_task_create")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("description"), "should have optional 'description'");
@@ -48,13 +48,13 @@ fn test_task_create_has_optional_params() {
     assert!(props.contains_key("priority"), "should have optional 'priority'");
 }
 
-// ═══ t3000_task_list ═══
+// ═══ t3_task_list ═══
 
 #[test]
 fn test_task_list_no_required_params() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_task_list")
+        .find(|t| t.name == "t3_task_list")
         .unwrap();
     let required = tool.input_schema.get("required");
     assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()));
@@ -64,20 +64,20 @@ fn test_task_list_no_required_params() {
 fn test_task_list_has_filter_params() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_task_list")
+        .find(|t| t.name == "t3_task_list")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("status"), "should have optional 'status' filter");
     assert!(props.contains_key("serial_number"), "should have optional 'serial_number' filter");
 }
 
-// ═══ t3000_task_update ═══
+// ═══ t3_task_update ═══
 
 #[test]
 fn test_task_update_requires_task_id() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_task_update")
+        .find(|t| t.name == "t3_task_update")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")
@@ -92,7 +92,7 @@ fn test_task_update_requires_task_id() {
 fn test_task_update_has_updatable_fields() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_task_update")
+        .find(|t| t.name == "t3_task_update")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("status"), "should have optional 'status'");
@@ -101,13 +101,13 @@ fn test_task_update_has_updatable_fields() {
     assert!(props.contains_key("priority"), "should have optional 'priority'");
 }
 
-// ═══ t3000_task_delete ═══
+// ═══ t3_task_delete ═══
 
 #[test]
 fn test_task_delete_requires_task_id() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_task_delete")
+        .find(|t| t.name == "t3_task_delete")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")

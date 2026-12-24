@@ -156,7 +156,7 @@ async fn initialize_returns_protocol_capabilities_and_session_id() {
     );
     assert_eq!(result["capabilities"]["tools"]["listChanged"], true);
     assert!(
-        result["instructions"].as_str().is_some_and(|i| i.contains("t3000_device_list")),
+        result["instructions"].as_str().is_some_and(|i| i.contains("t3_device_list")),
         "initialize must give the model usage instructions: {}",
         result
     );
@@ -233,15 +233,15 @@ async fn tools_list_annotations_flag_writes_and_reads() {
             .unwrap_or_else(|| panic!("tool {} must be advertised", name))
     };
 
-    let read = find("t3000_device_list");
+    let read = find("t3_device_list");
     assert_eq!(read["annotations"]["readOnlyHint"], true, "device_list is read-only: {}", read);
     assert_eq!(read["annotations"]["destructiveHint"], false);
 
-    let write = find("t3000_point_write");
+    let write = find("t3_point_write");
     assert_eq!(write["annotations"]["readOnlyHint"], false, "point_write mutates: {}", write);
     assert_eq!(write["annotations"]["destructiveHint"], true);
 
-    let delete = find("t3000_task_delete");
+    let delete = find("t3_task_delete");
     assert_eq!(delete["annotations"]["destructiveHint"], true, "task_delete destroys data: {}", delete);
 }
 
@@ -274,7 +274,7 @@ async fn unknown_method_returns_method_not_found() {
 async fn tools_call_ping_tool_returns_text_content() {
     let Some(app) = mcp_router().await else { return };
 
-    let payload = call_tool(&app, "t3000_ping", json!({}))
+    let payload = call_tool(&app, "t3_ping", json!({}))
         .await
         .expect("ping tool payload");
     assert_eq!(payload["status"], "ok");
@@ -285,7 +285,7 @@ async fn tools_call_ping_tool_returns_text_content() {
 async fn tools_call_get_version_matches_tools_list() {
     let Some(app) = mcp_router().await else { return };
 
-    let payload = call_tool(&app, "t3000_get_version", json!({}))
+    let payload = call_tool(&app, "t3_get_version", json!({}))
         .await
         .expect("get_version payload");
     assert_eq!(payload["toolCount"], TOOLS.len() as i64);
@@ -484,7 +484,7 @@ async fn current_device_round_trip() {
 
 /// Regression: `execute_tool` used to rewrite the context file wholesale, so any
 /// tool call carrying a serial_number erased `ui_device` (and `chat_device`) and
-/// `t3000_device_current` fell back to "no device selected".
+/// `t3_device_current` fell back to "no device selected".
 #[tokio::test]
 async fn current_device_survives_tool_calls_for_another_device() {
     use crate::mcp::common;
@@ -508,7 +508,7 @@ async fn current_device_survives_tool_calls_for_another_device() {
 
     // A tool call for a different device (the result is irrelevant here).
     let _ = t3_webview_api::mcp::execute_tool(
-        "t3000_point_read",
+        "t3_point_read",
         &json!({ "serial_number": 1028, "point_index": 1 }),
         &db,
     )

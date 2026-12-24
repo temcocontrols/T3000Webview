@@ -12,10 +12,10 @@ use crate::mcp::common;
 #[test]
 fn test_operational_tools_exist() {
     let names = [
-        "t3000_point_read",
-        "t3000_point_write",
-        "t3000_point_read_batch",
-        "t3000_point_write_batch",
+        "t3_point_read",
+        "t3_point_write",
+        "t3_point_read_batch",
+        "t3_point_write_batch",
     ];
     for name in &names {
         assert!(
@@ -26,13 +26,13 @@ fn test_operational_tools_exist() {
     }
 }
 
-// ═══ t3000_point_write ═══
+// ═══ t3_point_write ═══
 
 #[test]
 fn test_point_write_has_readback_param() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_point_write")
+        .find(|t| t.name == "t3_point_write")
         .unwrap();
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object()).unwrap();
     assert!(props.contains_key("readback"), "should have optional 'readback' param");
@@ -43,7 +43,7 @@ fn test_point_write_has_readback_param() {
 fn test_point_write_confirm_is_boolean() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_point_write")
+        .find(|t| t.name == "t3_point_write")
         .unwrap();
     let confirm_type = tool.input_schema
         .get("properties")
@@ -53,13 +53,13 @@ fn test_point_write_confirm_is_boolean() {
     assert_eq!(confirm_type, Some("boolean"), "confirm must be boolean");
 }
 
-// ═══ t3000_point_read_batch ═══
+// ═══ t3_point_read_batch ═══
 
 #[test]
 fn test_point_read_batch_points_is_array() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_point_read_batch")
+        .find(|t| t.name == "t3_point_read_batch")
         .unwrap();
     let points_type = tool.input_schema
         .get("properties")
@@ -69,13 +69,13 @@ fn test_point_read_batch_points_is_array() {
         "points must be array type");
 }
 
-// ═══ t3000_point_write_batch ═══
+// ═══ t3_point_write_batch ═══
 
 #[test]
 fn test_point_write_batch_confirm_is_boolean() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_point_write_batch")
+        .find(|t| t.name == "t3_point_write_batch")
         .unwrap();
     let confirm_type = tool.input_schema
         .get("properties")
@@ -96,7 +96,7 @@ async fn test_point_read_returns_value() {
         };
 
         let result = common::execute_tool_json(
-            "t3000_point_read",
+            "t3_point_read",
             &json!({"serial_number": serial, "point_type": "INPUT", "point_index": 1}),
             &db,
         ).await.expect("point_read should succeed");
@@ -135,7 +135,7 @@ async fn test_point_read_returns_value() {
 async fn test_point_read_requires_point_type() {
     common::with_db_or_skip("point_read_requires_point_type", |db| async move {
         let error = common::execute_tool(
-            "t3000_point_read",
+            "t3_point_read",
             &json!({"serial_number": 1028, "point_index": 1}),
             &db,
         ).await.expect_err("point_type must be required");
@@ -157,14 +157,14 @@ async fn test_point_read_accepts_point_type_spellings() {
         };
 
         let canonical = common::execute_tool_json(
-            "t3000_point_read",
+            "t3_point_read",
             &json!({"serial_number": serial, "point_type": "INPUT", "point_index": 1}),
             &db,
         ).await.expect("canonical INPUT must read");
 
         for spelling in ["input", "Input", "INPUTS", "in"] {
             let result = common::execute_tool_json(
-                "t3000_point_read",
+                "t3_point_read",
                 &json!({"serial_number": serial, "point_type": spelling, "point_index": 1}),
                 &db,
             ).await.unwrap_or_else(|e| panic!("point_type '{}' must be accepted, got: {}", spelling, e));
@@ -189,7 +189,7 @@ async fn test_point_read_rejects_out_of_range_index() {
     common::with_db_or_skip("point_read_rejects_out_of_range_index", |db| async move {
         for bad in [0, -1, 65, 9999] {
             let error = common::execute_tool(
-                "t3000_point_read",
+                "t3_point_read",
                 &json!({"serial_number": 1028, "point_type": "INPUT", "point_index": bad}),
                 &db,
             ).await.expect_err(&format!("point_index {} must be rejected", bad));
@@ -212,7 +212,7 @@ async fn test_point_read_unknown_point_is_an_error() {
         };
 
         let error = common::execute_tool(
-            "t3000_point_read",
+            "t3_point_read",
             &json!({"serial_number": 987654321, "point_type": "INPUT", "point_index": 1}),
             &db,
         ).await.expect_err("an unknown device must not read successfully");
@@ -224,7 +224,7 @@ async fn test_point_read_unknown_point_is_an_error() {
         // Index 64 is valid but almost never present on a small device; whatever
         // the answer, a miss must be an Err carrying the same wording.
         match common::execute_tool(
-            "t3000_point_read",
+            "t3_point_read",
             &json!({"serial_number": serial, "point_type": "INPUT", "point_index": 64}),
             &db,
         ).await {
@@ -247,7 +247,7 @@ async fn test_point_read_batch_returns_values() {
         let second = if input_count >= 2 { 2 } else { 1 };
 
         let result = common::execute_tool_json(
-            "t3000_point_read_batch",
+            "t3_point_read_batch",
             &json!({"points": [
                 {"serial_number": serial, "point_type": "INPUT", "point_index": 1},
                 {"serial_number": serial, "point_type": "INPUT", "point_index": second}
@@ -286,7 +286,7 @@ async fn test_point_write_failure_leaves_db_untouched() {
             .and_then(|row| row.try_get::<String>("", "fValue").ok());
 
         let error = common::execute_tool(
-            "t3000_point_write",
+            "t3_point_write",
             &json!({"serial_number": serial, "point_type": "INPUT", "point_index": 1,
                     "field": "value", "value": 12.34}),
             &db,
@@ -313,7 +313,7 @@ async fn test_point_write_validates_arguments() {
     common::with_db_or_skip("point_write_validates_arguments", |db| async move {
         for bad in [0, -3, 65] {
             let error = common::execute_tool(
-                "t3000_point_write",
+                "t3_point_write",
                 &json!({"serial_number": 1028, "point_type": "INPUT", "point_index": bad, "value": 1, "confirm": true}),
                 &db,
             ).await.expect_err(&format!("point_index {} must be rejected", bad));
@@ -321,14 +321,14 @@ async fn test_point_write_validates_arguments() {
         }
 
         let error = common::execute_tool(
-            "t3000_point_write",
+            "t3_point_write",
             &json!({"serial_number": 1028, "point_type": "OUTPUT", "point_index": 1, "value": 1}),
             &db,
         ).await.expect_err("OUTPUT writes need confirm");
         assert!(error.contains("confirm"), "got: {}", error);
 
         let error = common::execute_tool(
-            "t3000_point_write",
+            "t3_point_write",
             &json!({"serial_number": 1028, "point_type": "INPUT", "point_index": 1, "field": "bogus", "value": 1}),
             &db,
         ).await.expect_err("unknown field must be rejected");
@@ -342,7 +342,7 @@ async fn test_point_write_rejects_wrong_table_range_codes() {
         // 45 is outside every analog table (inputs stop at 39, variables at 33), so
         // it must be refused rather than showing a label from the wrong table.
         let error = common::execute_tool(
-            "t3000_point_write",
+            "t3_point_write",
             &json!({"serial_number": 1028, "point_type": "INPUT", "point_index": 1,
                     "field": "range", "value": 45}),
             &db,
@@ -352,7 +352,7 @@ async fn test_point_write_rejects_wrong_table_range_codes() {
         // Outputs allow 0–8 (analog) or 0–30/101–104 (digital), so 68 must be
         // refused in either table.
         let error = common::execute_tool(
-            "t3000_point_write",
+            "t3_point_write",
             &json!({"serial_number": 1028, "point_type": "OUTPUT", "point_index": 1,
                     "field": "range", "value": 68, "confirm": true}),
             &db,
@@ -366,7 +366,7 @@ async fn test_point_write_rejects_wrong_table_range_codes() {
         // validation must not reject it — the write itself cannot reach the device
         // in the test process.
         match common::execute_tool(
-            "t3000_point_write",
+            "t3_point_write",
             &json!({"serial_number": 1028, "point_type": "VARIABLE", "point_index": 21,
                     "field": "range", "value": 32, "confirm": true}),
             &db,
@@ -376,7 +376,7 @@ async fn test_point_write_rejects_wrong_table_range_codes() {
         }
 
         let error = common::execute_tool(
-            "t3000_point_write",
+            "t3_point_write",
             &json!({"serial_number": 1028, "point_type": "VARIABLE", "point_index": 60,
                     "field": "digital_analog", "value": 5, "confirm": true}),
             &db,
@@ -384,7 +384,7 @@ async fn test_point_write_rejects_wrong_table_range_codes() {
         assert!(error.contains("0 (digital) or 1 (analog)"), "got: {}", error);
 
         let error = common::execute_tool(
-            "t3000_point_write",
+            "t3_point_write",
             &json!({"serial_number": 1028, "point_type": "INPUT", "point_index": 1,
                     "field": "units", "value": 3}),
             &db,
@@ -397,14 +397,14 @@ async fn test_point_write_rejects_wrong_table_range_codes() {
 async fn test_point_write_batch_reports_per_point_errors() {
     common::with_db_or_skip("point_write_batch_reports_per_point_errors", |db| async move {
         let error = common::execute_tool(
-            "t3000_point_write_batch",
+            "t3_point_write_batch",
             &json!({"points": [{"serial_number": 1028, "point_type": "OUTPUT", "point_index": 1, "value": 1}]}),
             &db,
         ).await.expect_err("batch write needs confirm");
         assert!(error.contains("confirm"), "got: {}", error);
 
         let result = common::execute_tool_json(
-            "t3000_point_write_batch",
+            "t3_point_write_batch",
             &json!({"confirm": true, "points": [
                 {"serial_number": 1028, "point_type": "OUTPUT", "point_index": 0, "value": 1},
                 {"serial_number": 1028, "point_type": "BOGUS", "point_index": 1, "value": 1},
@@ -432,7 +432,7 @@ async fn test_point_batch_metadata_reports_per_point_errors() {
         };
 
         let result = common::execute_tool_json(
-            "t3000_point_batch_metadata",
+            "t3_point_batch_metadata",
             &json!({"points": [
                 {"serial_number": serial, "point_type": "INPUT", "point_index": 1},
                 {"serial_number": serial, "point_type": "INPUT", "point_index": 0},
@@ -451,7 +451,7 @@ async fn test_point_batch_metadata_reports_per_point_errors() {
 
         // The metadata of the valid point must match point_read's view of it.
         let read = common::execute_tool_json(
-            "t3000_point_read",
+            "t3_point_read",
             &json!({"serial_number": serial, "point_type": "INPUT", "point_index": 1}),
             &db,
         ).await.expect("point_read works");
@@ -475,7 +475,7 @@ async fn test_point_read_batch_reports_per_point_errors() {
         };
 
         let result = common::execute_tool_json(
-            "t3000_point_read_batch",
+            "t3_point_read_batch",
             &json!({"points": [
                 {"serial_number": serial, "point_type": "INPUT", "point_index": 1},
                 {"serial_number": serial, "point_type": "INPUT", "point_index": 0},
@@ -504,7 +504,7 @@ async fn test_point_write_requires_confirm() {
     common::with_db_or_skip("point_write_requires_confirm", |db| async move {
         // A valid 1-based index, so the answer is about the safety gate only.
         let error = common::execute_tool(
-            "t3000_point_write",
+            "t3_point_write",
             &json!({"serial_number": 444, "point_type": "OUTPUT", "point_index": 1, "value": 50.0, "confirm": false}),
             &db,
         ).await.expect_err("an OUTPUT write without confirm must be refused");
@@ -520,7 +520,7 @@ async fn test_point_write_requires_confirm() {
 async fn test_point_write_batch_requires_confirm() {
     common::with_db_or_skip("point_write_batch_requires_confirm", |db| async move {
         let raw = common::execute_tool(
-            "t3000_point_write_batch",
+            "t3_point_write_batch",
             &json!({
                 "points": [{"serial_number": 444, "point_type": "OUTPUT", "point_index": 0, "value": 1.0}],
                 "confirm": false

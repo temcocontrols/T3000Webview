@@ -1,4 +1,4 @@
-﻿//! Documentation Tool Tests — doc_list, doc_read
+//! Documentation Tool Tests — doc_list, doc_read
 //!
 //! These tools serve T3000 product documentation. They require no database.
 
@@ -7,16 +7,16 @@ use crate::mcp::common;
 // ═══ Tool existence ═══
 #[test]
 fn test_doc_tools_exist() {
-    assert!(common::all_tools().iter().any(|t| t.name == "t3000_doc_list"));
-    assert!(common::all_tools().iter().any(|t| t.name == "t3000_doc_read"));
+    assert!(common::all_tools().iter().any(|t| t.name == "t3_doc_list"));
+    assert!(common::all_tools().iter().any(|t| t.name == "t3_doc_read"));
 }
 
-// ═══ t3000_doc_list ═══
+// ═══ t3_doc_list ═══
 #[test]
 fn test_doc_list_no_required_params() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_doc_list")
+        .find(|t| t.name == "t3_doc_list")
         .unwrap();
     let required = tool.input_schema.get("required");
     assert!(required.is_none() || required.unwrap().as_array().is_none_or(|a| a.is_empty()),
@@ -27,7 +27,7 @@ fn test_doc_list_no_required_params() {
 fn test_doc_list_empty_properties() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_doc_list")
+        .find(|t| t.name == "t3_doc_list")
         .unwrap();
     // doc_list takes no params, so properties should be empty
     let props = tool.input_schema.get("properties").and_then(|v| v.as_object());
@@ -35,12 +35,12 @@ fn test_doc_list_empty_properties() {
     assert!(props.unwrap().is_empty(), "doc_list should have empty properties");
 }
 
-// ═══ t3000_doc_read ═══
+// ═══ t3_doc_read ═══
 #[test]
 fn test_doc_read_requires_path() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_doc_read")
+        .find(|t| t.name == "t3_doc_read")
         .unwrap();
     let required: Vec<&str> = tool.input_schema
         .get("required")
@@ -55,7 +55,7 @@ fn test_doc_read_requires_path() {
 fn test_doc_read_path_is_string() {
     let tool = common::all_tools()
         .iter()
-        .find(|t| t.name == "t3000_doc_read")
+        .find(|t| t.name == "t3_doc_read")
         .unwrap();
     let path_type = tool.input_schema
         .get("properties")
@@ -69,7 +69,7 @@ fn test_doc_read_path_is_string() {
 #[tokio::test]
 async fn test_doc_list_returns_sections() {
     common::with_db_or_skip("doc_list_returns_sections", |db| async move {
-        let result = match common::execute_tool_json("t3000_doc_list", &serde_json::json!({}), &db).await {
+        let result = match common::execute_tool_json("t3_doc_list", &serde_json::json!({}), &db).await {
             Ok(result) => result,
             Err(e) => {
                 println!("doc server unavailable — skipping: {}", e);
@@ -105,7 +105,7 @@ async fn test_doc_list_returns_sections() {
 #[tokio::test]
 async fn test_doc_read_returns_the_page_named_by_doc_list() {
     common::with_db_or_skip("doc_read_returns_page", |db| async move {
-        let index = match common::execute_tool_json("t3000_doc_list", &serde_json::json!({}), &db).await {
+        let index = match common::execute_tool_json("t3_doc_list", &serde_json::json!({}), &db).await {
             Ok(result) => result,
             Err(e) => {
                 println!("doc server unavailable — skipping: {}", e);
@@ -125,7 +125,7 @@ async fn test_doc_read_returns_the_page_named_by_doc_list() {
             .to_string();
 
         let result = common::execute_tool_json(
-            "t3000_doc_read",
+            "t3_doc_read",
             &serde_json::json!({"path": path}),
             &db,
         )
@@ -138,7 +138,7 @@ async fn test_doc_read_returns_the_page_named_by_doc_list() {
 
         // An unknown page must be an error, not an empty document.
         let err = common::execute_tool_json(
-            "t3000_doc_read",
+            "t3_doc_read",
             &serde_json::json!({"path": "definitely-not-a-page"}),
             &db,
         )
@@ -155,7 +155,7 @@ async fn test_doc_read_returns_the_page_named_by_doc_list() {
 async fn test_report_docs_search_explains_an_empty_index() {
     common::with_db_or_skip("report_docs_search_empty_index", |db| async move {
         let result = common::execute_tool_json(
-            "t3000_report_docs_search",
+            "t3_report_docs_search",
             &serde_json::json!({"query": "trendlog", "limit": 5}),
             &db,
         )
@@ -172,7 +172,7 @@ async fn test_report_docs_search_explains_an_empty_index() {
                 "an empty index must be explained: {}", result);
         }
 
-        let err = common::execute_tool_json("t3000_report_docs_search", &serde_json::json!({}), &db)
+        let err = common::execute_tool_json("t3_report_docs_search", &serde_json::json!({}), &db)
             .await
             .expect_err("query is required");
         assert!(err.to_lowercase().contains("query"), "got: {}", err);
@@ -184,7 +184,7 @@ async fn test_report_docs_search_explains_an_empty_index() {
 async fn test_report_self_check_flags_an_unsearched_index() {
     common::with_db_or_skip("report_self_check_shape", |db| async move {
         let result = common::execute_tool_json(
-            "t3000_report_self_check",
+            "t3_report_self_check",
             &serde_json::json!({"message": "inputs do not load", "area": "Inputs"}),
             &db,
         )
@@ -201,7 +201,7 @@ async fn test_report_self_check_flags_an_unsearched_index() {
             "documented must be false when no documents were searched: {}", result
         );
 
-        let err = common::execute_tool_json("t3000_report_self_check", &serde_json::json!({}), &db)
+        let err = common::execute_tool_json("t3_report_self_check", &serde_json::json!({}), &db)
             .await
             .expect_err("message is required");
         assert!(err.to_lowercase().contains("message"), "got: {}", err);
