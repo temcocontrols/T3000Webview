@@ -206,7 +206,7 @@ export const SyncDiagnosticsPanel: React.FC<Props> = ({
       : 'No ffi_sync rows on this PC (expected on a client).';
 
   const iniLine = displayDiag
-    ? `setting.ini: enabled=${displayDiag.iniCenterDbEnabled ? 1 : 0}, role=${displayDiag.iniRole}`
+    ? `config ini: enabled=${displayDiag.iniCenterDbEnabled ? 1 : 0}, role=${displayDiag.iniRole}`
     : '';
 
   return (

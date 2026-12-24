@@ -53,11 +53,16 @@ pub(crate) fn build_diagnostic_checks(
             severity: "error".into(),
             title: "INI and running service disagree — restart required".into(),
             detail: format!(
-                "setting.ini: enabled={}, role={}. Running service role={}. FFI startup uses INI at boot; dashboard uses runtime role.",
+                "{}: enabled={}, role={}. Running service role={}. FFI startup uses INI at boot; dashboard uses runtime role.",
+                crate::ini_config::ini_file_name(),
                 ini_cfg.enabled, ini_cfg.role, health.role
             ),
             hint: Some(
-                crate::app_config::brand_text("Restart the T3000 webview / Rust service after changing setting.ini.").into(),
+                crate::app_config::brand_text(&format!(
+                    "Restart the T3000 webview / Rust service after changing {}.",
+                    crate::ini_config::ini_file_name()
+                ))
+                .into(),
             ),
         });
     }
@@ -68,7 +73,10 @@ pub(crate) fn build_diagnostic_checks(
                 severity: "info".into(),
                 title: "This PC: standalone (not Shared DB)".into(),
                 detail: "Background FFI interval sync is disabled. Only realtime device writes are active.".into(),
-                hint: Some("Enable Shared DB + role=server in setting.ini to use interval sync.".into()),
+                hint: Some(format!(
+                    "Enable Shared DB + role=server in {} to use interval sync.",
+                    crate::ini_config::ini_file_name()
+                )),
             });
         }
         "client" => {
@@ -111,7 +119,10 @@ pub(crate) fn build_diagnostic_checks(
             if sync_runs_on_this_pc {
                 checks.push(DiagnosticCheck {
                     severity: "ok".into(),
-                    title: "setting.ini allows FFI interval sync".into(),
+                    title: format!(
+                        "{} allows FFI interval sync",
+                        crate::ini_config::ini_file_name()
+                    ),
                     detail: format!(
                         "enabled=1, role=server — service should run the FFI loop every {} seconds.",
                         health.sync_interval_secs
@@ -123,7 +134,10 @@ pub(crate) fn build_diagnostic_checks(
             } else {
                 checks.push(DiagnosticCheck {
                     severity: "error".into(),
-                    title: "setting.ini blocks FFI interval sync".into(),
+                    title: format!(
+                        "{} blocks FFI interval sync",
+                        crate::ini_config::ini_file_name()
+                    ),
                     detail: format!(
                         "Current INI: enabled={}, role={}. Need enabled=1 and role=server, then restart the service.",
                         ini_cfg.enabled, ini_cfg.role
@@ -339,7 +353,10 @@ pub(crate) async fn build_sync_diagnostics(
                 checks.push(DiagnosticCheck {
                     severity: "warn".into(),
                     title: "Latest cycle: standalone skip".into(),
-                    detail: "FFI loop is skipping because center DB is disabled in setting.ini at cycle time.".into(),
+                    detail: format!(
+                        "FFI loop is skipping because center DB is disabled in {} at cycle time.",
+                        crate::ini_config::ini_file_name()
+                    ),
                     hint: None,
                 });
             }

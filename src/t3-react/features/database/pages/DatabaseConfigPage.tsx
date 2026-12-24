@@ -1227,7 +1227,7 @@ export const DatabaseConfigPage: React.FC = () => {
       <div className={styles.section}>
         <div className={styles.sectionHeader}>
           <h3 className={styles.sectionTitle}>Server / Client Configuration</h3>
-          <Tooltip content="These settings are stored in the local setting.ini file and take effect after restart." relationship="description">
+          <Tooltip content="These settings are stored in the local config INI file next to the application (setting.ini or <build>_config.ini) and take effect after restart." relationship="description">
             <InfoRegular style={{ fontSize: '14px', color: '#605e5c', cursor: 'help' }} />
           </Tooltip>
         </div>

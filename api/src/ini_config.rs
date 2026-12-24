@@ -2,8 +2,17 @@
 // INI Configuration Reader for Server/Client Database
 // ============================================================================
 //
-// Reads the [ServerDatabase] section from setting.ini (same directory as the
-// executable, typically C:\T3000\setting.ini).
+// Reads the [ServerDatabase] section (and the `debug_log` flag) from the runtime
+// settings file next to the executable.
+//
+// Two file names exist:
+//   * `<AppOutputName>_config.ini` — the per-build file the host names in AppConfig.props
+//     (`AppConfigName`): T3000_config.ini, T1111_config.ini, ...
+//   * `setting.ini`                — the single name older releases wrote.
+//
+// The per-build file wins when it exists and carries a [ServerDatabase] section;
+// otherwise the first existing file is used, so an install whose settings still live
+// in setting.ini keeps working. A fresh setup creates the per-build name.
 //
 // INI format expected:
 //   [ServerDatabase]
@@ -11,9 +20,12 @@
 //   role=server
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-/// Configuration read from [ServerDatabase] in setting.ini
+/// File name older releases used for the same settings (still honoured).
+pub const LEGACY_INI_NAME: &str = "setting.ini";
+
+/// Configuration read from [ServerDatabase] in the settings ini
 #[derive(Debug, Clone)]
 pub struct ServerDbIniConfig {
     /// Whether the server database feature is enabled (enabled=1)
@@ -31,27 +43,129 @@ impl Default for ServerDbIniConfig {
     }
 }
 
-/// Locate setting.ini next to the running executable.
-/// Falls back to current working directory if exe path fails.
-pub fn find_setting_ini_path() -> PathBuf {
-    // Try exe directory first (C:\T3000\setting.ini when running as DLL)
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            let candidate = dir.join("setting.ini");
-            if candidate.exists() {
-                return candidate;
+/// `<AppOutputName>_config.ini` — the config file this build uses.
+///
+/// The exact name comes from the host (`AppConfigName` in the APP_CONFIG answer, which is
+/// `$(AppOutputName)_config.ini` from AppConfig.props). Before the host answers — or when it
+/// never does — the name is built from `AppOutputName`, else the running exe's stem, so a
+/// T1111.exe looks for `T1111_config.ini` on its own.
+fn build_config_ini_name() -> Option<String> {
+    let cfg = crate::app_config::snapshot();
+    if let Some(name) = cfg.str_field("AppConfigName") {
+        let trimmed = name.trim().trim_matches('"').trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_string());
+        }
+    }
+    let mut app = cfg
+        .str_field("AppOutputName")
+        .unwrap_or("")
+        .trim()
+        .trim_matches('"')
+        .trim()
+        .to_string();
+    if app.is_empty() {
+        app = crate::host::app_name();
+    }
+    if app.is_empty() {
+        None
+    } else {
+        Some(format!("{}_config.ini", app))
+    }
+}
+
+/// File names to look for, most specific first: the per-build config, then `setting.ini`.
+pub fn candidate_ini_names() -> Vec<String> {
+    let mut names = Vec::new();
+    if let Some(name) = build_config_ini_name() {
+        names.push(name);
+    }
+    if !names.iter().any(|n| n.eq_ignore_ascii_case(LEGACY_INI_NAME)) {
+        names.push(LEGACY_INI_NAME.to_string());
+    }
+    names
+}
+
+/// Folders searched: the executable's folder first, then the working directory.
+fn ini_search_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+    {
+        dirs.push(dir);
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        if !dirs.iter().any(|d| d == &cwd) {
+            dirs.push(cwd);
+        }
+    }
+    dirs
+}
+
+/// Candidate files in priority order (folder first, then file name).
+pub fn candidate_ini_paths() -> Vec<PathBuf> {
+    let names = candidate_ini_names();
+    let mut paths: Vec<PathBuf> = Vec::new();
+    for dir in ini_search_dirs() {
+        for name in &names {
+            let path = dir.join(name);
+            if !paths.iter().any(|p| p == &path) {
+                paths.push(path);
             }
         }
     }
-    // Fallback to current working directory
-    if let Ok(cwd) = std::env::current_dir() {
-        let candidate = cwd.join("setting.ini");
-        if candidate.exists() {
-            return candidate;
-        }
+    if paths.is_empty() {
+        paths.push(PathBuf::from(LEGACY_INI_NAME));
     }
-    // Return default path even if it doesn't exist (caller handles missing file)
-    PathBuf::from("setting.ini")
+    paths
+}
+
+fn has_server_db_section(path: &Path) -> bool {
+    std::fs::read_to_string(path)
+        .map(|content| {
+            content
+                .lines()
+                .any(|line| line.trim().eq_ignore_ascii_case("[serverdatabase]"))
+        })
+        .unwrap_or(false)
+}
+
+/// Pick the settings file out of `candidates` (already in priority order):
+///
+///   1. the first existing file that carries a `[ServerDatabase]` section — so a shared-DB
+///      setting written to `setting.ini` before an upgrade is not lost when a per-build
+///      `<name>_config.ini` appears beside it;
+///   2. else the first existing file;
+///   3. else the first candidate, so a fresh setup creates the per-build config.
+pub fn pick_ini_path(candidates: &[PathBuf]) -> PathBuf {
+    if let Some(hit) = candidates
+        .iter()
+        .find(|path| path.is_file() && has_server_db_section(path))
+    {
+        return hit.clone();
+    }
+    if let Some(hit) = candidates.iter().find(|path| path.is_file()) {
+        return hit.clone();
+    }
+    candidates
+        .first()
+        .cloned()
+        .unwrap_or_else(|| PathBuf::from(LEGACY_INI_NAME))
+}
+
+/// Locate the settings file: the per-build config next to the running executable when it is in
+/// use, else the legacy `setting.ini`, else the per-build name in the executable's folder.
+pub fn find_setting_ini_path() -> PathBuf {
+    pick_ini_path(&candidate_ini_paths())
+}
+
+/// File name of the settings file in use (for messages: "T1111_config.ini" / "setting.ini").
+pub fn ini_file_name() -> String {
+    find_setting_ini_path()
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| LEGACY_INI_NAME.to_string())
 }
 
 /// Read and parse the [ServerDatabase] section from the given INI file.
@@ -139,21 +253,23 @@ pub fn parse_server_db_section(content: &str) -> ServerDbIniConfig {
     }
 }
 
-/// Quick check: is `debug_log=1` set anywhere in setting.ini?
-/// Used for runtime debugging — no section parsing needed.
+/// Quick check: is `debug_log=1` set in the settings file(s)? No section parsing needed.
+///
+/// Every candidate that exists is checked, so a `debug_log=1` left in the legacy `setting.ini`
+/// still turns debugging on after the per-build `<name>_config.ini` appears beside it.
 pub fn read_debug_log_flag() -> bool {
-    let path = find_setting_ini_path();
-    let content = match std::fs::read_to_string(&path) {
-        Ok(c) => c,
-        Err(_) => return false,
+    candidate_ini_paths().iter().any(|path| debug_log_set(path))
+}
+
+fn debug_log_set(path: &Path) -> bool {
+    let Ok(content) = std::fs::read_to_string(path) else {
+        return false;
     };
     // Match any line like "debug_log=1" or "debug_log = 1" in any section
-    content
-        .lines()
-        .any(|line| {
-            let trimmed = line.trim().to_lowercase();
-            trimmed == "debug_log=1" || trimmed == "debug_log = 1" || trimmed == "debug_log=true"
-        })
+    content.lines().any(|line| {
+        let trimmed = line.trim().to_lowercase();
+        trimmed == "debug_log=1" || trimmed == "debug_log = 1" || trimmed == "debug_log=true"
+    })
 }
 
 /// Write the [ServerDatabase] section to setting.ini.

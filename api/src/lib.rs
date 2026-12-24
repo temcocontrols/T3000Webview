@@ -423,9 +423,12 @@ pub async fn start_all_services() -> Result<(), Box<dyn std::error::Error>> {
             Some(handle)
         } else {
             let reason = if !ini_cfg.enabled {
-                "center DB not enabled in setting.ini"
+                format!(
+                    "center DB not enabled in {}",
+                    crate::ini_config::ini_file_name()
+                )
             } else {
-                "role is client (only server syncs FFI data)"
+                "role is client (only server syncs FFI data)".to_string()
             };
             emit_service_log(
                 "info",
