@@ -47,7 +47,7 @@
 use std::ffi::CStr;
 use std::os::raw::c_char;
 
-use crate::t3_device::t3000_building_db::AllNode;
+use crate::t3_device::building_db::AllNode;
 
 /// Export name in T3000.exe.
 pub const TREE_DEVICES_EXPORT: &str = "BacnetWebView_GetTreeDevices";

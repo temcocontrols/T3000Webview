@@ -262,7 +262,7 @@ pub async fn create_app(app_state: AppState) -> Result<Router, Box<dyn Error>> {
             modbus_register_routes()
                 .merge(user_routes())
                 .merge(file_routes())
-                .merge(crate::log::log_routes())
+                .merge(crate::logging::routes::log_routes())
                 .route("/health", get(health_check_handler)),
         )
         .with_state(app_state)
@@ -292,7 +292,7 @@ pub async fn create_t3_app(app_state: T3AppState) -> Result<Router, Box<dyn Erro
             modbus_register_routes()
                 .merge(user_routes())
                 .merge(file_routes())
-                .merge(crate::log::log_routes())
+                .merge(crate::logging::routes::log_routes())
                 .route("/health", get(health_check_handler))
                 .with_state(original_state)
                 .merge(
@@ -304,7 +304,7 @@ pub async fn create_t3_app(app_state: T3AppState) -> Result<Router, Box<dyn Erro
         // T3000 device routes with T3AppState
         .nest("/api/t3_device", t3_device_routes())
         // T3000 FFI API routes with T3AppState
-        .merge(crate::t3_device::t3_ffi_api_service::create_ffi_api_routes())
+        .merge(crate::t3_device::ffi_api_service::create_ffi_api_routes())
         // Bridge API for EEZ Studio web frontend file operations
         .merge(crate::eez_studio::bridge_routes(Router::<T3AppState>::new()))
         // Database Management routes with T3AppState
@@ -336,11 +336,11 @@ pub async fn create_t3_app(app_state: T3AppState) -> Result<Router, Box<dyn Erro
         // Report an Issue (self-check, draft, bundle, send) + local docs search
         .merge(crate::support::create_support_routes())
         // Point Sets API routes (DB-backed)
-        .merge(crate::t3_device::point_sets_routes::create_point_sets_routes())
+        .merge(crate::t3_device::routes::point_sets_routes::create_point_sets_routes())
         // Server local-time endpoint (for client timezone alignment)
         .route("/api/server/time", get(server_time_handler))
         // Real-time trend data routes - TEMPORARILY DISABLED
-        // .nest("/api", crate::t3_device::trend_routes::trend_data_routes())
+        // .nest("/api", crate::t3_device::routes::trend_routes::trend_data_routes())
         .with_state(app_state)
         // Serve WASM runtimes & font assets from the Rust resource tree (not public/)
         .nest("/eez-studio-wasm", routes_wasm())
@@ -377,7 +377,7 @@ pub async fn create_t3_app(app_state: T3AppState) -> Result<Router, Box<dyn Erro
 pub async fn server_start(
     flow_opt: Option<(crate::logging::flow::FlowHandle, sea_orm::DatabaseConnection)>,
 ) -> Result<(), Box<dyn Error>> {
-    use crate::logger::ServiceLogger;
+    use crate::logging::logger::ServiceLogger;
 
     // Initialize service logger - route to API log category
     let mut logger = ServiceLogger::new("T3_Webview_API")

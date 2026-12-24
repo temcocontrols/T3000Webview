@@ -3,7 +3,7 @@ use crate::entity::database_files;
 use crate::entity::database_partition_config;
 use crate::server_db::DatabaseConfigService;
 use crate::error::Result;
-use crate::logger::ServiceLogger;
+use crate::logging::logger::ServiceLogger;
 use crate::constants::get_t3000_database_path;
 use sea_orm::*;
 use chrono::{Utc, NaiveDate, Datelike, Duration};

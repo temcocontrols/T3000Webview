@@ -2561,7 +2561,7 @@ pub async fn execute_tool(
 
         "t3000_device_control" => {
             use crate::t3_device::action17_refresh_helper::live_panel_for;
-            use crate::t3_device::t3_ffi_api_service::T3000FfiApiService;
+            use crate::t3_device::ffi_api_service::T3000FfiApiService;
 
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)

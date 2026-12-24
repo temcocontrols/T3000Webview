@@ -15,7 +15,7 @@ use tracing::{error, info};
 
 use crate::app_state::T3AppState;
 use crate::entity::t3_device::email_alarms;
-use crate::t3_device::t3_ffi_sync_service::WebViewMessageType;
+use crate::t3_device::ffi_sync_service::WebViewMessageType;
 use sea_orm::*;
 
 // C++ has not yet implemented this entry type in GET_WEBVIEW_LIST.
@@ -295,7 +295,7 @@ async fn refresh_email_settings(
 // ---------------------------------------------------------------------------
 
 async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, String> {
-    use crate::t3_device::t3_ffi_sync_service::load_t3000_function;
+    use crate::t3_device::ffi_sync_service::load_t3000_function;
 
     let input_str = refresh_json.to_string();
     info!("Sending to C++ (Action {}): {}", action, input_str);
@@ -313,7 +313,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
     .map_err(|e: String| e)?;
 
     tokio::task::spawn_blocking(move || {
-        use crate::t3_device::t3_ffi_sync_service::BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN;
+        use crate::t3_device::ffi_sync_service::BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN;
 
         const BUFFER_SIZE: usize = 1048576;
         let mut buffer: Vec<u8> = vec![0; BUFFER_SIZE];

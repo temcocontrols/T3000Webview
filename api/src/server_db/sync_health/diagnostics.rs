@@ -442,10 +442,10 @@ pub fn sync_health_routes() -> Router<T3AppState> {
 
 pub(crate) async fn get_sampling_status() -> Json<SamplingStatusResponse> {
     use crate::app_state::{get_pause_reason, is_sampling_paused};
-    use crate::t3_device::t3_ffi_sync_service::is_logging_service_running;
+    use crate::t3_device::ffi_sync_service::is_logging_service_running;
 
     // Read interval from DB config (same path used elsewhere), fallback 300s
-    let sync_interval_secs = crate::t3_device::t3_ffi_sync_service::T3000MainService::get_service()
+    let sync_interval_secs = crate::t3_device::ffi_sync_service::T3000MainService::get_service()
         .map(|_| 300u32) // service is opaque; get from config API
         .unwrap_or(300);
 
@@ -490,7 +490,7 @@ pub(crate) async fn post_sampling_resume() -> Json<serde_json::Value> {
 // ============================================================================
 
 pub(crate) async fn post_trigger_sync() -> Json<serde_json::Value> {
-    use crate::t3_device::t3_ffi_sync_service::sync_logging_data_once;
+    use crate::t3_device::ffi_sync_service::sync_logging_data_once;
 
     if crate::app_state::is_sampling_paused() {
         return Json(serde_json::json!({

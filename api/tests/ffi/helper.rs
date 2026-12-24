@@ -2,7 +2,7 @@
 //! Simple functions to test T3000 FFI service connectivity
 
 use t3_webview_api::error::AppError;
-use t3_webview_api::logger::{write_structured_log_with_level, LogLevel};
+use t3_webview_api::logging::logger::{write_structured_log_with_level, LogLevel};
 use std::ffi::c_int;
 
 #[cfg(target_os = "windows")]

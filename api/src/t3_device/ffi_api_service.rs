@@ -18,7 +18,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use once_cell::sync::Lazy;
 use crate::error::Error;
-use crate::logger::ServiceLogger;
+use crate::logging::logger::ServiceLogger;
 use crate::app_state::T3AppState;
 use crate::logging::service::emit_app_log;
 

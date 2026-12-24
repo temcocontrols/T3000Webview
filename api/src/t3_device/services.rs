@@ -575,7 +575,7 @@ impl T3DeviceService {
         Self::import_t3000_devices(db).await;
 
         // Ports T3000 holds are not probeable and its own scan covers them.
-        let skip_ports = crate::t3_device::t3000_building_db::t3000_serial_ports().await;
+        let skip_ports = crate::t3_device::building_db::t3000_serial_ports().await;
 
         let pass = match mode {
             ScanMode::Udp => {
@@ -643,7 +643,7 @@ impl T3DeviceService {
         Self::import_t3000_devices(db).await;
 
         // Ports T3000 holds are not probeable and its own scan covers them.
-        let skip_ports = crate::t3_device::t3000_building_db::t3000_serial_ports().await;
+        let skip_ports = crate::t3_device::building_db::t3000_serial_ports().await;
 
         let udp = scanner::scan_network(timeout_secs).await;
         for warning in &udp.warnings {
@@ -767,12 +767,12 @@ impl T3DeviceService {
     /// must never break the LAN-scan path, which still works on its own.
     pub async fn import_t3000_devices(
         db: &DatabaseConnection,
-    ) -> crate::t3_device::t3000_building_db::ImportSummary {
-        use crate::t3_device::t3000_building_db as building_db;
+    ) -> crate::t3_device::building_db::ImportSummary {
+        use crate::t3_device::building_db as building_db;
 
         // 1. If a future T3000.exe exposes the in-memory tree, prefer it: it
         //    needs no file access at all and carries live status.
-        match crate::t3_device::t3000_tree::fetch_tree_devices().await {
+        match crate::t3_device::device_tree::fetch_tree_devices().await {
             Ok(Some(nodes)) if !nodes.is_empty() => {
                 return building_db::import_nodes(
                     db,
@@ -788,12 +788,12 @@ impl T3DeviceService {
             Ok(None) => {
                 tracing::debug!(
                     "[t3000_tree] {} not exported by this T3000.exe — using its database",
-                    crate::t3_device::t3000_tree::TREE_DEVICES_EXPORT
+                    crate::t3_device::device_tree::TREE_DEVICES_EXPORT
                 );
             }
             Err(e) => tracing::warn!(
                 "[t3000_tree] {} failed: {}",
-                crate::t3_device::t3000_tree::TREE_DEVICES_EXPORT,
+                crate::t3_device::device_tree::TREE_DEVICES_EXPORT,
                 e
             ),
         }

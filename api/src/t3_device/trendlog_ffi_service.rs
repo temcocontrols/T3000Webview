@@ -287,7 +287,7 @@ impl TrendLogFFIService {
         device_id: u32,
         trendlog_id: &str,
     ) -> Result<TrendLogInfo, AppError> {
-        use crate::t3_device::t3_ffi_api_service::T3000FfiApiService;
+        use crate::t3_device::ffi_api_service::T3000FfiApiService;
 
         emit_ffi_log_sync("T3_Webview_TRL_FFI", "[API] Attempting TrendLog data retrieval via WebMessage API", LogLevel::Info);
 

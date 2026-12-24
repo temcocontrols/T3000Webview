@@ -1,4 +1,4 @@
-﻿// Alarms Update API Routes
+// Alarms Update API Routes
 // Provides RESTful endpoints for updating alarm data using UPDATE_WEBVIEW_LIST action
 
 use axum::{
@@ -13,7 +13,7 @@ use tracing::{error, info};
 
 use crate::app_state::T3AppState;
 use crate::entity::t3_device::{devices, alarms};
-use crate::t3_device::t3_ffi_sync_service::WebViewMessageType;
+use crate::t3_device::ffi_sync_service::WebViewMessageType;
 use sea_orm::*;
 
 // Entry type constants matching C++ defines
@@ -227,7 +227,7 @@ async fn save_alarm_to_db(
 
 /// Call FFI function for update operations
 async fn call_update_ffi(action: i32, input_json: Value) -> Result<String, String> {
-    use crate::t3_device::t3_ffi_sync_service::load_t3000_function;
+    use crate::t3_device::ffi_sync_service::load_t3000_function;
 
     let input_str = input_json.to_string();
     info!("Sending to C++ (Action {}): {}", action, input_str);
@@ -245,7 +245,7 @@ async fn call_update_ffi(action: i32, input_json: Value) -> Result<String, Strin
 
     // Run FFI call in blocking task
     tokio::task::spawn_blocking(move || {
-        use crate::t3_device::t3_ffi_sync_service::BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN;
+        use crate::t3_device::ffi_sync_service::BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN;
 
         const BUFFER_SIZE: usize = 1048576; // 1MB buffer
         let mut buffer: Vec<u8> = vec![0; BUFFER_SIZE];

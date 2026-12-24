@@ -14,7 +14,7 @@ use tracing::{ debug, error, warn };
 use crate::app_state::T3AppState;
 use crate::entity::t3_device::{devices, graphics};
 use crate::t3_device::action17_refresh_helper::{lookup_action17_target, normalise_action17_response};
-use crate::t3_device::t3_ffi_sync_service::WebViewMessageType;
+use crate::t3_device::ffi_sync_service::WebViewMessageType;
 use sea_orm::*;
 
 // Entry type constants matching C++ defines
@@ -322,7 +322,7 @@ pub async fn save_refreshed_graphics(
 
 // Helper function to call C++ FFI for refresh operations
 async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, String> {
-    use crate::t3_device::t3_ffi_sync_service::load_t3000_function;
+    use crate::t3_device::ffi_sync_service::load_t3000_function;
 
     let input_str = refresh_json.to_string();
     debug!("Sending to C++ (Action {}): {}", action, input_str);
@@ -340,7 +340,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
 
     // Run FFI call in blocking task
     tokio::task::spawn_blocking(move || {
-        use crate::t3_device::t3_ffi_sync_service::BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN;
+        use crate::t3_device::ffi_sync_service::BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN;
 
         const BUFFER_SIZE: usize = 1048576; // 1MB buffer
         let mut buffer: Vec<u8> = vec![0; BUFFER_SIZE];
@@ -807,7 +807,7 @@ pub async fn load_and_save_graphics(
 /// Helper function to call GET_INITIAL_DATA FFI (Action 1)
 #[allow(dead_code)]
 async fn call_get_initial_data_ffi(request_json: Value) -> Result<String, String> {
-    use crate::t3_device::t3_ffi_sync_service::{load_t3000_function, BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN};
+    use crate::t3_device::ffi_sync_service::{load_t3000_function, BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN};
     const ACTION_GET_INITIAL_DATA: i32 = 1;
 
     let input_str = request_json.to_string();

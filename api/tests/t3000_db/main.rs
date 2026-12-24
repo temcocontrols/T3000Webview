@@ -8,7 +8,7 @@
 //!
 //! Run with: `cargo test --test t3000_db`
 
-use t3_webview_api::t3_device::t3000_building_db;
+use t3_webview_api::t3_device::building_db;
 
 type Node<'a> = (&'a str, &'a str, &'a str, &'a str, &'a str, &'a str, &'a str, &'a str);
 
@@ -85,7 +85,7 @@ async fn reads_devices_t3000_lists_in_its_tree() {
         ],
     );
 
-    let nodes = t3000_building_db::read_all_nodes_from(&dir)
+    let nodes = building_db::read_all_nodes_from(&dir)
         .await
         .expect("read_all_nodes_from failed");
 
@@ -128,7 +128,7 @@ async fn falls_back_when_building_path_is_stale() {
         "UPDATE Building SET Building_Path='Database/Buildings/Gone/Gone.db';",
     );
 
-    let nodes = t3000_building_db::read_all_nodes_from(&dir)
+    let nodes = building_db::read_all_nodes_from(&dir)
         .await
         .expect("fallback should find Buildings/*/*.db");
     assert_eq!(nodes.len(), 1);
@@ -143,7 +143,7 @@ async fn missing_database_reports_an_error_instead_of_panicking() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
 
-    let result = t3000_building_db::read_all_nodes_from(&dir).await;
+    let result = building_db::read_all_nodes_from(&dir).await;
     assert!(result.is_err(), "no T3000.db → error, not an empty device list");
 
     let _ = std::fs::remove_dir_all(&dir);
@@ -155,7 +155,7 @@ async fn reads_the_t3000_configured_com_port() {
     // "Access is denied". `Building.Com_Port` says which one that is.
     let dir = make_t3000_db("comport", &[]);
 
-    let ports = t3000_building_db::t3000_serial_ports_from(&dir).await;
+    let ports = building_db::t3000_serial_ports_from(&dir).await;
     assert_eq!(ports, vec!["COM8".to_string()]);
 
     let _ = std::fs::remove_dir_all(&dir);
@@ -239,7 +239,7 @@ async fn reading_never_blocks_the_t3000_writer() {
     let mut max_read_us: u128 = 0;
     while start.elapsed() < std::time::Duration::from_millis(1500) {
         let t0 = std::time::Instant::now();
-        match t3000_building_db::read_all_nodes_from(&dir).await {
+        match building_db::read_all_nodes_from(&dir).await {
             Ok(nodes) => {
                 reads += 1;
                 max_read_us = max_read_us.max(t0.elapsed().as_micros());
@@ -304,12 +304,12 @@ async fn reading_never_blocks_the_t3000_writer() {
 /// Skips silently elsewhere (CI, clean checkout).
 #[tokio::test]
 async fn reads_the_local_t3000_database_if_present() {
-    let Some(dir) = t3000_building_db::resolve_database_dir() else {
+    let Some(dir) = building_db::resolve_database_dir() else {
         eprintln!("skipping: no T3000 Database folder found");
         return;
     };
 
-    let nodes = t3000_building_db::read_all_nodes_from(&dir)
+    let nodes = building_db::read_all_nodes_from(&dir)
         .await
         .expect("reading the local T3000 database failed");
 

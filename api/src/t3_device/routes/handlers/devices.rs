@@ -115,9 +115,9 @@ pub(crate) async fn deep_scan_status() -> Json<Value> {
 /// This endpoint shows the source that does list them, which makes it easy to
 /// confirm the import works without digging through logs.
 pub(crate) async fn t3000_db_diagnostics() -> Json<Value> {
-    let dir = crate::t3_device::t3000_building_db::resolve_database_dir();
+    let dir = crate::t3_device::building_db::resolve_database_dir();
 
-    let (nodes, error) = match crate::t3_device::t3000_building_db::read_all_nodes().await {
+    let (nodes, error) = match crate::t3_device::building_db::read_all_nodes().await {
         Ok(nodes) => (nodes, Value::Null),
         Err(e) => (Vec::new(), Value::String(e)),
     };

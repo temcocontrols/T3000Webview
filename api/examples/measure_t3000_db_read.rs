@@ -9,20 +9,20 @@
 
 use std::time::Instant;
 
-use t3_webview_api::t3_device::t3000_building_db;
+use t3_webview_api::t3_device::building_db;
 
 #[tokio::main]
 async fn main() {
-    let Some(dir) = t3000_building_db::resolve_database_dir() else {
+    let Some(dir) = building_db::resolve_database_dir() else {
         println!("No T3000 Database folder found — nothing to measure.");
         return;
     };
     println!("Database folder : {}", dir.display());
-    println!("Configured COM  : {:?}", t3000_building_db::t3000_serial_ports_from(&dir).await);
+    println!("Configured COM  : {:?}", building_db::t3000_serial_ports_from(&dir).await);
 
     // Warm up (first call opens the connection pool + reads the schema).
     let first = Instant::now();
-    let first_result = t3000_building_db::read_all_nodes_from(&dir).await;
+    let first_result = building_db::read_all_nodes_from(&dir).await;
     let first_ms = first.elapsed().as_secs_f64() * 1000.0;
     match &first_result {
         Ok(nodes) => println!("First read       : {:>8.2} ms  ({} device(s))", first_ms, nodes.len()),
@@ -37,7 +37,7 @@ async fn main() {
     let mut samples: Vec<f64> = Vec::with_capacity(runs);
     for _ in 0..runs {
         let t = Instant::now();
-        let _ = t3000_building_db::read_all_nodes_from(&dir).await;
+        let _ = building_db::read_all_nodes_from(&dir).await;
         samples.push(t.elapsed().as_secs_f64() * 1000.0);
     }
     samples.sort_by(|a, b| a.partial_cmp(b).unwrap());

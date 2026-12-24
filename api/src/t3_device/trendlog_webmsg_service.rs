@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 use serde::{Deserialize, Serialize};
 use crate::error::Error;
-use crate::t3_device::t3_ffi_api_service::T3000FfiApiService;
+use crate::t3_device::ffi_api_service::T3000FfiApiService;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TrendlogInput {

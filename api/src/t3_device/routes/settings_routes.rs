@@ -561,7 +561,7 @@ async fn reset_to_defaults(
 async fn call_ffi_function(action: i32, input_str: String) -> Result<String, String> {
     // Verify T3000 DLL functions are loaded
     tokio::task::spawn_blocking(move || {
-        use crate::t3_device::t3_ffi_sync_service::load_t3000_function;
+        use crate::t3_device::ffi_sync_service::load_t3000_function;
         unsafe {
             if !load_t3000_function() {
                 return Err("T3000 functions not loaded".to_string());
@@ -573,7 +573,7 @@ async fn call_ffi_function(action: i32, input_str: String) -> Result<String, Str
 
     // Run FFI call in blocking task
     tokio::task::spawn_blocking(move || {
-        use crate::t3_device::t3_ffi_sync_service::BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN;
+        use crate::t3_device::ffi_sync_service::BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN;
 
         const BUFFER_SIZE: usize = 1048576; // 1MB buffer
         let mut buffer: Vec<u8> = vec![0; BUFFER_SIZE];

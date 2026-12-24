@@ -45,7 +45,7 @@ pub const NODE_TABLE: &str = "ALL_NODE";
 ///
 /// Also the wire format of `BacnetWebView_GetTreeDevices`, which reports the
 /// same fields from T3000's in-memory tree (`m_product`) — see
-/// [`crate::t3_device::t3000_tree`].
+/// [`crate::t3_device::device_tree`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AllNode {
     pub serial_number: i32,

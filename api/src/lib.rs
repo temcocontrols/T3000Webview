@@ -19,9 +19,6 @@ pub mod error;
 pub mod file;
 pub mod host; // identity of the host exe that loaded this DLL (never by file name)
 pub mod logging; // structured file logger + flow log + frontend log route
-// `logger` (structured file logger) and `log` (frontend `/log` route) now live
-// inside `logging/`; re-exported so `crate::logger::…` / `crate::log::…` keep resolving.
-pub use logging::{logger, routes as log};
 pub mod reg_defs;
 pub mod server;
 pub mod user;
@@ -168,7 +165,7 @@ pub extern "C" fn run_server() -> RustError {
 // ABSTRACTED FUNCTIONS - All new functionality separated from original code
 // ============================================================================
 
-use t3_device::t3_ffi_sync_service::{initialize_logging_service, start_logging_sync, T3000MainConfig};
+use t3_device::ffi_sync_service::{initialize_logging_service, start_logging_sync, T3000MainConfig};
 
 /// Load Sampling Interval from APPLICATION_CONFIG table
 async fn load_ffi_sync_interval_from_db() -> Result<u64, Box<dyn std::error::Error>> {

@@ -14,7 +14,7 @@ use crate::entity::t3_device::{
 use crate::server_db::data_sync_service::{DataSyncMetadataService, InsertSyncMetadataRequest};
 use crate::server_db::mssql_queries;
 use crate::error::AppError;
-use crate::logger::ServiceLogger;
+use crate::logging::logger::ServiceLogger;
 use crate::t3_device::trendlog_parent_cache::{ParentKey, TrendlogParentCache};
 use once_cell::sync::OnceCell;
 use sea_orm::*;
@@ -91,7 +91,7 @@ pub unsafe fn load_t3000_function() -> bool {
     if elapsed < Duration::from_secs(FFI_MIN_STARTUP_DELAY_SECS) {
         let wait = Duration::from_secs(FFI_MIN_STARTUP_DELAY_SECS) - elapsed;
 
-        use crate::logger::ServiceLogger;
+        use crate::logging::logger::ServiceLogger;
         let mut init_logger = ServiceLogger::initialize()
             .unwrap_or_else(|_| ServiceLogger::new("fallback_init").unwrap());
         init_logger.warn(&format!(
@@ -109,7 +109,7 @@ pub unsafe fn load_t3000_function() -> bool {
     }
 
     // Create logger for initialization operations
-    use crate::logger::ServiceLogger;
+    use crate::logging::logger::ServiceLogger;
     let mut init_logger = ServiceLogger::initialize()
         .unwrap_or_else(|_| ServiceLogger::new("fallback_init").unwrap());
 
@@ -179,7 +179,7 @@ pub unsafe fn load_t3000_function() -> bool {
 const FFI_LOCK_TIMEOUT_SECS: u64 = 60;
 
 // Re-export the timeout-based lock from t3_ffi_api_service for sync service use.
-use crate::t3_device::t3_ffi_api_service::ffi_call_lock_timeout as try_acquire_ffi_lock;
+use crate::t3_device::ffi_api_service::ffi_call_lock_timeout as try_acquire_ffi_lock;
 
 // Safe wrapper to call BacnetWebView_HandleWebViewMsg
 fn call_handle_webview_msg(action: i32, buffer: &mut [u8]) -> Result<i32, String> {

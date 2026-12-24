@@ -14,7 +14,7 @@ use crate::db_connection::establish_device_conn_for_sync;
 use crate::error::AppError;
 use sea_orm::DatabaseConnection;
 
-use super::t3_ffi_sync_service::{DeviceInfo, DeviceWithPoints, PointData, T3000MainService};
+use super::ffi_sync_service::{DeviceInfo, DeviceWithPoints, PointData, T3000MainService};
 
 /// Controls where FFI sync data is written.
 pub enum SyncWriter {

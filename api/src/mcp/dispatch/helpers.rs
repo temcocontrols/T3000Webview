@@ -446,7 +446,7 @@ pub(crate) async fn point_write_ffi(
     target_field: &str,
     new_value_str: &str,
 ) -> Result<String, String> {
-    use crate::t3_device::t3_ffi_api_service::T3000FfiApiService;
+    use crate::t3_device::ffi_api_service::T3000FfiApiService;
 
     let point_type = normalize_point_type(point_type).ok_or_else(|| {
         format!("Invalid point_type: {}. Use INPUT, OUTPUT or VARIABLE", point_type)
@@ -1075,7 +1075,7 @@ pub(crate) async fn call_action17(
     object_instance: i32,
     entry_type: i32,
 ) -> Result<String, String> {
-    use crate::t3_device::t3_ffi_api_service::T3000FfiApiService;
+    use crate::t3_device::ffi_api_service::T3000FfiApiService;
 
     const ACTION17_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 

@@ -98,7 +98,7 @@ impl T3000MainService {
         }
 
         // Use unified logging - remove duplicate console logs
-        use crate::logger::ServiceLogger;
+        use crate::logging::logger::ServiceLogger;
         let mut logger =
             ServiceLogger::ffi().unwrap_or_else(|_| ServiceLogger::new("fallback_ffi").unwrap());
 

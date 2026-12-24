@@ -42,7 +42,7 @@ pub fn file_log_base_for_category(category: &str) -> &'static str {
 }
 
 fn append_file_log_line(base_filename: &str, message: &str, level_upper: &str) {
-    if let Ok(log_path) = crate::logger::create_structured_log_path(base_filename) {
+    if let Ok(log_path) = crate::logging::logger::create_structured_log_path(base_filename) {
         if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(log_path) {
             let timestamp = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S UTC");
             let log_entry = format!("[{}] [{}] {}\n", timestamp, level_upper, message);

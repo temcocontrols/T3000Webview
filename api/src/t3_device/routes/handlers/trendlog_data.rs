@@ -464,14 +464,14 @@ pub(crate) async fn save_realtime_trendlog_batch(
         .and_then(|p| p.poll_cycle_id.as_deref())
         .map(|s| s.to_string())
         .unwrap_or_else(|| flow_device.to_string()); // fallback for older frontend builds
-    let pending_ffi_steps: Vec<crate::t3_device::t3_ffi_api_service::PendingFfiPollStep> = {
-        let mut map = crate::t3_device::t3_ffi_api_service::PENDING_ACTION17_STEPS.lock().await;
+    let pending_ffi_steps: Vec<crate::t3_device::ffi_api_service::PendingFfiPollStep> = {
+        let mut map = crate::t3_device::ffi_api_service::PENDING_ACTION17_STEPS.lock().await;
         map.remove(&poll_cycle_id).unwrap_or_default()
     };
 
     // Check for a pending flow left by an HTTP action=15 call (rare).
     let pending_fh: Option<crate::logging::flow::FlowHandle> = {
-        let mut map = crate::t3_device::t3_ffi_api_service::PENDING_REALTIME_FLOWS.lock().await;
+        let mut map = crate::t3_device::ffi_api_service::PENDING_REALTIME_FLOWS.lock().await;
         map.remove(&(flow_panel, flow_device)).map(|(fh, _)| fh)
     };
 

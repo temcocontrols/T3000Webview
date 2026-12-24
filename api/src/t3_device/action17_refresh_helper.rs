@@ -156,7 +156,7 @@ pub fn normalise_action17_response(mut value: Value) -> Value {
 /// outside 1..254 with "Panel is invalid". Action 17 must use the value the C++
 /// itself holds, which is what this returns.
 pub async fn live_panel_for(serial: i32) -> Option<(i32, Option<i32>)> {
-    use crate::t3_device::t3_ffi_api_service::T3000FfiApiService;
+    use crate::t3_device::ffi_api_service::T3000FfiApiService;
 
     let service = T3000FfiApiService::new();
     for attempt in 0..3 {
