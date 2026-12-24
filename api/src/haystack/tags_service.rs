@@ -32,7 +32,7 @@ pub struct PointTagEntry {
     pub point_type: String,
     /// Point index as stored in the tag tables (0-based).
     pub point_index: String,
-    /// Same point as `t3000_point_read` / `t3000_point_write` expect (1-based).
+    /// Same point as `t3_point_read` / `t3_point_write` expect (1-based).
     /// Without it an AI reading a tag gets index 0 for IN1 and writes one point off.
     pub point_index_1based: i32,
     pub point_id: String,

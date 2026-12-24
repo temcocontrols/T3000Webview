@@ -9,8 +9,8 @@
         1. POST   /api/mcp                    initialize            -> protocolVersion + Mcp-Session-Id
         2. POST   /api/mcp                    notifications/initialized -> 202 Accepted, empty body
         3. POST   /api/mcp                    tools/list            -> tool count, unique names, object schemas
-        4. POST   /api/mcp                    tools/call t3000_ping  -> {"status":"ok"}
-        5. POST   /api/mcp                    tools/call t3000_get_version -> toolCount matches tools/list
+        4. POST   /api/mcp                    tools/call t3_ping  -> {"status":"ok"}
+        5. POST   /api/mcp                    tools/call t3_get_version -> toolCount matches tools/list
         6. POST   /api/mcp                    ping (protocol)       -> empty result
         7. POST   /api/mcp                    unknown method        -> error -32601
         8. GET    /api/mcp                    SSE handshake         -> event: endpoint
@@ -42,7 +42,7 @@ param(
     [switch]$SkipSessionDelete,
     # Real-data checks: call the read-only tools and show what they return.
     [switch]$RealData,
-    # Device used by the real-data checks (default: first device from t3000_device_list).
+    # Device used by the real-data checks (default: first device from t3_device_list).
     [int]$SerialNumber = 0
 )
 
@@ -158,19 +158,19 @@ $badSchema = @($tools | Where-Object { $_.inputSchema.type -ne 'object' }).Count
 $ok = ($list.Status -eq 200) -and ($script:ToolCount -gt 0) -and ($unique -eq $script:ToolCount) -and ($badSchema -eq 0)
 Write-Result 'POST tools/list' $ok ("$($script:ToolCount) tools, $unique unique, $badSchema bad schemas")
 
-# ── 4. tools/call t3000_ping ───────────────────────────────────────────────────
-$call = Invoke-McpPost -Body (New-RpcRequest 'tools/call' @{ name = 't3000_ping'; arguments = @{} })
+# ── 4. tools/call t3_ping ───────────────────────────────────────────────────
+$call = Invoke-McpPost -Body (New-RpcRequest 'tools/call' @{ name = 't3_ping'; arguments = @{} })
 $callJson = $call.Body | ConvertFrom-Json
 $pingPayload = $callJson.result.content[0].text | ConvertFrom-Json
 $ok = ($callJson.result.isError -ne $true) -and ($pingPayload.status -eq 'ok')
-Write-Result 'POST tools/call t3000_ping' $ok ($pingPayload.status)
+Write-Result 'POST tools/call t3_ping' $ok ($pingPayload.status)
 
-# ── 5. tools/call t3000_get_version ───────────────────────────────────────────
-$ver = Invoke-McpPost -Body (New-RpcRequest 'tools/call' @{ name = 't3000_get_version'; arguments = @{} })
+# ── 5. tools/call t3_get_version ───────────────────────────────────────────
+$ver = Invoke-McpPost -Body (New-RpcRequest 'tools/call' @{ name = 't3_get_version'; arguments = @{} })
 $verJson = $ver.Body | ConvertFrom-Json
 $verPayload = $verJson.result.content[0].text | ConvertFrom-Json
 $ok = ($verPayload.toolCount -eq $script:ToolCount)
-Write-Result 'POST tools/call t3000_get_version' $ok ("toolCount=" + $verPayload.toolCount + " (tools/list said " + $script:ToolCount + ")")
+Write-Result 'POST tools/call t3_get_version' $ok ("toolCount=" + $verPayload.toolCount + " (tools/list said " + $script:ToolCount + ")")
 
 # ── 6. protocol ping ──────────────────────────────────────────────────────────
 $p = Invoke-McpPost -Body (New-RpcRequest 'ping' $null)
@@ -211,12 +211,12 @@ if ($RealData) {
 
     # Device list — must return the devices T3000 knows about
     $devices = $null
-    $devCall = Invoke-McpPost -Body (New-RpcRequest 'tools/call' @{ name = 't3000_device_list'; arguments = @{} })
+    $devCall = Invoke-McpPost -Body (New-RpcRequest 'tools/call' @{ name = 't3_device_list'; arguments = @{} })
     $devJson = $devCall.Body | ConvertFrom-Json
     $devPayload = $devJson.result.content[0].text | ConvertFrom-Json
     $devices = @($devPayload.devices)
     $ok = ($devJson.result.isError -ne $true) -and ($devices.Count -gt 0)
-    Write-Result 'tools/call t3000_device_list' $ok ("$($devices.Count) device(s)")
+    Write-Result 'tools/call t3_device_list' $ok ("$($devices.Count) device(s)")
     if ($ok) {
         foreach ($d in $devices) {
             Write-Host ("        serial={0,-8} name={1,-14} io={2}/{3} online={4}" -f $d.serial, $d.name, $d.input_count, $d.output_count, $d.is_online) -ForegroundColor DarkGray
@@ -234,41 +234,41 @@ if ($RealData) {
 
     # Points for that device
     if ($serial) {
-        $ptCall = Invoke-McpPost -Body (New-RpcRequest 'tools/call' @{ name = 't3000_device_get_points'; arguments = @{ serial_number = $serial } })
+        $ptCall = Invoke-McpPost -Body (New-RpcRequest 'tools/call' @{ name = 't3_device_get_points'; arguments = @{ serial_number = $serial } })
         $ptJson = $ptCall.Body | ConvertFrom-Json
         $ptPayload = $ptJson.result.content[0].text | ConvertFrom-Json
         $ok = ($ptJson.result.isError -ne $true) -and ($null -ne $ptPayload.total)
-        Write-Result ('tools/call t3000_device_get_points ' + $serial) $ok ("total=" + $ptPayload.total)
+        Write-Result ('tools/call t3_device_get_points ' + $serial) $ok ("total=" + $ptPayload.total)
 
         # Read the first input point that has a value (read-only)
         if (-not $target.is_online) {
-            Write-Host ("  SKIP  {0,-42} {1}" -f "tools/call t3000_point_read $serial", "device $serial is offline — no live value to read") -ForegroundColor Yellow
+            Write-Host ("  SKIP  {0,-42} {1}" -f "tools/call t3_point_read $serial", "device $serial is offline — no live value to read") -ForegroundColor Yellow
         } else {
             $readOk = $false
             for ($i = 1; $i -le 8 -and -not $readOk; $i++) {
                 $rdCall = Invoke-McpPost -Body (New-RpcRequest 'tools/call' @{
-                    name = 't3000_point_read'
+                    name = 't3_point_read'
                     arguments = @{ serial_number = $serial; point_type = 'INPUT'; point_index = $i }
                 })
                 $rdJson = $rdCall.Body | ConvertFrom-Json
                 $rdPayload = $rdJson.result.content[0].text | ConvertFrom-Json
                 if ($null -ne $rdPayload.value -or $rdPayload.label) {
                     $readOk = $true
-                    Write-Result ('tools/call t3000_point_read INPUT ' + $i) $true ("label='" + $rdPayload.label + "' value=" + $rdPayload.value + " " + $rdPayload.engineering_units)
+                    Write-Result ('tools/call t3_point_read INPUT ' + $i) $true ("label='" + $rdPayload.label + "' value=" + $rdPayload.value + " " + $rdPayload.engineering_units)
                 }
             }
             if (-not $readOk) {
-                Write-Result ('tools/call t3000_point_read ' + $serial + ' INPUT 1..8') $false 'no input point returned a value'
+                Write-Result ('tools/call t3_point_read ' + $serial + ' INPUT 1..8') $false 'no input point returned a value'
             }
         }
     }
 
     # Building summary
-    $sumCall = Invoke-McpPost -Body (New-RpcRequest 'tools/call' @{ name = 't3000_building_summary'; arguments = @{} })
+    $sumCall = Invoke-McpPost -Body (New-RpcRequest 'tools/call' @{ name = 't3_building_summary'; arguments = @{} })
     $sumJson = $sumCall.Body | ConvertFrom-Json
     $sumText = [string]$sumJson.result.content[0].text
     $ok = ($sumJson.result.isError -ne $true)
-    Write-Result 'tools/call t3000_building_summary' $ok ($sumText.Substring(0, [Math]::Min(80, $sumText.Length)) -replace "`r?`n", ' ')
+    Write-Result 'tools/call t3_building_summary' $ok ($sumText.Substring(0, [Math]::Min(80, $sumText.Length)) -replace "`r?`n", ' ')
 }
 
 # ── 10. DELETE session ────────────────────────────────────────────────────────

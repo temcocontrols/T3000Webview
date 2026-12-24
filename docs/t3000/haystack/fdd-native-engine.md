@@ -29,7 +29,7 @@ roles, confirm windows) but re‑implemented **natively in T3000's Rust stack**:
 | Role source | **Haystack/Brick tags** | already in T3000 (`HAYSTACK_POINT_TAGS`, `HAYSTACK_POINT_BRICK_CLASS`) |
 | Time-series | **TRENDLOG_DATA_DETAIL** | existing history; pivot to wide samples on demand |
 | Discovery | **not built** | explicit `analyze` calls; scheduled scans are a later phase |
-| Findings | **`FDD_FINDINGS` table** | `t3000_fdd_analyze` persists active faults; `t3000_fdd_faults` lists history |
+| Findings | **`FDD_FINDINGS` table** | `t3_fdd_analyze` persists active faults; `t3_fdd_faults` lists history |
 
 ---
 
@@ -52,8 +52,8 @@ roles, confirm windows) but re‑implemented **natively in T3000's Rust stack**:
 │   HAYSTACK_          TRENDLOG_         FDD_RULES (DB rows: rule_kind + params)            │
 │   POINT_TAGS         DATA_DETAIL                                                          │
 │                                                                                           │
-│   MCP tools (new): t3000_fdd_rules_list · rule_create · rule_update · rule_toggle ·       │
-│                    t3000_fdd_analyze · t3000_fdd_faults                                   │
+│   MCP tools (new): t3_fdd_rules_list · rule_create · rule_update · rule_toggle ·       │
+│                    t3_fdd_analyze · t3_fdd_faults                                   │
 │                    → tools.rs / dispatch.rs → AI chat                                     │
 └───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -79,8 +79,8 @@ CREATE TABLE IF NOT EXISTS FDD_RULES (
 );
 ```
 
-> `FDD_FINDINGS` stores persisted fault detections — written by `t3000_fdd_analyze` and read
-> by `t3000_fdd_faults`. Time-series and tags reuse existing tables.
+> `FDD_FINDINGS` stores persisted fault detections — written by `t3_fdd_analyze` and read
+> by `t3_fdd_faults`. Time-series and tags reuse existing tables.
 
 ### Seed
 
@@ -230,19 +230,19 @@ Starter catalog (16 rules). All are DB rows seeded on first run; every rule is t
 
 | Action | MCP tool | DB effect | Like |
 |---|---|---|---|
-| List rules | `t3000_fdd_rules_list` | `SELECT * FROM FDD_RULES` | `t3000_haystack_list_rules` |
-| Create custom rule | `t3000_fdd_rule_create` (confirm) | `INSERT` | `t3000_rule_create` |
-| Edit rule / tune params | `t3000_fdd_rule_update` (confirm) | `UPDATE params_json` | — |
-| Enable / disable | `t3000_fdd_rule_toggle` (confirm) | `UPDATE enabled` | `t3000_rule_toggle` |
-| Backup / share | `t3000_fdd_rule_export` → JSON | read | — |
-| Restore | `t3000_fdd_rule_import` (confirm) | upsert | — |
+| List rules | `t3_fdd_rules_list` | `SELECT * FROM FDD_RULES` | `t3_haystack_list_rules` |
+| Create custom rule | `t3_fdd_rule_create` (confirm) | `INSERT` | `t3_rule_create` |
+| Edit rule / tune params | `t3_fdd_rule_update` (confirm) | `UPDATE params_json` | — |
+| Enable / disable | `t3_fdd_rule_toggle` (confirm) | `UPDATE enabled` | `t3_rule_toggle` |
+| Backup / share | `t3_fdd_rule_export` → JSON | read | — |
+| Restore | `t3_fdd_rule_import` (confirm) | upsert | — |
 
-**Tool input example — `t3000_fdd_rule_toggle`:**
+**Tool input example — `t3_fdd_rule_toggle`:**
 ```json
 { "rule_id": "ECON-4", "enabled": false, "confirm": true }
 ```
 
-**Tool input example — `t3000_fdd_analyze`:**
+**Tool input example — `t3_fdd_analyze`:**
 ```json
 {
   "serial_number": 123,
@@ -278,16 +278,16 @@ Starter catalog (16 rules). All are DB rows seeded on first run; every rule is t
 
 ## 9. AI chat integration
 
-`t3000_fdd_*` tools join `TOOLS` → `get_all_tool_defs()` automatically. A user asks:
+`t3_fdd_*` tools join `TOOLS` → `get_all_tool_defs()` automatically. A user asks:
 
 > "Why is AHU-1 faulting?"
 
-The AI calls `t3000_fdd_analyze {serial_number:123, equipment:"AHU-1", range_hours:24}` →
-gets findings → explains in plain language + suggests fixes (optionally via `t3000_doc_read`
-/ `t3000_device_diagnostics`).
+The AI calls `t3_fdd_analyze {serial_number:123, equipment:"AHU-1", range_hours:24}` →
+gets findings → explains in plain language + suggests fixes (optionally via `t3_doc_read`
+/ `t3_device_diagnostics`).
 
 Frontend additions (same pipeline as existing tools):
-- `useAiChatStream.ts` tool labels (e.g. `t3000_fdd_analyze: 'Running fault detection…'`)
+- `useAiChatStream.ts` tool labels (e.g. `t3_fdd_analyze: 'Running fault detection…'`)
 - `McpServerPage.tsx` tool-table rows + Examples prompts
 
 ---
@@ -295,7 +295,7 @@ Frontend additions (same pipeline as existing tools):
 ## 10. Testing
 
 - **Unit** (no DB): build synthetic `Vec<Sample>`, run `eval_rule` per `rule_kind`, assert `fault_hours` (streak/confirm behaviour).
-- **Integration** (MCP test suite, like `device_operations.rs`): tool existence + schema; DB test seeds `FDD_RULES`, runs `t3000_fdd_analyze` against a small synthetic series inserted into `TRENDLOG_DATA_DETAIL`.
+- **Integration** (MCP test suite, like `device_operations.rs`): tool existence + schema; DB test seeds `FDD_RULES`, runs `t3_fdd_analyze` against a small synthetic series inserted into `TRENDLOG_DATA_DETAIL`.
 - **Tool-count** test: bump the count in `tool_definitions.rs` when tools are added.
 
 ---
@@ -303,7 +303,7 @@ Frontend additions (same pipeline as existing tools):
 ## 11. Known limitations
 
 - **Tag coverage** — rules only fire where auto-tagging produced the required roles.
-  `t3000_fdd_analyze` returns `roles_found` per analysis so gaps are visible.
+  `t3_fdd_analyze` returns `roles_found` per analysis so gaps are visible.
 - **Trendlog resolution** — low-resolution logs limit detection quality; `poll_seconds` in
   each rule must match the actual trendlog log interval for accurate fault hours.
 - **Rule correctness** — the starter catalog is heuristic; thresholds should be validated

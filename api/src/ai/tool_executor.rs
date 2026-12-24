@@ -50,6 +50,10 @@ pub async fn execute_tool(
     let result_str = mcp::execute_tool(name, &args, &db).await
         .map_err(|e| format!("Tool {} failed: {}", name, e))?;
 
+    // A tool result may still spell a tool reference the old way (`t3000_point_read`)
+    // and may name the shipped "T3000"; the model is only told this build's names.
+    let result_str = crate::mcp::wire::rewrite_tool_refs(&crate::app_config::brand_text(&result_str));
+
     // (routes.rs logs success with timing)
 
     // Parse result string back into JSON for the LLM

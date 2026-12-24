@@ -7,6 +7,7 @@ use tracing::info;
 
 use crate::mcp::types::{JsonRpcRequest, JsonRpcResponse, JsonRpcError, ToolDef};
 use crate::mcp::tools::TOOLS;
+use crate::mcp::wire;
 use crate::mcp::server::{mcp_log, server_name, SERVER_VERSION, PROTOCOL_VERSION};
 
 use super::*;
@@ -209,8 +210,9 @@ pub(crate) async fn handle_request(req: &JsonRpcRequest, db: &sea_orm::DatabaseC
         "initialize" => handle_initialize(req),
         // Protocol-level keepalive (MCP spec: servers MUST answer `ping` with {}).
         "ping" => handle_ping(req),
-        // Legacy alias kept for clients that used the tool name as a method.
-        "t3000_ping" => handle_ping(req),
+        // Legacy alias kept for clients that used the tool name as a method —
+        // the current id or the old `t3000_*` spelling.
+        m if m == "t3_ping" || m == "t3000_ping" => handle_ping(req),
         "tools/list" => handle_tools_list(req),
         "tools/call" => handle_tools_call(req, db).await,
         _ => JsonRpcResponse {
@@ -241,15 +243,21 @@ pub(crate) fn handle_initialize(req: &JsonRpcRequest) -> JsonRpcResponse {
                     "listChanged": true
                 }
             },
-            "instructions": crate::app_config::brand_text(INITIALIZE_INSTRUCTIONS)
+            "instructions": wire::rewrite_tool_refs(&initialize_instructions())
         })),
         error: None,
     }
 }
 
 /// Shown to the client after `initialize` — models pick tools more reliably when
-/// they know where to start and which calls need confirmation.
-pub(crate) const INITIALIZE_INSTRUCTIONS: &str = "T3000 building automation server. Start with t3000_device_list to discover devices, then t3000_device_get_points or t3000_point_read with a serial_number. Writes (t3000_point_write, t3000_settings_write, t3000_device_control, deletes) require confirm: true. Haystack tagging lives under t3000_haystack_*; fault detection under t3000_fdd_*.";
+/// they know where to start and which calls need confirmation. The leading
+/// product name is the running build's (`AppOutputName`), not the shipped one.
+pub(crate) fn initialize_instructions() -> String {
+    format!(
+        "{} building automation server. Start with t3_device_list to discover devices, then t3_device_get_points or t3_point_read with a serial_number. Writes (t3_point_write, t3_settings_write, t3_device_control, deletes) require confirm: true. Haystack tagging lives under t3_haystack_*; fault detection under t3_fdd_*.",
+        crate::app_config::app_name()
+    )
+}
 
 /// MCP tool annotations (protocol 2025-03-26). Derived from the schema so it can
 /// never drift: a tool that asks for `confirm` mutates state and is destructive.
@@ -275,25 +283,30 @@ pub(crate) fn tool_annotations(tool: &ToolDef) -> Value {
 
 /// Tools that change state but do not take a `confirm` flag.
 pub(crate) const MUTATING_TOOLS: &[&str] = &[
-    "t3000_rule_create",
-    "t3000_rule_toggle",
-    "t3000_task_create",
-    "t3000_task_update",
-    "t3000_task_delete",
-    "t3000_memory_save",
-    "t3000_memory_delete",
-    "t3000_alarm_acknowledge",
-    "t3000_set_chat_device",
-    "t3000_scan_network",
-    "t3000_scan_all",
-    "t3000_device_refresh",
-    "t3000_haystack_auto_tag",
+    "t3_rule_create",
+    "t3_rule_toggle",
+    "t3_task_create",
+    "t3_task_update",
+    "t3_task_delete",
+    "t3_memory_save",
+    "t3_memory_delete",
+    "t3_alarm_acknowledge",
+    "t3_set_chat_device",
+    "t3_scan_network",
+    "t3_scan_all",
+    "t3_device_refresh",
+    "t3_haystack_auto_tag",
 ];
 
 /// Closest real tool names for a misspelled/unknown one — LLMs guess names often,
 /// and suggesting the right ones avoids a pointless retry loop.
-pub(crate) fn suggest_tool_names(query: &str, limit: usize) -> Vec<&'static str> {
-    let query = query.trim().trim_start_matches("t3000_").to_ascii_lowercase();
+pub(crate) fn suggest_tool_names(query: &str, limit: usize) -> Vec<String> {
+    // Strip whatever prefix the caller used (`t3_` or the legacy `t3000_`).
+    let query = query
+        .trim()
+        .trim_start_matches(wire::TOOL_PREFIX)
+        .trim_start_matches(wire::LEGACY_PREFIX)
+        .to_ascii_lowercase();
     if query.is_empty() {
         return Vec::new();
     }
@@ -301,7 +314,7 @@ pub(crate) fn suggest_tool_names(query: &str, limit: usize) -> Vec<&'static str>
     let mut scored: Vec<(usize, &'static str)> = TOOLS
         .iter()
         .filter_map(|tool| {
-            let name = tool.name.trim_start_matches("t3000_").to_ascii_lowercase();
+            let name = tool.name.trim_start_matches(wire::TOOL_PREFIX).to_ascii_lowercase();
             let score = if name == query {
                 0
             } else if name.contains(&query) || query.contains(&name) {
@@ -316,7 +329,11 @@ pub(crate) fn suggest_tool_names(query: &str, limit: usize) -> Vec<&'static str>
         .collect();
 
     scored.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(b.1)));
-    scored.into_iter().take(limit).map(|(_, name)| name).collect()
+    scored
+        .into_iter()
+        .take(limit)
+        .map(|(_, name)| name.to_string())
+        .collect()
 }
 
 /// Small capped Levenshtein distance (only used for name suggestions).
@@ -354,14 +371,15 @@ pub(crate) fn handle_ping(req: &JsonRpcRequest) -> JsonRpcResponse {
 }
 
 pub(crate) fn handle_tools_list(req: &JsonRpcRequest) -> JsonRpcResponse {
+    // The advertised name is the tool id itself (`t3_point_read`).
     let tools: Vec<Value> = TOOLS
         .iter()
         .map(|t| {
             json!({
                 "name": t.name,
-                "title": crate::app_config::brand_text(t.title),
-                "description": crate::app_config::brand_text(t.description),
-                "inputSchema": t.input_schema,
+                "title": wire::rewrite_tool_refs(&crate::app_config::brand_text(t.title)),
+                "description": wire::rewrite_tool_refs(&crate::app_config::brand_text(t.description)),
+                "inputSchema": wire::rewrite_value(&t.input_schema),
                 "annotations": tool_annotations(t)
             })
         })
@@ -389,9 +407,13 @@ pub(crate) async fn handle_tools_call(req: &JsonRpcRequest, db: &sea_orm::Databa
     };
 
     let tool_name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
+    // A client calls the tool id (`t3_point_read`) or, if it was configured
+    // against an older build, the legacy `t3000_point_read` — both map to the
+    // id the dispatch table is keyed on.
+    let canonical = wire::canonical_name(tool_name);
     let arguments = params.get("arguments").cloned().unwrap_or(Value::Null);
 
-    let result = execute_tool(tool_name, &arguments, db).await;
+    let result = execute_tool(&canonical, &arguments, db).await;
 
     match result {
         Ok(content) => JsonRpcResponse {
@@ -401,7 +423,7 @@ pub(crate) async fn handle_tools_call(req: &JsonRpcRequest, db: &sea_orm::Databa
                 "content": [
                     {
                         "type": "text",
-                        "text": crate::app_config::brand_text(&content)
+                        "text": wire::rewrite_tool_refs(&crate::app_config::brand_text(&content))
                     }
                 ]
             })),
@@ -415,7 +437,7 @@ pub(crate) async fn handle_tools_call(req: &JsonRpcRequest, db: &sea_orm::Databa
                 "content": [
                     {
                         "type": "text",
-                        "text": crate::app_config::brand_text(&e)
+                        "text": wire::rewrite_tool_refs(&crate::app_config::brand_text(&e))
                     }
                 ],
                 "isError": true
@@ -534,7 +556,7 @@ pub(crate) async fn point_write_ffi(
             if !crate::mcp::range_tables::is_valid_range_code(point_type, code, cur_digital) {
                 let table = if cur_digital { "digital" } else { "analog" };
                 return Err(format!(
-                    "Range code {} is not a valid {} {} code. Use t3000_point_read to see the current range/units, or pick a code from the {} table.",
+                    "Range code {} is not a valid {} {} code. Use t3_point_read to see the current range/units, or pick a code from the {} table.",
                     code,
                     point_type,
                     table,
@@ -1116,7 +1138,7 @@ pub(crate) async fn call_action17(
     Err("T3000 is still initialising, please retry shortly".to_string())
 }
 
-/// Compact device record shared by `t3000_device_list` and `t3000_device_get`
+/// Compact device record shared by `t3_device_list` and `t3_device_get`
 /// so both return an identical snake_case shape (`serial`, `name`, `is_online`).
 pub(crate) fn device_summary(
     device: &crate::t3_device::services::DeviceWithStats,

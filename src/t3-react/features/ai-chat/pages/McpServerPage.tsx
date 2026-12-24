@@ -5,6 +5,9 @@
  * Lives under the AI Assistant menu. Shows how to connect LLM agents
  * (Claude Desktop, VS Code Copilot, Cursor, Cline, etc.) to the T3000
  * MCP server, plus a library of natural-language prompt examples.
+ *
+ * Tool names shown here carry the `t3_` wire prefix — the same names
+ * `tools/list` advertises and `GET /api/ai/tools` returns.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -46,9 +49,9 @@ const McpServerPage: React.FC = () => {
 
 // ═══ MCP Tab ═══
 
-const MCP_CONFIG_CLAUDE = `{
+const mcpConfigClaude = (serverName: string) => `{
   "mcpServers": {
-    "T3000": {
+    "${serverName}": {
       "command": "npx",
       "args": [
         "-y",
@@ -60,9 +63,9 @@ const MCP_CONFIG_CLAUDE = `{
   }
 }`;
 
-const MCP_CONFIG_VSCODE = `{
+const mcpConfigVscode = (serverName: string) => `{
   "servers": {
-    "T3000": {
+    "${serverName}": {
       "type": "http",
       "url": "http://<host>:9103/api/mcp"
     }
@@ -92,25 +95,41 @@ interface ToolSection {
  * never make the page incomplete.
  */
 const TOOL_SECTIONS: Array<{ title: string; tools: string[] }> = [
-  { title: 'Haystack Tagging', tools: ['t3000_haystack_list_tags', 't3000_haystack_get_point_tags', 't3000_haystack_search_points', 't3000_haystack_auto_tag', 't3000_haystack_preview_tags', 't3000_haystack_list_rules', 't3000_haystack_get_brick_class'] },
-  { title: 'Core', tools: ['t3000_ping', 't3000_get_version', 't3000_describe_tool'] },
-  { title: 'Data & Metadata', tools: ['t3000_device_list', 't3000_device_get', 't3000_device_get_points', 't3000_point_get_metadata', 't3000_metadata_search', 't3000_point_search'] },
-  { title: 'Discovery & Scan', tools: ['t3000_scan_network', 't3000_scan_all', 't3000_device_refresh'] },
-  { title: 'Operational', tools: ['t3000_point_read', 't3000_point_write', 't3000_point_read_batch', 't3000_point_write_batch', 't3000_point_batch_metadata'] },
-  { title: 'Analytics', tools: ['t3000_haystack_validate', 't3000_haystack_export'] },
-  { title: 'Rules Management', tools: ['t3000_rule_toggle', 't3000_rule_create'] },
-  { title: 'Alarms & Trends', tools: ['t3000_alarm_list', 't3000_alarm_acknowledge', 't3000_trendlog_query'] },
-  { title: 'Device Operations', tools: ['t3000_trendlog_list', 't3000_trendlog_export', 't3000_device_delete', 't3000_schedule_list'] },
-  { title: 'Settings', tools: ['t3000_settings_read', 't3000_settings_write', 't3000_device_control'] },
-  { title: 'Control Logic', tools: ['t3000_program_list', 't3000_program_read', 't3000_alarm_settings_read', 't3000_users_list', 't3000_graphics_list'] },
-  { title: 'Documentation', tools: ['t3000_doc_list', 't3000_doc_read', 't3000_pid_list', 't3000_holiday_list', 't3000_building_summary'] },
-  { title: 'Task Management', tools: ['t3000_task_create', 't3000_task_list', 't3000_task_update', 't3000_task_delete'] },
-  { title: 'Site Memory', tools: ['t3000_memory_save', 't3000_memory_list', 't3000_memory_delete'] },
-  { title: 'Diagnostics', tools: ['t3000_device_diagnostics', 't3000_device_diagnostics_batch'] },
-  { title: 'Fault Detection & Diagnostics (FDD)', tools: ['t3000_fdd_rules_list', 't3000_fdd_analyze', 't3000_fdd_rule_create', 't3000_fdd_rule_update', 't3000_fdd_rule_toggle', 't3000_fdd_rule_export', 't3000_fdd_rule_import', 't3000_fdd_faults'] },
-  { title: 'Navigation', tools: ['t3000_nav_list', 't3000_nav_search', 't3000_nav_redirect', 't3000_page_info', 't3000_device_current', 't3000_set_chat_device'] },
-  { title: 'Reports & Help', tools: ['t3000_report_self_check', 't3000_report_docs_search', 't3000_report_docs_page'] },
+  { title: 'Haystack Tagging', tools: ['t3_haystack_list_tags', 't3_haystack_get_point_tags', 't3_haystack_search_points', 't3_haystack_auto_tag', 't3_haystack_preview_tags', 't3_haystack_list_rules', 't3_haystack_get_brick_class'] },
+  { title: 'Core', tools: ['t3_ping', 't3_get_version', 't3_describe_tool'] },
+  { title: 'Data & Metadata', tools: ['t3_device_list', 't3_device_get', 't3_device_get_points', 't3_point_get_metadata', 't3_metadata_search', 't3_point_search'] },
+  { title: 'Discovery & Scan', tools: ['t3_scan_network', 't3_scan_all', 't3_device_refresh'] },
+  { title: 'Operational', tools: ['t3_point_read', 't3_point_write', 't3_point_read_batch', 't3_point_write_batch', 't3_point_batch_metadata'] },
+  { title: 'Analytics', tools: ['t3_haystack_validate', 't3_haystack_export'] },
+  { title: 'Rules Management', tools: ['t3_rule_toggle', 't3_rule_create'] },
+  { title: 'Alarms & Trends', tools: ['t3_alarm_list', 't3_alarm_acknowledge', 't3_trendlog_query'] },
+  { title: 'Device Operations', tools: ['t3_trendlog_list', 't3_trendlog_export', 't3_device_delete', 't3_schedule_list'] },
+  { title: 'Settings', tools: ['t3_settings_read', 't3_settings_write', 't3_device_control'] },
+  { title: 'Control Logic', tools: ['t3_program_list', 't3_program_read', 't3_alarm_settings_read', 't3_users_list', 't3_graphics_list'] },
+  { title: 'Documentation', tools: ['t3_doc_list', 't3_doc_read', 't3_pid_list', 't3_holiday_list', 't3_building_summary'] },
+  { title: 'Task Management', tools: ['t3_task_create', 't3_task_list', 't3_task_update', 't3_task_delete'] },
+  { title: 'Site Memory', tools: ['t3_memory_save', 't3_memory_list', 't3_memory_delete'] },
+  { title: 'Diagnostics', tools: ['t3_device_diagnostics', 't3_device_diagnostics_batch'] },
+  { title: 'Fault Detection & Diagnostics (FDD)', tools: ['t3_fdd_rules_list', 't3_fdd_analyze', 't3_fdd_rule_create', 't3_fdd_rule_update', 't3_fdd_rule_toggle', 't3_fdd_rule_export', 't3_fdd_rule_import', 't3_fdd_faults'] },
+  { title: 'Navigation', tools: ['t3_nav_list', 't3_nav_search', 't3_nav_redirect', 't3_page_info', 't3_device_current', 't3_set_chat_device'] },
+  { title: 'Reports & Help', tools: ['t3_report_self_check', 't3_report_docs_search', 't3_report_docs_page'] },
 ];
+
+const KNOWN_TOOLS = new Set(TOOL_SECTIONS.flatMap((section) => section.tools));
+
+/**
+ * The API may still report the legacy `t3000_` ids (an older build of the Rust
+ * DLL predates the wire prefix). The table always shows the `t3_` name.
+ */
+const toWireName = (name: string): string => {
+  if (!name.startsWith('t3000_')) return name;
+  const candidate = `t3_${name.slice('t3000_'.length)}`;
+  return KNOWN_TOOLS.has(candidate) ? candidate : name;
+};
+
+/** Same rewrite for tool references mentioned inside a description. */
+const rewriteToolRefs = (text: string): string =>
+  text.replace(/\bt3000_[a-z0-9_]+/g, (match) => toWireName(match));
 
 const formatToolType = (prop?: { type?: string; items?: { type?: string }; enum?: string[] }): string => {
   if (!prop) return 'any';
@@ -160,7 +179,12 @@ function useMcpToolCatalog() {
       const res = await fetch(`${API_BASE_URL}/api/ai/tools`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const body = await res.json();
-      setTools(Array.isArray(body?.tools) ? body.tools : []);
+      const list: McpTool[] = Array.isArray(body?.tools) ? body.tools : [];
+      setTools(list.map((tool) => ({
+        ...tool,
+        name: toWireName(tool.name),
+        description: rewriteToolRefs(tool.description ?? ''),
+      })));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'request failed');
       setTools([]);
@@ -179,6 +203,9 @@ function useMcpToolCatalog() {
 const McpTab: React.FC = () => {
   const [copied, setCopied] = useState<string | null>(null);
   const brand = useBrandText();
+  // The server key in the snippets carries this build's name ("T22222") instead of the shipped one.
+  const claudeConfig = mcpConfigClaude(brand('T3000'));
+  const vscodeConfig = mcpConfigVscode(brand('T3000'));
   const { tools, error: toolError, loading: toolsLoading, reload: reloadTools } = useMcpToolCatalog();
   const toolSections = React.useMemo(() => groupTools(tools), [tools]);
   const toolCount = toolsLoading || toolError ? null : tools.length;
@@ -225,13 +252,13 @@ const McpTab: React.FC = () => {
               lineHeight: 1.5,
               flex: 1,
             }}>
-              <code>{MCP_CONFIG_CLAUDE}</code>
+              <code>{claudeConfig}</code>
             </pre>
             <Button
               size="small" appearance="subtle"
               icon={copied === 'claude' ? <CheckmarkCircleRegular style={{ color: '#1e7e34' }} /> : <CopyRegular />}
               style={{ position: 'absolute', top: 22, right: 2, minHeight: 22, height: 22 }}
-              onClick={() => handleCopy(MCP_CONFIG_CLAUDE, 'claude')}
+              onClick={() => handleCopy(claudeConfig, 'claude')}
             >{copied === 'claude' ? 'Copied' : ''}</Button>
           </div>
 
@@ -249,13 +276,13 @@ const McpTab: React.FC = () => {
               lineHeight: 1.5,
               flex: 1,
             }}>
-              <code>{MCP_CONFIG_VSCODE}</code>
+              <code>{vscodeConfig}</code>
             </pre>
             <Button
               size="small" appearance="subtle"
               icon={copied === 'vscode' ? <CheckmarkCircleRegular style={{ color: '#1e7e34' }} /> : <CopyRegular />}
               style={{ position: 'absolute', top: 22, right: 2, minHeight: 22, height: 22 }}
-              onClick={() => handleCopy(MCP_CONFIG_VSCODE, 'vscode')}
+              onClick={() => handleCopy(vscodeConfig, 'vscode')}
             >{copied === 'vscode' ? 'Copied' : ''}</Button>
           </div>
         </div>
@@ -272,7 +299,7 @@ const McpTab: React.FC = () => {
               <li>Paste the <strong>Claude Desktop</strong> config (left) into <code>claude_desktop_config.json</code></li>
               <li>Make sure <code>npx</code> is installed (<code>npm install -g npx</code> if needed)</li>
               <li>Restart Claude Desktop — first run will download <code>mcp-remote</code> automatically</li>
-              <li>Look for the 🔌 icon — you should see all {toolCount ?? '…'} T3000 tools available</li>
+              <li>Look for the 🔌 icon — you should see all {toolCount ?? '…'} {brand('T3000')} tools available</li>
             </ol>
           </div>
 
@@ -300,7 +327,7 @@ const McpTab: React.FC = () => {
               <li>Open your MCP settings (Cursor: <code>.cursor/mcp.json</code>, Cline: MCP Servers view, Continue: <code>config.json</code>)</li>
               <li>Use the <strong>Claude Desktop</strong> config (left) — same <code>mcp-remote</code> approach</li>
               <li>Restart or reload the extension</li>
-              <li>Verify: {brand('ask "list T3000 devices"')} — it should call <code>t3000_device_list</code></li>
+              <li>Verify: {brand('ask "list T3000 devices"')} — it should call <code>t3_device_list</code></li>
             </ol>
           </div>
         </div>
@@ -364,140 +391,141 @@ interface PromptCategory {
 const promptCategories: PromptCategory[] = [
   {
     name: 'Haystack Tagging', tools: 7, items: [
-      { prompt: 'What Haystack tags are available?', tool: 't3000_haystack_list_tags', desc: 'List all tag definitions with categories and docs' },
-      { prompt: 'What tags are assigned to device 233626?', tool: 't3000_haystack_get_point_tags', desc: 'Get all tags for a device\'s points' },
-      { prompt: 'Search for all temperature sensors', tool: 't3000_haystack_search_points', desc: 'Find points with temp and sensor tags' },
-      { prompt: 'Auto-tag device 233626', tool: 't3000_haystack_auto_tag', desc: 'Run auto-tagging on a single device' },
-      { prompt: 'Preview what tags would be assigned to device 240488', tool: 't3000_haystack_preview_tags', desc: 'Dry-run without writing to DB' },
-      { prompt: 'List the Haystack auto-tagging rules', tool: 't3000_haystack_list_rules', desc: 'Show all regex rules with status' },
-      { prompt: 'What Brick class does input 8 on device 237219 have?', tool: 't3000_haystack_get_brick_class', desc: 'Check Brick ontology assignments' },
+      { prompt: 'What Haystack tags are available?', tool: 't3_haystack_list_tags', desc: 'List all tag definitions with categories and docs' },
+      { prompt: 'What tags are assigned to device 233626?', tool: 't3_haystack_get_point_tags', desc: 'Get all tags for a device\'s points' },
+      { prompt: 'Search for all temperature sensors', tool: 't3_haystack_search_points', desc: 'Find points with temp and sensor tags' },
+      { prompt: 'Auto-tag device 233626', tool: 't3_haystack_auto_tag', desc: 'Run auto-tagging on a single device' },
+      { prompt: 'Preview what tags would be assigned to device 240488', tool: 't3_haystack_preview_tags', desc: 'Dry-run without writing to DB' },
+      { prompt: 'List the Haystack auto-tagging rules', tool: 't3_haystack_list_rules', desc: 'Show all regex rules with status' },
+      { prompt: 'What Brick class does input 8 on device 237219 have?', tool: 't3_haystack_get_brick_class', desc: 'Check Brick ontology assignments' },
     ]
   },
   {
     name: 'Core', tools: 3, items: [
-      { prompt: 'Is the T3000 server running?', tool: 't3000_ping', desc: 'Server health check' },
-      { prompt: 'What version is the T3000 API?', tool: 't3000_get_version', desc: 'Server version and tool count' },
-      { prompt: 'What parameters does point_read accept?', tool: 't3000_describe_tool', desc: 'Get full schema for any tool' },
+      { prompt: 'Is the T3000 server running?', tool: 't3_ping', desc: 'Server health check' },
+      { prompt: 'What version is the T3000 API?', tool: 't3_get_version', desc: 'Server version and tool count' },
+      { prompt: 'What parameters does point_read accept?', tool: 't3_describe_tool', desc: 'Get full schema for any tool' },
     ]
   },
   {
     name: 'Data & Discovery', tools: 6, items: [
-      { prompt: 'List all T3000 devices', tool: 't3000_device_list', desc: 'Enumerate all devices with serials and point counts' },
-      { prompt: 'Get the full details for device 233626', tool: 't3000_device_get', desc: 'Query a single device record' },
-      { prompt: 'Show me the input points for device T3-NB-ESP', tool: 't3000_device_get_points', desc: 'Get all inputs on a device' },
-      { prompt: 'Get full metadata for input 0 on device 240488', tool: 't3000_point_get_metadata', desc: 'Label, units, range, tags, Brick class' },
-      { prompt: 'Search for points labeled temperature', tool: 't3000_metadata_search', desc: 'Cross-device label search' },
-      { prompt: 'Find all supply air temperature sensors', tool: 't3000_point_search', desc: 'Semantic search by tag or Brick class' },
+      { prompt: 'List all T3000 devices', tool: 't3_device_list', desc: 'Enumerate all devices with serials and point counts' },
+      { prompt: 'Get the full details for device 233626', tool: 't3_device_get', desc: 'Query a single device record' },
+      { prompt: 'Show me the input points for device T3-NB-ESP', tool: 't3_device_get_points', desc: 'Get all inputs on a device' },
+      { prompt: 'Get full metadata for input 0 on device 240488', tool: 't3_point_get_metadata', desc: 'Label, units, range, tags, Brick class' },
+      { prompt: 'Search for points labeled temperature', tool: 't3_metadata_search', desc: 'Cross-device label search' },
+      { prompt: 'Find all supply air temperature sensors', tool: 't3_point_search', desc: 'Semantic search by tag or Brick class' },
     ]
   },
   {
     name: 'Operational', tools: 5, items: [
-      { prompt: 'Read input point 0 on device 233626', tool: 't3000_point_read', desc: 'Read a single point value' },
-      { prompt: 'Set output 5 on device 233626 to 72.5', tool: 't3000_point_write', desc: 'Write a value (requires confirm)' },
-      { prompt: 'Read inputs 0, 1, and 2 on device 240488 all at once', tool: 't3000_point_read_batch', desc: 'Batch read multiple points' },
-      { prompt: 'Set outputs 0 through 3 on device 237219 to 100', tool: 't3000_point_write_batch', desc: 'Batch write (requires confirm)' },
-      { prompt: 'Get metadata for inputs 0-4 on device 240488', tool: 't3000_point_batch_metadata', desc: 'Batch metadata for multiple points' },
+      { prompt: 'Read input point 0 on device 233626', tool: 't3_point_read', desc: 'Read a single point value' },
+      { prompt: 'Set output 5 on device 233626 to 72.5', tool: 't3_point_write', desc: 'Write a value (requires confirm)' },
+      { prompt: 'Read inputs 0, 1, and 2 on device 240488 all at once', tool: 't3_point_read_batch', desc: 'Batch read multiple points' },
+      { prompt: 'Set outputs 0 through 3 on device 237219 to 100', tool: 't3_point_write_batch', desc: 'Batch write (requires confirm)' },
+      { prompt: 'Get metadata for inputs 0-4 on device 240488', tool: 't3_point_batch_metadata', desc: 'Batch metadata for multiple points' },
     ]
   },
   {
     name: 'Analytics & Export', tools: 2, items: [
-      { prompt: 'Validate the Haystack tags on device 237219', tool: 't3000_haystack_validate', desc: 'Check for missing tags, conflicts' },
-      { prompt: 'Export device 233626 as Brick Turtle RDF', tool: 't3000_haystack_export', desc: 'Export semantic model in brick-ttl format' },
+      { prompt: 'Validate the Haystack tags on device 237219', tool: 't3_haystack_validate', desc: 'Check for missing tags, conflicts' },
+      { prompt: 'Export device 233626 as Brick Turtle RDF', tool: 't3_haystack_export', desc: 'Export semantic model in brick-ttl format' },
     ]
   },
   {
     name: 'Rules Management', tools: 2, items: [
-      { prompt: 'Disable auto-tagging rule 5', tool: 't3000_rule_toggle', desc: 'Enable or disable a tagging rule' },
-      { prompt: 'Create a rule that tags CO2 labels as air, co2, sensor', tool: 't3000_rule_create', desc: 'Create a new auto-tagging rule' },
+      { prompt: 'Disable auto-tagging rule 5', tool: 't3_rule_toggle', desc: 'Enable or disable a tagging rule' },
+      { prompt: 'Create a rule that tags CO2 labels as air, co2, sensor', tool: 't3_rule_create', desc: 'Create a new auto-tagging rule' },
     ]
   },
   {
     name: 'Alarms & Trends', tools: 3, items: [
-      { prompt: 'List all active alarms', tool: 't3000_alarm_list', desc: 'Get unacknowledged alarms' },
-      { prompt: 'Acknowledge alarm 42 on device 233626', tool: 't3000_alarm_acknowledge', desc: 'Acknowledge an alarm by ID' },
-      { prompt: 'Get trend data for input 8 on device 237219 for the last hour', tool: 't3000_trendlog_query', desc: 'Query historical trend data' },
+      { prompt: 'List all active alarms', tool: 't3_alarm_list', desc: 'Get unacknowledged alarms' },
+      { prompt: 'Acknowledge alarm 42 on device 233626', tool: 't3_alarm_acknowledge', desc: 'Acknowledge an alarm by ID' },
+      { prompt: 'Get trend data for input 8 on device 237219 for the last hour', tool: 't3_trendlog_query', desc: 'Query historical trend data' },
     ]
   },
   {
     name: 'Device Operations', tools: 5, items: [
-      { prompt: 'List trend logs on device 233626', tool: 't3000_trendlog_list', desc: 'Enumerate available trend logs' },
-      { prompt: 'Delete device 233626 from the project', tool: 't3000_device_delete', desc: 'Remove a device record (confirm required)' },
-      { prompt: 'Export trend log data from device 240488', tool: 't3000_trendlog_export', desc: 'Export trend data as CSV/JSON' },
-      { prompt: 'Refresh data from device 237219', tool: 't3000_device_refresh', desc: 'Re-sync device data from controller' },
-      { prompt: 'Show me the schedules on device 233626', tool: 't3000_schedule_list', desc: 'List all schedules for a device' },
+      { prompt: 'List trend logs on device 233626', tool: 't3_trendlog_list', desc: 'Enumerate available trend logs' },
+      { prompt: 'Delete device 233626 from the project', tool: 't3_device_delete', desc: 'Remove a device record (confirm required)' },
+      { prompt: 'Export trend log data from device 240488', tool: 't3_trendlog_export', desc: 'Export trend data as CSV/JSON' },
+      { prompt: 'Refresh data from device 237219', tool: 't3_device_refresh', desc: 'Re-sync device data from controller' },
+      { prompt: 'Show me the schedules on device 233626', tool: 't3_schedule_list', desc: 'List all schedules for a device' },
     ]
   },
   {
     name: 'Settings', tools: 3, items: [
-      { prompt: 'Read the settings on device 233626', tool: 't3000_settings_read', desc: 'Read device configuration' },
-      { prompt: 'Update the device name on 240488', tool: 't3000_settings_write', desc: 'Write device settings (confirm required)' },
-      { prompt: 'Restart device 237219', tool: 't3000_device_control', desc: 'Send control commands to a device' },
+      { prompt: 'Read the settings on device 233626', tool: 't3_settings_read', desc: 'Read device configuration' },
+      { prompt: 'Update the device name on 240488', tool: 't3_settings_write', desc: 'Write device settings (confirm required)' },
+      { prompt: 'Restart device 237219', tool: 't3_device_control', desc: 'Send control commands to a device' },
     ]
   },
   {
     name: 'Control Logic', tools: 5, items: [
-      { prompt: 'List programs on device 233626', tool: 't3000_program_list', desc: 'Enumerate PLC programs' },
-      { prompt: 'Show me the source code for program 3', tool: 't3000_program_read', desc: 'Read a PLC program' },
-      { prompt: 'What alarm thresholds are set on device 240488?', tool: 't3000_alarm_settings_read', desc: 'Read alarm configuration' },
-      { prompt: 'List users on device 233626', tool: 't3000_users_list', desc: 'Show device user accounts' },
-      { prompt: 'Show graphics screens on device 237219', tool: 't3000_graphics_list', desc: 'List visualization screens' },
+      { prompt: 'List programs on device 233626', tool: 't3_program_list', desc: 'Enumerate PLC programs' },
+      { prompt: 'Show me the source code for program 3', tool: 't3_program_read', desc: 'Read a PLC program' },
+      { prompt: 'What alarm thresholds are set on device 240488?', tool: 't3_alarm_settings_read', desc: 'Read alarm configuration' },
+      { prompt: 'List users on device 233626', tool: 't3_users_list', desc: 'Show device user accounts' },
+      { prompt: 'Show graphics screens on device 237219', tool: 't3_graphics_list', desc: 'List visualization screens' },
     ]
   },
   {
     name: 'Documentation', tools: 5, items: [
-      { prompt: 'What documentation is available?', tool: 't3000_doc_list', desc: 'List all documentation articles' },
-      { prompt: 'Show me the quick start guide', tool: 't3000_doc_read', desc: 'Read a specific doc article' },
-      { prompt: 'List PID loops on device 233626', tool: 't3000_pid_list', desc: 'Enumerate PID controllers' },
-      { prompt: 'Show holiday schedules on device 240488', tool: 't3000_holiday_list', desc: 'List holiday exceptions' },
-      { prompt: 'Give me a summary of the building system', tool: 't3000_building_summary', desc: 'Overview of all devices and points' },
+      { prompt: 'What documentation is available?', tool: 't3_doc_list', desc: 'List all documentation articles' },
+      { prompt: 'Show me the quick start guide', tool: 't3_doc_read', desc: 'Read a specific doc article' },
+      { prompt: 'List PID loops on device 233626', tool: 't3_pid_list', desc: 'Enumerate PID controllers' },
+      { prompt: 'Show holiday schedules on device 240488', tool: 't3_holiday_list', desc: 'List holiday exceptions' },
+      { prompt: 'Give me a summary of the building system', tool: 't3_building_summary', desc: 'Overview of all devices and points' },
     ]
   },
   {
     name: 'Task Management', tools: 4, items: [
-      { prompt: 'Create a task list for commissioning AHU-1', tool: 't3000_task_create', desc: 'Create a workflow task' },
-      { prompt: 'Show me all pending tasks', tool: 't3000_task_list', desc: 'List tasks by status' },
-      { prompt: 'Mark task "Configure AHU-1 network" as completed', tool: 't3000_task_update', desc: 'Update task status' },
-      { prompt: 'Delete the completed commissioning tasks', tool: 't3000_task_delete', desc: 'Clean up completed tasks' },
+      { prompt: 'Create a task list for commissioning AHU-1', tool: 't3_task_create', desc: 'Create a workflow task' },
+      { prompt: 'Show me all pending tasks', tool: 't3_task_list', desc: 'List tasks by status' },
+      { prompt: 'Mark task "Configure AHU-1 network" as completed', tool: 't3_task_update', desc: 'Update task status' },
+      { prompt: 'Delete the completed commissioning tasks', tool: 't3_task_delete', desc: 'Clean up completed tasks' },
     ]
   },
   {
     name: 'Site Memory', tools: 3, items: [
-      { prompt: 'Remember that AHU-3 is the main unit and AHU-2 is decommissioned', tool: 't3000_memory_save', desc: 'Save site knowledge' },
-      { prompt: 'What do we know about this site?', tool: 't3000_memory_list', desc: 'List saved memories' },
-      { prompt: 'Forget the old AHU layout notes', tool: 't3000_memory_delete', desc: 'Remove outdated memory' },
+      { prompt: 'Remember that AHU-3 is the main unit and AHU-2 is decommissioned', tool: 't3_memory_save', desc: 'Save site knowledge' },
+      { prompt: 'What do we know about this site?', tool: 't3_memory_list', desc: 'List saved memories' },
+      { prompt: 'Forget the old AHU layout notes', tool: 't3_memory_delete', desc: 'Remove outdated memory' },
     ]
   },
   {
     name: 'Diagnostics', tools: 2, items: [
-      { prompt: 'Run diagnostics on device 233626', tool: 't3000_device_diagnostics', desc: 'Single device health check' },
-      { prompt: 'Check the health of all devices', tool: 't3000_device_diagnostics_batch', desc: 'Batch diagnostics across building' },
+      { prompt: 'Run diagnostics on device 233626', tool: 't3_device_diagnostics', desc: 'Single device health check' },
+      { prompt: 'Check the health of all devices', tool: 't3_device_diagnostics_batch', desc: 'Batch diagnostics across building' },
     ]
   },
   {
     name: 'Fault Detection (FDD)', tools: 8, items: [
-      { prompt: 'What FDD rules are available?', tool: 't3000_fdd_rules_list', desc: 'List all fault-detection rules' },
-      { prompt: 'Check AHU-1 on device 233626 for faults over the last day', tool: 't3000_fdd_analyze', desc: 'Run FDD rules over trendlog history' },
-      { prompt: 'Add a rule that alarms when the return air temp exceeds 80F', tool: 't3000_fdd_rule_create', desc: 'Create a new FDD rule' },
-      { prompt: 'Tighten ECON-4 to require 20% outdoor air and raise severity to critical', tool: 't3000_fdd_rule_update', desc: 'Update an FDD rule' },
-      { prompt: 'Disable the FAN-RUNTIME rule for now', tool: 't3000_fdd_rule_toggle', desc: 'Toggle an FDD rule' },
-      { prompt: 'Export all chw rules as JSON', tool: 't3000_fdd_rule_export', desc: 'Export FDD rules' },
-      { prompt: 'Import this rule catalog into the system', tool: 't3000_fdd_rule_import', desc: 'Bulk import FDD rules' },
-      { prompt: 'Show me recent fault findings for device 233626', tool: 't3000_fdd_faults', desc: 'List persisted FDD findings' },
+      { prompt: 'What FDD rules are available?', tool: 't3_fdd_rules_list', desc: 'List all fault-detection rules' },
+      { prompt: 'Check AHU-1 on device 233626 for faults over the last day', tool: 't3_fdd_analyze', desc: 'Run FDD rules over trendlog history' },
+      { prompt: 'Add a rule that alarms when the return air temp exceeds 80F', tool: 't3_fdd_rule_create', desc: 'Create a new FDD rule' },
+      { prompt: 'Tighten ECON-4 to require 20% outdoor air and raise severity to critical', tool: 't3_fdd_rule_update', desc: 'Update an FDD rule' },
+      { prompt: 'Disable the FAN-RUNTIME rule for now', tool: 't3_fdd_rule_toggle', desc: 'Toggle an FDD rule' },
+      { prompt: 'Export all chw rules as JSON', tool: 't3_fdd_rule_export', desc: 'Export FDD rules' },
+      { prompt: 'Import this rule catalog into the system', tool: 't3_fdd_rule_import', desc: 'Bulk import FDD rules' },
+      { prompt: 'Show me recent fault findings for device 233626', tool: 't3_fdd_faults', desc: 'List persisted FDD findings' },
     ]
   },
   {
     name: 'Navigation', tools: 5, items: [
-      { prompt: 'What pages are available in the T3000?', tool: 't3000_nav_list', desc: 'List all UI pages' },
-      { prompt: 'Where do I configure PID loops?', tool: 't3000_nav_search', desc: 'Search pages by keyword' },
-      { prompt: 'Open the outputs page for device 233626', tool: 't3000_nav_redirect', desc: 'Get navigation URL' },
-      { prompt: 'What can I do on the Alarms page?', tool: 't3000_page_info', desc: 'Page details and features' },
-      { prompt: 'Which device am I currently working with?', tool: 't3000_device_current', desc: 'Get current device' },
+      { prompt: 'What pages are available in the T3000?', tool: 't3_nav_list', desc: 'List all UI pages' },
+      { prompt: 'Where do I configure PID loops?', tool: 't3_nav_search', desc: 'Search pages by keyword' },
+      { prompt: 'Open the outputs page for device 233626', tool: 't3_nav_redirect', desc: 'Get navigation URL' },
+      { prompt: 'What can I do on the Alarms page?', tool: 't3_page_info', desc: 'Page details and features' },
+      { prompt: 'Which device am I currently working with?', tool: 't3_device_current', desc: 'Get current device' },
     ]
   },
 ];
 
 const ExamplesTab: React.FC = () => {
   const [copied, setCopied] = useState<string | null>(null);
+  const brand = useBrandText();
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(new Set());
 
   const handleCopy = (text: string, key: string) => {
@@ -572,7 +600,7 @@ const ExamplesTab: React.FC = () => {
                       onClick={() => handleCopy(item.prompt, key)}
                       title="Click to copy prompt"
                     >
-                      <div className={styles.promptText}>{item.prompt}</div>
+                      <div className={styles.promptText}>{brand(item.prompt)}</div>
                       <div className={styles.promptMeta}>
                         <code style={{ fontSize: 10, color: 'var(--colorNeutralForeground3)' }}>{item.tool}</code>
                         <span style={{ fontSize: 10, color: 'var(--colorNeutralForeground4)' }}>{item.desc}</span>

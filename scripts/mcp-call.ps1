@@ -19,10 +19,10 @@
     .\scripts\mcp-call.ps1 -Method tools/list
 
 .EXAMPLE
-    .\scripts\mcp-call.ps1 -Tool t3000_device_list
+    .\scripts\mcp-call.ps1 -Tool t3_device_list
 
 .EXAMPLE
-    .\scripts\mcp-call.ps1 -Tool t3000_point_read -Arguments '{"serial_number":240488,"point_type":"INPUT","point_index":1}'
+    .\scripts\mcp-call.ps1 -Tool t3_point_read -Arguments '{"serial_number":240488,"point_type":"INPUT","point_index":1}'
 
 .EXAMPLE
     .\scripts\mcp-call.ps1 -Url /api/mcp/current-device -Http GET

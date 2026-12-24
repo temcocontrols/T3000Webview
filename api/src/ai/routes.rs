@@ -79,12 +79,16 @@ pub fn merge_tool_defs(mut tools: Vec<ToolDef>, external: Vec<ToolDef>) -> Vec<T
 /// was told about, so previously an added MCP server was registered and callable
 /// in `try_call_external` but never actually reachable from a chat.
 async fn get_all_tool_defs() -> Vec<ToolDef> {
+    // The model sees the same names the MCP `tools/list` advertises — the tool ids
+    // themselves (`t3_device_list`) — and dispatches them unchanged.
     let tools: Vec<ToolDef> = TOOLS
         .iter()
         .map(|t| ToolDef {
             name: t.name.to_string(),
-            description: t.description.to_string(),
-            input_schema: t.input_schema.clone(),
+            description: crate::mcp::wire::rewrite_tool_refs(
+                &crate::app_config::brand_text(t.description),
+            ),
+            input_schema: crate::mcp::wire::rewrite_value(&t.input_schema),
         })
         .collect();
 
@@ -468,19 +472,21 @@ async fn execute_mcp_tool(
 
 /// Check if a tool is a write/dangerous tool that requires confirmation.
 const WRITE_TOOLS: &[&str] = &[
-    "t3000_point_write",
-    "t3000_point_write_batch",
-    "t3000_settings_write",
-    "t3000_device_control",
-    "t3000_device_delete",
-    "t3000_fdd_rule_create",
-    "t3000_fdd_rule_update",
-    "t3000_fdd_rule_toggle",
-    "t3000_fdd_rule_import",
+    "t3_point_write",
+    "t3_point_write_batch",
+    "t3_settings_write",
+    "t3_device_control",
+    "t3_device_delete",
+    "t3_fdd_rule_create",
+    "t3_fdd_rule_update",
+    "t3_fdd_rule_toggle",
+    "t3_fdd_rule_import",
 ];
 
 fn is_write_tool(name: &str) -> bool {
-    WRITE_TOOLS.contains(&name)
+    // A legacy `t3000_*` name is mapped onto the id the list holds.
+    let canonical = crate::mcp::wire::canonical_name(name);
+    WRITE_TOOLS.contains(&canonical.as_str())
 }
 
 /// Verify that a write tool has confirm:true in its arguments.
@@ -1056,8 +1062,10 @@ pub async fn handle_list_tools() -> impl IntoResponse {
         .map(|t| {
             json!({
                 "name": t.name,
-                "description": t.description,
-                "input_schema": t.input_schema
+                "description": crate::mcp::wire::rewrite_tool_refs(
+                    &crate::app_config::brand_text(t.description),
+                ),
+                "input_schema": crate::mcp::wire::rewrite_value(&t.input_schema)
             })
         })
         .collect();

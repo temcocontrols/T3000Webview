@@ -87,8 +87,8 @@ Ask Claude any of these:
 
 | Query | Expected Tool |
 |---|---|
-| *List the Haystack auto-tagging rules* | `t3000_haystack_list_rules` |
-| *Show me the input points for device T3-NB-ESP* | `t3000_device_get_points` |
+| *List the Haystack auto-tagging rules* | `t3_haystack_list_rules` |
+| *Show me the input points for device T3-NB-ESP* | `t3_device_get_points` |
 
 See the full [MCP API examples](/#/t3000/documentation/t3000/haystack/mcp-api-examples) for prompt examples across the tool categories.
 
@@ -121,17 +121,17 @@ See the full [MCP API examples](/#/t3000/documentation/t3000/haystack/mcp-api-ex
 
 | Category | Tools |
 |---|---|
-| **Haystack** | `t3000_haystack_list_tags`, `t3000_haystack_get_point_tags`, `t3000_haystack_search_points`, `t3000_haystack_auto_tag`, `t3000_haystack_preview_tags`, `t3000_haystack_list_rules`, `t3000_haystack_get_brick_class` |
-| **Core** | `t3000_ping`, `t3000_get_version`, `t3000_describe_tool` |
-| **Data & Metadata** | `t3000_device_list`, `t3000_device_get_points`, `t3000_point_get_metadata`, `t3000_metadata_search`, `t3000_point_search` |
-| **Operational** | `t3000_point_read`, `t3000_point_write`, `t3000_point_read_batch`, `t3000_point_write_batch`, `t3000_point_batch_metadata` |
-| **Analytics** | `t3000_haystack_validate`, `t3000_haystack_export` |
-| **Rules** | `t3000_rule_toggle`, `t3000_rule_create` |
-| **Alarms & Trends** | `t3000_alarm_list`, `t3000_alarm_acknowledge`, `t3000_trendlog_query` |
-| **Device Operations** | `t3000_trendlog_list`, `t3000_trendlog_export`, `t3000_device_refresh`, `t3000_schedule_list` |
-| **Settings** | `t3000_settings_read`, `t3000_settings_write`, `t3000_device_control` |
-| **Control Logic** | `t3000_program_list`, `t3000_program_read`, `t3000_alarm_settings_read`, `t3000_users_list`, `t3000_graphics_list` |
-| **Documentation** | `t3000_doc_list`, `t3000_doc_read`, `t3000_pid_list`, `t3000_holiday_list`, `t3000_building_summary` |
+| **Haystack** | `t3_haystack_list_tags`, `t3_haystack_get_point_tags`, `t3_haystack_search_points`, `t3_haystack_auto_tag`, `t3_haystack_preview_tags`, `t3_haystack_list_rules`, `t3_haystack_get_brick_class` |
+| **Core** | `t3_ping`, `t3_get_version`, `t3_describe_tool` |
+| **Data & Metadata** | `t3_device_list`, `t3_device_get_points`, `t3_point_get_metadata`, `t3_metadata_search`, `t3_point_search` |
+| **Operational** | `t3_point_read`, `t3_point_write`, `t3_point_read_batch`, `t3_point_write_batch`, `t3_point_batch_metadata` |
+| **Analytics** | `t3_haystack_validate`, `t3_haystack_export` |
+| **Rules** | `t3_rule_toggle`, `t3_rule_create` |
+| **Alarms & Trends** | `t3_alarm_list`, `t3_alarm_acknowledge`, `t3_trendlog_query` |
+| **Device Operations** | `t3_trendlog_list`, `t3_trendlog_export`, `t3_device_refresh`, `t3_schedule_list` |
+| **Settings** | `t3_settings_read`, `t3_settings_write`, `t3_device_control` |
+| **Control Logic** | `t3_program_list`, `t3_program_read`, `t3_alarm_settings_read`, `t3_users_list`, `t3_graphics_list` |
+| **Documentation** | `t3_doc_list`, `t3_doc_read`, `t3_pid_list`, `t3_holiday_list`, `t3_building_summary` |
 
 | | |
 |---|---|

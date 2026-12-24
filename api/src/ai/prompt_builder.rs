@@ -127,47 +127,49 @@ fn persona_keywords(persona: ContextMode) -> KeywordMap {
 // ---------------------------------------------------------------------------
 
 pub fn tool_persona_map(tool_name: &str) -> Option<ContextMode> {
-    match tool_name {
+    // Accepts the tool id (`t3_point_read`) and the legacy `t3000_` spelling.
+    let canonical = crate::mcp::wire::canonical_name(tool_name);
+    match canonical.as_str() {
         // Diagnostics tools
-        "t3000_device_diagnostics" | "t3000_device_diagnostics_batch"
-        | "t3000_alarm_list" | "t3000_alarm_acknowledge"
-        | "t3000_alarm_settings_read" | "t3000_trendlog_query"
-        | "t3000_trendlog_list" | "t3000_trendlog_export" => Some(ContextMode::Diagnostics),
+        "t3_device_diagnostics" | "t3_device_diagnostics_batch"
+        | "t3_alarm_list" | "t3_alarm_acknowledge"
+        | "t3_alarm_settings_read" | "t3_trendlog_query"
+        | "t3_trendlog_list" | "t3_trendlog_export" => Some(ContextMode::Diagnostics),
 
         // BACnet / communication tools
-        "t3000_device_refresh" | "t3000_device_control" => Some(ContextMode::BACnetDebugging),
+        "t3_device_refresh" | "t3_device_control" => Some(ContextMode::BACnetDebugging),
 
         // IO / points tools
-        "t3000_point_write" | "t3000_point_write_batch"
-        | "t3000_point_get_metadata" | "t3000_point_batch_metadata"
-        | "t3000_device_get_points" | "t3000_point_read"
-        | "t3000_point_read_batch" | "t3000_metadata_search"
-        | "t3000_point_search" => Some(ContextMode::IOEditing),
+        "t3_point_write" | "t3_point_write_batch"
+        | "t3_point_get_metadata" | "t3_point_batch_metadata"
+        | "t3_device_get_points" | "t3_point_read"
+        | "t3_point_read_batch" | "t3_metadata_search"
+        | "t3_point_search" => Some(ContextMode::IOEditing),
 
         // Haystack / tagging tools
-        "t3000_haystack_auto_tag" | "t3000_haystack_preview_tags"
-        | "t3000_haystack_list_tags" | "t3000_haystack_get_point_tags"
-        | "t3000_haystack_search_points" | "t3000_haystack_get_brick_class"
-        | "t3000_haystack_validate" | "t3000_haystack_export"
-        | "t3000_haystack_list_rules" | "t3000_rule_toggle"
-        | "t3000_rule_create" => Some(ContextMode::HaystackTagging),
+        "t3_haystack_auto_tag" | "t3_haystack_preview_tags"
+        | "t3_haystack_list_tags" | "t3_haystack_get_point_tags"
+        | "t3_haystack_search_points" | "t3_haystack_get_brick_class"
+        | "t3_haystack_validate" | "t3_haystack_export"
+        | "t3_haystack_list_rules" | "t3_rule_toggle"
+        | "t3_rule_create" => Some(ContextMode::HaystackTagging),
 
         // Schedule / program tools
-        "t3000_schedule_list" | "t3000_holiday_list"
-        | "t3000_program_list" | "t3000_program_read"
-        | "t3000_pid_list" => Some(ContextMode::ScheduleProgramming),
+        "t3_schedule_list" | "t3_holiday_list"
+        | "t3_program_list" | "t3_program_read"
+        | "t3_pid_list" => Some(ContextMode::ScheduleProgramming),
 
         // Graphics / navigation tools
-        "t3000_graphics_list" | "t3000_nav_list"
-        | "t3000_nav_search" | "t3000_nav_redirect"
-        | "t3000_page_info" => Some(ContextMode::GraphicsEditor),
+        "t3_graphics_list" | "t3_nav_list"
+        | "t3_nav_search" | "t3_nav_redirect"
+        | "t3_page_info" => Some(ContextMode::GraphicsEditor),
 
         // Settings tools
-        "t3000_settings_read" | "t3000_settings_write"
-        | "t3000_users_list" => Some(ContextMode::SettingsConfiguration),
+        "t3_settings_read" | "t3_settings_write"
+        | "t3_users_list" => Some(ContextMode::SettingsConfiguration),
 
         // Building overview tools
-        "t3000_building_summary" | "t3000_device_list" => Some(ContextMode::BuildingOverview),
+        "t3_building_summary" | "t3_device_list" => Some(ContextMode::BuildingOverview),
 
         // Fallback -- don't favor any persona for generic tools
         _ => None,
@@ -233,7 +235,7 @@ pub fn classify_persona(user_text: &str) -> ContextMode {
 
     for tool in known_tools {
         if lower.contains(tool) {
-            if let Some(p) = tool_persona_map(&format!("t3000_{}", tool)) {
+            if let Some(p) = tool_persona_map(&format!("t3_{}", tool)) {
                 *tool_boosts.entry(p).or_insert(0) += 2;
             }
         }

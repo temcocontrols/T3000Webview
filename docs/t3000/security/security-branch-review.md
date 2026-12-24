@@ -373,8 +373,8 @@ Compile state: `cargo check --manifest-path api/Cargo.toml --tests` passes, `npm
 every one of them to add an `Authorization` header first.
 
 Accepted exposure: any PC on the LAN — and any web page open in a browser on the T3000 host (CORS is `Any`) —
-can call `/api/mcp` and therefore the destructive tools (`t3000_device_control` reboot / `reset_defaults`,
-`t3000_device_delete`, `t3000_point_write`, …) and rewrite `/api/mcp/current-device`.
+can call `/api/mcp` and therefore the destructive tools (`t3_device_control` reboot / `reset_defaults`,
+`t3_device_delete`, `t3_point_write`, …) and rewrite `/api/mcp/current-device`.
 
 If this is ever revisited, the branch content is sound (token in `T3000_MCP_TOKEN` or
 `ai-assistant/mcp_access_token`, constant-time compare, fails closed) but needs three fixes first:
@@ -535,7 +535,7 @@ Taken as-is from the branch (`api/src/haystack/tags_service.rs`, +27/−23):
   `POST /api/haystack/point-tags/read`, plus MCP tools)
 - `search_points` — SQL built incrementally; `device_serials`, `point_types`, `tag_filter` bound through
   `Vec<sea_orm::Value>` (previously `IN ('a','b')` with caller strings interpolated; MCP
-  `t3000_haystack_search_points`)
+  `t3_haystack_search_points`)
 - both still run on `DatabaseBackend::Sqlite` as before
 
 Database: `tags_routes.rs::get_haystack_db` uses `state.local_config_conn` = `establish_t3_device_connection()`
@@ -679,7 +679,7 @@ Taken from the branch, then extended. The branch's validation is unchanged:
   trailing `.` or space (Windows trims those, so `.. ` becomes `..`). `..` therefore never reaches the join.
 - `resolve_inside(root, relative)` — canonical root, then canonical target, accepted only when it is a file
   **inside** that root, so symlinks cannot leave the docs folder.
-- `docs_index::page` and the MCP `t3000_doc_read` tool both go through them; `t3000_doc_read` no longer strips
+- `docs_index::page` and the MCP `t3_doc_read` tool both go through them; `t3_doc_read` no longer strips
   `..` by string replace (`..` inside a name is not a path segment anyway).
 
 Added because an installed copy ships **no** `docs` folder — the web app reads its markdown from GitHub
@@ -690,9 +690,9 @@ the old code answered 404 for every page instead of pointing anywhere:
   (validated through `relative_page_id` first).
 - `GET /api/docs/page` — invalid id → 400; page on disk → `{id, title, markdown, url}`; not on disk →
   `{id, url, source: "github"}` instead of 404.
-- MCP `t3000_report_docs_page` — same shape; a page that is not on disk returns the link plus a note telling
+- MCP `t3_report_docs_page` — same shape; a page that is not on disk returns the link plus a note telling
   the caller to share it, instead of `document not found`.
-- MCP `t3000_doc_read` — response gains `url`, and the "not found" error carries the GitHub link.
+- MCP `t3_doc_read` — response gains `url`, and the "not found" error carries the GitHub link.
 - `src/t3-react/config/constants.ts` — `DOCS_CONFIG.githubRawUrl` pointed at the stale branch
   `feature/lvgl-svg-renderer`; now `main`.
 - `api/tests/support_routes.rs` — `docs_page_reports_a_missing_document` became
@@ -1549,8 +1549,8 @@ fixed — it is accepted risk.
 
 **Finding (F2, critical):** `POST /api/mcp` answers JSON-RPC `tools/call` with no credential, so any PC on the LAN —
 and any web page open on the T3000 host, since CORS is `Any` — can drive the destructive MCP tools these tests
-cover: `t3000_device_delete`, `t3000_device_control` (`reboot`, `reset_defaults`), `t3000_settings_write`,
-`t3000_point_write` (OUTPUT and INPUT) and `t3000_point_write_batch`. The task / memory / rule / alarm / scan tools
+cover: `t3_device_delete`, `t3_device_control` (`reboot`, `reset_defaults`), `t3_settings_write`,
+`t3_point_write` (OUTPUT and INPUT) and `t3_point_write_batch`. The task / memory / rule / alarm / scan tools
 listed as not covered are on the same unauthenticated endpoint.
 
 **Why it is not fixed:** the endpoint exists to be called by external clients — VS Code, Claude via `mcp-remote`,
@@ -1937,7 +1937,7 @@ them add an `Authorization` header first.
 **Finding (F2, critical — missing authorization on the MCP control tools):** `POST /api/mcp` is mounted on the main
 server (`0.0.0.0:9103` by default) and accepted `tools/call` from anyone who could reach the port — a session was
 created automatically and the only safeguard was `confirm: true` in the request body. Any client on the network
-could call `t3000_device_control` to reboot or factory-reset a controller, `t3000_device_delete` to drop a device
+could call `t3_device_control` to reboot or factory-reset a controller, `t3_device_delete` to drop a device
 record, or change point values and stored settings.
 
 **What the branch does (kept for the record):** `Authorization: Bearer <token>` on the `/api/mcp` POST, GET and
@@ -2832,7 +2832,7 @@ stored password any more.
 
 **"Not fixed here" — status on the branch:**
 
-- `/api/mcp` (`api/src/mcp/dispatch.rs` `t3000_device_control`) can still reboot / factory-reset and its settings
+- `/api/mcp` (`api/src/mcp/dispatch.rs` `t3_device_control`) can still reboot / factory-reset and its settings
   reader still lists the `EMAIL_ALARMS` `Password` column — F2 accepted risk (§11.2), unchanged.
 - `api/src/auth.rs` still falls back to a compiled-in default when `API_SECRET_KEY` is unset — F12/F13 accepted risk
   (§11.2). Deployments must set it.
@@ -2902,7 +2902,7 @@ Draft tests only — no product code. Closing without merging: the injection the
 supply a `point_type` (and, on the search tool, a tag filter) that was interpolated into the point-tag SELECT —
 `AND point_type = '{pt}'` in `get_point_tags` and `IN ('a','b')` in `search_points` — so a crafted value could read
 credential columns out of the device database. Both routes are reachable without auth:
-`POST /api/haystack/point-tags/read` and the MCP `t3000_haystack_search_points` tool (with F2 skipped, `/api/mcp` is
+`POST /api/haystack/point-tags/read` and the MCP `t3_haystack_search_points` tool (with F2 skipped, `/api/mcp` is
 open).
 
 **Applied on the branch (`point-tag-sql-injection-fix-8003`, `api/src/haystack/tags_service.rs`, +27/−23):**
@@ -3044,8 +3044,8 @@ outside the docs root — on `GET /api/docs/page` and the MCP documentation tool
   trailing `.` or space (Windows trims those, so `.. ` would become `..`). `..` therefore never reaches the join.
 - `resolve_inside(root, relative)` — canonical root, then canonical target, accepted only when it is a **file inside**
   that root, so a symlink cannot leave the docs folder either.
-- `GET /api/docs/page`, the MCP `t3000_report_docs_page` tool and `t3000_doc_read` all go through them;
-  `t3000_doc_read` no longer strips `..` by string replace (`..` inside a name is not a path segment anyway).
+- `GET /api/docs/page`, the MCP `t3_report_docs_page` tool and `t3_doc_read` all go through them;
+  `t3_doc_read` no longer strips `..` by string replace (`..` inside a name is not a path segment anyway).
 
 An invalid id answers **400**. A page that lives inside the docs root still reads exactly as before — and an installed
 copy ships no `docs` folder, so a page not on disk now returns `{id, url, source: "github"}` with the GitHub link
@@ -3065,7 +3065,7 @@ Comment posted on the PR, then closed without merging:
 Draft tests only — no product code. Closing without merging: the bound these tests require is already applied on
 `review/security-bot-branches` (F30, §11.9); the test file was not taken.
 
-**Finding (F30, unbounded trend load in fault analysis):** `POST /api/fdd/analyze` and the MCP `t3000_fdd_analyze` tool
+**Finding (F30, unbounded trend load in fault analysis):** `POST /api/fdd/analyze` and the MCP `t3_fdd_analyze` tool
 accept a caller-supplied history window and loaded every matching `TRENDLOG_DATA_DETAIL` row into one in-memory map —
 neither route requires authentication, so a request could pull the whole stored history into memory (3,000 / 12,000
 samples and growing).
@@ -3204,7 +3204,7 @@ as-is: `api/src/haystack/tags_service.rs`, +27/−23. The paired test branch #96
 `search_points` pasted caller-supplied point types and tag names into SQLite queries inside single quotes,
 unescaped, so a value that closes the quote can append a `UNION SELECT` over any table in the local device database.
 `POST /api/haystack/point-tags/read` passes the JSON `pointType` straight through, and `search_points` receives raw
-`point_types` / `tags` from the MCP tool `t3000_haystack_search_points`; neither route requires authentication, so
+`point_types` / `tags` from the MCP tool `t3_haystack_search_points`; neither route requires authentication, so
 anyone who can reach `:9103` could read the `Password` columns of `USERS`, `WIFI_SETTINGS` and `EMAIL_ALARMS`.
 
 **Applied on the branch:**
@@ -3464,7 +3464,7 @@ On top of this branch's version, F30 (§11.9) adds the 744 h clamp and newest-28
 
 - the FDD routes still have no authentication, and the server still binds all interfaces with permissive CORS —
   F6/F12 accepted risk (§11.2); a login on `/api` is the fix.
-- `api/src/mcp/dispatch.rs` still builds SQL with `format!` (`t3000_settings_read` / `t3000_settings_write`, around
+- `api/src/mcp/dispatch.rs` still builds SQL with `format!` (`t3_settings_read` / `t3_settings_write`, around
   `:3504` and `:3601–3645`), outside the FDD code and not reviewed here. What guards it today: the table and column list
   come from a fixed category → `(table, columns)` match, `serial` is an `i32` parsed from JSON, field names must be in
   the category's allowlist, and string values are quote-escaped (`s.replace('\'', "''")`). One consequence worth noting
@@ -3485,7 +3485,7 @@ Comment posted on the PR, then closed without merging:
 Applied on `review/security-bot-branches` (F30, §11.9) — closing without merging. The fix was merged by hand onto the
 F18-parameterized `load_series` (the branch was cut from main before F18). The paired test branch #101 was not taken.
 
-**Finding (F30, unbounded trend load in fault analysis):** `POST /api/fdd/analyze` and the MCP tool `t3000_fdd_analyze`
+**Finding (F30, unbounded trend load in fault analysis):** `POST /api/fdd/analyze` and the MCP tool `t3_fdd_analyze`
 took a caller-supplied `rangeHours` and loaded every `TRENDLOG_DATA_DETAIL` row after the window start into an
 in-memory map, with no row limit — on an unauthenticated route with the listener on all interfaces. Repeating it across
 devices grows memory in the 32-bit T3000 host process until the building webview stops responding; even inside the
@@ -3530,7 +3530,7 @@ taken.
 **Finding (F22, path traversal through the page id in the documentation reader):** `docs_index::page` joined the
 caller's page `id` onto the docs root, added `.md` and read that file without checking the result — `../` segments or
 an absolute path (which replaces the root in `Path::join`) returned any `.md` file the service account could read.
-`GET /api/docs/page` and the MCP tool `t3000_report_docs_page` both passed the id straight through; the routes are
+`GET /api/docs/page` and the MCP tool `t3_report_docs_page` both passed the id straight through; the routes are
 merged without `require_auth` on a listener bound to `0.0.0.0`.
 
 **Applied on the branch (`docs-page-traversal-fix-63ef`, `api/src/docs_index.rs`):**
@@ -3540,7 +3540,7 @@ merged without `require_auth` on a listener bound to `0.0.0.0`.
 - `resolve_inside(root, relative)` — canonical root, then canonical target, accepted only when it is a file **inside**
   that root. Both the in-memory index hit and the fallback for pages added after startup go through it, which also
   catches a symlink inside the docs tree pointing outside — the gap found while retrying the technique.
-- `GET /api/docs/page`, the MCP `t3000_report_docs_page` tool and `t3000_doc_read` all use them; `t3000_doc_read` no
+- `GET /api/docs/page`, the MCP `t3_report_docs_page` tool and `t3_doc_read` all use them; `t3_doc_read` no
   longer strips `..` with a string replace (which also closes drive-letter paths on Windows) — a path that used to be
   rewritten is now refused.
 

@@ -37,7 +37,7 @@ pub async fn save_json_file(path: &PathBuf, data: &Value) -> Result<(), String> 
 /// Serializes read-modify-write cycles on the device-context file.
 ///
 /// Three independent writers update the same object: `POST
-/// /api/mcp/current-device` (UI selection), `t3000_set_chat_device` (user
+/// /api/mcp/current-device` (UI selection), `t3_set_chat_device` (user
 /// confirmation), and every tool call that carries a `serial_number`. Without a
 /// lock a writer that read the file before another write landed saves a stale
 /// copy and silently drops the other's key.

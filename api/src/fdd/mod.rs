@@ -65,7 +65,7 @@ pub async fn analyze(
         }
 
         let finding = evaluator::eval_rule(&rule, &series);
-        // Persist any active fault so t3000_fdd_faults can query history.
+        // Persist any active fault so t3_fdd_faults can query history.
         if finding.fault_hours > 0.0 {
             let _ = rules::persist_finding(
                 db,

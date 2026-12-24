@@ -212,6 +212,17 @@ fn brand_values(cfg: &Resolved) -> Option<(String, String, String)> {
     Some((title, name, exe))
 }
 
+/// Product name of this build (`AppOutputName`, else `AppOutputString`), or the shipped
+/// "T3000" when the host has not answered yet — for text that names the app itself rather
+/// than quoting the shipped wording.
+pub fn app_name() -> String {
+    let cfg = snapshot();
+    brand_values(&cfg)
+        .map(|(_, name, _)| name)
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "T3000".to_string())
+}
+
 pub fn slugify(value: &str) -> String {
     let mut out = String::new();
     let mut pending_dash = false;

@@ -26,6 +26,12 @@ pub async fn execute_tool(
     args: &Value,
     db: &sea_orm::DatabaseConnection,
 ) -> Result<String, String> {
+    // The dispatch table below is keyed on the `t3_*` tool ids. The legacy
+    // `t3000_*` spelling a prompt or session written for an older build may
+    // carry is mapped onto the same id.
+    let canonical = crate::mcp::wire::canonical_name(name);
+    let name: &str = canonical.as_str();
+
     // (routes.rs logs tool calls with args)
     mcp_log(&format!("-> {} {}", name, serde_json::to_string(args).unwrap_or_default()));
 
@@ -33,7 +39,7 @@ pub async fn execute_tool(
     track_current_device(args).await;
 
     let result = match name {
-        "t3000_haystack_list_tags" => {
+        "t3_haystack_list_tags" => {
             let filter = args.get("filter")
                 .and_then(|v| v.as_str())
                 .filter(|s| !s.is_empty());
@@ -47,7 +53,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_haystack_get_point_tags" => {
+        "t3_haystack_get_point_tags" => {
             let serial_numbers: Vec<i32> = args
                 .get("serial_numbers")
                 .and_then(|v| v.as_array())
@@ -71,7 +77,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_haystack_search_points" => {
+        "t3_haystack_search_points" => {
             let tags: Vec<String> = args
                 .get("tags")
                 .and_then(|v| v.as_array())
@@ -108,7 +114,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_haystack_auto_tag" => {
+        "t3_haystack_auto_tag" => {
             let serial_numbers: Vec<i32> = args
                 .get("serial_numbers")
                 .and_then(|v| v.as_array())
@@ -128,7 +134,7 @@ pub async fn execute_tool(
             .to_string())
         }
 
-        "t3000_haystack_preview_tags" => {
+        "t3_haystack_preview_tags" => {
             let serial_numbers: Vec<i32> = args
                 .get("serial_numbers")
                 .and_then(|v| v.as_array())
@@ -147,7 +153,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_haystack_list_rules" => {
+        "t3_haystack_list_rules" => {
             let rules = ats::list_rules(db)
                 .await
                 .map_err(|e| format!("Failed to list rules: {}", e))?;
@@ -158,7 +164,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_haystack_get_brick_class" => {
+        "t3_haystack_get_brick_class" => {
             let serial_numbers: Vec<i32> = args
                 .get("serial_numbers")
                 .and_then(|v| v.as_array())
@@ -221,7 +227,7 @@ pub async fn execute_tool(
 
         // ═══ v4: Core / Generic ═══ 
 
-        "t3000_ping" => {
+        "t3_ping" => {
             let deep = args.get("deep").and_then(|v| v.as_bool()).unwrap_or(false);
             let now = Utc::now().to_rfc3339();
 
@@ -265,7 +271,7 @@ pub async fn execute_tool(
             }
         }
 
-        "t3000_get_version" => {
+        "t3_get_version" => {
             Ok(json!({
                 "name": server_name(),
                 "version": SERVER_VERSION,
@@ -274,19 +280,20 @@ pub async fn execute_tool(
             }).to_string())
         }
 
-        "t3000_describe_tool" => {
+        "t3_describe_tool" => {
             let tool_name = args.get("tool_name").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+            let canonical = crate::mcp::wire::canonical_name(&tool_name);
 
             if tool_name.is_empty() {
-                Err("tool_name is required (for example \"t3000_device_list\"). Call tools/list to see every tool.".to_string())
+                Err(format!("tool_name is required (for example \"{}\"). Call tools/list to see every tool.", "t3_device_list"))
             } else {
-                match TOOLS.iter().find(|t| t.name == tool_name) {
+                match TOOLS.iter().find(|t| t.name == canonical) {
                     Some(tool) => {
                         serde_json::to_string_pretty(&json!({
                             "name": tool.name,
-                            "title": tool.title,
-                            "description": tool.description,
-                            "inputSchema": tool.input_schema,
+                            "title": crate::app_config::brand_text(tool.title),
+                            "description": crate::mcp::wire::rewrite_tool_refs(&crate::app_config::brand_text(tool.description)),
+                            "inputSchema": crate::mcp::wire::rewrite_value(&tool.input_schema),
                             "annotations": tool_annotations(tool)
                         }))
                         .map_err(|e| format!("Serialize error: {}", e))
@@ -306,7 +313,7 @@ pub async fn execute_tool(
 
         // ═══ Network Discovery ═══
 
-        "t3000_scan_network" => {
+        "t3_scan_network" => {
             let timeout_secs = args.get("timeout_seconds")
                 .and_then(|v| v.as_u64())
                 .unwrap_or(8)
@@ -330,7 +337,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_scan_all" => {
+        "t3_scan_all" => {
             let timeout_secs = args.get("timeout_seconds")
                 .and_then(|v| v.as_u64())
                 .unwrap_or(8)
@@ -357,7 +364,7 @@ pub async fn execute_tool(
 
         // ═══ v4: Data & Metadata ═══ 
 
-        "t3000_device_list" => {
+        "t3_device_list" => {
             let filter_name = args.get("filter_name").and_then(|v| v.as_str()).map(String::from);
             let refresh = args.get("refresh").and_then(|v| v.as_bool()).unwrap_or(false);
             
@@ -396,7 +403,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_device_get_points" => {
+        "t3_device_get_points" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64())
                 .map(|n| n as i32)
@@ -556,7 +563,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_point_get_metadata" => {
+        "t3_point_get_metadata" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -675,7 +682,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_metadata_search" => {
+        "t3_metadata_search" => {
             let query = args.get("query").and_then(|v| v.as_str())
                 .ok_or_else(|| "query required".to_string())?;
             let device_serials: Option<Vec<i32>> = args
@@ -704,7 +711,7 @@ pub async fn execute_tool(
 
             // Tag entries carry the 0-based DB index as a string; expose 1-based
             // numbers like every other tool so a hit can be fed straight into
-            // t3000_point_read.
+            // t3_point_read.
             let results: Vec<Value> = entries
                 .iter()
                 .take(limit)
@@ -727,7 +734,7 @@ pub async fn execute_tool(
 
         // ═══ v4: Semantic Search ═══ 
 
-        "t3000_point_search" => {
+        "t3_point_search" => {
             let query = args.get("query").and_then(|v| v.as_str())
                 .ok_or_else(|| "query required".to_string())?;
             let serial_filter: Option<Vec<i32>> = args.get("serial_numbers")
@@ -805,7 +812,7 @@ pub async fn execute_tool(
                         );
                         let display_val = scaled_value(Some(fval.as_str()));
                         // `idx` is the 0-based DB index (string); report 1-based
-                        // so the hit can be passed straight to t3000_point_read.
+                        // so the hit can be passed straight to t3_point_read.
                         let display_index = match idx.parse::<i32>() {
                             Ok(n) => json!(n + 1),
                             Err(_) => json!(idx.clone()),
@@ -829,7 +836,7 @@ pub async fn execute_tool(
             let total = scored.len();
             let results: Vec<Value> = scored.into_iter().take(limit).map(|(_, v)| v).collect();
             serde_json::to_string_pretty(&json!({
-                // Same contract as t3000_metadata_search: total = all matches
+                // Same contract as t3_metadata_search: total = all matches
                 // before the limit, returned = rows actually included.
                 "results": results,
                 "total": total,
@@ -840,7 +847,7 @@ pub async fn execute_tool(
 
         // ═══ v4: Operational ═══ 
 
-        "t3000_point_read" => {
+        "t3_point_read" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -910,13 +917,13 @@ pub async fn execute_tool(
                 // An error, not a payload: a caller must not mistake a missing
                 // point for a successful read.
                 Err(format!(
-                    "No {} {} stored for device {} (run t3000_device_refresh to load it from the device)",
+                    "No {} {} stored for device {} (run t3_device_refresh to load it from the device)",
                     point_type, one_based_index, serial
                 ))
             }
         }
 
-        "t3000_point_write" => {
+        "t3_point_write" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -1018,7 +1025,7 @@ pub async fn execute_tool(
             Ok(write_result)
         }
 
-        "t3000_point_read_batch" => {
+        "t3_point_read_batch" => {
             let points: Vec<Value> = args.get("points")
                 .and_then(|v| v.as_array())
                 .map(|a| a.to_vec())
@@ -1112,7 +1119,7 @@ pub async fn execute_tool(
                             }));
                         } else {
                             errors.push(json!({ "serial_number": sn, "point_type": pt, "point_index": one_based_index,
-                                "error": format!("No {} {} stored for device {} (run t3000_device_refresh to load it from the device)", pt, one_based_index, sn) }));
+                                "error": format!("No {} {} stored for device {} (run t3_device_refresh to load it from the device)", pt, one_based_index, sn) }));
                         }
                     } else {
                         errors.push(json!({ "serial_number": sn, "point_type": pt, "point_index": one_based_index,
@@ -1130,7 +1137,7 @@ pub async fn execute_tool(
             }).to_string())
         }
 
-        "t3000_point_write_batch" => {
+        "t3_point_write_batch" => {
             let points: Vec<Value> = args.get("points")
                 .and_then(|v| v.as_array())
                 .map(|a| a.to_vec())
@@ -1212,7 +1219,7 @@ pub async fn execute_tool(
             Ok(result.to_string())
         }
 
-        "t3000_point_batch_metadata" => {
+        "t3_point_batch_metadata" => {
             let points: Vec<Value> = args.get("points")
                 .and_then(|v| v.as_array())
                 .map(|a| a.to_vec())
@@ -1304,7 +1311,7 @@ pub async fn execute_tool(
                             }));
                         } else {
                             errors.push(json!({ "serial_number": sn, "point_type": pt_str, "point_index": one_based_index,
-                                "error": format!("No {} {} stored for device {} (run t3000_device_refresh to load it from the device)", pt_str, one_based_index, sn) }));
+                                "error": format!("No {} {} stored for device {} (run t3_device_refresh to load it from the device)", pt_str, one_based_index, sn) }));
                         }
                     } else {
                         errors.push(json!({ "serial_number": sn, "point_type": pt_str, "point_index": one_based_index,
@@ -1323,7 +1330,7 @@ pub async fn execute_tool(
 
         // ═══ v4: Analytics ═══ 
 
-        "t3000_haystack_validate" => {
+        "t3_haystack_validate" => {
             let serials: Option<Vec<i32>> = args
                 .get("serial_numbers")
                 .and_then(|v| v.as_array())
@@ -1418,7 +1425,7 @@ pub async fn execute_tool(
             }).to_string())
         }
 
-        "t3000_haystack_export" => {
+        "t3_haystack_export" => {
             let serials: Vec<i32> = args
                 .get("serial_numbers")
                 .and_then(|v| v.as_array())
@@ -1427,7 +1434,7 @@ pub async fn execute_tool(
             let format = args.get("format").and_then(|v| v.as_str()).unwrap_or("haystack-json");
 
             if serials.is_empty() {
-                return Err("serial_numbers is required — pass at least one device serial (see t3000_device_list)".to_string());
+                return Err("serial_numbers is required — pass at least one device serial (see t3_device_list)".to_string());
             }
 
             let sn_list = serials.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(",");
@@ -1453,7 +1460,7 @@ pub async fn execute_tool(
                 .collect();
             if !unknown.is_empty() {
                 return Err(format!(
-                    "Unknown device serial(s): {}. Use t3000_device_list to see the available serials.",
+                    "Unknown device serial(s): {}. Use t3_device_list to see the available serials.",
                     unknown.join(", ")
                 ));
             }
@@ -1540,7 +1547,7 @@ pub async fn execute_tool(
                         "content": ttl,
                         "entity_count": brick_classes.len(),
                         "warning": if brick_classes.is_empty() && !rows.is_empty() {
-                            Value::String("No Brick classes are assigned for these devices, so the TTL body is empty. Assign classes with t3000_haystack_auto_tag or a category='brick' rule.".to_string())
+                            Value::String("No Brick classes are assigned for these devices, so the TTL body is empty. Assign classes with t3_haystack_auto_tag or a category='brick' rule.".to_string())
                         } else {
                             Value::Null
                         },
@@ -1579,7 +1586,7 @@ pub async fn execute_tool(
                         "@graph": graph,
                         "entity_count": brick_classes.len(),
                         "warning": if brick_classes.is_empty() && !rows.is_empty() {
-                            Value::String("No Brick classes are assigned for these devices, so @graph is empty. Assign classes with t3000_haystack_auto_tag or a category='brick' rule.".to_string())
+                            Value::String("No Brick classes are assigned for these devices, so @graph is empty. Assign classes with t3_haystack_auto_tag or a category='brick' rule.".to_string())
                         } else {
                             Value::Null
                         },
@@ -1657,7 +1664,7 @@ pub async fn execute_tool(
                         let digital = row.da.trim() == "0";
                         let range_code: Option<i64> = row.range.trim().parse().ok();
                         let units_code: Option<i64> = row.units.trim().parse().ok();
-                        // Emit the human text (as t3000_point_read does) next to the raw
+                        // Emit the human text (as t3_point_read does) next to the raw
                         // codes — a bare code in a column called "units" is not a unit.
                         let range_text = range_code
                             .and_then(|c| range_tables::range_text(&row.pt, c, digital))
@@ -1687,7 +1694,7 @@ pub async fn execute_tool(
 
         // ═══ v4: Rules Management ═══ 
 
-        "t3000_rule_toggle" => {
+        "t3_rule_toggle" => {
             let rule_id: i64 = args.get("rule_id")
                 .and_then(|v| v.as_i64())
                 .ok_or_else(|| "rule_id required".to_string())?;
@@ -1705,7 +1712,7 @@ pub async fn execute_tool(
             }).to_string())
         }
 
-        "t3000_rule_create" => {
+        "t3_rule_create" => {
             let rule_name = args.get("rule_name")
                 .and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()).map(String::from)
                 .ok_or_else(|| "rule_name required".to_string())?;
@@ -1760,7 +1767,7 @@ pub async fn execute_tool(
             if let Some(row) = existing.first() {
                 let id: i64 = row.try_get("", "id").unwrap_or(0);
                 return Err(format!(
-                    "Duplicate rule_name: a rule named '{}' already exists (id {}). Use t3000_rule_toggle to change its state, or pick another name.",
+                    "Duplicate rule_name: a rule named '{}' already exists (id {}). Use t3_rule_toggle to change its state, or pick another name.",
                     rule_name, id
                 ));
             }
@@ -1792,7 +1799,7 @@ pub async fn execute_tool(
 
         // ═══ v4: Alarms & Trends ═══ 
 
-        "t3000_alarm_list" => {
+        "t3_alarm_list" => {
             let serials: Option<Vec<i32>> = args
                 .get("serial_numbers")
                 .and_then(|v| v.as_array())
@@ -1853,7 +1860,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_alarm_acknowledge" => {
+        "t3_alarm_acknowledge" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -1874,7 +1881,7 @@ pub async fn execute_tool(
 
             if result.rows_affected() == 0 {
                 return Err(format!(
-                    "Alarm '{}' not found on device {}. Use t3000_alarm_list to see the current alarms.",
+                    "Alarm '{}' not found on device {}. Use t3_alarm_list to see the current alarms.",
                     alarm_id, serial
                 ));
             }
@@ -1887,7 +1894,7 @@ pub async fn execute_tool(
             }).to_string())
         }
 
-        "t3000_trendlog_query" => {
+        "t3_trendlog_query" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -1925,7 +1932,7 @@ pub async fn execute_tool(
 
             if tl_rows.is_empty() {
                 return Err(format!(
-                    "No trendlog is logging {} {} on device {}. Use t3000_trendlog_list to see the trendlogs, or t3000_trendlog_query on a logged point.",
+                    "No trendlog is logging {} {} on device {}. Use t3_trendlog_list to see the trendlogs, or t3_trendlog_query on a logged point.",
                     point_type, point_index_1based, serial
                 ));
             }
@@ -1971,7 +1978,7 @@ pub async fn execute_tool(
 
         // ═══ v4: Device Operations ═══ 
 
-        "t3000_trendlog_list" => {
+        "t3_trendlog_list" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -2003,7 +2010,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_trendlog_export" => {
+        "t3_trendlog_export" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -2146,7 +2153,7 @@ pub async fn execute_tool(
             }
         }
 
-        "t3000_device_refresh" => {
+        "t3_device_refresh" => {
             use crate::t3_device::action17_refresh_helper::{live_panel_for, lookup_action17_target};
 
             let serial: i32 = args.get("serial_number")
@@ -2310,7 +2317,7 @@ pub async fn execute_tool(
             .to_string())
         }
 
-        "t3000_schedule_list" => {
+        "t3_schedule_list" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -2349,7 +2356,7 @@ pub async fn execute_tool(
 
         // ═══ v4: Settings ═══ 
 
-        "t3000_settings_read" => {
+        "t3_settings_read" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -2421,7 +2428,7 @@ pub async fn execute_tool(
                     .as_object_mut()
                     .unwrap()
                     .insert("note".to_string(), json!(format!(
-                        "No settings have been synced for device {} yet. Refresh the device in T3000 (or use t3000_device_refresh) to populate them.",
+                        "No settings have been synced for device {} yet. Refresh the device in T3000 (or use t3_device_refresh) to populate them.",
                         serial
                     )));
             }
@@ -2430,7 +2437,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_settings_write" => {
+        "t3_settings_write" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -2463,7 +2470,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Device lookup failed: {}", e))?;
             if known.is_empty() {
                 return Err(format!(
-                    "Device with serial_number {} not found. Use t3000_device_list to see the devices.",
+                    "Device with serial_number {} not found. Use t3_device_list to see the devices.",
                     serial
                 ));
             }
@@ -2512,7 +2519,7 @@ pub async fn execute_tool(
             Ok(json!({"success": true, "category": category, "updated_fields": fields.len(), "timestamp": now}).to_string())
         }
 
-        "t3000_device_get" => {
+        "t3_device_get" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -2523,7 +2530,7 @@ pub async fn execute_tool(
 
             match devices.iter().find(|d| d.device.serial_number == serial) {
                 Some(device) => {
-                    // `device` mirrors a t3000_device_list entry exactly; `raw`
+                    // `device` mirrors a t3_device_list entry exactly; `raw`
                     // keeps the full SeaORM record (camelCase) for callers that
                     // need fields the summary does not expose.
                     let raw = serde_json::to_value(&device.device)
@@ -2538,7 +2545,7 @@ pub async fn execute_tool(
             }
         }
 
-        "t3000_device_delete" => {
+        "t3_device_delete" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -2559,7 +2566,7 @@ pub async fn execute_tool(
             }
         }
 
-        "t3000_device_control" => {
+        "t3_device_control" => {
             use crate::t3_device::action17_refresh_helper::live_panel_for;
             use crate::t3_device::ffi_api_service::T3000FfiApiService;
 
@@ -2590,7 +2597,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Device lookup failed: {}", e))?;
             if known.is_empty() {
                 return Err(format!(
-                    "Device with serial_number {} not found. Use t3000_device_list to see the devices.",
+                    "Device with serial_number {} not found. Use t3_device_list to see the devices.",
                     serial
                 ));
             }
@@ -2634,7 +2641,7 @@ pub async fn execute_tool(
 
         // ═══ v4: Control Logic ═══ 
 
-        "t3000_program_list" => {
+        "t3_program_list" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -2661,7 +2668,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_program_read" => {
+        "t3_program_read" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -2706,7 +2713,7 @@ pub async fn execute_tool(
         // a product by `modbus_register_product_device_mapping`). Without this tool
         // the agent had to be shown a screenshot of T3000's Register Viewer before
         // it could validate a calculation against what the device sees.
-        "t3000_modbus_register_list" => {
+        "t3_modbus_register_list" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -2840,7 +2847,7 @@ pub async fn execute_tool(
         // The customer's most valued workflow was writing to a virtual duplicate
         // and comparing it with the real controller by eye. This turns it into one
         // call: same point set, field by field.
-        "t3000_device_compare" => {
+        "t3_device_compare" => {
             let serial_a: i32 = args.get("serial_number_a")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number_a required".to_string())?;
@@ -3036,7 +3043,7 @@ pub async fn execute_tool(
 
         // ═══ v4: Diagnostics ═══ 
 
-        "t3000_alarm_settings_read" => {
+        "t3_alarm_settings_read" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -3073,7 +3080,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_users_list" => {
+        "t3_users_list" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -3101,7 +3108,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_graphics_list" => {
+        "t3_graphics_list" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -3129,7 +3136,7 @@ pub async fn execute_tool(
 
         // ═══ v4: Documentation ═══ 
 
-        "t3000_doc_list" => {
+        "t3_doc_list" => {
             let sections: Vec<Value> = vec![
                 ("Quick Start", &[("Overview", "quick-start/overview"), ("Installation", "quick-start/installation"), ("Configuration", "quick-start/configuration")][..]),
                 ("Shared DB", &[("Shared Center DB Summary", "shared-db/shared-center-db-summary"), ("SQL Server Express Setup", "shared-db/sql-server-express-setup"), ("T3000 Center DB Config", "shared-db/t3000-center-db-config")]),
@@ -3152,7 +3159,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_doc_read" => {
+        "t3_doc_read" => {
             /// Removes an optional leading YAML front matter block (`---` ... `---`).
             /// It is metadata for the help-file build, not page content.
             fn strip_front_matter(text: &str) -> String {
@@ -3229,7 +3236,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_pid_list" => {
+        "t3_pid_list" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -3269,7 +3276,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_holiday_list" => {
+        "t3_holiday_list" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -3296,7 +3303,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_building_summary" => {
+        "t3_building_summary" => {
             // Total devices
             let dev_sql = "SELECT COUNT(*) as cnt FROM DEVICES";
             let dev_rows = db.query_all(sea_orm::Statement::from_string(sea_orm::DatabaseBackend::Sqlite, dev_sql)).await
@@ -3364,7 +3371,7 @@ pub async fn execute_tool(
 
         // ═══ v5: Task Management ═══ 
 
-        "t3000_task_create" => {
+        "t3_task_create" => {
             let title = args.get("title").and_then(|v| v.as_str()).map(str::trim)
                 .filter(|t| !t.is_empty())
                 .ok_or_else(|| "title required (must not be empty)".to_string())?;
@@ -3412,7 +3419,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_task_list" => {
+        "t3_task_list" => {
             let status_filter = args.get("status").and_then(|v| v.as_str());
             let sn_filter = args.get("serial_number").and_then(|v| v.as_i64()).map(|n| n as i32);
 
@@ -3437,7 +3444,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_task_update" => {
+        "t3_task_update" => {
             let task_id = args.get("task_id").and_then(|v| v.as_str())
                 .ok_or_else(|| "task_id required".to_string())?;
             let new_status = args.get("status").and_then(|v| v.as_str());
@@ -3484,7 +3491,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_task_delete" => {
+        "t3_task_delete" => {
             let task_id = args.get("task_id").and_then(|v| v.as_str())
                 .ok_or_else(|| "task_id required".to_string())?;
 
@@ -3507,7 +3514,7 @@ pub async fn execute_tool(
 
         // ═══ v5: Site Memory ═══ 
 
-        "t3000_memory_save" => {
+        "t3_memory_save" => {
             let key = args.get("key").and_then(|v| v.as_str())
                 .ok_or_else(|| "key required".to_string())?;
             let content = args.get("content").and_then(|v| v.as_str())
@@ -3541,7 +3548,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_memory_list" => {
+        "t3_memory_list" => {
             let category_filter = args.get("category").and_then(|v| v.as_str());
             let search = args.get("search").and_then(|v| v.as_str()).map(|s| s.to_lowercase());
 
@@ -3568,7 +3575,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_memory_delete" => {
+        "t3_memory_delete" => {
             let key = args.get("key").and_then(|v| v.as_str())
                 .ok_or_else(|| "key required".to_string())?;
 
@@ -3591,7 +3598,7 @@ pub async fn execute_tool(
 
         // ═══ v5: Device Diagnostics ═══ 
 
-        "t3000_fdd_rules_list" => {
+        "t3_fdd_rules_list" => {
             // Ensure the table exists + seed defaults (idempotent).
             crate::fdd::ensure_schema(db).await.map_err(|e| format!("FDD init failed: {}", e))?;
             let category = args.get("category").and_then(|v| v.as_str());
@@ -3618,7 +3625,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_fdd_analyze" => {
+        "t3_fdd_analyze" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -3644,7 +3651,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_fdd_rule_create" => {
+        "t3_fdd_rule_create" => {
             crate::fdd::ensure_schema(db).await.map_err(|e| format!("FDD init failed: {}", e))?;
             let confirm = args.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
             if !confirm {
@@ -3663,7 +3670,7 @@ pub async fn execute_tool(
             {
                 if !existing.is_empty() {
                     return Err(format!(
-                        "Duplicate rule_id: an FDD rule '{}' already exists. Use t3000_fdd_rule_update to change it, or pick another id.",
+                        "Duplicate rule_id: an FDD rule '{}' already exists. Use t3_fdd_rule_update to change it, or pick another id.",
                         rule_id
                     ));
                 }
@@ -3688,7 +3695,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_fdd_rule_update" => {
+        "t3_fdd_rule_update" => {
             crate::fdd::ensure_schema(db).await.map_err(|e| format!("FDD init failed: {}", e))?;
             let confirm = args.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
             if !confirm {
@@ -3714,7 +3721,7 @@ pub async fn execute_tool(
             }
         }
 
-        "t3000_fdd_rule_toggle" => {
+        "t3_fdd_rule_toggle" => {
             crate::fdd::ensure_schema(db).await.map_err(|e| format!("FDD init failed: {}", e))?;
             let confirm = args.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
             if !confirm {
@@ -3738,7 +3745,7 @@ pub async fn execute_tool(
             }
         }
 
-        "t3000_fdd_rule_export" => {
+        "t3_fdd_rule_export" => {
             crate::fdd::ensure_schema(db).await.map_err(|e| format!("FDD init failed: {}", e))?;
             let category = args.get("category").and_then(|v| v.as_str());
             let rules = crate::fdd::rules::list_rules(db, category)
@@ -3764,7 +3771,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_fdd_rule_import" => {
+        "t3_fdd_rule_import" => {
             crate::fdd::ensure_schema(db).await.map_err(|e| format!("FDD init failed: {}", e))?;
             let confirm = args.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
             if !confirm {
@@ -3780,7 +3787,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_fdd_faults" => {
+        "t3_fdd_faults" => {
             crate::fdd::ensure_schema(db).await.map_err(|e| format!("FDD init failed: {}", e))?;
             let serial = args.get("serial_number").and_then(|v| v.as_i64()).map(|n| n as i32);
             let rule_id = args.get("rule_id").and_then(|v| v.as_str());
@@ -3792,7 +3799,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_device_diagnostics" => {
+        "t3_device_diagnostics" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -3802,7 +3809,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_device_diagnostics_batch" => {
+        "t3_device_diagnostics_batch" => {
             let serials: Vec<i32> = args.get("serial_numbers")
                 .and_then(|v| v.as_array())
                 .map(|a| a.iter().filter_map(|v| v.as_i64().map(|n| n as i32)).collect())
@@ -3862,7 +3869,7 @@ pub async fn execute_tool(
 
         // ═══ v5: Navigation ═══ 
 
-        "t3000_nav_list" => {
+        "t3_nav_list" => {
             let section = args.get("section").and_then(|v| v.as_str());
             let pages = get_nav_pages();
             let filtered: Vec<&NavPage> = if let Some(sec) = section {
@@ -3881,7 +3888,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_nav_search" => {
+        "t3_nav_search" => {
             let query = args.get("query").and_then(|v| v.as_str())
                 .ok_or_else(|| "query required".to_string())?;
             let query_lower = query.to_lowercase();
@@ -3910,7 +3917,7 @@ pub async fn execute_tool(
                 .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_nav_redirect" => {
+        "t3_nav_redirect" => {
             let page = args.get("page").and_then(|v| v.as_str())
                 .ok_or_else(|| "page required".to_string())?;
             let sn = args.get("serial_number").and_then(|v| v.as_i64()).map(|n| n as i32);
@@ -3937,7 +3944,7 @@ pub async fn execute_tool(
             }
         }
 
-        "t3000_page_info" => {
+        "t3_page_info" => {
             let page = args.get("page").and_then(|v| v.as_str())
                 .ok_or_else(|| "page required".to_string())?;
             let pages = get_nav_pages();
@@ -3962,7 +3969,7 @@ pub async fn execute_tool(
             }
         }
 
-        "t3000_device_current" => {
+        "t3_device_current" => {
             // Return the device the user selected in the UI tree (stored via POST /api/mcp/current-device).
             let state_file = current_device_file();
             let last_serial: Option<i32> = if state_file.exists() {
@@ -4013,7 +4020,7 @@ pub async fn execute_tool(
             }).to_string())
         }
 
-        "t3000_set_chat_device" => {
+        "t3_set_chat_device" => {
             let serial: i32 = args.get("serial_number")
                 .and_then(|v| v.as_i64()).map(|n| n as i32)
                 .ok_or_else(|| "serial_number required".to_string())?;
@@ -4031,7 +4038,7 @@ pub async fn execute_tool(
                 .and_then(|r| r.try_get::<String>("", "Product_Name").ok())
                 .ok_or_else(|| {
                     format!(
-                        "Device with serial_number {} not found. Use t3000_device_list to see the devices.",
+                        "Device with serial_number {} not found. Use t3_device_list to see the devices.",
                         serial
                     )
                 })?;
@@ -4056,7 +4063,7 @@ pub async fn execute_tool(
 
         // ═══ Report an Issue: self-check + local docs ═══
 
-        "t3000_report_self_check" => {
+        "t3_report_self_check" => {
             let message = args.get("message")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| "message required".to_string())?;
@@ -4079,7 +4086,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_report_docs_search" => {
+        "t3_report_docs_search" => {
             let query = args.get("query")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| "query required".to_string())?;
@@ -4108,7 +4115,7 @@ pub async fn execute_tool(
             .map_err(|e| format!("Serialize error: {}", e))
         }
 
-        "t3000_report_docs_page" => {
+        "t3_report_docs_page" => {
             let id = args.get("id")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| "id required".to_string())?;

@@ -27,7 +27,7 @@ pub(crate) fn mcp_log(msg: &str) {
 // ═══ Server Constants ═══
 
 /// Display name advertised to MCP clients (`initialize.serverInfo.name`,
-/// `t3000_ping.server`, `t3000_get_version.name`). The server covers the whole
+/// `t3_ping.server`, `t3_get_version.name`). The server covers the whole
 /// T3000 surface — devices, points, Haystack, FDD — so the name is not
 /// Haystack-specific.
 pub const SERVER_NAME: &str = "T3000 MCP Server";
@@ -38,13 +38,13 @@ pub fn server_name() -> String {
     crate::app_config::brand_text(SERVER_NAME)
 }
 /// API version reported to MCP clients (`initialize.serverInfo.version` and
-/// `t3000_get_version`). Maintained **by hand** — bump it when the MCP API
+/// `t3_get_version`). Maintained **by hand** — bump it when the MCP API
 /// changes (1.0.1, 1.1.0, ...). It is intentionally independent of the Rust
 /// crate version in `Cargo.toml`.
 pub const SERVER_VERSION: &str = "1.0.0";
 pub(crate) const PROTOCOL_VERSION: &str = "2025-03-26";
 
-/// Process start reference for the `t3000_ping` deep probe (set at startup).
+/// Process start reference for the `t3_ping` deep probe (set at startup).
 static STARTED_AT: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
 /// Seconds since the MCP server was initialised.
@@ -82,8 +82,8 @@ pub(crate) async fn track_current_device(args: &Value) {
         });
     if let Some(sn) = serial {
         // Merge instead of overwrite: `ui_device` (set by the UI tree) and
-        // `chat_device` (set by t3000_set_chat_device) live in the same file and
-        // are read by `t3000_device_current` / GET /api/mcp/current-device.
+        // `chat_device` (set by t3_set_chat_device) live in the same file and
+        // are read by `t3_device_current` / GET /api/mcp/current-device.
         // Rewriting the file wholesale erased them on every tool call.
         let _ = update_device_context(|state| {
             if let Some(object) = state.as_object_mut() {

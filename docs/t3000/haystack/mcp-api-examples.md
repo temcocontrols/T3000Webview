@@ -8,7 +8,7 @@ Complete reference of natural-language prompts for 50+ MCP tools across 16 categ
 
 ## Haystack Tagging <span style="font-weight:400;font-size:12px;color:#888">7 tools</span>
 
-### `t3000_haystack_list_tags` — Discover available tags
+### `t3_haystack_list_tags` — Discover available tags
 
 Discover the full Haystack tag vocabulary. Tags are organized by category: `haystack` (standard v4 tags like `air`, `sensor`, `temp`), `brick` (Brick ontology classes), and `custom` (user-defined). Returns tag names, descriptions, parent relationships, and how many points use each tag.
 
@@ -34,7 +34,7 @@ Discover the full Haystack tag vocabulary. Tags are organized by category: `hays
 
 </div>
 
-### `t3000_haystack_get_point_tags` — Get tags assigned to points
+### `t3_haystack_get_point_tags` — Get tags assigned to points
 
 Retrieve all Haystack tags assigned to specific device points. Filter by device serial number and optionally by point type (INPUT, OUTPUT, VARIABLE). Returns a flat list of point→tag assignments showing what semantic meaning each point carries.
 
@@ -60,7 +60,7 @@ Retrieve all Haystack tags assigned to specific device points. Filter by device 
 
 </div>
 
-### `t3000_haystack_search_points` — Find points by tags
+### `t3_haystack_search_points` — Find points by tags
 
 Search across all devices for points that have specific combinations of Haystack tags. Points must match ALL specified tags. Use this to find all temperature sensors, all outside air points, all command points, etc. Optionally restrict by device serials or point types.
 
@@ -86,7 +86,7 @@ Search across all devices for points that have specific combinations of Haystack
 
 </div>
 
-### `t3000_haystack_auto_tag` — Run auto-tagging
+### `t3_haystack_auto_tag` — Run auto-tagging
 
 Apply the auto-tagging engine to devices. First applies range-based rules (digital/analog, engineering units, value ranges), then regex rules that match point labels. Assigns Haystack tags AND Brick ontology classes to every point. Returns the count of points tagged.
 
@@ -106,7 +106,7 @@ Apply the auto-tagging engine to devices. First applies range-based rules (digit
 
 </div>
 
-### `t3000_haystack_preview_tags` — Preview tags without saving
+### `t3_haystack_preview_tags` — Preview tags without saving
 
 See exactly what tags and Brick classes would be assigned by auto-tagging BEFORE writing to the database. Essential for testing new rules or verifying tag assignments. Returns full preview with tags, Brick class, and the rule that matched for each point.
 
@@ -126,7 +126,7 @@ See exactly what tags and Brick classes would be assigned by auto-tagging BEFORE
 
 </div>
 
-### `t3000_haystack_list_rules` — Show all tagging rules
+### `t3_haystack_list_rules` — Show all tagging rules
 
 Lists every auto-tagging rule in the system with its regex pattern, target tags, Brick class (if any), category, priority, and enabled/disabled status. Currently 248 rules covering Haystack v4 tags and Brick ontology classes.
 
@@ -146,7 +146,7 @@ Lists every auto-tagging rule in the system with its regex pattern, target tags,
 
 </div>
 
-### `t3000_haystack_get_brick_class` — Get Brick ontology classes
+### `t3_haystack_get_brick_class` — Get Brick ontology classes
 
 Brick is a formal ontology for buildings (brickschema.org). After auto-tagging, each point gets a Brick class like `Supply_Air_Temperature_Sensor` or `Outside_Air_Flow_Sensor`. Use this to check what Brick classes are assigned to your device points.
 
@@ -170,7 +170,7 @@ Brick is a formal ontology for buildings (brickschema.org). After auto-tagging, 
 
 ## Data & Discovery <span style="font-weight:400;font-size:12px;color:#888">8 tools</span>
 
-### `t3000_device_list` — Enumerate all devices
+### `t3_device_list` — Enumerate all devices
 
 Get every T3000 device in the system with serial number, name, device type, building/floor/room, and counts of INPUT, OUTPUT, and VARIABLE points. Optionally filter by device name substring or refresh the device list to discover new devices on the network.
 
@@ -202,7 +202,7 @@ Get every T3000 device in the system with serial number, name, device type, buil
 
 </div>
 
-### `t3000_device_get` — Get a single device record
+### `t3_device_get` — Get a single device record
 
 Query one device by serial number and return its full record: serial, name, product type, IP address, building/floor/room, online/offline status, panel and network info, and timestamps. Use this when you need a specific device's details rather than the whole list.
 
@@ -228,7 +228,7 @@ Query one device by serial number and return its full record: serial, name, prod
 
 </div>
 
-### `t3000_scan_network` — Scan network for T3000 devices
+### `t3_scan_network` — Scan network for T3000 devices
 
 Scan the local network for T3000 devices via UDP broadcast (0x64/0x65 protocol). Returns discovered devices with serial numbers, IP addresses, product types, firmware versions, panel names, and subnet info, plus `adapters_scanned`, the `local_ips` used and a `notes` entry explaining an empty result. `timeout_seconds` (default 8) is a cap: the wait ends 500 ms after the last reply, or after ~1.2 s when nothing answers. Use this to discover new or replacement devices on the network.
 
@@ -254,7 +254,7 @@ Scan the local network for T3000 devices via UDP broadcast (0x64/0x65 protocol).
 
 </div>
 
-### `t3000_scan_all` — Full device scan (UDP + serial COM + Modbus TCP)
+### `t3_scan_all` — Full device scan (UDP + serial COM + Modbus TCP)
 
 Run the same full discovery pass as T3000's ScanAll: a UDP broadcast scan (0x64/0x65) for LAN panels, a Modbus RTU scan of every COM port including USB virtual ports for RS485 devices, and a Modbus TCP sub-port scan for devices behind a Minipanel/CM5 down-expansion gateway. Returns the merged device list with a count per scan method and the COM ports where serial devices answered. `timeout_seconds` (default 8, range 3–30) caps only the UDP wait; the serial and TCP phases then run to completion, so a call can take ~30 s when a device answers. Newly discovered panels may be added to the device table.
 
@@ -280,7 +280,7 @@ Run the same full discovery pass as T3000's ScanAll: a UDP broadcast scan (0x64/
 
 </div>
 
-### `t3000_device_get_points` — Get all points for a device
+### `t3_device_get_points` — Get all points for a device
 
 Returns every point on a device — labels, engineering units, Haystack tags, and Brick classes. Optionally filter by point type to get only INPUTs, OUTPUTs, or VARIABLEs.
 
@@ -306,7 +306,7 @@ Returns every point on a device — labels, engineering units, Haystack tags, an
 
 </div>
 
-### `t3000_point_get_metadata` — Full metadata for one point
+### `t3_point_get_metadata` — Full metadata for one point
 
 Deep-dive into a single point: label, full label, engineering units, range (low/high), description, digital vs analog, all Haystack tags, and Brick class. Useful when you need to understand exactly what a point represents.
 
@@ -326,7 +326,7 @@ Deep-dive into a single point: label, full label, engineering units, range (low/
 
 </div>
 
-### `t3000_metadata_search` — Cross-device label search
+### `t3_metadata_search` — Cross-device label search
 
 Search point labels across all devices by keyword. Matches against point labels, full labels, and descriptions. Optionally filter by device serials and point types. Great for finding all points related to "temperature", "flow", "pressure", etc.
 
@@ -352,7 +352,7 @@ Search point labels across all devices by keyword. Matches against point labels,
 
 </div>
 
-### `t3000_point_search` — Semantic point search
+### `t3_point_search` — Semantic point search
 
 Search points across devices using natural language. Matches against point labels, Haystack tags, Brick classes, and descriptions. Returns ranked results by relevance. Much smarter than label search — "supply air temperature" matches `Supply_Air_Temperature_Sensor` even if the label is abbreviated.
 
@@ -382,7 +382,7 @@ Search points across devices using natural language. Matches against point label
 
 ## Operational — Read/Write <span style="font-weight:400;font-size:12px;color:#888">5 tools</span>
 
-### `t3000_point_read` — Read a single point value
+### `t3_point_read` — Read a single point value
 
 Read the current (last synced) value of any point from the database. Returns the value, engineering units, label, and timestamp of the last reading.
 
@@ -408,7 +408,7 @@ Read the current (last synced) value of any point from the database. Returns the
 
 </div>
 
-### `t3000_point_write` — Write to any point field
+### `t3_point_write` — Write to any point field
 
 Write to any writable field on a point. Defaults to `value` (fValue). Also supports: `label`, `description`, `range`, `auto_manual`, `digital_analog`. All other fields are preserved from the current device state. **Safety:** requires `confirm: true` for OUTPUT and VARIABLE points. Writes go through the C++ FFI layer to the actual device.
 
@@ -446,9 +446,9 @@ Write to any writable field on a point. Defaults to `value` (fValue). Also suppo
 
 </div>
 
-### `t3000_point_read_batch` — Read multiple points at once
+### `t3_point_read_batch` — Read multiple points at once
 
-Read values for multiple points in a single call. Points can span different devices and point types. Much faster than calling `t3000_point_read` repeatedly for bulk operations.
+Read values for multiple points in a single call. Points can span different devices and point types. Much faster than calling `t3_point_read` repeatedly for bulk operations.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -466,7 +466,7 @@ Read values for multiple points in a single call. Points can span different devi
 
 </div>
 
-### `t3000_point_write_batch` — Write multiple points at once
+### `t3_point_write_batch` — Write multiple points at once
 
 Write values to multiple points in a single call. Each point can specify an optional `field` (defaults to `value`). Failures are reported per-point; partial success is supported. Requires `confirm: true`. Points can span different devices.
 
@@ -486,9 +486,9 @@ Write values to multiple points in a single call. Each point can specify an opti
 
 </div>
 
-### `t3000_point_batch_metadata` — Get full metadata for multiple points
+### `t3_point_batch_metadata` — Get full metadata for multiple points
 
-Get complete metadata for multiple points in a single call. Returns label, engineering units, range, digital/analog type, description, current value, Haystack tags, and Brick class for each point. Much more efficient than calling `t3000_point_get_metadata` N times — use when you need full context on several points at once.
+Get complete metadata for multiple points in a single call. Returns label, engineering units, range, digital/analog type, description, current value, Haystack tags, and Brick class for each point. Much more efficient than calling `t3_point_get_metadata` N times — use when you need full context on several points at once.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -510,9 +510,9 @@ Get complete metadata for multiple points in a single call. Returns label, engin
 
 ## Device Operations <span style="font-weight:400;font-size:12px;color:#888">8 tools</span>
 
-### `t3000_trendlog_list` — Discover available trendlogs
+### `t3_trendlog_list` — Discover available trendlogs
 
-List all trendlogs configured for a device. Returns trendlog IDs, labels, logging interval, buffer size, and how many points each trendlog tracks. Use this to discover what historical data is available before querying with `t3000_trendlog_query`.
+List all trendlogs configured for a device. Returns trendlog IDs, labels, logging interval, buffer size, and how many points each trendlog tracks. Use this to discover what historical data is available before querying with `t3_trendlog_query`.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -530,9 +530,9 @@ List all trendlogs configured for a device. Returns trendlog IDs, labels, loggin
 
 </div>
 
-### `t3000_trendlog_export` — Export trendlog history as CSV/JSON
+### `t3_trendlog_export` — Export trendlog history as CSV/JSON
 
-Export all historical data from a trendlog in one call. Queries every point in the trendlog and returns timestamped values. Use after `t3000_trendlog_list` to discover trendlog IDs. Defaults to CSV format with columns: timestamp, point_type, point_index, point_id, value, units, range, digital_analog.
+Export all historical data from a trendlog in one call. Queries every point in the trendlog and returns timestamped values. Use after `t3_trendlog_list` to discover trendlog IDs. Defaults to CSV format with columns: timestamp, point_type, point_index, point_id, value, units, range, digital_analog.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -550,9 +550,9 @@ Export all historical data from a trendlog in one call. Queries every point in t
 
 </div>
 
-### `t3000_device_refresh` — Force refresh from hardware
+### `t3_device_refresh` — Force refresh from hardware
 
-Read point data directly from the physical device via the C++ FFI layer (Action 17 — the same blocking read T3000 performs when you open a device's inputs/outputs) and save it into the device database, so `t3000_point_read` and open pages show it immediately. The panel index is resolved from T3000's live device list (`GET_PANELS_LIST`), because the panel id stored in the local database can be stale — device 1028 carried `1025`, which the C++ rejects with *"Panel is invalid"*. The response returns what was read — 1-based `index`, `id`, `label`, `value` scaled the way the UI shows it, plus `raw_value` — with `points_saved`, per-type counts, any `errors` the device reported and `notes` explaining a fallback. Optionally filter by point type to read only inputs, outputs, or variables.
+Read point data directly from the physical device via the C++ FFI layer (Action 17 — the same blocking read T3000 performs when you open a device's inputs/outputs) and save it into the device database, so `t3_point_read` and open pages show it immediately. The panel index is resolved from T3000's live device list (`GET_PANELS_LIST`), because the panel id stored in the local database can be stale — device 1028 carried `1025`, which the C++ rejects with *"Panel is invalid"*. The response returns what was read — 1-based `index`, `id`, `label`, `value` scaled the way the UI shows it, plus `raw_value` — with `points_saved`, per-type counts, any `errors` the device reported and `notes` explaining a fallback. Optionally filter by point type to read only inputs, outputs, or variables.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -570,7 +570,7 @@ Read point data directly from the physical device via the C++ FFI layer (Action 
 
 </div>
 
-### `t3000_schedule_list` — List device schedules
+### `t3_schedule_list` — List device schedules
 
 List all schedules configured on a device. Returns schedule IDs, daily time settings for each day of the week (Monday–Friday), assigned outputs/variables, holiday settings, and interval configuration.
 
@@ -590,7 +590,7 @@ List all schedules configured on a device. Returns schedule IDs, daily time sett
 
 </div>
 
-### `t3000_settings_read` — Read device settings
+### `t3_settings_read` — Read device settings
 
 Read all device configuration from the database. Returns 8 categories: network (IP/subnet/gateway/DHCP), communication (COM ports/baudrates/parity/stopbits), time (timezone/NTP/DST), protocol (Modbus ID/MSTP/BACnet), DynDNS, hardware info, feature flags, and email settings. Optionally filter to a single category.
 
@@ -616,7 +616,7 @@ Read all device configuration from the database. Returns 8 categories: network (
 
 </div>
 
-### `t3000_settings_write` — Update device settings
+### `t3_settings_write` — Update device settings
 
 Update device configuration fields. Supports network (ip_address, subnet, gateway, tcp_type), communication (com0/1/2_config, com_baudrate0/1/2), time (time_zone, enable_sntp, sntp_server), and email (smtp_server, email_address, etc.). Requires confirm:true.
 
@@ -642,7 +642,7 @@ Update device configuration fields. Supports network (ip_address, subnet, gatewa
 
 </div>
 
-### `t3000_device_control` — Reboot or factory reset
+### `t3_device_control` — Reboot or factory reset
 
 Send control commands to a device: reboot (restart the controller) or reset_defaults (factory reset to default settings). Requires confirm:true for safety.
 
@@ -662,9 +662,9 @@ Send control commands to a device: reboot (restart the controller) or reset_defa
 
 </div>
 
-### `t3000_device_delete` — Delete a device record
+### `t3_device_delete` — Delete a device record
 
-Remove a device and its database record by serial number. Destructive and irreversible — requires confirm:true. Only the local T3000 database record is removed; the physical controller on the network is unaffected. Use `t3000_device_list` first to confirm the serial number before deleting.
+Remove a device and its database record by serial number. Destructive and irreversible — requires confirm:true. Only the local T3000 database record is removed; the physical controller on the network is unaffected. Use `t3_device_list` first to confirm the serial number before deleting.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -686,9 +686,9 @@ Remove a device and its database record by serial number. Destructive and irreve
 
 ## Control Logic <span style="font-weight:400;font-size:12px;color:#888">5 tools</span>
 
-### `t3000_program_list` — List PLC programs
+### `t3_program_list` — List PLC programs
 
-List all control logic programs running on a device. Returns program IDs, labels, status (running/stopped), auto/manual mode, program size, and switch node. Use before `t3000_program_read` to find which programs exist.
+List all control logic programs running on a device. Returns program IDs, labels, status (running/stopped), auto/manual mode, program size, and switch node. Use before `t3_program_read` to find which programs exist.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -706,7 +706,7 @@ List all control logic programs running on a device. Returns program IDs, labels
 
 </div>
 
-### `t3000_program_read` — Read program source code
+### `t3_program_read` — Read program source code
 
 Read a specific PLC program's full details including source code (truncated to 2000 chars), label, status, auto/manual mode, size, and switch node. The full source length is included in the response.
 
@@ -726,7 +726,7 @@ Read a specific PLC program's full details including source code (truncated to 2
 
 </div>
 
-### `t3000_pid_list` — List PID control loops
+### `t3_pid_list` — List PID control loops
 
 List all PID control loops on a device. Returns loop IDs, current setpoint, process variable (input value), output value, P/I/D tuning parameters (proportional, reset, rate), bias, action type, auto/manual mode, setpoint limits, and status. Essential for HVAC diagnostics.
 
@@ -752,7 +752,7 @@ List all PID control loops on a device. Returns loop IDs, current setpoint, proc
 
 </div>
 
-### `t3000_holiday_list` — List holiday exceptions
+### `t3_holiday_list` — List holiday exceptions
 
 List all holiday schedule exceptions on a device. Returns holiday IDs, dates (month/day/year), holiday output values, auto/manual mode, and status. Holidays override the normal weekly schedule on their designated dates.
 
@@ -772,7 +772,7 @@ List all holiday schedule exceptions on a device. Returns holiday IDs, dates (mo
 
 </div>
 
-### `t3000_building_summary` — System-wide overview
+### `t3_building_summary` — System-wide overview
 
 Get a one-shot dashboard of the entire building automation system. Returns total device count with names, active alarm count, total trendlogs, schedules, programs, and PID loops across all devices. Includes a health indicator (good/warning/critical based on alarm count). Perfect for "How's the building?" queries.
 
@@ -802,7 +802,7 @@ Get a one-shot dashboard of the entire building automation system. Returns total
 
 ## Diagnostics <span style="font-weight:400;font-size:12px;color:#888">2 tools</span>
 
-### `t3000_device_diagnostics` — Single device health check
+### `t3_device_diagnostics` — Single device health check
 
 Run a comprehensive diagnostic check on a single device. Returns: device name, firmware version, hardware revision, IP address, point counts (inputs/outputs/variables), active alarm count, trendlog count, program status (total/running), schedule count, PID loop status (total/in-auto), and an overall health rating (good/warning/needs_attention).
 
@@ -822,7 +822,7 @@ Run a comprehensive diagnostic check on a single device. Returns: device name, f
 
 </div>
 
-### `t3000_device_diagnostics_batch` — Multi-device health check
+### `t3_device_diagnostics_batch` — Multi-device health check
 
 Run diagnostics on multiple devices or all devices at once. Returns per-device health reports plus an overall building health summary (good/warning/needs_attention). Pass no serial_numbers to diagnose everything. Use for system-wide health assessments.
 
@@ -846,9 +846,9 @@ Run diagnostics on multiple devices or all devices at once. Returns per-device h
 
 ## Config & Users <span style="font-weight:400;font-size:12px;color:#888">3 tools</span>
 
-### `t3000_alarm_settings_read` — Read alarm thresholds
+### `t3_alarm_settings_read` — Read alarm thresholds
 
-Read alarm threshold configuration for a device. Returns alarm rules: which points are monitored, the comparison condition, low/high/normal/way-low/way-high threshold values, and time delays. This is alarm configuration — use `t3000_alarm_list` for active alarms.
+Read alarm threshold configuration for a device. Returns alarm rules: which points are monitored, the comparison condition, low/high/normal/way-low/way-high threshold values, and time delays. This is alarm configuration — use `t3_alarm_list` for active alarms.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -866,7 +866,7 @@ Read alarm threshold configuration for a device. Returns alarm rules: which poin
 
 </div>
 
-### `t3000_users_list` — List device users
+### `t3_users_list` — List device users
 
 List all users configured on a device. Returns user IDs, names, access levels (View/Full/Graphic/Routine), rights, default panel/group assignments, and status.
 
@@ -886,7 +886,7 @@ List all users configured on a device. Returns user IDs, names, access levels (V
 
 </div>
 
-### `t3000_graphics_list` — List graphic screens
+### `t3_graphics_list` — List graphic screens
 
 List all graphic/HMI screens available on a device. Returns graphic IDs, labels, descriptions, picture files, total points per screen, and switch nodes.
 
@@ -910,7 +910,7 @@ List all graphic/HMI screens available on a device. Returns graphic IDs, labels,
 
 ## Documentation <span style="font-weight:400;font-size:12px;color:#888">2 tools</span>
 
-### `t3000_doc_list` — List documentation topics
+### `t3_doc_list` — List documentation topics
 
 List all T3000 documentation topics organized by section: Quick Start, Architecture, Device Management, Data Points, Features, API Reference, Guides, Building Platform, and Haystack & MCP. Use to discover what docs exist before reading a specific one.
 
@@ -930,9 +930,9 @@ List all T3000 documentation topics organized by section: Quick Start, Architect
 
 </div>
 
-### `t3000_doc_read` — Read a documentation page
+### `t3_doc_read` — Read a documentation page
 
-Read the full markdown content of a T3000 documentation page. Pass the path from `t3000_doc_list` (e.g. `quick-start/overview` or `haystack/mcp-api-examples`). Fetches from local filesystem in dev mode, falls back to GitHub raw in production.
+Read the full markdown content of a T3000 documentation page. Pass the path from `t3_doc_list` (e.g. `quick-start/overview` or `haystack/mcp-api-examples`). Fetches from local filesystem in dev mode, falls back to GitHub raw in production.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -960,7 +960,7 @@ Read the full markdown content of a T3000 documentation page. Pass the path from
 
 ## Troubleshooting & Reports <span style="font-weight:400;font-size:12px;color:#888">3 tools</span>
 
-### `t3000_report_self_check` — Check a problem before filing a report
+### `t3_report_self_check` — Check a problem before filing a report
 
 Run the report rule table against the user's own description of a problem. Returns concrete remedies (fixed text from the rule table, never generated prose) plus the local documentation pages that cover the area, so the user can fix it themselves before a report is drafted.
 
@@ -986,9 +986,9 @@ Run the report rule table against the user's own description of a problem. Retur
 
 </div>
 
-### `t3000_report_docs_search` — Search the shipped documentation
+### `t3_report_docs_search` — Search the shipped documentation
 
-Search the documentation installed with this copy of T3000, offline and with no network access. Returns ranked page ids with a short excerpt; open one with `t3000_report_docs_page`. `limit` defaults to 5 and is capped at 25.
+Search the documentation installed with this copy of T3000, offline and with no network access. Returns ranked page ids with a short excerpt; open one with `t3_report_docs_page`. `limit` defaults to 5 and is capped at 25.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -1006,9 +1006,9 @@ Search the documentation installed with this copy of T3000, offline and with no 
 
 </div>
 
-### `t3000_report_docs_page` — Read a shipped documentation page
+### `t3_report_docs_page` — Read a shipped documentation page
 
-Read one page by the id returned from `t3000_report_docs_search` and return its title and raw markdown.
+Read one page by the id returned from `t3_report_docs_search` and return its title and raw markdown.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -1030,7 +1030,7 @@ Read one page by the id returned from `t3000_report_docs_search` and return its 
 
 ## Core <span style="font-weight:400;font-size:12px;color:#888">3 tools</span>
 
-### `t3000_ping` — Health check
+### `t3_ping` — Health check
 
 Simple connectivity test. Returns server status, current timestamp, and server name.
 
@@ -1050,7 +1050,7 @@ Simple connectivity test. Returns server status, current timestamp, and server n
 
 </div>
 
-### `t3000_get_version` — Server metadata
+### `t3_get_version` — Server metadata
 
 Returns server name, version number, MCP protocol version (2025-03-26), and total tool count.
 
@@ -1064,7 +1064,7 @@ Returns server name, version number, MCP protocol version (2025-03-26), and tota
 
 </div>
 
-### `t3000_describe_tool` — Tool documentation
+### `t3_describe_tool` — Tool documentation
 
 Get the complete input schema, description, and parameter details for any tool by name. Useful for LLM agents to understand tool capabilities before calling.
 
@@ -1088,7 +1088,7 @@ Get the complete input schema, description, and parameter details for any tool b
 
 ## Analytics & Export <span style="font-weight:400;font-size:12px;color:#888">2 tools</span>
 
-### `t3000_haystack_validate` — Validate tagging quality
+### `t3_haystack_validate` — Validate tagging quality
 
 Run ontology validation rules against tagged points. Checks for: sensor tags on non-INPUT points, command tags on non-OUTPUT points, missing required tags, conflicting tag combinations, invalid Brick class assignments, and orphaned tag references. Returns warnings and errors.
 
@@ -1114,7 +1114,7 @@ Run ontology validation rules against tagged points. Checks for: sensor tags on 
 
 </div>
 
-### `t3000_haystack_export` — Export semantic model
+### `t3_haystack_export` — Export semantic model
 
 Export the full semantic model for devices in standard formats. **haystack-json**: Project Haystack tagged entity format. **brick-ttl**: Brick ontology in Turtle RDF (W3C standard). **brick-jsonld**: Brick ontology in JSON-LD (linked data). **csv-flat**: Flat CSV table of all points with serial_number, point_type, point_index, label, description, current value, units, range, digital/analog, Haystack tags, and Brick class. Use for integration with other building systems or semantic analysis tools.
 
@@ -1150,9 +1150,9 @@ Export the full semantic model for devices in standard formats. **haystack-json*
 
 ## Rules Management <span style="font-weight:400;font-size:12px;color:#888">2 tools</span>
 
-### `t3000_rule_toggle` — Enable or disable rules
+### `t3_rule_toggle` — Enable or disable rules
 
-Toggle an auto-tagging rule on or off by its rule ID. Disabled rules are skipped during auto-tagging but remain in the database. Use `t3000_haystack_list_rules` to find rule IDs.
+Toggle an auto-tagging rule on or off by its rule ID. Disabled rules are skipped during auto-tagging but remain in the database. Use `t3_haystack_list_rules` to find rule IDs.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -1170,7 +1170,7 @@ Toggle an auto-tagging rule on or off by its rule ID. Disabled rules are skipped
 
 </div>
 
-### `t3000_rule_create` — Create a new tagging rule
+### `t3_rule_create` — Create a new tagging rule
 
 Add a custom auto-tagging rule. Specify a regex pattern to match point labels, the Haystack tags to assign, and optionally a Brick class. Rules can target specific point types, engineering units, or object types. Higher priority rules are applied first.
 
@@ -1194,7 +1194,7 @@ Add a custom auto-tagging rule. Specify a regex pattern to match point labels, t
 
 ## Fault Detection (FDD) <span style="font-weight:400;font-size:12px;color:#888">8 tools</span>
 
-### `t3000_fdd_rules_list` — List FDD rules
+### `t3_fdd_rules_list` — List FDD rules
 
 List every fault-detection rule with its category, rule kind, required semantic roles, tunable parameters, severity and enabled state. Optionally filter by category (economizer, sensor, fan, zone, chw, control). Rules live in the database and are managed the same way as auto-tagging rules.
 
@@ -1214,7 +1214,7 @@ List every fault-detection rule with its category, rule kind, required semantic 
 
 </div>
 
-### `t3000_fdd_analyze` — Run fault detection on a device
+### `t3_fdd_analyze` — Run fault detection on a device
 
 Run the enabled FDD rules against one device's trendlog history and its Haystack-tagged points over a time window, and return fault findings with severity, fault hours and the evidence behind each one. Pass `rules` to evaluate only specific rule IDs (e.g. `["ECON-4","SAT-HIGH"]`), `range_hours` (default 24) to widen or narrow the window, and `equipment` to label the finding with an equipment name.
 
@@ -1240,7 +1240,7 @@ Run the enabled FDD rules against one device's trendlog history and its Haystack
 
 </div>
 
-### `t3000_fdd_rule_create` — Create an FDD rule
+### `t3_fdd_rule_create` — Create an FDD rule
 
 Create a new fault-detection rule in the FDD_RULES table. Pick a unique `rule_id`, a `rule_kind` (ThresholdAbove, ThresholdBelow, RangeBand, StuckValue, FanMismatch, EconomizerOaFraction, EconomizerStuckClosed, SupplyTempDeviation or ChwLowDeltaT), the semantic `required_roles` the rule needs (e.g. `["mat","rat","oa_t","fan_cmd"]`), its tuning `params`, and a `severity` of info, warning or critical. Requires `confirm:true`.
 
@@ -1260,7 +1260,7 @@ Create a new fault-detection rule in the FDD_RULES table. Pick a unique `rule_id
 
 </div>
 
-### `t3000_fdd_rule_update` — Update an FDD rule
+### `t3_fdd_rule_update` — Update an FDD rule
 
 Change an existing rule's name, category, description, rule kind, severity, enabled state, required roles or params. Params are merged into the stored values, so a single field can be retuned without resending the whole rule. Requires `confirm:true`.
 
@@ -1280,9 +1280,9 @@ Change an existing rule's name, category, description, rule kind, severity, enab
 
 </div>
 
-### `t3000_fdd_rule_toggle` — Enable or disable an FDD rule
+### `t3_fdd_rule_toggle` — Enable or disable an FDD rule
 
-Turn a rule on or off by ID without touching its configuration. Disabled rules stay in the database but are skipped by `t3000_fdd_analyze`. Requires `confirm:true`.
+Turn a rule on or off by ID without touching its configuration. Disabled rules stay in the database but are skipped by `t3_fdd_analyze`. Requires `confirm:true`.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -1300,9 +1300,9 @@ Turn a rule on or off by ID without touching its configuration. Disabled rules s
 
 </div>
 
-### `t3000_fdd_rule_export` — Export FDD rules
+### `t3_fdd_rule_export` — Export FDD rules
 
-Export the rule catalog as a JSON array, optionally limited to one category. Save the output and load it on another site with `t3000_fdd_rule_import`.
+Export the rule catalog as a JSON array, optionally limited to one category. Save the output and load it on another site with `t3_fdd_rule_import`.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -1320,7 +1320,7 @@ Export the rule catalog as a JSON array, optionally limited to one category. Sav
 
 </div>
 
-### `t3000_fdd_rule_import` — Import FDD rules
+### `t3_fdd_rule_import` — Import FDD rules
 
 Load a JSON array of rules and upsert them by `rule_id`: existing rules are replaced, new ones inserted. Requires `confirm:true`. Use it to copy a rule catalog between devices or sites.
 
@@ -1340,9 +1340,9 @@ Load a JSON array of rules and upsert them by `rule_id`: existing rules are repl
 
 </div>
 
-### `t3000_fdd_faults` — List FDD findings
+### `t3_fdd_faults` — List FDD findings
 
-List the fault findings persisted by `t3000_fdd_analyze`, newest first. Filter by device serial number or rule ID, and cap the list with `limit` (default 50).
+List the fault findings persisted by `t3_fdd_analyze`, newest first. Filter by device serial number or rule ID, and cap the list with `limit` (default 50).
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -1364,7 +1364,7 @@ List the fault findings persisted by `t3000_fdd_analyze`, newest first. Filter b
 
 ## Alarms & Trends <span style="font-weight:400;font-size:12px;color:#888">3 tools</span>
 
-### `t3000_alarm_list` — List alarms
+### `t3_alarm_list` — List alarms
 
 Get all alarms in the system with severity, message, timestamp, and acknowledgment status. Filter by device serials or show only unacknowledged (active) alarms.
 
@@ -1390,9 +1390,9 @@ Get all alarms in the system with severity, message, timestamp, and acknowledgme
 
 </div>
 
-### `t3000_alarm_acknowledge` — Acknowledge an alarm
+### `t3_alarm_acknowledge` — Acknowledge an alarm
 
-Acknowledge a specific alarm by device serial number and alarm ID. Acknowledged alarms are marked with a timestamp. Use `t3000_alarm_list` to find alarm IDs.
+Acknowledge a specific alarm by device serial number and alarm ID. Acknowledged alarms are marked with a timestamp. Use `t3_alarm_list` to find alarm IDs.
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:10px 0">
 
@@ -1404,7 +1404,7 @@ Acknowledge a specific alarm by device serial number and alarm ID. Acknowledged 
 
 </div>
 
-### `t3000_trendlog_query` — Query historical trend data
+### `t3_trendlog_query` — Query historical trend data
 
 Retrieve time-series data for any point over a specified time range. Specify start and optional end time in ISO 8601 format, and limit the number of data points returned. Returns timestamp-value pairs with engineering units and point metadata.
 
@@ -1434,7 +1434,7 @@ Retrieve time-series data for any point over a specified time range. Specify sta
 
 ## Task Management <span style="font-weight:400;font-size:12px;color:#888">4 tools</span>
 
-### `t3000_task_create` — Create a workflow task
+### `t3_task_create` — Create a workflow task
 
 Create a new task for tracking commissioning, maintenance, or troubleshooting workflows. Tasks have a title, description, status (pending/in_progress/completed), priority (low/normal/high/critical), and optional device reference.
 
@@ -1454,7 +1454,7 @@ Create a new task for tracking commissioning, maintenance, or troubleshooting wo
 
 </div>
 
-### `t3000_task_list` — List tasks
+### `t3_task_list` — List tasks
 
 List all tasks with optional filters by status (pending, in_progress, completed) or device serial number. Returns tasks sorted by creation time, newest first.
 
@@ -1474,7 +1474,7 @@ List all tasks with optional filters by status (pending, in_progress, completed)
 
 </div>
 
-### `t3000_task_update` — Update a task
+### `t3_task_update` — Update a task
 
 Update a task's status, title, description, or priority. Use to mark tasks as in_progress or completed as you work through a workflow.
 
@@ -1494,7 +1494,7 @@ Update a task's status, title, description, or priority. Use to mark tasks as in
 
 </div>
 
-### `t3000_task_delete` — Delete a task
+### `t3_task_delete` — Delete a task
 
 Delete a task by ID. Use to clean up completed or obsolete tasks.
 
@@ -1512,7 +1512,7 @@ Delete a task by ID. Use to clean up completed or obsolete tasks.
 
 ## Site Memory <span style="font-weight:400;font-size:12px;color:#888">3 tools</span>
 
-### `t3000_memory_save` — Save site knowledge
+### `t3_memory_save` — Save site knowledge
 
 Save a note about the building site for future reference. Memories persist across sessions and are automatically loaded into the AI context. Use for site-specific conventions, device naming patterns, or user preferences.
 
@@ -1532,7 +1532,7 @@ Save a note about the building site for future reference. Memories persist acros
 
 </div>
 
-### `t3000_memory_list` — List site memories
+### `t3_memory_list` — List site memories
 
 List all saved site memories with optional filtering by category or text search. Returns memories sorted by last update time.
 
@@ -1552,7 +1552,7 @@ List all saved site memories with optional filtering by category or text search.
 
 </div>
 
-### `t3000_memory_delete` — Delete a memory
+### `t3_memory_delete` — Delete a memory
 
 Delete a specific memory entry by key. Use to remove outdated or incorrect site information.
 
@@ -1570,7 +1570,7 @@ Delete a specific memory entry by key. Use to remove outdated or incorrect site 
 
 ## Navigation <span style="font-weight:400;font-size:12px;color:#888">6 tools</span>
 
-### `t3000_nav_list` — List all UI pages
+### `t3_nav_list` — List all UI pages
 
 List all pages in the T3000 web UI with paths, titles, keyboard shortcuts, and whether they require a device to be selected. Use to help users find the right page.
 
@@ -1590,7 +1590,7 @@ List all pages in the T3000 web UI with paths, titles, keyboard shortcuts, and w
 
 </div>
 
-### `t3000_nav_search` — Search UI pages
+### `t3_nav_search` — Search UI pages
 
 Search for T3000 pages and topics by keyword. Returns matching pages ranked by relevance. Use when the user asks "How do I..." or "Where is..." questions about the T3000 interface.
 
@@ -1610,7 +1610,7 @@ Search for T3000 pages and topics by keyword. Returns matching pages ranked by r
 
 </div>
 
-### `t3000_nav_redirect` — Navigate to a page
+### `t3_nav_redirect` — Navigate to a page
 
 Get the URL to navigate to a specific T3000 page, optionally with a device pre-selected. The frontend uses this URL to redirect the user.
 
@@ -1630,7 +1630,7 @@ Get the URL to navigate to a specific T3000 page, optionally with a device pre-s
 
 </div>
 
-### `t3000_page_info` — Page details
+### `t3_page_info` — Page details
 
 Get detailed information about a T3000 page: what it does, what you can view/edit/configure, related MCP tools, keyboard shortcuts, and available features.
 
@@ -1650,7 +1650,7 @@ Get detailed information about a T3000 page: what it does, what you can view/edi
 
 </div>
 
-### `t3000_device_current` — Current device context
+### `t3_device_current` — Current device context
 
 Get the currently selected device in the web UI. Returns device type, name, and a note about its role. Use to discover which device the user is working with before querying points.
 
@@ -1670,7 +1670,7 @@ Get the currently selected device in the web UI. Returns device type, name, and 
 
 </div>
 
-### `t3000_set_chat_device` — Set the device to use for MCP operations
+### `t3_set_chat_device` — Set the device to use for MCP operations
 
 Confirm which device the AI should use for MCP operations. Call after the user confirms which device to work with (which may differ from the UI-selected device). This sets the authoritative chat device context.
 

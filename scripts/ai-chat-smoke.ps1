@@ -9,7 +9,7 @@
 
     and asserts the full tool loop really works against live device data:
 
-        status events  ->  tool_call t3000_device_list
+        status events  ->  tool_call t3_device_list
                        ->  tool_result carrying real device records
                        ->  text_delta answer  ->  done
 
@@ -39,7 +39,7 @@ param(
     [string]$BaseUrl = 'http://127.0.0.1:9103',
     [string]$Endpoint = 'http://192.168.1.22:1027/v1',
     [string]$Model = '',
-    [string]$Prompt = 'List my T3000 devices. Use the t3000_device_list tool and tell me how many there are.',
+    [string]$Prompt = 'List my T3000 devices. Use the t3_device_list tool and tell me how many there are.',
     [int]$TimeoutSec = 1200
 )
 
@@ -150,7 +150,7 @@ Write-Result 'status events emitted' ($statuses.Count -gt 0) ("$($statuses.Count
 
 $names = @($toolCalls | ForEach-Object { $_.data.name })
 Write-Result 'model requested a tool' ($toolCalls.Count -gt 0) ($names -join ', ')
-Write-Result 'used t3000_device_list' ($names -contains 't3000_device_list') ''
+Write-Result 'used t3_device_list' ($names -contains 't3_device_list') ''
 
 $deviceResult = @($toolResults | Where-Object { $_.data.result -match '"devices"' })
 Write-Result 'tool_result carries device data' ($deviceResult.Count -gt 0) ($(if ($deviceResult.Count) { "$($deviceResult[0].data.result.Length) chars" } else { '' }))
