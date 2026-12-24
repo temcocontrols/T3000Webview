@@ -31,6 +31,12 @@ pub(crate) fn mcp_log(msg: &str) {
 /// T3000 surface — devices, points, Haystack, FDD — so the name is not
 /// Haystack-specific.
 pub const SERVER_NAME: &str = "T3000 MCP Server";
+
+/// [`SERVER_NAME`] with the running build's own name ("T3000" → "T1111"); unchanged while the
+/// host has not answered action 23.
+pub fn server_name() -> String {
+    crate::app_config::brand_text(SERVER_NAME)
+}
 /// API version reported to MCP clients (`initialize.serverInfo.version` and
 /// `t3000_get_version`). Maintained **by hand** — bump it when the MCP API
 /// changes (1.0.1, 1.1.0, ...). It is intentionally independent of the Rust

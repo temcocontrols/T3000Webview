@@ -390,7 +390,7 @@ pub(crate) async fn save_realtime_trendlog_data(
                         StatusCode::SERVICE_UNAVAILABLE,
                         Json(json!({
                             "success": false,
-                            "error": "T3000 device database unavailable"
+                            "error": crate::app_config::brand_text("T3000 device database unavailable")
                         })),
                     ));
                 }
@@ -660,7 +660,7 @@ pub(crate) async fn save_realtime_trendlog_batch(
                         StatusCode::SERVICE_UNAVAILABLE,
                         Json(json!({
                             "success": false,
-                            "error": "T3000 device database unavailable"
+                            "error": crate::app_config::brand_text("T3000 device database unavailable")
                         })),
                     ));
                 }

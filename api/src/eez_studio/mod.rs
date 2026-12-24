@@ -1501,7 +1501,7 @@ fn sim_args_allowed(req: &SimExecRequest) -> Result<(), String> {
             .unwrap_or("");
         if sim_path_inside_data_root(source).is_none() {
             return Err(
-                "Full Sim: docker cp source must be inside the T3000 data folder".to_string(),
+                crate::app_config::brand_text("Full Sim: docker cp source must be inside the T3000 data folder"),
             );
         }
     }
@@ -1543,7 +1543,7 @@ async fn lvgl_sim_exec(
     if !sim_caller_is_local(connect_info.map(|ci| ci.0), &headers) {
         return (
             StatusCode::FORBIDDEN,
-            "Full Sim commands are only accepted from the T3000 host machine",
+            crate::app_config::brand_text("Full Sim commands are only accepted from the T3000 host machine"),
         )
             .into_response();
     }
@@ -1557,7 +1557,7 @@ async fn lvgl_sim_exec(
             None => {
                 return (
                     StatusCode::BAD_REQUEST,
-                    "Full Sim: working directory is outside the T3000 data folder",
+                    crate::app_config::brand_text("Full Sim: working directory is outside the T3000 data folder"),
                 )
                     .into_response();
             }

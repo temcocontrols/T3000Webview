@@ -18,7 +18,11 @@ impl LoggingService {
         Self
     }
 
-    pub async fn emit(&self, db: &DatabaseConnection, event: LogEvent) {
+    pub async fn emit(&self, db: &DatabaseConnection, mut event: LogEvent) {
+        // Log viewers name the build that is running, not the shipped "T3000".
+        event.message = crate::app_config::brand_text(&event.message);
+        event.details = event.details.as_deref().map(crate::app_config::brand_text);
+
         let level_upper = normalize_level_upper(event.level.as_upper());
         let is_error = level_upper == "ERROR";
 

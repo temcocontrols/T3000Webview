@@ -7,7 +7,7 @@ use tracing::info;
 
 use crate::mcp::types::{JsonRpcRequest, JsonRpcResponse, JsonRpcError, ToolDef};
 use crate::mcp::tools::TOOLS;
-use crate::mcp::server::{mcp_log, SERVER_NAME, SERVER_VERSION, PROTOCOL_VERSION};
+use crate::mcp::server::{mcp_log, server_name, SERVER_VERSION, PROTOCOL_VERSION};
 
 use super::*;
 
@@ -233,7 +233,7 @@ pub(crate) fn handle_initialize(req: &JsonRpcRequest) -> JsonRpcResponse {
         result: Some(json!({
             "protocolVersion": PROTOCOL_VERSION,
             "serverInfo": {
-                "name": SERVER_NAME,
+                "name": server_name(),
                 "version": SERVER_VERSION
             },
             "capabilities": {
@@ -241,7 +241,7 @@ pub(crate) fn handle_initialize(req: &JsonRpcRequest) -> JsonRpcResponse {
                     "listChanged": true
                 }
             },
-            "instructions": INITIALIZE_INSTRUCTIONS
+            "instructions": crate::app_config::brand_text(INITIALIZE_INSTRUCTIONS)
         })),
         error: None,
     }
@@ -359,8 +359,8 @@ pub(crate) fn handle_tools_list(req: &JsonRpcRequest) -> JsonRpcResponse {
         .map(|t| {
             json!({
                 "name": t.name,
-                "title": t.title,
-                "description": t.description,
+                "title": crate::app_config::brand_text(t.title),
+                "description": crate::app_config::brand_text(t.description),
                 "inputSchema": t.input_schema,
                 "annotations": tool_annotations(t)
             })
@@ -401,7 +401,7 @@ pub(crate) async fn handle_tools_call(req: &JsonRpcRequest, db: &sea_orm::Databa
                 "content": [
                     {
                         "type": "text",
-                        "text": content
+                        "text": crate::app_config::brand_text(&content)
                     }
                 ]
             })),
@@ -415,7 +415,7 @@ pub(crate) async fn handle_tools_call(req: &JsonRpcRequest, db: &sea_orm::Databa
                 "content": [
                     {
                         "type": "text",
-                        "text": e
+                        "text": crate::app_config::brand_text(&e)
                     }
                 ],
                 "isError": true

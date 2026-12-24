@@ -414,10 +414,10 @@ pub fn scan_all_serial_ports_skipping(
                         "[lan_scan] serial {} is held by another program (T3000) — skipped; its devices are imported from T3000's database",
                         port
                     );
-                    warnings.push(format!(
+                    warnings.push(crate::app_config::brand_text(&format!(
                         "{} is owned by T3000 (Access is denied) — serial devices come from its database",
                         port
-                    ));
+                    )));
                 } else {
                     tracing::info!("[lan_scan] serial {} scan failed: {}", port, e);
                 }

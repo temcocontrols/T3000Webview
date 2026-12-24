@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use crate::mcp::tools::TOOLS;
 use crate::mcp::storage::*;
 use crate::mcp::range_tables;
-use crate::mcp::server::{mcp_log, track_current_device, uptime_secs, SERVER_NAME, SERVER_VERSION, PROTOCOL_VERSION};
+use crate::mcp::server::{mcp_log, server_name, track_current_device, uptime_secs, SERVER_VERSION, PROTOCOL_VERSION};
 use crate::haystack::auto_tagging_service as ats;
 use crate::haystack::tags_service as ts;
 use crate::t3_device::services::T3DeviceService;
@@ -229,7 +229,7 @@ pub async fn execute_tool(
                 Ok(json!({
                     "status": "ok",
                     "timestamp": now,
-                    "server": SERVER_NAME
+                    "server": server_name()
                 }).to_string())
             } else {
                 let db_ok = db
@@ -256,7 +256,7 @@ pub async fn execute_tool(
                 Ok(json!({
                     "status": if db_ok { "ok" } else { "degraded" },
                     "timestamp": now,
-                    "server": SERVER_NAME,
+                    "server": server_name(),
                     "deep": true,
                     "database": if db_ok { "ok" } else { "unavailable" },
                     "device_count": device_count,
@@ -267,7 +267,7 @@ pub async fn execute_tool(
 
         "t3000_get_version" => {
             Ok(json!({
-                "name": SERVER_NAME,
+                "name": server_name(),
                 "version": SERVER_VERSION,
                 "protocolVersion": PROTOCOL_VERSION,
                 "toolCount": TOOLS.len()

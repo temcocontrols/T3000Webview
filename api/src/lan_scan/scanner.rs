@@ -553,10 +553,12 @@ pub async fn scan_all_skipping(timeout_secs: u64, skip_ports: &[String]) -> Full
     // and the C++ serial layer then runs on a line state that changed underneath
     // it. T3000's own Scan All already covers serial and its devices arrive from
     // the device database, so serial probing is skipped when hosted.
-    let serial_disabled: Option<&str> = if super::serial::hosted_by_t3000() {
-        Some("serial probing is disabled inside T3000.exe: the host owns the COM ports and its own Scan All covers them")
+    let serial_disabled: Option<String> = if super::serial::hosted_by_t3000() {
+        Some(crate::app_config::brand_text(
+            "serial probing is disabled inside T3000.exe: the host owns the COM ports and its own Scan All covers them",
+        ))
     } else if std::env::var("T3000_DISABLE_SERIAL_PROBE").is_ok() {
-        Some("serial probing disabled by T3000_DISABLE_SERIAL_PROBE")
+        Some("serial probing disabled by T3000_DISABLE_SERIAL_PROBE".to_string())
     } else {
         None
     };
@@ -564,7 +566,7 @@ pub async fn scan_all_skipping(timeout_secs: u64, skip_ports: &[String]) -> Full
     // Serial does not depend on LAN discovery and is the slowest part of a full
     // scan (every port x every baud rate), so it starts before the UDP pass
     // instead of after it. Serial and UDP time then overlap instead of adding up.
-    let serial_task = match serial_disabled {
+    let serial_task = match &serial_disabled {
         Some(_) => None,
         None => {
             let skip = skip_ports.to_vec();

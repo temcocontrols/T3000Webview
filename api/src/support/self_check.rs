@@ -335,9 +335,9 @@ fn make(
     Suggestion {
         rule_id: rule_id.to_string(),
         severity: severity.to_string(),
-        title: title.to_string(),
-        detail: detail.to_string(),
-        action: action.to_string(),
+        title: crate::app_config::brand_text(title),
+        detail: crate::app_config::brand_text(detail),
+        action: crate::app_config::brand_text(action),
         doc_url: doc.as_ref().map(|d| doc_url(&d.id)),
         doc_id: doc.as_ref().map(|d| d.id.clone()),
         doc_title: doc.map(|d| d.title),

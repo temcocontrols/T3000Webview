@@ -57,7 +57,7 @@ pub(crate) fn build_diagnostic_checks(
                 ini_cfg.enabled, ini_cfg.role, health.role
             ),
             hint: Some(
-                "Restart the T3000 webview / Rust service after changing setting.ini.".into(),
+                crate::app_config::brand_text("Restart the T3000 webview / Rust service after changing setting.ini.").into(),
             ),
         });
     }
@@ -347,9 +347,9 @@ pub(crate) async fn build_sync_diagnostics(
         if ev.message.contains("GET_PANELS_LIST timed out") {
             checks.push(DiagnosticCheck {
                 severity: "warn".into(),
-                title: "Latest cycle: T3000 FFI timeout".into(),
+                title: crate::app_config::brand_text("Latest cycle: T3000 FFI timeout"),
                 detail: ev.message.clone(),
-                hint: Some("Ensure T3000.exe is running and BacnetWebView_HandleWebViewMsg is available.".into()),
+                hint: Some(crate::app_config::brand_text("Ensure T3000.exe is running and BacnetWebView_HandleWebViewMsg is available.").into()),
             });
         }
     }

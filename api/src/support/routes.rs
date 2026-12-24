@@ -216,7 +216,7 @@ fn environment_block(ctx: &ClientContext, attachments: usize) -> String {
         lines.push(format!("- Screen: {}", ctx.area.trim()));
     }
     lines.push(format!("- Screenshots attached: {}", attachments));
-    lines.join("\n")
+    crate::app_config::brand_text(&lines.join("\n"))
 }
 
 fn build_body(input: &ReportInput, attachments: usize, bundle_id: Option<&str>) -> String {

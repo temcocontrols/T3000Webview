@@ -37,7 +37,7 @@ pub(crate) async fn get_database_status(State(state): State<T3AppState>) -> Resu
                 "TRENDLOG_POINT_SETS" => "Saved point sets for Trend Logs Point Sets workspace",
                 _ => "Database table",
             };
-            TableInfo { name, description: description.to_string() }
+            TableInfo { name, description: crate::app_config::brand_text(description) }
         }).collect();
         return Ok(Json(DatabaseInfo {
             status: "connected".to_string(),
@@ -86,14 +86,14 @@ pub(crate) async fn get_database_status(State(state): State<T3AppState>) -> Resu
 
         tables.push(TableInfo {
             name: table_name,
-            description: description.to_string(),
+            description: crate::app_config::brand_text(description),
         });
     }
 
     Ok(Json(DatabaseInfo {
         status: "connected".to_string(),
         tables,
-        connection_type: "WebView T3000 Database".to_string(),
+        connection_type: crate::app_config::brand_text("WebView T3000 Database").to_string(),
     }))
 }
 

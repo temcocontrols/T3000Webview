@@ -100,7 +100,7 @@ pub async fn validate_t3000_schema(pool: &MssqlPool) -> Result<(), String> {
     if table_count >= 2 {
         Ok(())
     } else {
-        Err("Connected to SQL Server, but the T3000 database is not initialized".to_string())
+        Err(crate::app_config::brand_text("Connected to SQL Server, but the T3000 database is not initialized"))
     }
 }
 

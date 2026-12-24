@@ -153,7 +153,7 @@ impl DatabaseConfigService {
 
         if !runtime_path.exists() {
             return Err(crate::error::Error::ServerError(
-                format!("T3000 runtime database folder not found: {}", runtime_path.display())
+                crate::app_config::brand_text(&format!("T3000 runtime database folder not found: {}", runtime_path.display()))
             ));
         }
 
@@ -925,7 +925,7 @@ impl DatabaseConfigService {
                 )
                 .await;
                 return Err(crate::error::Error::ServerError(
-                    format!("Failed to create T3000 runtime database folder: {}", e)
+                    crate::app_config::brand_text(&format!("Failed to create T3000 runtime database folder: {}", e))
                 ));
             }
         }

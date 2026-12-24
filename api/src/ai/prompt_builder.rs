@@ -410,6 +410,9 @@ pub fn build_system_prompt(user_text: &str, provider_is_local: bool, memories: &
     append_optimization(&mut prompt, provider_is_local);
     append_memories(&mut prompt, memories);
 
+    // The assistant introduces itself with the running build's name, not the shipped "T3000".
+    let prompt = crate::app_config::brand_text(&prompt);
+
     info!("[AI] System prompt: {} chars, persona={}, local={}",
         prompt.len(), persona.label(), provider_is_local);
 

@@ -112,7 +112,7 @@ pub async fn refresh_alarms(
             Ok(conn) => conn,
             Err(e) => {
                 error!("T3000 local device database unavailable: {}", e);
-                return Err((StatusCode::SERVICE_UNAVAILABLE, "T3000 device database unavailable".to_string()));
+                return Err((StatusCode::SERVICE_UNAVAILABLE, crate::app_config::brand_text("T3000 device database unavailable")));
             }
         }
     };
@@ -192,7 +192,7 @@ pub async fn save_refreshed_alarms(
             Ok(conn) => conn,
             Err(e) => {
                 error!("T3000 local device database unavailable: {}", e);
-                return Err((StatusCode::SERVICE_UNAVAILABLE, "T3000 device database unavailable".to_string()));
+                return Err((StatusCode::SERVICE_UNAVAILABLE, crate::app_config::brand_text("T3000 device database unavailable")));
             }
         }
     };
@@ -277,7 +277,7 @@ async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, St
     tokio::task::spawn_blocking(|| {
         unsafe {
             if !load_t3000_function() {
-                return Err("T3000 functions not loaded".to_string());
+                return Err(crate::app_config::brand_text("T3000 functions not loaded"));
             }
         }
         Ok(())
