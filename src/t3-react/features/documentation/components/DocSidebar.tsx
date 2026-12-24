@@ -25,6 +25,7 @@ import {
 import { docStructure } from '../utils/docStructure';
 import { legacyDocsStructure } from '../utils/legacyDocsStructure';
 import { LegacyDocSidebar } from './LegacyDocSidebar';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import styles from './DocSidebar.module.css';
 
 interface DocSidebarProps {
@@ -46,6 +47,7 @@ export const DocSidebar: React.FC<DocSidebarProps> = ({
   isCollapsed = false,
   onToggleCollapse,
 }) => {
+  const brand = useBrandText();
   const [activeTab, setActiveTab] = useState<DocTab>(
     currentPath.startsWith('legacy/') ? 'legacy' : 'user-guide'
   );
@@ -147,7 +149,7 @@ export const DocSidebar: React.FC<DocSidebarProps> = ({
             onClick={() => setActiveTab('user-guide')}
           >
             <BookRegular className={styles.tabIcon} />
-            <span>T3000</span>
+            <span>{brand('T3000')}</span>
           </button>
           <button
             className={`${styles.tab} ${activeTab === 'legacy' ? styles.tabActive : ''}`}
@@ -182,7 +184,7 @@ export const DocSidebar: React.FC<DocSidebarProps> = ({
                     </span>
                   )}
 
-                  <Text weight="semibold" size={200} className={styles.sectionTitle}>{section.title}</Text>
+                  <Text weight="semibold" size={200} className={styles.sectionTitle}>{brand(section.title)}</Text>
 
                   <span className={styles.itemCount}>({section.items.length})</span>
                 </button>
@@ -201,7 +203,7 @@ export const DocSidebar: React.FC<DocSidebarProps> = ({
                           className={`${styles.item} ${isActive ? styles.active : ''}`}
                           onClick={() => onNavigate(item.path)}
                         >
-                          <Text size={200}>{item.title}</Text>
+                          <Text size={200}>{brand(item.title)}</Text>
                         </button>
                       );
                     })}

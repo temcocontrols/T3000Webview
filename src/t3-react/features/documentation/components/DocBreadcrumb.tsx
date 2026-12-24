@@ -6,6 +6,7 @@
 import React from 'react';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbButton, BreadcrumbDivider } from '@fluentui/react-components';
 import { getBreadcrumbs } from '../utils/docStructure';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import styles from './DocBreadcrumb.module.css';
 
 interface DocBreadcrumbProps {
@@ -14,6 +15,7 @@ interface DocBreadcrumbProps {
 }
 
 export const DocBreadcrumb: React.FC<DocBreadcrumbProps> = ({ currentPath, onNavigate }) => {
+  const brand = useBrandText();
   const breadcrumbs = getBreadcrumbs(currentPath);
 
   return (
@@ -24,10 +26,10 @@ export const DocBreadcrumb: React.FC<DocBreadcrumbProps> = ({ currentPath, onNav
             <BreadcrumbItem>
               {crumb.path !== undefined ? (
                 <BreadcrumbButton onClick={() => onNavigate(crumb.path || '')}>
-                  {crumb.title}
+                  {brand(crumb.title)}
                 </BreadcrumbButton>
               ) : (
-                <span className={styles.current}>{crumb.title}</span>
+                <span className={styles.current}>{brand(crumb.title)}</span>
               )}
             </BreadcrumbItem>
             {index < breadcrumbs.length - 1 && <BreadcrumbDivider />}
