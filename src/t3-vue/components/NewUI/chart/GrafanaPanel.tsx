@@ -5,6 +5,7 @@ import {
   PanelData,
 } from '@grafana/data';
 import { T3000Config } from './types';
+import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 
 // Simple fallback components to avoid broken Grafana UI imports
 const SimpleButton: React.FC<{
@@ -88,6 +89,7 @@ export const T3000Panel: React.FC<T3000PanelProps> = ({
   width,
   height
 }) => {
+  const brand = useBrandText();
 
   // Simple theme object since useTheme2 is broken
   const theme = {
@@ -319,7 +321,7 @@ export const T3000Panel: React.FC<T3000PanelProps> = ({
               {isLoading ? (
                 <>
                   <SimpleSpinner />
-                  <div style={{ marginTop: '16px' }}>Loading T3000 data...</div>
+                  <div style={{ marginTop: '16px' }}>{brand('Loading T3000 data...')}</div>
                 </>
               ) : (
                 <>

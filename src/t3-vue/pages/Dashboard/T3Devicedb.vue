@@ -4,12 +4,12 @@
     <div class="top-bar">
       <div class="top-bar-left">
         <q-icon name="storage" size="20px" class="q-mr-sm" />
-        <span class="page-title">WebView T3000 Database</span>
+        <span class="page-title">WebView {{ $brand('T3000') }} Database</span>
         <q-separator vertical class="q-mx-md" />
         <q-breadcrumbs>
           <q-breadcrumbs-el label="Home" icon="home" />
           <q-breadcrumbs-el label="Database" />
-          <q-breadcrumbs-el label="T3000 Devices" />
+          <q-breadcrumbs-el :label="$brand('T3000 Devices')" />
         </q-breadcrumbs>
       </div>
       <div class="top-bar-right">
@@ -337,7 +337,7 @@
         <div v-else class="empty-state">
           <q-icon name="table_chart" size="80px" color="grey-4" />
           <h5 class="q-mt-md text-grey-6">Select a table to view data</h5>
-          <p class="text-grey-5">Choose a table from the left panel to start managing your T3000 device data</p>
+          <p class="text-grey-5">Choose a table from the left panel to start managing your {{ $brand('T3000') }} device data</p>
         </div>
       </div>
     </div>

@@ -6,7 +6,7 @@
   -->
   <div class="hero">
     <div class="hero-content">
-      <h1>T3000 Building Automation System</h1>
+      <h1>{{ $brand('T3000 Building Automation System') }}</h1>
       <p>Build, deploy, and share AI models in one click</p>
       <a-button type="primary" size="large">Get Started</a-button>
     </div>

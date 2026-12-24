@@ -46,7 +46,7 @@
       <template #footer>
         <div style="display: flex; justify-content: flex-start; gap: 8px;">
           <a-button class="t3-btn" @click="copyToWeekdays" type="primary">Copy to Monday - Friday</a-button>
-          <a-button class="t3-btn" @click="refreshFromT3000">Refresh from T3000</a-button>
+          <a-button class="t3-btn" @click="refreshFromT3000">Refresh from {{ $brand('T3000') }}</a-button>
           <a-button class="t3-btn" @click="clearAll">Clear All</a-button>
           <a-button class="t3-btn" @click="handleOk">Save</a-button>
           <a-button class="t3-btn" @click="handleCancel">Cancel</a-button>

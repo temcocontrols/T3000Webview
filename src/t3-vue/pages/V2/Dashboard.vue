@@ -3,8 +3,8 @@
     <div class="dashboard">
       <div class="hero">
         <div class="hero-content">
-          <h1>T3000 Building Automation System</h1>
-          <p>This is our T3000 Building Automation front end, a mature project for managing the air conditioning,
+          <h1>{{ $brand('T3000 Building Automation System') }}</h1>
+          <p>This is our {{ $brand('T3000') }} Building Automation front end, a mature project for managing the air conditioning,
             lighting, access control and other automation functions of commercial buildings.</p>
           <a-button type="primary" size="large">Get Started</a-button>
         </div>

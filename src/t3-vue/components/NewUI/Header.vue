@@ -2,7 +2,7 @@
   <a-layout-header class="header">
     <div class="logo">
       <img src="../../assets/logo.png" alt="Logo" />
-      <label>T3000</label>
+      <label>{{ $brand('T3000') }}</label>
     </div>
 
     <!-- Desktop menu -->

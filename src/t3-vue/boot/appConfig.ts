@@ -9,10 +9,15 @@
 
 import { boot } from 'quasar/wrappers';
 import { appConfigTitle, fetchAppConfig } from '../../t3-react/services/appConfigService';
+import { brand, setAppBrand } from '../brand';
 
-export default boot(async () => {
+export default boot(async ({ app }) => {
+  // `$brand('…')` in templates — the running build's name, or the text unchanged.
+  app.config.globalProperties.$brand = brand;
+
   try {
     const config = await fetchAppConfig();
+    setAppBrand(config.config);
     const title = appConfigTitle(config);
     if (title && typeof document !== 'undefined') {
       document.title = title;

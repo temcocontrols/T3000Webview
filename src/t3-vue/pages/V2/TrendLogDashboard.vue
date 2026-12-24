@@ -1,7 +1,7 @@
 <template>
   <q-page class="timeseries-dashboard-page">
     <div class="dashboard-header">
-      <h1>T3000 Time Series Dashboard</h1>
+      <h1>{{ $brand('T3000') }} Time Series Dashboard</h1>
       <p>Interactive real-time monitoring with Chart.js components styled like Grafana</p>
     </div>
 

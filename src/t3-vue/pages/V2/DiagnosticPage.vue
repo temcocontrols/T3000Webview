@@ -1,20 +1,20 @@
 <template>
   <q-page class="flex flex-center">
     <div class="diagnostic-container">
-      <h2>ðŸ”§ T3000 WebView Diagnostic</h2>
+      <h2>ðŸ”§ {{ $brand('T3000 WebView Diagnostic') }}</h2>
       <div class="status-section">
         <h3>Application Status</h3>
         <div class="status-item">
           <span class="label">Vue.js:</span>
-          <span class="value success">âœ?Running</span>
+          <span class="value success">ï¿½?Running</span>
         </div>
         <div class="status-item">
           <span class="label">Quasar:</span>
-          <span class="value success">âœ?Loaded</span>
+          <span class="value success">ï¿½?Loaded</span>
         </div>
         <div class="status-item">
           <span class="label">Router:</span>
-          <span class="value success">âœ?Working</span>
+          <span class="value success">ï¿½?Working</span>
         </div>
         <div class="status-item">
           <span class="label">Current Route:</span>
