@@ -211,7 +211,7 @@ async fn modest_ascii_span_is_extracted() {
     let _guard = lock_rss();
     let app = test_router().await;
     let font_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("t3web/t3-eez/resources/eez-studio-assets/Roboto-Regular.ttf");
+        .join("resources/t3web/t3-eez/resources/eez-studio-assets/Roboto-Regular.ttf");
     let font_bytes = std::fs::read(&font_path).unwrap_or_else(|e| {
         panic!("read {}: {e}", font_path.display());
     });
@@ -346,7 +346,7 @@ async fn large_font_size_shrinks_the_codepoint_budget() {
     let _guard = lock_rss();
     let app = test_router().await;
     let font_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("t3web/t3-eez/resources/eez-studio-assets/Roboto-Regular.ttf");
+        .join("resources/t3web/t3-eez/resources/eez-studio-assets/Roboto-Regular.ttf");
     let b64 = base64_encode(&std::fs::read(&font_path).expect("read Roboto-Regular.ttf"));
 
     // 500 code points: inside the 32768 budget, but at 512 px every glyph is

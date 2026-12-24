@@ -162,7 +162,7 @@ fn copy_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Copy the runtime assets vendored in the repo: `api/t3web/t3-eez` →
+/// Copy the runtime assets vendored in the repo: `api/resources/t3web/t3-eez` →
 /// `target/<profile>/ResourceFile/webview/t3web/t3-eez`.
 ///
 /// These are the eez-studio runtime files (wasm runtimes, fonts, framework
@@ -170,12 +170,12 @@ fn copy_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
 /// Keeping them in the repo means a clean checkout — and CI — can build a
 /// complete package without the sibling `studio-wasm-libs` / `eez-studio` repos.
 fn copy_vendored_t3web(manifest_dir: &str, profile_root: &Path) -> bool {
-    let src = Path::new(manifest_dir).join("t3web").join("t3-eez");
+    let src = Path::new(manifest_dir).join("resources").join("t3web").join("t3-eez");
     let dst = profile_root.join(T3WEB_REL_DIR).join("t3-eez");
 
     if !src.is_dir() {
         println!(
-            "cargo:warning=t3web/t3-eez not found in the repo, falling back to the sibling resource repos: {}",
+            "cargo:warning=resources/t3web/t3-eez not found in the repo, falling back to the sibling resource repos: {}",
             src.display()
         );
         return false;
@@ -220,9 +220,9 @@ fn main() {
     // Destination: target/<profile>/ResourceFile/webview/t3web/t3-eez/resources/<dir>/
     // These are packaged alongside the DLL for distribution.
 
-    // Preferred: the assets vendored in this repo (api/t3web), so a clean checkout
+    // Preferred: the assets vendored in this repo (api/resources/t3web), so a clean checkout
     // and CI can build a complete package.
-    println!("cargo:rerun-if-changed=t3web");
+    println!("cargo:rerun-if-changed=resources/t3web");
     if !copy_vendored_t3web(&manifest_dir, profile_root) {
         // Fallback: sibling repos, used before the assets were vendored.
         copy_resource_dir(
