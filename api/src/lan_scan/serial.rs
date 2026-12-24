@@ -326,20 +326,20 @@ pub fn scan_all_serial_ports(
     scan_all_serial_ports_skipping(baudrates, dev_lo, dev_hi, &[])
 }
 
-/// True when this code runs inside T3000.exe (the release deployment loads the
-/// API as a DLL inside it).
+/// True when this code runs inside the host application (the release deployment loads
+/// the API as a DLL inside it).
 ///
-/// T3000 owns the serial ports there: it holds the COM handle for its polling
+/// The exe name is build-specific (`AppOutputName`: T3000.exe, T1111.exe, …), so this
+/// asks the module instead of comparing a file name: the host is the process that
+/// exports the webview FFI entry.
+///
+/// The host owns the serial ports there: it holds the COM handle for its polling
 /// loop, so any second `CreateFile` on that port fails with
-/// `Access is denied` (os error 5). T3000's own Scan All closes the handle
+/// `Access is denied` (os error 5). The host's own Scan All closes the handle
 /// (`CTStatScanner::ScanComDevice` → `close_com()`) before probing, which is
-/// only possible from inside T3000.
+/// only possible from inside it.
 pub fn hosted_by_t3000() -> bool {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
-        .map(|name| name.eq_ignore_ascii_case("T3000.exe"))
-        .unwrap_or(false)
+    crate::host::inside_host()
 }
 
 /// Scan every COM port except `skip_ports`.

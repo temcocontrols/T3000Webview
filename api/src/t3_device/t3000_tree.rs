@@ -44,7 +44,7 @@
 //! When the export is missing (older T3000.exe) [`fetch_tree_devices`] returns
 //! `Ok(None)`, so the caller can fall back — nothing breaks.
 
-use std::ffi::{CStr, CString};
+use std::ffi::CStr;
 use std::os::raw::c_char;
 
 use crate::t3_device::t3000_building_db::AllNode;
@@ -62,26 +62,17 @@ type GetTreeDevicesFn = unsafe extern "C" fn(*mut c_char, i32) -> i32;
 #[cfg(windows)]
 fn resolve_export() -> Option<GetTreeDevicesFn> {
     use std::sync::OnceLock;
-    use winapi::um::libloaderapi::{GetProcAddress, LoadLibraryA};
 
     static RESOLVED: OnceLock<Option<usize>> = OnceLock::new();
 
     let addr = *RESOLVED.get_or_init(|| {
-        // The API runs as a DLL inside T3000.exe, so it is already loaded; this
-        // only bumps the reference count.
-        for candidate in ["T3000.exe", "./T3000.exe", "../T3000.exe"] {
-            let Ok(name) = CString::new(candidate) else { continue };
-            let module = unsafe { LoadLibraryA(name.as_ptr()) };
-            if module.is_null() {
-                continue;
-            }
-            let Ok(sym) = CString::new(TREE_DEVICES_EXPORT) else { continue };
-            let ptr = unsafe { GetProcAddress(module, sym.as_ptr()) };
-            if !ptr.is_null() {
-                return Some(ptr as usize);
-            }
+        // The API runs as a DLL inside the host exe, whose name is build-specific
+        // (AppOutputName: T3000.exe, T1111.exe, …) — ask the running process module.
+        if let Some(addr) = crate::host::host_export(TREE_DEVICES_EXPORT) {
+            return Some(addr);
         }
-        None
+        // Standalone / dev server: a sibling exe that exports it — by content, not by name.
+        crate::host::load_host_export_from_sibling(TREE_DEVICES_EXPORT).map(|(_module, a)| a)
     });
 
     addr.map(|a| unsafe { std::mem::transmute::<usize, GetTreeDevicesFn>(a) })

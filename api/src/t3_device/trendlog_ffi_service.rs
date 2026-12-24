@@ -63,7 +63,8 @@ type BacnetWebViewGetTrendlogListFn = unsafe extern "C" fn(c_int, *mut c_char, c
 /// Check if T3000.exe is running and accessible for FFI operations
 fn check_t3000_availability() -> Result<(), String> {
     unsafe {
-        let handle = GetModuleHandleA(b"T3000.exe\0".as_ptr());
+        // NULL = the running process module: the host exe, whatever its AppOutputName is.
+        let handle = GetModuleHandleA(std::ptr::null());
         if handle.is_null() {
             return Err("T3000.exe is not running or not accessible. Please ensure T3000 Building Automation software is started and connected to your device.".to_string());
         }
@@ -86,7 +87,7 @@ fn check_t3000_availability() -> Result<(), String> {
 #[allow(dead_code)]
 #[allow(non_snake_case)]
 unsafe fn Post_Refresh_Message(device_id: c_int, point_type: c_int, start_instance: c_int, end_instance: c_int) -> c_int {
-    let handle = GetModuleHandleA(b"T3000.exe\0".as_ptr());
+    let handle = GetModuleHandleA(std::ptr::null());
     if handle.is_null() {
         println!("T3000.exe not found - returning error");
         return 0;
@@ -108,7 +109,7 @@ unsafe fn Post_Refresh_Message(device_id: c_int, point_type: c_int, start_instan
 /// Returns the JSON byte length (>0) on success, or <=0 on failure.
 #[allow(non_snake_case)]
 unsafe fn BacnetWebView_GetTrendlogEntry(panel_id: c_int, monitor_index: c_int, buffer: *mut c_char, buffer_size: c_int) -> c_int {
-    let handle = GetModuleHandleA(b"T3000.exe\0".as_ptr());
+    let handle = GetModuleHandleA(std::ptr::null());
     if handle.is_null() {
         println!("T3000.exe not found - returning error");
         return -1;
@@ -130,7 +131,7 @@ unsafe fn BacnetWebView_GetTrendlogEntry(panel_id: c_int, monitor_index: c_int, 
 /// Returns the JSON byte length (>0) on success, or <=0 on failure.
 #[allow(non_snake_case)]
 unsafe fn BacnetWebView_GetTrendlogList(panel_id: c_int, buffer: *mut c_char, buffer_size: c_int) -> c_int {
-    let handle = GetModuleHandleA(b"T3000.exe\0".as_ptr());
+    let handle = GetModuleHandleA(std::ptr::null());
     if handle.is_null() {
         println!("T3000.exe not found - returning error");
         return -1;

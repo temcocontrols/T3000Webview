@@ -4,7 +4,6 @@
 // - All message formatting and response parsing handled in TypeScript layer
 // - Simple pass-through architecture for easy WebSocket/FFI switching
 
-use std::ffi::CString;
 use std::os::raw::c_char;
 use std::collections::HashMap;
 use axum::{
@@ -22,7 +21,6 @@ use crate::error::Error;
 use crate::logger::ServiceLogger;
 use crate::app_state::T3AppState;
 use crate::logging::service::emit_app_log;
-use winapi::um::libloaderapi::{GetProcAddress, LoadLibraryA};
 
 /* ------------------------------------------------------------------
    FFI reply decoding.
@@ -297,37 +295,35 @@ impl T3000FfiApiService {
 
             let mut api_logger = ServiceLogger::api().unwrap_or_else(|_| ServiceLogger::new("fallback_api").unwrap());
 
-            // Try to find T3000.exe - look in same directory as Rust API first
-            let t3000_paths = vec![
-                "T3000.exe",  // Same directory as Rust API
-                "./T3000.exe",  // Current directory explicitly
-                "../T3000.exe",  // Parent directory
-            ];
-
-            for path in &t3000_paths {
-                api_logger.info(&format!("API Service - Looking for T3000.exe at: {}", path));
-
-                if std::path::Path::new(path).exists() {
-                    let path_cstring = CString::new(*path).unwrap();
-                    let t3000_module = LoadLibraryA(path_cstring.as_ptr());
-
-                    if !t3000_module.is_null() {
-                        api_logger.info("API Service - Successfully loaded T3000.exe");
-                        let func_name = CString::new("BacnetWebView_HandleWebViewMsg").unwrap();
-                        let func_ptr = GetProcAddress(t3000_module, func_name.as_ptr());
-
-                        if !func_ptr.is_null() {
-                            BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN = Some(std::mem::transmute(func_ptr));
-                            T3000_LOADED = true;
-                            let _ = T3000_LOADED_AT.set(Instant::now());
-                            return true;
-                        } else {
-                            api_logger.error("API Service - BacnetWebView_HandleWebViewMsg not found in T3000.exe");
-                        }
-                    }
-                }
+            /* The host is the exe that loaded this DLL. Its name is build-specific
+               (AppOutputName — T3000.exe, T1111.exe, …), so resolve the export on the
+               running process module. Never open "T3000.exe" from disk here: inside a
+               T1111.exe process that maps a second copy of the app as a module, with its
+               own globals and MFC/CRT state, and the first FFI call dies inside it. */
+            if let Some(addr) = crate::host::host_export("BacnetWebView_HandleWebViewMsg") {
+                api_logger.info(&format!(
+                    "API Service - BacnetWebView_HandleWebViewMsg found in the host exe ({})",
+                    crate::host::app_name()
+                ));
+                BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN = Some(std::mem::transmute(addr));
+                T3000_LOADED = true;
+                let _ = T3000_LOADED_AT.set(Instant::now());
+                return true;
             }
 
+            // Standalone / dev server (not hosted by the app): load a sibling exe that
+            // exports the entry — any *.exe in this folder, whatever it is called.
+            if let Some((_module, addr)) =
+                crate::host::load_host_export_from_sibling("BacnetWebView_HandleWebViewMsg")
+            {
+                api_logger.info("API Service - BacnetWebView_HandleWebViewMsg loaded from a sibling exe");
+                BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN = Some(std::mem::transmute(addr));
+                T3000_LOADED = true;
+                let _ = T3000_LOADED_AT.set(Instant::now());
+                return true;
+            }
+
+            api_logger.error("API Service - BacnetWebView_HandleWebViewMsg not found: not hosted by the app and no sibling exe exports it");
             T3000_LOADED = true;
             false
         }

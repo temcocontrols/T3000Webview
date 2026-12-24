@@ -17,6 +17,7 @@ pub mod eez_studio; // EEZ Studio bridge API for web frontend
 pub mod entity;
 pub mod error;
 pub mod file;
+pub mod host; // identity of the host exe that loaded this DLL (never by file name)
 pub mod log;
 pub mod logging;
 pub mod logger;

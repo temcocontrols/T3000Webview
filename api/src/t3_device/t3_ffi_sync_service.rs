@@ -21,7 +21,6 @@ use sea_orm::*;
 use sea_orm::sea_query::Expr;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
-use std::env;
 use std::ffi::CString;
 use std::os::raw::c_char;
 use std::sync::{
@@ -32,7 +31,7 @@ use std::time::{Duration, Instant};
 use tokio::time::sleep;
 use tracing::{debug, error, info, warn};
 use winapi::shared::minwindef::HINSTANCE;
-use winapi::um::libloaderapi::{GetProcAddress, LoadLibraryA};
+use winapi::um::libloaderapi::GetProcAddress;
 
 // Runtime function pointer type for BacnetWebView_HandleWebViewMsg
 type BacnetWebViewHandleWebViewMsgFn =
@@ -114,124 +113,63 @@ pub unsafe fn load_t3000_function() -> bool {
     let mut init_logger = ServiceLogger::initialize()
         .unwrap_or_else(|_| ServiceLogger::new("fallback_init").unwrap());
 
-    // Get the current executable's directory and look for T3000.exe there
-    let current_exe_path = match env::current_exe() {
-        Ok(path) => {
-            if let Some(parent_dir) = path.parent() {
-                parent_dir.join("T3000.exe")
-            } else {
-                init_logger.warn("?? Could not get parent directory of current executable");
-                std::path::PathBuf::from("T3000.exe") // fallback to current directory
-            }
-        }
-        Err(e) => {
-            init_logger.warn(&format!(
-                "?? Could not get current executable path: {}, using current directory",
-                e
-            ));
-            std::path::PathBuf::from("T3000.exe") // fallback to current directory
-        }
-    };
+    // The host is the exe that loaded this DLL. Its name is build-specific
+    // (AppOutputName — T3000.exe, T1111.exe, …), so resolve the exports on the running
+    // process module. Never LoadLibraryA("T3000.exe") here: inside a branded build that
+    // maps a second copy of the app into this process, with its own globals and MFC/CRT
+    // state, and the first FFI call dies inside it.
+    if let Some(addr) = crate::host::host_export("BacnetWebView_HandleWebViewMsg") {
+        init_logger.info(&format!(
+            "? BacnetWebView_HandleWebViewMsg found in the host exe ({})",
+            crate::host::app_name()
+        ));
+        BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN = Some(std::mem::transmute(addr));
 
-    init_logger.info(&format!(
-        "?? Looking for T3000.exe at: {}",
-        current_exe_path.display()
-    ));
-
-    // Try to load T3000.exe from the same directory as the current executable
-    if let Some(path_str) = current_exe_path.to_str() {
-        let t3000_path = CString::new(path_str).unwrap();
-        let t3000_module = LoadLibraryA(t3000_path.as_ptr());
-
-        if t3000_module.is_null() {
-            init_logger.warn(&format!(
-                "?? Could not load T3000.exe from {}, trying current process",
-                path_str
-            ));
-            // Fallback to current process if T3000.exe can't be loaded as library
-            let current_module = std::ptr::null_mut(); // NULL means current executable
-            let func_name = CString::new("BacnetWebView_HandleWebViewMsg").unwrap();
-            let func_ptr = GetProcAddress(current_module as HINSTANCE, func_name.as_ptr());
-
-            if !func_ptr.is_null() {
-                init_logger
-                    .info("? Found BacnetWebView_HandleWebViewMsg function in current process");
-                BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN = Some(std::mem::transmute(func_ptr));
-
-                // Load additional device configuration functions (optional - may not exist in older T3000 versions)
-                let basic_settings_func_name = CString::new("GetDeviceBasicSettings").unwrap();
-                let basic_settings_ptr = GetProcAddress(
-                    current_module as HINSTANCE,
-                    basic_settings_func_name.as_ptr(),
-                );
-                if !basic_settings_ptr.is_null() {
-                    init_logger.info("? Found GetDeviceBasicSettings function in current process");
-                    GET_DEVICE_BASIC_SETTINGS_FN = Some(std::mem::transmute(basic_settings_ptr));
-                } else {
-                    init_logger.warn(
-                        "?? GetDeviceBasicSettings function not found - using fallback method",
-                    );
-                }
-
-                let network_config_func_name = CString::new("GetDeviceNetworkConfig").unwrap();
-                let network_config_ptr = GetProcAddress(
-                    current_module as HINSTANCE,
-                    network_config_func_name.as_ptr(),
-                );
-                if !network_config_ptr.is_null() {
-                    init_logger.info("? Found GetDeviceNetworkConfig function in current process");
-                    GET_DEVICE_NETWORK_CONFIG_FN = Some(std::mem::transmute(network_config_ptr));
-                } else {
-                    init_logger.warn(
-                        "?? GetDeviceNetworkConfig function not found - using fallback method",
-                    );
-                }
-
-                T3000_LOADED = true;
-                return true;
-            }
+        // Optional exports — may be missing in older app versions.
+        if let Some(a) = crate::host::host_export("GetDeviceBasicSettings") {
+            init_logger.info("? Found GetDeviceBasicSettings in the host exe");
+            GET_DEVICE_BASIC_SETTINGS_FN = Some(std::mem::transmute(a));
         } else {
-            init_logger.info("? Successfully loaded T3000.exe from same directory");
-            let func_name = CString::new("BacnetWebView_HandleWebViewMsg").unwrap();
-            let func_ptr = GetProcAddress(t3000_module, func_name.as_ptr());
+            init_logger.warn("?? GetDeviceBasicSettings function not found - using fallback method");
+        }
+        if let Some(a) = crate::host::host_export("GetDeviceNetworkConfig") {
+            init_logger.info("? Found GetDeviceNetworkConfig in the host exe");
+            GET_DEVICE_NETWORK_CONFIG_FN = Some(std::mem::transmute(a));
+        } else {
+            init_logger.warn("?? GetDeviceNetworkConfig function not found - using fallback method");
+        }
 
-            if !func_ptr.is_null() {
-                init_logger.info("? Found BacnetWebView_HandleWebViewMsg function in T3000.exe");
-                BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN = Some(std::mem::transmute(func_ptr));
+        T3000_LOADED = true;
+        return true;
+    }
 
-                // Load additional device configuration functions (optional - may not exist in older T3000 versions)
-                let basic_settings_func_name = CString::new("GetDeviceBasicSettings").unwrap();
-                let basic_settings_ptr =
-                    GetProcAddress(t3000_module, basic_settings_func_name.as_ptr());
-                if !basic_settings_ptr.is_null() {
-                    init_logger.info("? Found GetDeviceBasicSettings function in T3000.exe");
-                    GET_DEVICE_BASIC_SETTINGS_FN = Some(std::mem::transmute(basic_settings_ptr));
-                } else {
-                    init_logger.warn(
-                        "?? GetDeviceBasicSettings function not found - using fallback method",
-                    );
-                }
+    // Standalone / dev server (not hosted by the app): load a sibling exe that exports
+    // the entry — found by content, not by file name.
+    if let Some((sibling_module, addr)) =
+        crate::host::load_host_export_from_sibling("BacnetWebView_HandleWebViewMsg")
+    {
+        init_logger.info("? BacnetWebView_HandleWebViewMsg loaded from a sibling exe");
+        BACNETWEBVIEW_HANDLE_WEBVIEW_MSG_FN = Some(std::mem::transmute(addr));
 
-                let network_config_func_name = CString::new("GetDeviceNetworkConfig").unwrap();
-                let network_config_ptr =
-                    GetProcAddress(t3000_module, network_config_func_name.as_ptr());
-                if !network_config_ptr.is_null() {
-                    init_logger.info("? Found GetDeviceNetworkConfig function in T3000.exe");
-                    GET_DEVICE_NETWORK_CONFIG_FN = Some(std::mem::transmute(network_config_ptr));
-                } else {
-                    init_logger.warn(
-                        "?? GetDeviceNetworkConfig function not found - using fallback method",
-                    );
-                }
-
-                T3000_LOADED = true;
-                return true;
-            } else {
-                init_logger
-                    .error("? BacnetWebView_HandleWebViewMsg function not found in T3000.exe");
+        let sibling = sibling_module as HINSTANCE;
+        if let Ok(n) = CString::new("GetDeviceBasicSettings") {
+            let p = GetProcAddress(sibling, n.as_ptr());
+            if !p.is_null() {
+                GET_DEVICE_BASIC_SETTINGS_FN = Some(std::mem::transmute(p));
             }
         }
+        if let Ok(n) = CString::new("GetDeviceNetworkConfig") {
+            let p = GetProcAddress(sibling, n.as_ptr());
+            if !p.is_null() {
+                GET_DEVICE_NETWORK_CONFIG_FN = Some(std::mem::transmute(p));
+            }
+        }
+
+        T3000_LOADED = true;
+        return true;
     }
+
+    init_logger.error("? BacnetWebView_HandleWebViewMsg function not loaded: not hosted by the app and no sibling exe exports it");
 
     T3000_LOADED = true;
     false
