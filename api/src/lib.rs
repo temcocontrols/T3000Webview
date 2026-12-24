@@ -18,9 +18,10 @@ pub mod entity;
 pub mod error;
 pub mod file;
 pub mod host; // identity of the host exe that loaded this DLL (never by file name)
-pub mod log;
-pub mod logging;
-pub mod logger;
+pub mod logging; // structured file logger + flow log + frontend log route
+// `logger` (structured file logger) and `log` (frontend `/log` route) now live
+// inside `logging/`; re-exported so `crate::logger::…` / `crate::log::…` keep resolving.
+pub use logging::{logger, routes as log};
 pub mod reg_defs;
 pub mod server;
 pub mod user;
