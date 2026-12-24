@@ -4,6 +4,7 @@ use db_connection::establish_t3_device_connection;
 use server_db::partition_monitor_service;
 
 pub mod app_state;
+pub mod app_config; // build identity from AppConfig.props (action 23) + /api/app-config
 pub mod auth;
 pub mod local_operator; // Host-only guard for destructive operator routes
 pub mod server_db_writer; // Global server DB state for server/client dual-write
@@ -545,6 +546,12 @@ pub async fn start_all_services() -> Result<(), Box<dyn std::error::Error>> {
             run_flow_cleanup().await;
             tokio::time::sleep(tokio::time::Duration::from_secs(86400)).await;
         }
+    });
+
+    // Build identity for the web UI (AppConfig.props -> action 23). Resolved in the background:
+    // the API answers with `source: "fallback"` until the host responds.
+    tokio::spawn(async move {
+        crate::app_config::prefetch().await;
     });
 
     // Start HTTP server (this will block); DLL_INIT flow completes inside server_start after port bind

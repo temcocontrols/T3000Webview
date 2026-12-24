@@ -79,6 +79,58 @@ GET /api/health HTTP/1.1
 
 ---
 
+##### GET /api/app-config
+
+**Description**: Build identity of the running exe - title, exe name, control-DLL/log names,
+version and UI locale. The values come from `AppConfig.props` via control message
+[23 (APP_CONFIG)](../building-platform/control-messages/message-23-app-config.md); Rust caches the
+first successful answer, so the UI never polls the FFI.
+
+**Request:**
+```http
+GET /api/app-config HTTP/1.1
+```
+
+**Response:**
+```json
+{
+  "source": "ffi",
+  "config": {
+    "action": "APP_CONFIG_RES",
+    "AppOutputName": "T3000",
+    "AppExeOutputName": "T3000.exe",
+    "AppControlDllNameString": "T3000Controls.dll",
+    "AppLogNameString": "T3000.log",
+    "AppTitleString": "T3000 Building Automation System",
+    "AppConfigName": "T3000_config.ini",
+    "AppUpdateString": "https://…",
+    "Version": "2019.3.8.0",
+    "Locale": 1033
+  }
+}
+```
+
+`source` is `ffi` when the host answered, `fallback` when it did not (unit tests, `cargo run`, an
+older exe) - the fallback carries the exe name only, every other field is empty and the UI keeps
+its own default.
+
+**Handler**: `api/src/app_config.rs::app_config_routes`
+
+---
+
+##### POST /api/app-config/refresh
+
+**Description**: Re-read the build identity from the host now (same response shape as the GET).
+
+**Request:**
+```http
+POST /api/app-config/refresh HTTP/1.1
+```
+
+**Handler**: `api/src/app_config.rs::post_refresh_app_config`
+
+---
+
 ##### GET /api/version
 
 **Description**: Get API version

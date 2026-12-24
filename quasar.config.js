@@ -30,6 +30,7 @@ module.exports = configure(function (/* ctx */) {
     boot: [
       'eez-polyfill', // MUST be first: defines process/Buffer globals before any EEZ code runs
       '../t3-vue/boot/antd', // Load Ant Design Vue
+      '../t3-vue/boot/appConfig', // Build identity (AppConfig.props -> action 23) for the title
       'react.tsx' // Initialize React app conditionally based on route
     ],
 

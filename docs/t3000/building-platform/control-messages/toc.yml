@@ -14,6 +14,8 @@ items:
   href: message-15-logging-data.md
 - name: "Message 17: GETWebviewList"
   href: message-17.md
+- name: "Message 23: APPCONFIG"
+  href: message-23-app-config.md
 - name: "Message 5: GETPanelRangeInfo"
   href: message-5-get-panel-range-info.md
 - name: "Message 8: OpenEntryEditWindow"

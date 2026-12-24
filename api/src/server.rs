@@ -339,6 +339,8 @@ pub async fn create_t3_app(app_state: T3AppState) -> Result<Router, Box<dyn Erro
         .merge(crate::t3_device::routes::point_sets_routes::create_point_sets_routes())
         // Server local-time endpoint (for client timezone alignment)
         .route("/api/server/time", get(server_time_handler))
+        // Build identity (AppConfig.props -> action 23): title/exe/version/locale for the web UI
+        .merge(crate::app_config::app_config_routes())
         // Real-time trend data routes - TEMPORARILY DISABLED
         // .nest("/api", crate::t3_device::routes::trend_routes::trend_data_routes())
         .with_state(app_state)

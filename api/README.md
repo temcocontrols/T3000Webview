@@ -32,6 +32,16 @@ bash`cargo run --example run_server --release`
 
 bash`cargo test -- --test-threads 1`
 
+# Build identity (`AppConfig.props`)
+
+The name/title/version of the running exe is not hard-coded here. `src/app_config.rs` asks the
+host for it once at start-up (control message 23 `APP_CONFIG`) and serves it:
+
+`GET /api/app-config` → `{ "source": "ffi" | "fallback", "config": { "AppTitleString": …, "AppExeOutputName": …, "Version": …, "Locale": … } }`
+`POST /api/app-config/refresh` → same shape, re-read from the host.
+
+See `docs/t3000/architecture/build-branding.md`.
+
 # Migration
 
 Database migrations are handled by Sea ORM.

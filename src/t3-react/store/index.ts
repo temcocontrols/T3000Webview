@@ -38,5 +38,8 @@ export type { UiState } from './uiStore';
 export { useAuthStore, authSelectors } from './authStore';
 export type { AuthState } from './authStore';
 
+export { useAppConfigStore, appConfigSelectors } from './appConfigStore';
+export type { AppConfigState } from './appConfigStore';
+
 export { useStatusBarStore } from './statusBarStore';
 export type { StatusBarState } from './statusBarStore';

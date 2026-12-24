@@ -17,6 +17,7 @@ import { ReportLayout } from '../layout/ReportLayout';
 import { DesignerLayout } from '../layout/DesignerLayout';
 import { DesignerRouteFallback } from '../features/designer/pages/DesignerRouteFallback';
 import { useDeviceTreeStore } from '../features/devices/store/deviceTreeStore';
+import { useAppConfigStore } from '../store/appConfigStore';
 import { createResponsiveRoute } from '@t3-shared/core/router/ViewRouter';
 import { MobileOnlyRoute } from '../../t3-mobile/layout/MobileOnlyRoute';
 import styles from './App.module.css';
@@ -244,6 +245,13 @@ const ProjectDetailPage = React.lazy(() =>
 export const App: React.FC = () => {
   const [theme] = React.useState<'light' | 'dark'>('light');
   const fetchDevices = useDeviceTreeStore((s) => s.fetchDevices);
+  const loadAppConfig = useAppConfigStore((s) => s.load);
+
+  // Build identity of this exe (AppConfig.props → action 23 → GET /api/app-config): sets the
+  // document title when the host provides one, leaves today's title alone otherwise.
+  React.useEffect(() => {
+    loadAppConfig();
+  }, [loadAppConfig]);
 
   // Listen for view-refresh event (from Header refresh button / F2)
   React.useEffect(() => {

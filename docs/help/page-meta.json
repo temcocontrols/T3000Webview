@@ -1329,6 +1329,13 @@
     "stale": false,
     "t": "T3000 Mobile Architecture Guide"
   },
+  "t3000/architecture/build-branding": {
+    "updated": null,
+    "sha": null,
+    "owner": "docs",
+    "stale": false,
+    "t": "Build Branding — from AppConfig.props to the Web UI"
+  },
   "t3000/architecture/centralized-database-design": {
     "updated": "2026-04-16",
     "sha": "631d2467",
@@ -1657,6 +1664,13 @@
     "owner": "docs",
     "stale": false,
     "t": "Message 17: GETWebviewList"
+  },
+  "t3000/building-platform/control-messages/message-23-app-config": {
+    "updated": null,
+    "sha": null,
+    "owner": "docs",
+    "stale": false,
+    "t": "Message 23: APPCONFIG"
   },
   "t3000/building-platform/control-messages/message-5-get-panel-range-info": {
     "updated": "2026-10-08",
@@ -2078,6 +2092,13 @@
     "stale": false,
     "t": "Changelog - 2026-10-11"
   },
+  "t3000/security/security-branch-review": {
+    "updated": "2026-12-23",
+    "sha": "df007bab",
+    "owner": "docs",
+    "stale": false,
+    "t": "Security bot-branch analysis"
+  },
   "t3000/shared-db/shared-center-db-summary": {
     "updated": "2026-10-08",
     "sha": "24a42da2",
@@ -2142,8 +2163,8 @@
     "t": ".EEZ-Project JSON Format — Design Document"
   },
   "t3000/t3-eez-studio/manual-testcase/manual-test-plan": {
-    "updated": "2026-12-14",
-    "sha": "67f1fad9",
+    "updated": "2026-12-23",
+    "sha": "3954fa2e",
     "owner": "docs",
     "stale": false,
     "t": "Dynamic ui test cases"

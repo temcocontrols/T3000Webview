@@ -2,6 +2,8 @@
 items:
 - name: "T3000 Mobile Architecture Guide"
   href: MOBILE_ARCHITECTURE_GUIDE.md
+- name: "Build Branding — from AppConfig.props to the Web UI"
+  href: build-branding.md
 - name: "Centralized Database Design"
   href: centralized-database-design.md
 - name: "Centralized Database: Multi-PC Architecture (v4 Final)"

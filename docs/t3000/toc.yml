@@ -28,6 +28,8 @@ items:
   href: quick-start/toc.yml
 - name: "Releases"
   href: releases/toc.yml
+- name: "Security"
+  href: security/toc.yml
 - name: "Shared Db"
   href: shared-db/toc.yml
 - name: "T3 Eez Studio"

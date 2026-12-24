@@ -1,3 +1,15 @@
+// App Config Service Exports (build identity: AppConfig.props -> action 23 -> /api/app-config)
+export {
+  fetchAppConfig,
+  refreshAppConfig,
+  readCachedAppConfig,
+  appConfigString,
+  appConfigTitle,
+  appConfigExeName,
+  EMPTY_APP_CONFIG,
+} from './appConfigService';
+export type { AppConfigResponse, AppConfigSource } from './appConfigService';
+
 // Device API Service Exports
 export { default as DeviceApiService } from './deviceApi';
 

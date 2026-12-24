@@ -20,6 +20,7 @@ Control messages are how the web interface communicates with the T3000 platform.
 | [UPDATE_ENTRY](message-update-entry.md) | Data Update | Update single entry field | Quick field update |
 | [GET_PANELS_LIST](message-get-panels-list.md) | Discovery | Get all online panels | Device list refresh |
 | [GET_ENTRIES](message-get-entries.md) | Data Retrieval | Get multiple specific entries | Batch data retrieval |
+| [APP_CONFIG](message-23-app-config.md) | Configuration | Build identity: title, exe name, version, locale | UI branding, About, Report an Issue |
 
 ## Messages by Category
 
