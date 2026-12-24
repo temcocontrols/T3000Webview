@@ -35,7 +35,7 @@
       },
       {
         "files": [
-          "_admin/**/*.md"
+          "admin/**/*.md"
         ],
         "src": ".",
         "dest": ".",
@@ -81,7 +81,7 @@
     "fileMetadata": {
       "_noindex": {
         "todo/**": true,
-        "_admin/**": true
+        "admin/**": true
       }
     },
     "disableGitFeatures": false

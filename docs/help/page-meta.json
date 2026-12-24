@@ -1302,8 +1302,8 @@
     "t": "REST API"
   },
   "t3000/api-reference/system-utilities": {
-    "updated": "2026-01-10",
-    "sha": "90602cd9",
+    "updated": "2026-12-24",
+    "sha": "65c603c5",
     "owner": "docs",
     "stale": false,
     "t": "System & Utilities API"
@@ -1330,8 +1330,8 @@
     "t": "T3000 Mobile Architecture Guide"
   },
   "t3000/architecture/build-branding": {
-    "updated": null,
-    "sha": null,
+    "updated": "2026-12-24",
+    "sha": "65c603c5",
     "owner": "docs",
     "stale": false,
     "t": "Build Branding — from AppConfig.props to the Web UI"
@@ -1666,8 +1666,8 @@
     "t": "Message 17: GETWebviewList"
   },
   "t3000/building-platform/control-messages/message-23-app-config": {
-    "updated": null,
-    "sha": null,
+    "updated": "2026-12-24",
+    "sha": "65c603c5",
     "owner": "docs",
     "stale": false,
     "t": "Message 23: APPCONFIG"
@@ -1722,8 +1722,8 @@
     "t": "Message: GETPanelsList"
   },
   "t3000/building-platform/control-messages/message-index": {
-    "updated": "2026-10-09",
-    "sha": "ecab284a",
+    "updated": "2026-12-24",
+    "sha": "65c603c5",
     "owner": "docs",
     "stale": false,
     "t": "Control Messages Index"

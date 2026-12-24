@@ -9157,9 +9157,9 @@
       "tags": [],
       "keywords": [],
       "git": {
-        "author": "double",
-        "sha": "90602cd9",
-        "date": "2026-01-10"
+        "author": "Double",
+        "sha": "65c603c5",
+        "date": "2026-12-24"
       },
       "reviewed": null,
       "stale": false,
@@ -9332,7 +9332,11 @@
       "owner": "docs",
       "tags": [],
       "keywords": [],
-      "git": null,
+      "git": {
+        "author": "Double",
+        "sha": "65c603c5",
+        "date": "2026-12-24"
+      },
       "reviewed": null,
       "stale": false,
       "headings": [
@@ -11088,7 +11092,11 @@
       "owner": "docs",
       "tags": [],
       "keywords": [],
-      "git": null,
+      "git": {
+        "author": "Double",
+        "sha": "65c603c5",
+        "date": "2026-12-24"
+      },
       "reviewed": null,
       "stale": false,
       "headings": [
@@ -11387,8 +11395,8 @@
       "keywords": [],
       "git": {
         "author": "Double",
-        "sha": "ecab284a",
-        "date": "2026-10-09"
+        "sha": "65c603c5",
+        "date": "2026-12-24"
       },
       "reviewed": null,
       "stale": false,

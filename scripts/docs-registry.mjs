@@ -147,11 +147,11 @@ function genDocfxJson() {
   // asset folders are not page folders: keep the built site identical to the registry
   const assetExclude = ['**/images/**', '**/media/**', '**/uploads/**', '**/img/**'];
   for (const area of AREAS) content.push({ files: [`${area}/**/*.{md,yml}`], src: '.', dest: '.', exclude: assetExclude });
-  content.push({ files: ['_admin/**/*.md'], src: '.', dest: '.', exclude: assetExclude });
+  content.push({ files: ['admin/**/*.md'], src: '.', dest: '.', exclude: assetExclude });
   const noindex = {};
   for (const a of NOINDEX_AREAS) noindex[`${a}/**`] = true;
   noindex['todo/**'] = true;
-  noindex['_admin/**'] = true;
+  noindex['admin/**'] = true;
   return {
     build: {
       content,
@@ -285,7 +285,7 @@ function chmParity(pages) {
   return { problems, claimed: claimed.size, shippedNotClaimed };
 }
 
-/** The authoring dashboard, rendered as a normal page at /docs/_admin/ (noindex). */
+/** The authoring dashboard, rendered as a normal page at /docs/admin/ (noindex). */
 function genDashboard(pages, index, parity) {
   const byChapter = new Map();
   for (const p of index.pages) {
@@ -374,7 +374,7 @@ function main() {
   for (const [p, text] of genTocs(pages)) targets.set(`docs/${p}`, text);
   targets.set('docs/help/index.json', JSON.stringify(index, null, 2) + '\n');
   targets.set('docs/help/page-meta.json', JSON.stringify(genPageMeta(index), null, 2) + '\n');
-  targets.set('docs/_admin/index.md', genDashboard(pages, index, parity));
+  targets.set('docs/admin/index.md', genDashboard(pages, index, parity));
 
   let drift = 0;
   for (const [p, text] of targets) {
