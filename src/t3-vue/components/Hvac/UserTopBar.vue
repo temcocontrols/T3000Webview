@@ -117,7 +117,7 @@ export default {
       <q-toolbar-title class="toolbar-title flex items-center">
         <router-link :to="globalNav.home" exact-active-class="exact-active">
           <div class="toolbar-title-wrapper">
-            <img class="logo" src="../../assets/logo.png" alt="Temco Controls" />
+            <img class="logo" src="../../assets/logo.png" alt="T3 Controls" />
             <div class="leading-text">
               <div class="name">{{ globalNav.title }}</div>
             </div>

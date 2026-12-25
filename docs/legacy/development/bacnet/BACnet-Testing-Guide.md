@@ -25,7 +25,7 @@
 ```
 1. In YABE, click "Add Device" or "Discover"
 2. Perform WHO-IS broadcast on network
-3. Look for devices with Vendor ID 644 (Temco Controls)
+3. Look for devices with Vendor ID 644 (T3 Controls)
 4. Identify T3-TB devices (types 84, 203)
 ```
 

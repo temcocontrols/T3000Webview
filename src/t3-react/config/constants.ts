@@ -174,11 +174,11 @@ export const keyboardShortcuts: Record<string, number> = {
  * Application metadata
  */
 export const appMetadata = {
-  name: 'T3000 BAS Web',
+  name: 'T3 BAS Web',
   version: '1.0.0',
   description: 'Building Automation System Web Interface',
-  copyright: '© 2025 Temco Controls',
-  website: 'https://www.temcocontrols.com',
+  copyright: '© 2025 T3 Controls',
+  website: '',
 } as const;
 
 /**

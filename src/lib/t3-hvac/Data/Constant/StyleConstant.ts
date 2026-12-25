@@ -1,6 +1,6 @@
 
 /**
- * Class containing constants for various styling options used in the Temco Controls UI.
+ * Class containing constants for various styling options used in the T3 Controls UI.
  *
  * This class centralizes numerous style-related constants, such as color filters,
  * fill and outline effects, paragraph style codes, format painter modes, image directory
@@ -28,7 +28,7 @@
  * }
  *
  * @remarks
- * This class is tailored for use in the context of the Temco Controls system, where complex
+ * This class is tailored for use in the context of the T3 Controls system, where complex
  * UI styling requires a robust set of predefined constants to control various style attributes.
  */
 class StyleConstant {

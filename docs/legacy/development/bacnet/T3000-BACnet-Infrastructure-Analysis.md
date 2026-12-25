@@ -252,7 +252,7 @@ bool Bacnet_Private_Device(int device_type) {
 ```
 
 #### **B. Vendor Information**
-- **Vendor ID**: 644 (Temco Controls)
+- **Vendor ID**: 644 (T3 Controls)
 - **Device Models**: T3-TB series controllers
 - **Protocol Support**: BACnet/IP and MS/TP
 

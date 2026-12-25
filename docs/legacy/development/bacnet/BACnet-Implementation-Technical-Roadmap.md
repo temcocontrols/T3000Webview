@@ -721,7 +721,7 @@ export class BACnetT3000Bridge {
         // T3_TB: 84 (8DI/8DO)
         // T3_TB_11I: 203 (11AI)
         // Check vendor ID and model patterns
-        return device.vendorId === 644 && // Temco Controls vendor ID
+        return device.vendorId === 644 && // T3 Controls vendor ID
                (device.modelName?.includes('T3-TB') ||
                 device.deviceType === 84 ||
                 device.deviceType === 203);

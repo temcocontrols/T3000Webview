@@ -33,20 +33,10 @@ Automate building operations with flexible scheduling capabilities including hol
 - Windows 10 or later
 - 4 GB RAM minimum (8 GB recommended)
 - 500 MB available disk space
-- Network connection for device communication
+- Network connection for device communication 
 
-## Support
-
-For technical support or questions:
-- Email: support@temcocontrols.com
-- Website: https://temcocontrols.com
-- Community Forum: https://forum.temcocontrols.com
 
 ## Version Information
 
 Current Version: **9.0**
 Release Date: January 2026
-
----
-
-*Copyright © 2026 Temco Controls. All rights reserved.*

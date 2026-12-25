@@ -165,7 +165,7 @@ function genDocfxJson() {
       globalMetadata: {
         _appName: 'T3000',
         _appTitle: 'T3000 Documentation',
-        _appFooter: 'Temco Controls - T3000 documentation',
+        _appFooter: 'T3 Controls - T3000 documentation',
         _enableSearch: true,
         _lang: 'en',
       },

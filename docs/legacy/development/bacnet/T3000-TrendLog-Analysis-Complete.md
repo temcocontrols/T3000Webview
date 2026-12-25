@@ -132,7 +132,7 @@ CREATE TABLE bacnet_devices (
     device_name TEXT NOT NULL,
     ip_address TEXT NOT NULL,
     port INTEGER DEFAULT 47808,
-    vendor_id INTEGER DEFAULT 644,          -- Temco Controls
+    vendor_id INTEGER DEFAULT 644,          -- T3 Controls
     model_name TEXT,
     supports_block_read INTEGER DEFAULT 0,
     last_seen INTEGER DEFAULT (strftime('%s', 'now')),
@@ -515,7 +515,7 @@ private:
 
 #### **A. Automated Device Discovery**
 - **WHO-IS Broadcast**: Automatic discovery of T3-TB devices on network
-- **Device Filtering**: Filter by Vendor ID 644 (Temco Controls)
+- **Device Filtering**: Filter by Vendor ID 644 (T3 Controls)
 - **Connectivity Testing**: Verify BACnet communication with each device
 - **Device Registration**: Store discovered devices in SQLite database
 

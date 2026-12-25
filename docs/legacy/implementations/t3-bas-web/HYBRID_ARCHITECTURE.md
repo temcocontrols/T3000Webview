@@ -677,9 +677,6 @@ refactor(shared): improve API error handling
 
 ---
 
-## License
-
-Proprietary - Temco Controls Ltd.
 
 ## Support
 

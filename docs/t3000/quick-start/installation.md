@@ -48,7 +48,7 @@ Select the appropriate version for your system architecture (x64).
 - Click **Next**
 
 **Choose Install Location**
-- Default: `C:\Program Files\Temco Controls\T3000`
+- Default: `C:\Program Files\T3 Controls\T3000`
 - Click **Browse** to change location (optional)
 - Click **Next**
 
@@ -60,7 +60,7 @@ Select the appropriate version for your system architecture (x64).
 - Click **Next**
 
 **Start Menu Folder**
-- Default: `Temco Controls\T3000`
+- Default: `T3 Controls\T3000`
 - Click **Next**
 
 **Additional Tasks**
@@ -117,7 +117,7 @@ If you need to connect via USB-RS485 adapters:
    - Open **Device Manager**
    - Locate the device under **Ports (COM & LPT)**
    - Right-click and select **Update Driver**
-   - Browse to: `C:\Program Files\Temco Controls\T3000\Drivers\USB`
+   - Browse to: `C:\Program Files\T3 Controls\T3000\Drivers\USB`
 
 ## Firewall Configuration
 
@@ -276,7 +276,7 @@ docker run -d -p 502:502 -p 9103:9103 -p 47808:47808/udp t3000-server
 
 ```powershell
 # Installation path
-$regPath = "HKLM:\SOFTWARE\Temco Controls\T3000"
+$regPath = "HKLM:\SOFTWARE\T3 Controls\T3000"
 Get-ItemProperty -Path $regPath -Name "InstallPath"
 
 # Version information
@@ -360,13 +360,13 @@ console.log('Database initialized');
 # Set T3000 environment variables
 [Environment]::SetEnvironmentVariable(
   "T3000_HOME",
-  "C:\Program Files\Temco Controls\T3000",
+  "C:\Program Files\T3 Controls\T3000",
   "Machine"
 )
 
 [Environment]::SetEnvironmentVariable(
   "T3000_DATA",
-  "C:\ProgramData\Temco\T3000",
+  "C:\ProgramData\T3\T3000",
   "Machine"
 )
 
@@ -384,7 +384,7 @@ console.log('Database initialized');
 ```powershell
 # Create service
 New-Service -Name "T3000Service" `
-  -BinaryPathName "C:\Program Files\Temco Controls\T3000\T3000Service.exe" `
+  -BinaryPathName "C:\Program Files\T3 Controls\T3000\T3000Service.exe" `
   -DisplayName "T3000 Building Automation Service" `
   -Description "T3000 BACnet and Modbus communication service" `
   -StartupType Automatic
@@ -418,9 +418,9 @@ Get-Service -Name "T3000Service"
 # Post-installation verification
 function Test-T3000Installation {
     $checks = @{
-        "Installation Path" = Test-Path "C:\Program Files\Temco Controls\T3000"
-        "Executable" = Test-Path "C:\Program Files\Temco Controls\T3000\T3000.exe"
-        "Database" = Test-Path "C:\ProgramData\Temco\T3000\t3000.db"
+        "Installation Path" = Test-Path "C:\Program Files\T3 Controls\T3000"
+        "Executable" = Test-Path "C:\Program Files\T3 Controls\T3000\T3000.exe"
+        "Database" = Test-Path "C:\ProgramData\T3\T3000\t3000.db"
         "Modbus Port" = Test-NetConnection -Port 502 -ComputerName localhost
         "BACnet Port" = Test-NetConnection -Port 47808 -ComputerName localhost
         "API Port" = Test-NetConnection -Port 9103 -ComputerName localhost
@@ -478,7 +478,7 @@ Select the appropriate version for your system architecture (x64).
 - Click **Next**
 
 **Choose Install Location**
-- Default: `C:\Program Files\Temco Controls\T3000`
+- Default: `C:\Program Files\T3 Controls\T3000`
 - Click **Browse** to change location (optional)
 - Click **Next**
 
@@ -490,7 +490,7 @@ Select the appropriate version for your system architecture (x64).
 - Click **Next**
 
 **Start Menu Folder**
-- Default: `Temco Controls\T3000`
+- Default: `T3 Controls\T3000`
 - Click **Next**
 
 **Additional Tasks**
@@ -547,7 +547,7 @@ If you need to connect via USB-RS485 adapters:
    - Open **Device Manager**
    - Locate the device under **Ports (COM & LPT)**
    - Right-click and select **Update Driver**
-   - Browse to: `C:\Program Files\Temco Controls\T3000\Drivers\USB`
+   - Browse to: `C:\Program Files\T3 Controls\T3000\Drivers\USB`
 
 ## Firewall Configuration
 

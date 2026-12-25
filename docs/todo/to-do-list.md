@@ -127,7 +127,7 @@ More details=> Proposal: Fixes for specific enthalpy units
 
 ## 2026-09-07
 
-For the RS485 scan device list, see more details in the email: Fwd: [Temco Controls Forum] [T3000 Software] Webview: adding links to other graphics screens.
+For the RS485 scan device list, see more details in the email: Fwd: [T3 Controls Forum] [T3000 Software] Webview: adding links to other graphics screens.
 
 
 ## 2026-09-23 
@@ -190,7 +190,7 @@ tempjson[...]["label"]       = DeviceStrForJson(EXPR.label,       sizeof(EXPR.la
 
 // 2026-11-25
 
-RE: [Temco Controls Forum] [T3000 Software] T3000 Webview Debugging
+RE: [T3 Controls Forum] [T3000 Software] T3000 Webview Debugging
 
 => 
 

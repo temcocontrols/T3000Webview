@@ -276,7 +276,7 @@ When adding new entities:
 
 ## License
 
-Internal Temco Controls library - Not for external distribution
+Internal T3 Controls library - Not for external distribution
 
 ## Version
 

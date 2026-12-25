@@ -238,7 +238,7 @@ std::vector<T3TBDevice> CBACnetDeviceManager::DiscoverT3TBDevices(int timeoutSec
 
 bool CBACnetDeviceManager::IsT3TBDevice(int vendorId, const CString& modelName, int deviceType)
 {
-    // Check for Temco Controls vendor ID
+    // Check for T3 Controls vendor ID
     if (vendorId != 644) return false;
 
     // Check for T3-TB device types
