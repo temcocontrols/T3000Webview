@@ -11,7 +11,9 @@
  *   "T3000" (whole word, prose only)   → AppOutputName    ("T1111")
  *
  * What is never rewritten:
- *   - fenced code blocks, inline code (identifiers live there)
+ *   - fenced code blocks, inline code (identifiers live there) — except the MCP client
+ *     snippets, where the server key (`"mcpServers": { "T3000": { … } }`) is a name the
+ *     user picks, so it follows the build as well
  *   - `T3000.db`, `T3000_*`, `T3000*`, `T3000-x` (file/symbol names, not branding)
  *   - `/api/t3000/...`, `t3000_*` tool names (lowercase, untouched by the case-sensitive match)
  *
@@ -32,8 +34,22 @@ export type DocBrandConfig = AppBrandConfig;
 export const docBrandFromConfig = brandFromConfig;
 
 /**
- * Brand a markdown document: prose is rewritten, fenced code is left alone, and inside inline
- * code only the exe file name is replaced (a file name, not an identifier).
+ * A fenced block is verbatim, with one exception: the MCP client snippets key the server by
+ * the product name (`"mcpServers": { "T3000": { … } }`, also written lowercase), and that
+ * key is a label for the user, not an identifier — it follows the build.
+ */
+function brandFenced(block: string, brand: DocBrand): string {
+  if (!brand.name) return block;
+  const key = `"${brand.name}"`;
+  return block
+    .replace(/"T3000"(\s*):/g, `${key}$1:`)
+    .replace(/"t3000"(\s*):/g, `${key}$1:`);
+}
+
+/**
+ * Brand a markdown document: prose is rewritten, fenced code is left alone (save the MCP
+ * server key), and inside inline code only the exe file name is replaced (a file name, not
+ * an identifier).
  */
 export function brandMarkdown(markdown: string, brand: DocBrand | null): string {
   if (!brand || !markdown) return markdown;
@@ -43,7 +59,7 @@ export function brandMarkdown(markdown: string, brand: DocBrand | null): string 
   return segments
     .map((segment, index) => {
       if (index % 2 === 0) return brandProse(segment, brand);
-      if (segment.startsWith('```')) return segment; // fenced block: verbatim
+      if (segment.startsWith('```')) return brandFenced(segment, brand); // fenced block
       return brand.exe ? segment.replace(/T3000\.exe/g, brand.exe) : segment; // inline code
     })
     .join('');
