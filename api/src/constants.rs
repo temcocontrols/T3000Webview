@@ -4,14 +4,24 @@ use std::path::PathBuf;
 /// Set to false to disable partition checks, WAL cleanup, and size monitoring
 pub const ENABLE_PARTITION_MONITOR_SERVICE: bool = false;
 
-/// Get the base runtime directory where T3000 application stores its files
-/// Checks TEMCO_T3000_PATH environment variable first, then falls back to exe directory
+/// Environment override for the runtime folder — the install/output directory that holds
+/// the running exe, `ResourceFile/` and `Database/`.
+pub const RUNTIME_PATH_ENV: &str = "T3_RUNTIME_PATH";
+
+/// Old spelling of [`RUNTIME_PATH_ENV`], still read so existing dev scripts keep working.
+pub const LEGACY_RUNTIME_PATH_ENV: &str = "TEMCO_T3000_PATH";
+
+/// Get the base runtime directory where the application stores its files.
+/// Checks [`RUNTIME_PATH_ENV`] (then its legacy spelling) first, then falls back to the
+/// executable directory.
 pub fn get_t3000_runtime_path() -> PathBuf {
-    // First check if environment variable is set (for both dev and production)
-    if let Ok(env_path) = std::env::var("TEMCO_T3000_PATH") {
-        let path = PathBuf::from(env_path);
-        if path.exists() {
-            return path;
+    // Environment override (for both dev and production).
+    for key in [RUNTIME_PATH_ENV, LEGACY_RUNTIME_PATH_ENV] {
+        if let Ok(env_path) = std::env::var(key) {
+            let path = PathBuf::from(env_path);
+            if path.exists() {
+                return path;
+            }
         }
     }
 

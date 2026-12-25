@@ -587,12 +587,12 @@ export function useAiChatStream(settings: AiProviderSettings, onSaved?: () => vo
         } else if (truncated) {
           storeSetMessages((prev) => [
             ...prev,
-            { role: 'system', content: 'Unable to complete your request — token limit reached.\nTry again, start a new chat, or increase the local model token limit. If it persists, post and seek help at https://forums.temcocontrols.com/', timestamp: Date.now() },
+            { role: 'system', content: 'Unable to complete your request — token limit reached.\nTry again, start a new chat, or increase the local model token limit.', timestamp: Date.now() },
           ]);
         } else if (!receivedDone && hasAssistantContent) {
           storeSetMessages((prev) => [
             ...prev,
-            { role: 'system', content: 'Unable to complete your request — connection interrupted.\nTry again, start a new chat, or increase the local model token limit. If it persists, post and seek help at https://forums.temcocontrols.com/', timestamp: Date.now() },
+            { role: 'system', content: 'Unable to complete your request — connection interrupted.\nTry again, start a new chat, or increase the local model token limit.', timestamp: Date.now() },
           ]);
         } else if (!receivedDone && !hasAssistantContent) {
           // Stream closed with no data at all — typically a down/unreachable server.

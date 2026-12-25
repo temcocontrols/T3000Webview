@@ -291,7 +291,7 @@ impl MigrationTrait for Migration {
             )
             .await?;
 
-        // Insert the temco devices into the modbus_register_devices table
+        // Insert the t3 devices into the modbus_register_devices table
         db.execute_unprepared(
                 r#"
             INSERT INTO "modbus_register_devices" ("id", remote_id, "name","description","status","private","created_at","updated_at")

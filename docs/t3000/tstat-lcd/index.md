@@ -21,7 +21,7 @@ This folder contains the complete technical documentation for the Tstat10/Tstat1
 - **LCD Resolution:** 320 × 480 px (fixed)
 - **Character Grid:** 17 columns × 10 rows
 - **Font:** Bold monospace (Fira Mono / Consolas)
-- **Background:** Temco Blue (#003366)
+- **Background:** T3 Blue (#003366)
 - **Devices:** Tstat10 (white unit), Tstat11 (32M dev board)
 - **Transport:** JSON → Modbus register writes (no firmware flash)
 

@@ -69,9 +69,9 @@ The same `screenDefinition.json` is consumed by:
 - **Device firmware** — ESP32 parses JSON, draws via LVGL on 320×480 LCD
 - **Phone app** — Renders from local resources, sends lightweight commands via BLE
 
-### 4. Phone App Knows All Temco Devices
+### 4. Phone App Knows All T3 Devices
 
-The phone app ships with built-in knowledge of all Temco device UIs. It only needs to send lightweight "get data" commands to refresh values. The full UI structure is rendered locally from the JSON definition.
+The phone app ships with built-in knowledge of all T3 device UIs. It only needs to send lightweight "get data" commands to refresh values. The full UI structure is rendered locally from the JSON definition.
 
 ## Integration Points
 
@@ -93,7 +93,7 @@ The phone app ships with built-in knowledge of all Temco device UIs. It only nee
 
 ### D. Phone App (BLE)
 
-- Auto-connects to strongest RSSI Temco device
+- Auto-connects to strongest RSSI T3 device
 - If out of range, shows nearby top 5 devices
 - Returns to original device when back in range
 - Renders LCD UI locally from JSON definition
@@ -106,7 +106,7 @@ The phone app ships with built-in knowledge of all Temco device UIs. It only nee
 | LCD Resolution | 320 × 480 px |
 | Character Grid | 17 columns × 10 rows |
 | Font | Bold monospace |
-| Background | #003366 (Temco Blue) |
+| Background | #003366 (T3 Blue) |
 | Highlight | #008080 (Teal) |
 | Buttons | 4 physical:    |
 | BLE Support | 32M devices only (high ROM/RAM usage) |

@@ -34,7 +34,7 @@ async fn file_browser_is_host_only() {
     std::fs::create_dir_all(dir.join("Database")).expect("runtime dir");
     std::fs::write(dir.join("Database").join("secret.txt"), "controller-password").expect("write");
     std::fs::write(dir.join("note.txt"), "readable-on-host").expect("write");
-    std::env::set_var("TEMCO_T3000_PATH", &dir);
+    std::env::set_var("T3_RUNTIME_PATH", &dir);
 
     let app = create_develop_routes::<()>();
 
@@ -101,5 +101,5 @@ async fn file_browser_is_host_only() {
     );
 
     let _ = std::fs::remove_dir_all(&dir);
-    std::env::remove_var("TEMCO_T3000_PATH");
+    std::env::remove_var("T3_RUNTIME_PATH");
 }

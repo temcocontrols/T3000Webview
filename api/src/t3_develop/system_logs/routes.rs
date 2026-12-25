@@ -170,7 +170,7 @@ pub async fn get_files(Query(query): Query<FilesQuery>) -> impl IntoResponse {
 
 /// Get the log path — delegates to constants::get_t3000_log_path()
 /// (ResourceFile\webview\t3web\logs)
-/// which resolves TEMCO_T3000_PATH env var → dev relative path → exe dir.
+/// which resolves T3_RUNTIME_PATH env var → dev relative path → exe dir.
 fn get_t3weblog_path() -> PathBuf {
     std::env::var("T3WEBLOG_PATH")
         .map(PathBuf::from)

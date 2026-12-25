@@ -188,7 +188,7 @@ curl http://localhost:9103/api/t3_device/devices            # what the tree read
 | Symptom in the log | Meaning | Fix |
 |---|---|---|
 | `[t3000_db] imported N device(s) from T3000` then devices in the tree | Working: the list came from T3000's database | — |
-| `[t3000_db] device import skipped: T3000 database folder ... not found` | The process cannot see `<T3000>/Database/T3000.db` | Start the service from the T3000 runtime folder, or set `TEMCO_T3000_PATH` |
+| `[t3000_db] device import skipped: T3000 database folder ... not found` | The process cannot see `<T3000>/Database/T3000.db` | Start the service from the T3000 runtime folder, or set `T3_RUNTIME_PATH` |
 | `sending query to 255.255.255.255:1234` then `0 packet(s)` | No UDP replies reach the process | Check the firewall hint logged after the scan, and whether the devices are on the adapter's subnet |
 | `broadcast + unicast sweep found nothing` | Both phases silent | PC and devices on different subnets, or all inbound UDP blocked |
 | `serial COMx scan failed: ... Access is denied` | Another program (usually T3000.exe) owns the COM port | **Expected** when T3000 is running — never open it from the WebView; T3000 routes those devices |

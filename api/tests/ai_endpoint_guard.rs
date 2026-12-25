@@ -42,7 +42,7 @@ fn use_isolated_runtime(label: &str) -> PathBuf {
     std::fs::create_dir_all(&dir).expect("temp runtime dir");
     // SAFETY: every test in this file holds ENV_LOCK before calling this, and
     // the runtime path is process-global. No other test thread reads it.
-    unsafe { std::env::set_var("TEMCO_T3000_PATH", &dir) };
+    unsafe { std::env::set_var("T3_RUNTIME_PATH", &dir) };
     dir
 }
 

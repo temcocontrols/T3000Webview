@@ -219,12 +219,13 @@ fn bridge_caller_is_host(
 ///
 /// The T3000 root is the folder that holds the running executable — `T3000.exe`
 /// when this code runs as `t3_webview_api.dll`, `run_server.exe` when it runs as
-/// the dev server. `TEMCO_T3000_PATH` overrides it. The process working
-/// directory is never consulted, so the answer is the same however T3000 was
+/// the dev server. `T3_RUNTIME_PATH` overrides it. The process working
+/// directory is never consulted, so the answer is the same however the app was
 /// started (shortcut, service, Explorer double-click).
 ///
 /// Resolution order:
-///   1. `TEMCO_T3000_PATH`, when it contains the assets.
+///   1. `T3_RUNTIME_PATH` (or its legacy spelling `TEMCO_T3000_PATH`), when it contains the
+///      assets.
 ///   2. The executable's folder, then one level above it — dev binaries live in
 ///      `target/<profile>/examples` or `/deps` while `build.rs` stages the assets
 ///      in `target/<profile>`.
@@ -233,10 +234,15 @@ fn bridge_caller_is_host(
 pub fn data_root() -> PathBuf {
     let rel = FsPath::new(crate::constants::T3WEB_REL_DIR).join("t3-eez");
 
-    if let Some(root) = std::env::var_os("TEMCO_T3000_PATH") {
-        let candidate = PathBuf::from(root).join(&rel);
-        if candidate.is_dir() {
-            return candidate;
+    for key in [
+        crate::constants::RUNTIME_PATH_ENV,
+        crate::constants::LEGACY_RUNTIME_PATH_ENV,
+    ] {
+        if let Some(root) = std::env::var_os(key) {
+            let candidate = PathBuf::from(root).join(&rel);
+            if candidate.is_dir() {
+                return candidate;
+            }
         }
     }
 
