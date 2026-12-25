@@ -484,7 +484,7 @@ pub async fn send_handler(
         let client = reqwest::Client::new();
         let response = client
             .post(format!("https://api.github.com/repos/{}/issues", repo))
-            .header("User-Agent", "t3000-report")
+            .header("User-Agent", format!("{}-report", crate::app_config::app_slug()))
             .header("Accept", "application/vnd.github+json")
             .header("Authorization", format!("Bearer {}", token.trim()))
             .json(&json!({

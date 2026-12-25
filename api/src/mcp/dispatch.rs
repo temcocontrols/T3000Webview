@@ -1522,7 +1522,10 @@ pub async fn execute_tool(
                 }
 
                 "brick-ttl" => {
-                    let mut ttl = String::from("@prefix brick: <https://brickschema.org/schema/Brick#> .\n");
+                    // The namespace is the running build's slug (`t22222:`), not the shipped one.
+                    let ns = crate::app_config::app_slug();
+                    let mut ttl = format!("@prefix {}: <urn:{}:> .\n", ns, ns);
+                    ttl.push_str("@prefix brick: <https://brickschema.org/schema/Brick#> .\n");
                     ttl.push_str("@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n");
                     ttl.push_str("@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\n");
 
@@ -1538,7 +1541,7 @@ pub async fn execute_tool(
 
                     for bc in brick_classes.keys() {
                         let entity_id = bc.to_lowercase().replace('_', "-");
-                        ttl.push_str(&format!("t3000:{} a brick:{} ;\n", entity_id, bc));
+                        ttl.push_str(&format!("{}:{} a brick:{} ;\n", ns, entity_id, bc));
                         ttl.push_str(&format!("    rdfs:label \"{}\" .\n\n", bc.replace('_', " ")));
                     }
 
@@ -1555,6 +1558,7 @@ pub async fn execute_tool(
                 }
 
                 "brick-jsonld" => {
+                    let ns = crate::app_config::app_slug();
                     let mut graph: Vec<Value> = Vec::new();
                     let mut brick_classes: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
                     for row in &rows {
@@ -1567,7 +1571,7 @@ pub async fn execute_tool(
                     }
 
                     for bc in brick_classes.keys() {
-                        let entity_id = format!("t3000:{}", bc.to_lowercase().replace('_', "-"));
+                        let entity_id = format!("{}:{}", ns, bc.to_lowercase().replace('_', "-"));
                         graph.push(json!({
                             "@id": entity_id,
                             "@type": format!("brick:{}", bc),
@@ -1575,14 +1579,15 @@ pub async fn execute_tool(
                         }));
                     }
 
+                    let mut context = serde_json::Map::new();
+                    context.insert("brick".to_string(), json!("https://brickschema.org/schema/Brick#"));
+                    context.insert("rdf".to_string(), json!("http://www.w3.org/1999/02/22-rdf-syntax-ns#"));
+                    context.insert("rdfs".to_string(), json!("http://www.w3.org/2000/01/rdf-schema#"));
+                    context.insert(ns.clone(), json!(format!("urn:{}:", ns)));
+
                     serde_json::to_string_pretty(&json!({
                         "format": "brick-jsonld",
-                        "@context": {
-                            "brick": "https://brickschema.org/schema/Brick#",
-                            "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-                            "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
-                            "t3000": "urn:t3000:"
-                        },
+                        "@context": Value::Object(context),
                         "@graph": graph,
                         "entity_count": brick_classes.len(),
                         "warning": if brick_classes.is_empty() && !rows.is_empty() {
@@ -3203,7 +3208,7 @@ pub async fn execute_tool(
                 );
                 let client = reqwest::Client::new();
                 let resp = client.get(&github_url)
-                    .header("User-Agent", "T3000-MCP/1.0")
+                    .header("User-Agent", format!("{}-MCP/1.0", crate::app_config::app_slug()))
                     .send().await
                     .map_err(|e| format!("Failed to fetch doc: {}", e))?;
                 if !resp.status().is_success() {

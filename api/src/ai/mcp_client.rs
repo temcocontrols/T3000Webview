@@ -156,7 +156,7 @@ impl McpClient {
             "params": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {},
-                "clientInfo": { "name": "t3000", "version": "1.0" }
+                "clientInfo": { "name": crate::app_config::app_slug(), "version": "1.0" }
             }
         });
 

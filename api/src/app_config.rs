@@ -223,6 +223,17 @@ pub fn app_name() -> String {
         .unwrap_or_else(|| "T3000".to_string())
 }
 
+/// Slug of this build's product name (`t3000`, `t22222` …) — the namespace for exported
+/// Brick/TTL/JSON-LD, the MCP client name and the HTTP user agents.
+pub fn app_slug() -> String {
+    let slug = slugify(&app_name());
+    if slug.is_empty() {
+        "t3000".to_string()
+    } else {
+        slug
+    }
+}
+
 pub fn slugify(value: &str) -> String {
     let mut out = String::new();
     let mut pending_dash = false;

@@ -885,7 +885,7 @@ pub async fn handle_test_mcp_server(
     let body = json!({
         "jsonrpc": "2.0", "id": 1, "method": "initialize",
         "params": { "protocolVersion": "2024-11-05", "capabilities": {},
-            "clientInfo": { "name": "t3000", "version": "1.0" } }
+            "clientInfo": { "name": crate::app_config::app_slug(), "version": "1.0" } }
     });
 
     let mut request = client

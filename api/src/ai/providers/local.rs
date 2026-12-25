@@ -78,7 +78,7 @@ impl LlmProvider for LocalProvider {
             .connect_timeout(super::CONNECT_TIMEOUT)
             .timeout(std::time::Duration::from_secs(300))
             .http1_only()
-            .user_agent("T3000-MCP/1.0");
+            .user_agent(format!("{}-MCP/1.0", crate::app_config::app_slug()));
         if super::is_local_endpoint(&url) {
             client_builder = client_builder.no_proxy();
         }
