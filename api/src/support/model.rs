@@ -99,7 +99,6 @@ pub struct DraftResult {
     pub labels: Vec<String>,
     /// Prefilled GitHub "new issue" URL — short enough for any browser.
     pub github_url: String,
-    pub mailto_url: String,
     pub forum_url: String,
 }
 

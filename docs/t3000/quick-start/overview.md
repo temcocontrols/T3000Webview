@@ -71,7 +71,6 @@ Familiarize yourself with the main sections:
 If you encounter any issues:
 - Check the [FAQ](../guides/faq)
 - Review [Troubleshooting Guide](../guides/troubleshooting)
-- Contact support@temcocontrols.com
 
 <!-- TECHNICAL -->
 

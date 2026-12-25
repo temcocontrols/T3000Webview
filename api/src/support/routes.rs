@@ -288,12 +288,6 @@ fn build_draft(input: &ReportInput) -> DraftResult {
         url_encode(&labels.join(","))
     );
 
-    let mailto_url = format!(
-        "mailto:support@temcocontrols.com?subject={}&body={}",
-        url_encode(&title),
-        url_encode(&clamp_chars(&body, 1500))
-    );
-
     let forum_url = format!(
         "https://forums.temcocontrols.com/new-topic?title={}&body={}",
         url_encode(&title),
@@ -305,7 +299,6 @@ fn build_draft(input: &ReportInput) -> DraftResult {
         body,
         labels,
         github_url,
-        mailto_url,
         forum_url,
     }
 }

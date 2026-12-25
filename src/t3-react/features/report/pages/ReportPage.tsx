@@ -1098,7 +1098,6 @@ export const ReportPage: React.FC = () => {
                 <Link href={draft.github_url} target="_blank" rel="noreferrer">
                   GitHub <OpenRegular />
                 </Link>
-                <Link href={draft.mailto_url}>E-mail support</Link>
                 <Link href={draft.forum_url} target="_blank" rel="noreferrer">
                   Forum <OpenRegular />
                 </Link>

@@ -56,7 +56,6 @@ export interface DraftResult {
   body: string;
   labels: string[];
   github_url: string;
-  mailto_url: string;
   forum_url: string;
 }
 

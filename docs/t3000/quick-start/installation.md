@@ -173,14 +173,7 @@ To remove T3000:
 
 - Right-click and **Run as Administrator**
 - Check Windows Event Viewer for errors
-- Verify .NET Framework is installed
-
-## Support
-
-For installation support:
-- Email: support@temcocontrols.com
-- Phone: 1-800-TEMCO-00
-- Online: https://support.temcocontrols.com
+- Verify .NET Framework is installed 
 
 <!-- TECHNICAL -->
 
@@ -604,10 +597,3 @@ To remove T3000:
 - Right-click and **Run as Administrator**
 - Check Windows Event Viewer for errors
 - Verify .NET Framework is installed
-
-## Support
-
-For installation support:
-- Email: support@temcocontrols.com
-- Phone: 1-800-TEMCO-00
-- Online: https://support.temcocontrols.com
