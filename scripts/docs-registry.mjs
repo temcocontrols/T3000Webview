@@ -17,8 +17,8 @@ import { execFileSync } from 'node:child_process';
 const ROOT = process.cwd();
 const DOCS = path.join(ROOT, 'docs');
 const REGISTRY_FILE = path.join(DOCS, 'help', 'registry.json');
-// The `design` area left on 2026-10-12: the platform design moved to the temco-knowledge-extension
-// repository, so this repository publishes product content only.
+// This repository publishes product content only ('t3000' + 'legacy'); the platform design area
+// is not part of the published set.
 const AREAS = ['t3000', 'legacy'];
 const AUDIENCE = { t3000: 'user', legacy: 'developer' };
 const NOINDEX_AREAS = [];   // areas kept out of search; add one here rather than editing docfx.json
