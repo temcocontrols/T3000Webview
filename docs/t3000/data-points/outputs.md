@@ -368,7 +368,7 @@ await fetch(`http://localhost:9103/api/devices/389001/points/OUT1`, {
 });
 
 // BACnet write property
-import { BACnetClient } from '@temco/t3000-sdk';
+import { BACnetClient } from '@xx/xxxx-sdk';
 
 const client = new BACnetClient({ port: 47808 });
 

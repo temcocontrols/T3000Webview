@@ -103,7 +103,7 @@ Allow the following ports through your firewall:
 ### BACnet Discovery via API
 
 ```typescript
-import { BACnetClient } from '@temco/t3000-sdk';
+import { BACnetClient } from '@xx/xxxx-sdk';
 
 const client = new BACnetClient({
   port: 47808,
@@ -126,7 +126,7 @@ devices.forEach(device => {
 ### Modbus Discovery
 
 ```typescript
-import { ModbusClient } from '@temco/t3000-sdk';
+import { ModbusClient } from '@xx/xxxx-sdk';
 
 const client = new ModbusClient({
   host: '192.168.1.100',

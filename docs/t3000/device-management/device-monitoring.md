@@ -6,7 +6,7 @@ Monitor real-time device status, data points, and system health.
 
 ## Overview
 
-The T3000 monitoring system provides comprehensive visibility into device operation, data collection, and system performance.
+The Txxxx monitoring system provides comprehensive visibility into device operation, data collection, and system performance.
 
 ## Real-Time Dashboard
 

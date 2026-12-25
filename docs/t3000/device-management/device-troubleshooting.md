@@ -2,7 +2,7 @@
 
 <!-- USER-GUIDE -->
 
-Common issues and solutions for T3000 device connectivity and operation.
+Common issues and solutions for Txxxx device connectivity and operation.
 
 ## Connection Issues
 
@@ -116,7 +116,7 @@ Common issues and solutions for T3000 device connectivity and operation.
    ```
 
 4. **Restart Services**
-   - Restart T3000 API server
+   - Restart Txxxx API server
    - Refresh browser page
    - Reconnect device
 
@@ -305,7 +305,7 @@ Common issues and solutions for T3000 device connectivity and operation.
 
 ```powershell
 # Windows
-Get-Process | Where-Object { $_.Path -like "*T3000*api*" }
+Get-Process | Where-Object { $_.Path -like "*Txxxx*api*" }
 
 # If not running, start server
 cd api

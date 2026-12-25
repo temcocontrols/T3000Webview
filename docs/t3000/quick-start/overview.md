@@ -142,7 +142,7 @@ Create configuration file `config.json`:
 ### 3. Programmatic Device Discovery
 
 ```typescript
-import { T3000Client } from '@temco/t3000-sdk';
+import { T3000Client } from '@xx/xxxx-sdk';
 
 const client = new T3000Client({
   host: 'localhost',

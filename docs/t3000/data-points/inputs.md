@@ -290,7 +290,7 @@ const batchResponse = await fetch(
 ### BACnet Property Reading
 
 ```typescript
-import { BACnetClient } from '@temco/t3000-sdk';
+import { BACnetClient } from '@xx/xxxx-sdk';
 
 const client = new BACnetClient({ port: 47808 });
 

@@ -8,13 +8,14 @@
  *
  *   "T3000 Building Automation System" → AppTitleString   ("T1111 Building Automation System")
  *   "T3000.exe"                        → AppExeOutputName ("T1111.exe")
- *   "T3000" (whole word, prose only)   → AppOutputName    ("T1111")
+ *   "T3000" (whole word)               → AppOutputName    ("T1111")
  *
  * What is never rewritten:
- *   - fenced code blocks, inline code (identifiers live there) — except the MCP client
- *     snippets, where the server key (`"mcpServers": { "T3000": { … } }`) is a name the
- *     user picks, so it follows the build as well
- *   - `T3000.db`, `T3000_*`, `T3000*`, `T3000-x` (file/symbol names, not branding)
+ *   - fenced code blocks (identifiers live there) — except labels: the MCP server key
+ *     (`"mcpServers": { "T3000": { … } }`) and the product name used as prose inside a
+ *     diagram or comment (`── T3000 API ──`), see `brandFenced`
+ *   - `T3000.db`, `T3000_*`, `T3000*`, `T3000-x` (file/symbol names, not branding) — these
+ *     hold in code too, where only the delimited whole word `T3000` is branded
  *   - `/api/t3000/...`, `t3000_*` tool names (lowercase, untouched by the case-sensitive match)
  *
  * Heading anchors: a branded heading (`## What is T3000?` → `## What is T1111?`) produces a new
@@ -34,22 +35,35 @@ export type DocBrandConfig = AppBrandConfig;
 export const docBrandFromConfig = brandFromConfig;
 
 /**
- * A fenced block is verbatim, with one exception: the MCP client snippets key the server by
- * the product name (`"mcpServers": { "T3000": { … } }`, also written lowercase), and that
- * key is a label for the user, not an identifier — it follows the build.
+ * A fenced block is verbatim, with two exceptions that are labels rather than code:
+ *   - the MCP client server key: `"mcpServers": { "T3000": { … } }` (also written lowercase)
+ *   - the product name used as prose inside a diagram or a comment: `── T3000 API ──`,
+ *     `# FDD for T3000`, `→ T3000 backend`
+ *
+ * Identifiers keep their name: the word is only swapped when delimiters are whitespace,
+ * brackets or box-drawing characters, and it is not glued to a word, dot, slash or dash
+ * (`T3000Event`, `T3000_DEVICES`, `T3000.db`, `/T3000/`, `T3000-x`), nor quoted as a value
+ * (`"AppOutputName": "T3000"` documents what the config file holds).
  */
 function brandFenced(block: string, brand: DocBrand): string {
-  if (!brand.name) return block;
-  const key = `"${brand.name}"`;
-  return block
-    .replace(/"T3000"(\s*):/g, `${key}$1:`)
-    .replace(/"t3000"(\s*):/g, `${key}$1:`);
+  let out = block;
+  if (brand.title) out = out.replace(/T3000 Building Automation System/g, brand.title);
+  if (brand.exe) out = out.replace(/T3000\.exe/g, brand.exe);
+  if (brand.name) {
+    const key = `"${brand.name}"`;
+    out = out
+      .replace(/"T3000"(\s*):/g, `${key}$1:`)
+      .replace(/"t3000"(\s*):/g, `${key}$1:`)
+      .replace(/(^|[\s(\[│┌├└─>])T3000(?=$|[\s)\],;:'’])/gm, `$1${brand.name}`);
+  }
+  return out;
 }
 
 /**
  * Brand a markdown document: prose is rewritten, fenced code is left alone (save the MCP
- * server key), and inside inline code only the exe file name is replaced (a file name, not
- * an identifier).
+ * server key), and inline code gets the same whole-word swap — the lookaheads in `brandProse`
+ * keep `T3000.db`, `T3000_*` and `T3000-x` literal, so only a standalone `T3000` (the product
+ * name) changes.
  */
 export function brandMarkdown(markdown: string, brand: DocBrand | null): string {
   if (!brand || !markdown) return markdown;
@@ -60,7 +74,7 @@ export function brandMarkdown(markdown: string, brand: DocBrand | null): string 
     .map((segment, index) => {
       if (index % 2 === 0) return brandProse(segment, brand);
       if (segment.startsWith('```')) return brandFenced(segment, brand); // fenced block
-      return brand.exe ? segment.replace(/T3000\.exe/g, brand.exe) : segment; // inline code
+      return brandProse(segment, brand); // inline code
     })
     .join('');
 }

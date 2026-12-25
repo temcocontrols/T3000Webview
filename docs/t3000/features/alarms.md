@@ -219,7 +219,7 @@ class EmailNotifier {
     `;
 
     await this.transporter.sendMail({
-      from: 'T3000 Alarms <alarms@t3000.local>',
+      from: 'Alarm Notifications <alarms@xx.local>',
       to: 'operator@example.com',
       subject: `[${alarm.priority.toUpperCase()}] ${alarm.pointId} ${alarm.type}`,
       html
