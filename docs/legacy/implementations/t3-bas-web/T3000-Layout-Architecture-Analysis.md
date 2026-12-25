@@ -135,7 +135,7 @@ View
 Help
   ├─ Help Documentation
   ├─ Check Update
-  ├─ Feedback to Temco
+  ├─ Feedback to T3
   └─ About
 ```
 

@@ -129,7 +129,7 @@ Browser request arrives
 
 ### 3.1 DEVICES (Category A)
 
-**Source:** FFI `GET_PANELS_LIST` → DLL scans network for Temco controllers.
+**Source:** FFI `GET_PANELS_LIST` → DLL scans network for T3 controllers.
 
 | PC Role | FFI Action | Web Read | Web Write |
 |---------|-----------|----------|-----------|

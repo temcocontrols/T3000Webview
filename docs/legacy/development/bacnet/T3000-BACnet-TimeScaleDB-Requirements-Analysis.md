@@ -1,22 +1,22 @@
-# T3000 BACnet SQLite Integration - Requirements Analysis
+# T3 BACnet SQLite Integration - Requirements Analysis
 
-**Project:** T3000 Webview BACnet Data Polling System
+**Project:** T3 Webview BACnet Data Polling System
 **Repository:** temcocontrols/T3000Webview
 **Branch:** feature/new-ui
 
 ## Executive Summary
 
-This document analyzes the requirements for implementing a new data polling system that will replace Temco's proprietary trend log structures with standard BACnet polling methods, integrating with SQLite for data archiving and visualization.
+This document analyzes the requirements for implementing a new data polling system that will replace T3's proprietary trend log structures with standard BACnet polling methods, integrating with SQLite for data archiving and visualization.
 
 **Updated Context:** Based on user requirements for T3000 source code integration covering T3000 panel, browser-only, and hybrid scenarios with T3-TB device support.
 
 ## Current System Analysis
 
 ### Existing T3000 Data Collection
-- **Current Method:** Temco proprietary trend log structures
+- **Current Method:** T3 proprietary trend log structures
 - **Limitations:**
   - Not standardized
-  - Requires specific Temco protocols
+  - Requires specific T3 protocols
   - Limited interoperability
   - Dependency on proprietary systems
 

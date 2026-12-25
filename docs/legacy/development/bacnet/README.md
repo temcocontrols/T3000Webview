@@ -3,7 +3,7 @@
 **Project:** T3000 BACnet SQLite Integration
 **Purpose:** Documentation index and executive summary## Documentation Overview
 
-This directory contains comprehensive analysis and technical documentation for implementing a BACnet-based data polling system that will replace Temco's proprietary trend log structures with standard BACnet protocols and SQLite storage.
+This directory contains comprehensive analysis and technical documentation for implementing a BACnet-based data polling system that will replace T3's proprietary trend log structures with standard BACnet protocols and SQLite storage.
 
 ## Document Index
 

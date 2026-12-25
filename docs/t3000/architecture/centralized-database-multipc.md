@@ -10,7 +10,7 @@
 
 ## 1. Problem Statement
 
-T3000 manages building-automation panels (Temco BACnet controllers). A single site may have **multiple PCs** running T3000, each scanning different panels via FFI (T3000.exe DLL). Today each PC writes to its own local SQLite, so:
+T3000 manages building-automation panels (BACnet controllers). A single site may have **multiple PCs** running T3000, each scanning different panels via FFI (T3000.exe DLL). Today each PC writes to its own local SQLite, so:
 
 - No unified view of all panels across PCs.
 - Trendlog detail data grows large, bloating local SQLite files.

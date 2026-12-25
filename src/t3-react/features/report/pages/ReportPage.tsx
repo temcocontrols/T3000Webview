@@ -5,7 +5,7 @@
  *   1. Describe  — what happened, in their own words, plus which screen they were on.
  *   2. Self-check — the backend rule table answers "is this already known / is this me?" and
  *                   points at documentation. Either exit is fine; the form is always reachable.
- *   3. Attach    — screenshot (captured by the T3000 host), pasted image, runtime log.
+ *   3. Attach    — screenshot (captured by the T3 host), pasted image, runtime log.
  *   4. Review    — editable title/body, then one of the routes (GitHub, e-mail, forum, bundle).
  *   5. Done      — what happened, and where the local copy lives.
  *
@@ -140,14 +140,14 @@ const severityBadge = (severity: string) => {
 };
 
 const DOCS_ROOT = '#/t3000/documentation';
-const DOCS_SITE = 'https://temcocontrols.github.io/temco-learn';
+const DOCS_SITE = 'https://temcocontrols.github.io/T3000_Help';
 const FORUM_ROOT = 'https://forums.temcocontrols.com';
 
 /** How many saved reports the details drawer lists before pointing at the history page. */
 const HISTORY_PREVIEW = 3;
 
 /* ── Unfinished-report draft ──
-   Text only. Screenshots and the runtime log are re-read from T3000 on demand, so there is nothing
+   Text only. Screenshots and the runtime log are re-read from T3 on demand, so there is nothing
    large or private to keep here. */
 const DRAFT_KEY = 't3.report.draft';
 
@@ -249,7 +249,7 @@ export const ReportPage: React.FC = () => {
   const [searched, setSearched] = useState(0);
   const [checking, setChecking] = useState(false);
 
-  // T3000 shoots the app window before it opens this page and hands the picture over in the
+  // T3 shoots the app window before it opens this page and hands the picture over in the
   // `REPORT_CONTEXT` answer (path + bytes). `?shot=` stays supported for older hosts.
   const [searchParams] = useSearchParams();
   const hostShot = searchParams.get('shot');
@@ -660,8 +660,7 @@ export const ReportPage: React.FC = () => {
     <div className={styles.container} ref={pageRef} onPaste={handlePaste}>
       <div className={styles.main}>
         <div className={styles.intro}>
-          Tell us what happened. T3000 attaches its version, the runtime log and a screenshot, so you
-          do not have to describe them. Nothing is sent until you press Send.
+          {brand('Tell us what happened. T3000 attaches its version, the runtime log and a screenshot, so you do not have to describe them. Nothing is sent until you press Send.')}
         </div>
 
         <div className={styles.stepper}>
@@ -719,8 +718,8 @@ export const ReportPage: React.FC = () => {
                   className={[styles.kindCard, kind === option ? styles.kindCardActive : ''].join(' ')}
                   onClick={() => selectKind(option)}
                 >
-                  <div className={styles.kindTitle}>{KIND_LABEL[option]}</div>
-                  <div className={styles.kindHint}>{KIND_HINT[option]}</div>
+                  <div className={styles.kindTitle}>{brand(KIND_LABEL[option])}</div>
+                  <div className={styles.kindHint}>{brand(KIND_HINT[option])}</div>
                 </button>
               ))}
             </div>
@@ -1243,7 +1242,7 @@ export const ReportPage: React.FC = () => {
               </Link>
             ) : null}
           </div>
-          <div className={styles.muted}>{reportsDir || 'Reports are saved next to T3000'}</div>
+          <div className={styles.muted}>{reportsDir || brand('Reports are saved next to T3000')}</div>
           {loadingReports ? (
             <Spinner size="tiny" />
           ) : reports.length === 0 ? (

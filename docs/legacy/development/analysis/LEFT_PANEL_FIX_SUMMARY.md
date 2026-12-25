@@ -46,7 +46,7 @@ private static inferProtocol(device: any): 'BACnet' | 'Modbus' | 'Native' {
   if (device.modbusPort && device.modbusPort !== 0) return 'Modbus';
   if (device.modbusAddress !== null) return 'Modbus';
 
-  // Default to Native (Temco protocol)
+  // Default to Native (T3 protocol)
   return 'Native';
 }
 ```

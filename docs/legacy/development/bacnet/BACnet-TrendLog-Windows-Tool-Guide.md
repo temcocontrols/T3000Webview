@@ -1079,7 +1079,7 @@ File "vcredist_x86.exe"
 CreateShortCut "$DESKTOP\T3000 BACnet Trend Log Manager.lnk" "$INSTDIR\T3000BACnetTrendLogManager.exe"
 
 ; Register with T3000 (optional integration)
-WriteRegStr HKLM "SOFTWARE\Temco\T3000\TrendLog" "Manager" "$INSTDIR\T3000BACnetTrendLogManager.exe"
+WriteRegStr HKLM "SOFTWARE\T3\T3000\TrendLog" "Manager" "$INSTDIR\T3000BACnetTrendLogManager.exe"
 ```
 
 ---

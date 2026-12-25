@@ -5,7 +5,7 @@
 
 ## Overview
 
-This document provides a detailed technical roadmap for implementing the BACnet-based data polling system that will replace Temco's proprietary trend log structures with standard BACnet protocols and SQLite storage.
+This document provides a detailed technical roadmap for implementing the BACnet-based data polling system that will replace T3's proprietary trend log structures with standard BACnet protocols and SQLite storage.
 
 **Updated Status:** T3000 source code analysis complete with symbolic link access established.
 
