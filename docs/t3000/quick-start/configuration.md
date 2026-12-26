@@ -2,778 +2,158 @@
 
 <!-- USER-GUIDE -->
 
-Learn how to configure T3000 for your building automation needs.
+Where the settings are, which screen changes what, and how to keep a backup.
 
-## Initial Configuration
+## Names in this guide
 
-After installation, configure these essential settings.
+The program, its folder and its service use the program's own name. Here it is written as `<app>`. The same
+table is on the [Quick Start Overview](./overview.md#names-in-this-guide).
 
-### Network Settings
+| Written as | Means |
+|---|---|
+| `<app>` | your program's name — the program is `<app>.exe`, its settings file is `<app>_config.ini`, its service is `<app>` |
+| `<install-dir>` | the folder the program is in |
+| `<runtime-dir>` | the folder that holds `Database` and `ResourceFile` (usually the program folder) |
+| `<backup-dir>` | the folder you keep backups in |
 
-Navigate to **Settings** → **Network**
+## Where settings live
 
-**IP Configuration**
-```
-Network Adapter: [Select your adapter]
-IP Address Range: 192.168.1.1 - 192.168.1.254
-Subnet Mask: 255.255.255.0
-Gateway: 192.168.1.1
-```
+| What | Where |
+|---|---|
+| the interface's own settings | `<runtime-dir>\<app>_config.ini` |
+| the databases | `<runtime-dir>\Database\` |
+| device settings (network, protocol, hardware, time …) | on the controller — the interface reads and writes them over the network |
+| users and passwords | in the database, edited on the **Users** screen |
 
-**Protocol Settings**
-- Enable Modbus TCP (Port 502)
-- Enable BACnet (Port 47808)
-- Enable HTTP API (Port 8080)
+Settings are not stored in the browser, so changing browser or clearing its cache does not lose them.
 
-### Database Settings
+## The Settings screen
 
-**Location**
-```
-Default: C:\ProgramData\Temco\T3000\Database
-```
+**Settings** is for the device that is currently selected. Its tabs cover:
 
-**Backup**
-- Enable automatic backups: 
-- Backup frequency: Daily at 2:00 AM
-- Keep backups for: 30 days
-- Backup location: `C:\Backups\T3000`
+| Tab | What you set |
+|---|---|
+| Communication | who the controller talks to and how |
+| Network | IP address, subnet mask, gateway, DNS |
+| Protocol | BACnet / Modbus role and parameters |
+| Hardware | inputs, outputs, ranges and board options |
+| Time | clock, time zone, daylight saving |
+| Features | optional controller features |
+| DyDNS | dynamic DNS account for remote access |
+| Email | SMTP server for alarm mail |
+| Expansion IO | add-on IO modules |
 
-### User Management
+Click **Save** to send the change to the controller. Until you do, nothing changes in the building.
 
-Create user accounts with appropriate permissions.
+## Communication settings
 
-**Administrator Account**
-- Full access to all features
-- Can create/modify users
-- Can change system settings
+- **BACnet/IP** — UDP 47808. Give the controller a unique BACnet device instance and put the PC on the same
+  subnet if you rely on broadcasts.
+- **BACnet MSTP** — set the MAC address and baud rate; every controller on the trunk needs a unique MAC.
+- **Modbus TCP** — port 502 by default. Keep the unit id consistent with the point map.
+- **Modbus RTU** — set the serial port, baud rate, parity and stop bits; they must match the field devices.
 
-**Operator Account**
-- View and control data points
-- Cannot modify device settings
-- Cannot add/remove devices
+The interface itself, and its API, listen on port **9103**.
 
-**Viewer Account**
-- Read-only access
-- Can view dashboards and trends
-- Cannot make changes
+## Database and sync
 
-## Communication Protocols
+- **Database Configuration** — local database (SQLite) versus a shared centre database.
+- **Sync Configuration** — which PC is the server and which are clients, when a shared centre database is
+  used. One PC is the server (`role=server`), the rest are clients (`role=client`).
+- A shared centre database can be SQL Server, PostgreSQL or MySQL; the credential is stored encrypted.
 
-### Modbus Configuration
+## Users
 
-**Modbus TCP/IP**
-```yaml
-Protocol: Modbus TCP
-Port: 502
-Timeout: 5000 ms
-Retries: 3
-Poll Rate: 1000 ms
-```
+The **Users** screen manages who can sign in to the interface. Give each person their own account, and keep
+one account you can still use if another is locked out.
 
-**Modbus RTU (Serial)**
-```yaml
-Port: COM1
-Baud Rate: 19200
-Data Bits: 8
-Parity: None
-Stop Bits: 1
-```
+## Backups
 
-### BACnet Configuration
+Your data is in `<runtime-dir>`:
 
-```yaml
-Protocol: BACnet/IP
-Port: 47808
-Device Instance: 389001
-Network Number: 0
-Max APDU: 1476
-```
+1. Close the program
+2. Copy `Database\` and `<app>_config.ini` to `<backup-dir>`
+3. Copy `ResourceFile\webview\` as well if you want the interface and its reports
 
-## System Preferences
+To restore, copy them back with the program closed. Do not copy the database files while the program is
+running.
 
-### Display Settings
+## Best practices
 
-- **Temperature Units**: °F / °C
-- **Time Format**: 12-hour / 24-hour
-- **Date Format**: MM/DD/YYYY
-- **Decimal Places**: 1
+- Change one thing, check that it works, then change the next
+- Keep a note of the controller serial and what you changed — **T3000 Logs** shows what the program did
+- Keep the BACnet device instance and MSTP MAC addresses unique and written down
+- Set the PC to a fixed IP address if other PCs or the controllers connect to it
+- Keep a night-time backup of `Database\`
 
-### Alarm Settings
+<!-- TECHNICAL -->
 
-**Email Notifications**
-```
-SMTP Server: smtp.gmail.com
-Port: 587
-Username: alerts@yourdomain.com
-Use TLS: ✓
+## The settings file
+
+`<runtime-dir>\<app>_config.ini`, next to the executable. `setting.ini` is the older file name and is still
+read.
+
+```ini
+[ServerDatabase]
+enabled=1
+role=server
 ```
 
-**Alert Priorities**
-- Critical: Immediate notification
-- High: Within 5 minutes
-- Medium: Within 15 minutes
-- Low: Daily summary
+| Key | Values |
+|---|---|
+| `enabled` | `1` to use a shared centre database, `0` for the local SQLite database only |
+| `role` | `server` on the PC the centre database is attached to, `client` on the others |
 
-### Data Logging
+## Database backends
 
-**Trend Log Settings**
-- Sample interval: 1 minute (adjustable)
-- Storage period: 1 year
-- Auto-archive: Enabled
-- Compression: Enabled
+| Backend | Default port | Where it is configured |
+|---|---|---|
+| SQLite | — | nothing to configure; the files are in `<runtime-dir>\Database` |
+| SQL Server | 1433 | **Database Configuration** screen |
+| PostgreSQL | 5432 | **Database Configuration** screen |
+| MySQL | 3306 | **Database Configuration** screen |
 
-## Security Settings
+Two SQLite files are in use: `webview_database.db` (primary) and `webview_t3_device.db` (device data). Both
+paths can be overridden with environment variables.
 
-### Password Policy
+## Environment variables
 
-- Minimum length: 8 characters
-- Require uppercase: 
-- Require numbers: 
-- Require symbols: 
-- Password expiry: 90 days
+| Variable | Default | What it does |
+|---|---|---|
+| `PORT` | `9103` | port the service listens on |
+| `T3_RUNTIME_PATH` | the executable's folder | overrides the runtime folder that holds `Database` and `ResourceFile` |
+| `DATABASE_URL` | `sqlite://Database/webview_database.db` | primary database |
+| `T3_DEVICE_DATABASE_URL` | `sqlite://Database/webview_t3_device.db` | device database |
+| `SPA_DIR` | `./ResourceFile/webview/www` | folder the interface bundle is served from |
+| `DOCS_DIR` | `./ResourceFile/webview/docs` | folder the documentation site (`/docs`) is served from; a dev build points it at `dist/docs` |
 
-### Session Settings
+Additional switches exist for the developer tools (serial probe, firmware directory, documentation root,
+Report-an-Issue target); search `env::var` in `api/src`.
 
-- Timeout: 30 minutes
-- Concurrent logins: Allowed
-- Remember last login: 
+## Configuring device settings over the API
 
-## Performance Optimization
+Device settings are per serial number and are read and written through `/api/t3_device`:
 
-### Polling Optimization
-
-Balance between real-time updates and network load:
-
-| Device Count | Recommended Poll Rate |
-|--------------|----------------------|
-| 1-10         | 1000 ms             |
-| 11-50        | 2000 ms             |
-| 51-100       | 5000 ms             |
-| 100+         | 10000 ms            |
-
-### Database Maintenance
-
-Schedule regular maintenance:
-- **Compact database**: Weekly
-- **Rebuild indexes**: Monthly
-- **Clear old logs**: Quarterly
-
-## Exporting/Importing Configuration
-
-### Export Settings
-
-1. Go to **Settings** → **System**
-2. Click **Export Configuration**
-3. Save as `T3000_Config_Backup.json`
-
-### Import Settings
-
-1. Go to **Settings** → **System**
-2. Click **Import Configuration**
-3. Select saved `.json` file
-4. Restart application when prompted
-
-## Configuration Best Practices
-
- **Do:**
-- Back up configuration regularly
-- Use strong passwords
-- Enable audit logging
-- Test network connectivity before adding devices
-
- **Don't:**
-- Use default passwords in production
-- Disable security features without reason
-- Set poll rates too aggressively
-- Ignore backup alerts
-
-## Configuration Guide
-
-## Programmatic Configuration
-
-### Configuration File Format
-
-```json
-{
-  "version": "9.0",
-  "network": {
-    "adapters": [
-      {
-        "name": "Ethernet",
-        "ipRange": "192.168.1.0/24",
-        "gateway": "192.168.1.1",
-        "dns": ["8.8.8.8", "8.8.4.4"]
-      }
-    ],
-    "protocols": {
-      "modbusTcp": {
-        "enabled": true,
-        "port": 502,
-        "timeout": 5000,
-        "retries": 3,
-        "slaveIds": [1, 2, 3, 4, 5]
-      },
-      "bacnet": {
-        "enabled": true,
-        "port": 47808,
-        "deviceInstance": 389001,
-        "networkNumber": 0,
-        "maxApdu": 1476,
-        "segmentation": "both",
-        "apduTimeout": 3000
-      },
-      "http": {
-        "enabled": true,
-        "port": 9103,
-        "cors": true,
-        "apiKey": "your-api-key-here"
-      }
-    }
-  },
-  "database": {
-    "path": "C:/ProgramData/Temco/T3000/t3000.db",
-    "backup": {
-      "enabled": true,
-      "schedule": "0 2 * * *",
-      "retention": 30,
-      "location": "C:/Backups/T3000"
-    },
-    "performance": {
-      "cacheSize": 10000,
-      "walMode": true,
-      "synchronous": "NORMAL"
-    }
-  },
-  "security": {
-    "passwordPolicy": {
-      "minLength": 8,
-      "requireUppercase": true,
-      "requireNumbers": true,
-      "requireSymbols": false,
-      "expiryDays": 90
-    },
-    "session": {
-      "timeout": 1800,
-      "allowConcurrent": true,
-      "rememberLastLogin": true
-    },
-    "audit": {
-      "enabled": true,
-      "logLevel": "INFO",
-      "retention": 365
-    }
-  },
-  "performance": {
-    "pollRate": 1000,
-    "maxConcurrentRequests": 10,
-    "requestTimeout": 30000,
-    "cacheEnabled": true
-  }
-}
-```
-
-### Loading Configuration
-
-```typescript
-import { loadConfig, validateConfig } from '@temco/t3000-config';
-
-// Load configuration from file
-const config = await loadConfig('./config.json');
-
-// Validate configuration
-const validation = validateConfig(config);
-if (!validation.valid) {
-  console.error('Invalid configuration:', validation.errors);
-  process.exit(1);
-}
-
-// Apply configuration
-await system.applyConfig(config);
-```
-
-### Environment-Based Configuration
-
-```typescript
-// config/development.ts
-export const devConfig = {
-  network: {
-    protocols: {
-      modbusTcp: { port: 5020 },  // Non-standard port for dev
-      bacnet: { port: 47809 },
-      http: { port: 3003 }
-    }
-  },
-  database: {
-    path: './dev-data/t3000.db'
-  },
-  logging: {
-    level: 'DEBUG'
-  }
-};
-
-// config/production.ts
-export const prodConfig = {
-  network: {
-    protocols: {
-      modbusTcp: { port: 502 },
-      bacnet: { port: 47808 },
-      http: { port: 9103 }
-    }
-  },
-  database: {
-    path: 'C:/ProgramData/Temco/T3000/t3000.db'
-  },
-  logging: {
-    level: 'INFO'
-  }
-};
-
-// Load based on environment
-const config = process.env.NODE_ENV === 'production'
-  ? prodConfig
-  : devConfig;
-```
-
-## API-Based Configuration
-
-### REST API Configuration
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/api/t3_device/devices/:serial/settings/network` | read network settings |
+| `PUT` | `/api/t3_device/devices/:serial/settings/network` | write network settings |
+| `GET` / `PUT` | `/api/t3_device/devices/:serial/settings/communication` | communication settings |
+| `GET` / `PUT` | `/api/t3_device/devices/:serial/settings/time` | clock and time zone |
+| `GET` | `/api/t3_device/devices/:serial/settings/protocol` | protocol settings |
+| `GET` | `/api/t3_device/devices/:serial/settings/hardware` | hardware settings |
+| `GET` | `/api/t3_device/devices/:serial/settings/features` | optional features |
+| `GET` | `/api/t3_device/devices/:serial/settings/dyndns` | dynamic DNS |
+| `GET` | `/api/haystack/tags` | point tags |
+| `GET` | `/api/fdd/rules` | fault-detection rules |
 
 ```bash
-# Get current configuration
-curl http://localhost:9103/api/config
+# read the network settings of device 1028
+curl http://localhost:9103/api/t3_device/devices/1028/settings/network
 
-# Update network settings
-curl -X PATCH http://localhost:9103/api/config/network \
-  -H "Content-Type: application/json" \
-  -d '{
-    "protocols": {
-      "modbusTcp": {
-        "enabled": true,
-        "port": 502,
-        "timeout": 5000
-      }
-    }
-  }'
-
-# Update database settings
-curl -X PATCH http://localhost:9103/api/config/database \
-  -H "Content-Type: application/json" \
-  -d '{
-    "backup": {
-      "enabled": true,
-      "schedule": "0 2 * * *"
-    }
-  }'
+# which build and version answered
+curl http://localhost:9103/api/app-config
 ```
 
-### Python SDK Configuration
-
-```python
-from t3000 import T3000Client, Config
-
-# Connect to T3000 instance
-client = T3000Client(host='localhost', port=9103)
-
-# Get current configuration
-config = client.get_config()
-
-# Modify configuration
-config.network.protocols.modbus_tcp.port = 502
-config.network.protocols.bacnet.port = 47808
-
-# Apply configuration
-client.set_config(config)
-
-# Or update specific section
-client.update_config('network.protocols.modbusTcp', {
-    'enabled': True,
-    'port': 502,
-    'timeout': 5000
-})
-```
-
-## Database Schema Configuration
-
-### SQLite Optimization
-
-```sql
--- Performance pragmas
-PRAGMA journal_mode = WAL;
-PRAGMA synchronous = NORMAL;
-PRAGMA cache_size = 10000;
-PRAGMA temp_store = MEMORY;
-PRAGMA mmap_size = 30000000000;
-
--- Create indexes for common queries
-CREATE INDEX IF NOT EXISTS idx_devices_serial
-  ON devices(serial_number);
-
-CREATE INDEX IF NOT EXISTS idx_points_device_type
-  ON data_points(device_id, point_type);
-
-CREATE INDEX IF NOT EXISTS idx_trends_device_time
-  ON trend_data(device_id, timestamp DESC);
-
--- Analyze for query optimization
-ANALYZE;
-```
-
-### Database Migrations
-
-```typescript
-import Database from 'better-sqlite3';
-
-interface Migration {
-  version: number;
-  up: string;
-  down: string;
-}
-
-const migrations: Migration[] = [
-  {
-    version: 1,
-    up: `CREATE TABLE devices (...)`,
-    down: `DROP TABLE devices`
-  },
-  {
-    version: 2,
-    up: `ALTER TABLE devices ADD COLUMN firmware_version TEXT`,
-    down: `ALTER TABLE devices DROP COLUMN firmware_version`
-  }
-];
-
-function runMigrations(db: Database.Database) {
-  // Create migrations table
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS migrations (
-      version INTEGER PRIMARY KEY,
-      applied_at INTEGER
-    )
-  `);
-
-  // Get current version
-  const current = db.prepare(
-    'SELECT MAX(version) as v FROM migrations'
-  ).get() as { v: number };
-
-  const currentVersion = current?.v || 0;
-
-  // Apply pending migrations
-  for (const migration of migrations) {
-    if (migration.version > currentVersion) {
-      db.exec(migration.up);
-      db.prepare(
-        'INSERT INTO migrations (version, applied_at) VALUES (?, ?)'
-      ).run(migration.version, Date.now());
-
-      console.log(`Applied migration ${migration.version}`);
-    }
-  }
-}
-```
-
-## Protocol-Specific Configuration
-
-### BACnet Advanced Configuration
-
-```typescript
-interface BACnetConfig {
-  deviceInstance: number;
-  networkNumber: number;
-  macAddress?: string;
-  maxApdu: 1476 | 1024 | 480 | 206 | 128 | 50;
-  segmentation: 'both' | 'transmit' | 'receive' | 'none';
-  apduTimeout: number;
-  numberOfApduRetries: number;
-  deviceId: number;
-  objectName: string;
-  modelName: string;
-  firmwareRevision: string;
-  applicationSoftwareVersion: string;
-  location: string;
-  description: string;
-  vendorIdentifier: number;
-}
-
-const bacnetConfig: BACnetConfig = {
-  deviceInstance: 389001,
-  networkNumber: 0,
-  maxApdu: 1476,
-  segmentation: 'both',
-  apduTimeout: 3000,
-  numberOfApduRetries: 3,
-  deviceId: 389001,
-  objectName: 'T3000-Web-Server',
-  modelName: 'T3000',
-  firmwareRevision: '9.0.0',
-  applicationSoftwareVersion: '9.0.0',
-  location: 'Building 1',
-  description: 'T3000 BACnet Gateway',
-  vendorIdentifier: 373
-};
-```
-
-### Modbus Register Mapping
-
-```typescript
-interface ModbusRegisterMap {
-  startAddress: number;
-  count: number;
-  pointType: string;
-  conversion: (raw: number) => number;
-}
-
-const registerMaps: Record<string, ModbusRegisterMap> = {
-  inputs: {
-    startAddress: 0,
-    count: 64,
-    pointType: 'AI',
-    conversion: (raw) => raw / 10.0  // Convert to engineering units
-  },
-  outputs: {
-    startAddress: 100,
-    count: 32,
-    pointType: 'AO',
-    conversion: (raw) => raw / 10.0
-  },
-  variables: {
-    startAddress: 200,
-    count: 200,
-    pointType: 'VAR',
-    conversion: (raw) => raw / 10.0
-  }
-};
-```
-
-## Configuration Validation
-
-```typescript
-import Ajv from 'ajv';
-
-const configSchema = {
-  type: 'object',
-  required: ['network', 'database'],
-  properties: {
-    network: {
-      type: 'object',
-      required: ['protocols'],
-      properties: {
-        protocols: {
-          type: 'object',
-          properties: {
-            modbusTcp: {
-              type: 'object',
-              properties: {
-                port: { type: 'number', minimum: 1, maximum: 65535 },
-                timeout: { type: 'number', minimum: 1000 },
-                retries: { type: 'number', minimum: 0, maximum: 10 }
-              }
-            }
-          }
-        }
-      }
-    },
-    database: {
-      type: 'object',
-      required: ['path'],
-      properties: {
-        path: { type: 'string', minLength: 1 }
-      }
-    }
-  }
-};
-
-const ajv = new Ajv();
-const validate = ajv.compile(configSchema);
-
-function validateConfiguration(config: unknown): boolean {
-  const valid = validate(config);
-  if (!valid) {
-    console.error('Configuration validation errors:', validate.errors);
-  }
-  return valid;
-}
-```
-
-## Initial Configuration
-
-After installation, configure these essential settings.
-
-### Network Settings
-
-Navigate to **Settings** → **Network**
-
-**IP Configuration**
-```
-Network Adapter: [Select your adapter]
-IP Address Range: 192.168.1.1 - 192.168.1.254
-Subnet Mask: 255.255.255.0
-Gateway: 192.168.1.1
-```
-
-**Protocol Settings**
-- Enable Modbus TCP (Port 502)
-- Enable BACnet (Port 47808)
-- Enable HTTP API (Port 8080)
-
-### Database Settings
-
-**Location**
-```
-Default: C:\ProgramData\Temco\T3000\Database
-```
-
-**Backup**
-- Enable automatic backups: 
-- Backup frequency: Daily at 2:00 AM
-- Keep backups for: 30 days
-- Backup location: `C:\Backups\T3000`
-
-### User Management
-
-Create user accounts with appropriate permissions.
-
-**Administrator Account**
-- Full access to all features
-- Can create/modify users
-- Can change system settings
-
-**Operator Account**
-- View and control data points
-- Cannot modify device settings
-- Cannot add/remove devices
-
-**Viewer Account**
-- Read-only access
-- Can view dashboards and trends
-- Cannot make changes
-
-## Communication Protocols
-
-### Modbus Configuration
-
-**Modbus TCP/IP**
-```yaml
-Protocol: Modbus TCP
-Port: 502
-Timeout: 5000 ms
-Retries: 3
-Poll Rate: 1000 ms
-```
-
-**Modbus RTU (Serial)**
-```yaml
-Port: COM1
-Baud Rate: 19200
-Data Bits: 8
-Parity: None
-Stop Bits: 1
-```
-
-### BACnet Configuration
-
-```yaml
-Protocol: BACnet/IP
-Port: 47808
-Device Instance: 389001
-Network Number: 0
-Max APDU: 1476
-```
-
-## System Preferences
-
-### Display Settings
-
-- **Temperature Units**: °F / °C
-- **Time Format**: 12-hour / 24-hour
-- **Date Format**: MM/DD/YYYY
-- **Decimal Places**: 1
-
-### Alarm Settings
-
-**Email Notifications**
-```
-SMTP Server: smtp.gmail.com
-Port: 587
-Username: alerts@yourdomain.com
-Use TLS: ✓
-```
-
-**Alert Priorities**
-- Critical: Immediate notification
-- High: Within 5 minutes
-- Medium: Within 15 minutes
-- Low: Daily summary
-
-### Data Logging
-
-**Trend Log Settings**
-- Sample interval: 1 minute (adjustable)
-- Storage period: 1 year
-- Auto-archive: Enabled
-- Compression: Enabled
-
-## Security Settings
-
-### Password Policy
-
-- Minimum length: 8 characters
-- Require uppercase: 
-- Require numbers: 
-- Require symbols: 
-- Password expiry: 90 days
-
-### Session Settings
-
-- Timeout: 30 minutes
-- Concurrent logins: Allowed
-- Remember last login: 
-
-## Performance Optimization
-
-### Polling Optimization
-
-Balance between real-time updates and network load:
-
-| Device Count | Recommended Poll Rate |
-|--------------|----------------------|
-| 1-10         | 1000 ms             |
-| 11-50        | 2000 ms             |
-| 51-100       | 5000 ms             |
-| 100+         | 10000 ms            |
-
-### Database Maintenance
-
-Schedule regular maintenance:
-- **Compact database**: Weekly
-- **Rebuild indexes**: Monthly
-- **Clear old logs**: Quarterly
-
-## Exporting/Importing Configuration
-
-### Export Settings
-
-1. Go to **Settings** → **System**
-2. Click **Export Configuration**
-3. Save as `T3000_Config_Backup.json`
-
-### Import Settings
-
-1. Go to **Settings** → **System**
-2. Click **Import Configuration**
-3. Select saved `.json` file
-4. Restart application when prompted
-
-## Configuration Best Practices
-
- **Do:**
-- Back up configuration regularly
-- Use strong passwords
-- Enable audit logging
-- Test network connectivity before adding devices
-
- **Don't:**
-- Use default passwords in production
-- Disable security features without reason
-- Set poll rates too aggressively
-- Ignore backup alerts
+`POST /api/app-config/refresh` re-reads the build identity from the host; the interface uses it to show the
+running build's own name instead of the default one.

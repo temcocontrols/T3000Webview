@@ -2,598 +2,195 @@
 
 <!-- USER-GUIDE -->
 
-This guide walks you through installing T3000 Building Automation System on your Windows computer.
+Install the program on a Windows PC and open the interface in your browser. The interface belongs to the
+program you already run — there is nothing else to install.
 
-## System Requirements
+## Names in this guide
 
-### Minimum Requirements
-- **OS**: Windows 10 (64-bit)
-- **Processor**: Intel Core i3 or equivalent
-- **RAM**: 4 GB
-- **Storage**: 500 MB available space
-- **Network**: Ethernet or Wi-Fi adapter
+The program, its folder and its service use the program's own name. Here it is written as `<app>`. The same
+table is on the [Quick Start Overview](./overview.md#names-in-this-guide).
 
-### Recommended Requirements
-- **OS**: Windows 11 (64-bit)
-- **Processor**: Intel Core i5 or better
-- **RAM**: 8 GB or more
-- **Storage**: 1 GB SSD space
-- **Network**: Gigabit Ethernet adapter
+| Written as | Means |
+|---|---|
+| `<app>` | your program's name — the program is `<app>.exe`, its settings file is `<app>_config.ini`, its service is `<app>` |
+| `<version>` | the version you installed |
+| `<install-dir>` | the folder the program is in |
+| `<runtime-dir>` | the folder that holds `Database` and `ResourceFile` (usually the program folder) |
+| `<download-host>` | the website or network folder you download from |
 
-## Installation Steps
+## Requirements
 
-### 1. Download the Installer
+| | |
+|---|---|
+| **Windows** | 10 or 11, 64-bit |
+| **Browser** | Chrome, Edge or Firefox |
+| **Network** | Ethernet or Wi-Fi, to reach the controllers |
+| **Ports** | 9103/TCP (interface and API), 502/TCP (Modbus TCP), 47808/UDP (BACnet/IP) |
+| **Disk** | a few hundred MB for the program, plus room for the database and logs |
 
-Visit the official website to download the latest version:
+## 1. Get the program
+
+Download it from `<download-host>`, or copy the folder from the network share you normally use. The
+program folder looks like this — copy it whole:
+
+```text
+<install-dir>\
+  <app>.exe
+  <app>_config.ini
+  Database\                 webview_database.db, webview_t3_device.db
+  ResourceFile\webview\     the browser interface, its logs and reports
 ```
-https://temcocontrols.com/downloads/t3000
-```
 
-Select the appropriate version for your system architecture (x64).
+## 2. Run the program
 
-### 2. Run the Installer
+1. Open `<install-dir>` and run `<app>.exe`.
+2. The first time, right-click → **Run as administrator**: the firewall rule and the database files have to
+   be written.
+3. The program window opens. The service starts with it and listens on port **9103**.
 
-1. Locate the downloaded file: `T3000_Setup_v9.0.exe`
-2. Right-click and select **Run as Administrator**
-3. If prompted by User Account Control, click **Yes**
+## 3. Open the interface
 
-### 3. Follow the Installation Wizard
+There are two ways:
 
-**Welcome Screen**
-- Click **Next** to continue
+- **The Chrome button** at the right end of the toolbar — the program minimises and the interface opens in
+  your browser, in its own browser profile so it does not mix with your normal tabs or bookmarks. Clicking
+  the button again brings the same window back.
+- **The address bar** — `http://localhost:9103/#/t3000/`. From another PC on the network use that PC's
+  address instead of `localhost`: `http://<ip-of-that-pc>:9103/#/t3000/` (`ipconfig` shows the address, the
+  port stays 9103).
 
-**License Agreement**
-- Read the terms and conditions
-- Select **I accept the agreement**
-- Click **Next**
+The **Windows icon** in the interface header restores the program window and closes the browser window it
+opened.
 
-**Choose Install Location**
-- Default: `C:\Program Files\T3 Controls\T3000`
-- Click **Browse** to change location (optional)
-- Click **Next**
+## 4. Check it works
 
-**Select Components**
-- T3000 Application (Required)
-- USB Drivers (Recommended)
-- Documentation (Optional)
-- Sample Projects (Optional)
-- Click **Next**
+1. **Inputs** lists a device with the right name and its points
+2. **Dashboard** shows the device as online
+3. Edit one value and commit it — on a test panel if you can
+4. Close the browser and open the interface again: the same device is remembered
 
-**Start Menu Folder**
-- Default: `T3 Controls\T3000`
-- Click **Next**
+## Firewall
 
-**Additional Tasks**
-- Create desktop shortcut
-- Create Quick Launch icon
-- Click **Next**
+The service listens on 9103 and talks to controllers on 502 (Modbus TCP) and 47808 (BACnet/IP). If you
+cannot reach the interface from another PC, or devices are not found, allow those ports:
 
-**Ready to Install**
-- Review your selections
-- Click **Install**
+1. **Windows Defender Firewall** → **Allow an app through firewall** → **Change settings**
+2. Find **`<app>`** in the list, tick **Private** and **Public**, click **OK**
+3. If it is not listed, add the ports by hand — see the Developer tab for the PowerShell version
 
-### 4. Complete Installation
+## Updating
 
-Wait for the installation to complete (typically 2-3 minutes).
+1. Close the browser window and the program
+2. Replace the program files with the new version — keep `Database` and `<app>_config.ini` unless the release
+   notes say otherwise
+3. Run `<app>.exe` again; the interface comes back with your data
 
-When finished:
-- Click **Finish** to exit the installer
-- Optionally select **Launch T3000** to start the application
+Your settings and data are in `<runtime-dir>` (`Database`, `ResourceFile`, `<app>_config.ini`), not in the
+browser, so changing browser or clearing its cache does not lose anything.
 
-## Post-Installation Configuration
+## Troubleshooting
 
-### First Launch
+**The browser shows an old page** — hard-reload the page (Ctrl+F5); the browser caches the page.
 
-When you launch T3000 for the first time:
+**Nothing on port 9103** — the program has to be running; the service is not a Windows service unless you
+installed it as one.
 
-1. **License Activation**
-   - Enter your license key (provided with purchase)
-   - Or select **Trial Mode** for evaluation (30 days)
+**Another PC cannot connect** — check the firewall above, and that you used the PC's network address, not
+`localhost`.
 
-2. **Initial Configuration Wizard**
-   - Select your network adapter
-   - Choose default communication protocol
-   - Set up database location
+**Devices are not found** — the scan needs UDP 47808 (BACnet) or TCP 502 (Modbus) open, and the PC on the
+same network as the controllers.
 
-3. **User Account**
-   - Create administrator account
-   - Set password (minimum 8 characters)
-
-### Verify Installation
-
-To verify T3000 is installed correctly:
-
-1. Click **Help** → **About**
-2. Check version number matches downloaded version
-3. Verify all components are listed
-
-## Installing USB Drivers
-
-If you need to connect via USB-RS485 adapters:
-
-1. Connect the USB adapter
-2. Windows will attempt to install drivers automatically
-3. If manual installation is needed:
-   - Open **Device Manager**
-   - Locate the device under **Ports (COM & LPT)**
-   - Right-click and select **Update Driver**
-   - Browse to: `C:\Program Files\T3 Controls\T3000\Drivers\USB`
-
-## Firewall Configuration
-
-Add firewall exceptions for T3000:
-
-1. Open **Windows Defender Firewall**
-2. Click **Allow an app through firewall**
-3. Click **Change settings**
-4. Find **T3000** in the list
-5. Check both **Private** and **Public** networks
-6. Click **OK**
-
-Or add manually:
-- Port **502** (Modbus TCP)
-- Port **47808** (BACnet)
-
-## Updating T3000
-
-To update to a newer version:
-
-1. Download the latest installer
-2. Run the installer (existing installation will be detected)
-3. Select **Upgrade** when prompted
-4. Your settings and data will be preserved
-
-## Uninstalling
-
-To remove T3000:
-
-1. Go to **Settings** → **Apps** → **Installed apps**
-2. Find **T3000 Building Automation System**
-3. Click **Uninstall**
-4. Follow the uninstall wizard
-
-**Note**: Your project files and database will be preserved unless you explicitly choose to delete them.
-
-## Troubleshooting Installation Issues
-
-### Installation Fails
-
-- Ensure you have administrator privileges
-- Temporarily disable antivirus software
-- Check available disk space
-- Download installer again (may be corrupted)
-
-### USB Drivers Not Working
-
-- Try different USB port
-- Reinstall USB drivers manually
-- Check for Windows updates
-
-### Application Won't Start
-
-- Right-click and **Run as Administrator**
-- Check Windows Event Viewer for errors
-- Verify .NET Framework is installed 
+**Values do not change** — check **T3000 Logs** in the interface for what the service is doing, then
+**Report an Issue** if it is not obvious.
 
 <!-- TECHNICAL -->
 
-## Installation Guide
+## What the installation contains
 
-## Automated Installation
+| Path | Content |
+|---|---|
+| `<install-dir>\<app>.exe` | the program; the service starts with it and listens on 9103 |
+| `<install-dir>\<app>_config.ini` | program settings — the `[ServerDatabase]` section |
+| `<runtime-dir>\Database\webview_database.db` | primary database |
+| `<runtime-dir>\Database\webview_t3_device.db` | device data |
+| `<runtime-dir>\ResourceFile\webview\` | the browser interface bundle |
+| `<runtime-dir>\ResourceFile\webview\t3web\logs` | log files |
+| `<runtime-dir>\ResourceFile\webview\t3web\reports` | Report an Issue bundles |
+| `<runtime-dir>\ResourceFile\webview\t3web\ai-assistant` | AI assistant data |
 
-### Silent Installation
+`<runtime-dir>` is the folder the service uses as its runtime path: the executable's folder. Override it with
+`T3_RUNTIME_PATH`.
 
-```powershell
-# Silent install with default options
-.\T3000_Setup_v9.0.exe /S
-
-# Silent install with custom path
-.\T3000_Setup_v9.0.exe /S /D=C:\CustomPath\T3000
-
-# Install with specific components
-.\T3000_Setup_v9.0.exe /S /COMPONENTS="core,drivers,docs"
-```
-
-### Command-Line Parameters
-
-```bash
-/S              # Silent mode
-/D=path         # Installation directory
-/COMPONENTS=x   # Component selection
-/NOICONS        # Don't create shortcuts
-/PORTABLE       # Portable installation
-/LOG=file.txt   # Enable installation logging
-```
-
-## System Dependencies
-
-### Required Runtimes
+## Ports and firewall
 
 ```powershell
-# Check .NET installation
-dotnet --list-runtimes
+# Interface + API
+New-NetFirewallRule -DisplayName "<app> API Server" `
+  -Direction Inbound -Protocol TCP -LocalPort 9103 -Action Allow
 
-# Install .NET 7.0 Runtime
-winget install Microsoft.DotNet.Runtime.7
+# Modbus TCP
+New-NetFirewallRule -DisplayName "<app> Modbus TCP" `
+  -Direction Inbound -Protocol TCP -LocalPort 502 -Action Allow
 
-# Verify Windows version
-[System.Environment]::OSVersion.Version
+# BACnet/IP
+New-NetFirewallRule -DisplayName "<app> BACnet IP" `
+  -Direction Inbound -Protocol UDP -LocalPort 47808 -Action Allow
 ```
 
-### Network Stack Requirements
+The API port can be changed with the `PORT` environment variable. The interface calls the API on port 9103
+(`<protocol>//<hostname>:9103`), so the service has to stay on 9103 unless the interface is rebuilt.
 
-```yaml
-Required Services:
-  - Windows Firewall Service (MpsSvc)
-  - TCP/IP NetBIOS Helper (lmhosts)
-  - Network Location Awareness (NlaSvc)
-
-Required Protocols:
-  - TCP/IPv4
-  - UDP
-  - IGMP (for BACnet broadcast)
-```
-
-## Docker Installation
-
-```dockerfile
-# Dockerfile for T3000 Server
-FROM mcr.microsoft.com/windows/servercore:ltsc2022
-
-# Install dependencies
-RUN powershell -Command \
-    Install-WindowsFeature -Name NET-Framework-45-Core
-
-# Copy installer
-COPY T3000_Setup_v9.0.exe C:\Temp\
-
-# Run silent installation
-RUN C:\Temp\T3000_Setup_v9.0.exe /S /D=C:\T3000
-
-# Expose ports
-EXPOSE 502 9103 47808/udp
-
-# Start T3000 service
-CMD ["C:\\T3000\\T3000Service.exe"]
-```
-
-Build and run:
-```bash
-docker build -t t3000-server .
-docker run -d -p 502:502 -p 9103:9103 -p 47808:47808/udp t3000-server
-```
-
-## Registry Configuration
-
-### Installation Registry Keys
+## Verify from the command line
 
 ```powershell
-# Installation path
-$regPath = "HKLM:\SOFTWARE\T3 Controls\T3000"
-Get-ItemProperty -Path $regPath -Name "InstallPath"
+# the service is up
+curl.exe --noproxy "*" http://localhost:9103/api/health
 
-# Version information
-Get-ItemProperty -Path $regPath -Name "Version"
-Get-ItemProperty -Path $regPath -Name "BuildNumber"
-
-# License information
-Get-ItemProperty -Path $regPath -Name "LicenseKey"
-Get-ItemProperty -Path $regPath -Name "LicenseType"
+# which build answered (title, exe name, version)
+curl.exe --noproxy "*" http://localhost:9103/api/app-config
 ```
-
-### Firewall Rules via PowerShell
 
 ```powershell
-# Create firewall rules programmatically
-New-NetFirewallRule -DisplayName "T3000 Modbus TCP" `
-  -Direction Inbound `
-  -Protocol TCP `
-  -LocalPort 502 `
-  -Action Allow
-
-New-NetFirewallRule -DisplayName "T3000 BACnet/IP" `
-  -Direction Inbound `
-  -Protocol UDP `
-  -LocalPort 47808 `
-  -Action Allow
-
-New-NetFirewallRule -DisplayName "T3000 API Server" `
-  -Direction Inbound `
-  -Protocol TCP `
-  -LocalPort 9103 `
-  -Action Allow
+# the ports the service holds
+Get-NetTCPConnection -LocalPort 9103 -State Listen | Select-Object LocalAddress, LocalPort
 ```
 
-## Database Initialization
+`--noproxy "*"` matters on a PC that has a system HTTP proxy configured: without it the proxy answers the
+loopback request and you see a 502 from the proxy, not from the service.
 
-### SQLite Database Setup
+## Running without the program window
 
-```sql
--- Default database location
--- C:\ProgramData\Temco\T3000\t3000.db
-
--- Initialize database schema
-.read schema.sql
-
--- Create indexes for performance
-CREATE INDEX idx_devices_serial ON devices(serial_number);
-CREATE INDEX idx_points_device ON data_points(device_id);
-CREATE INDEX idx_trends_time ON trend_data(timestamp);
-
--- Set database parameters
-PRAGMA journal_mode = WAL;
-PRAGMA synchronous = NORMAL;
-PRAGMA cache_size = 10000;
-```
-
-### Database Migration Script
-
-```typescript
-import Database from 'better-sqlite3';
-
-const db = new Database('t3000.db');
-
-// Run migrations
-const migrations = [
-  `CREATE TABLE IF NOT EXISTS devices (...)`,
-  `CREATE TABLE IF NOT EXISTS data_points (...)`,
-  `CREATE TABLE IF NOT EXISTS trend_data (...)`
-];
-
-for (const migration of migrations) {
-  db.exec(migration);
-}
-
-console.log('Database initialized');
-```
-
-## Environment Variables
+The service can be started on its own, which is what the developer setup does:
 
 ```powershell
-# Set T3000 environment variables
-[Environment]::SetEnvironmentVariable(
-  "T3000_HOME",
-  "C:\Program Files\T3 Controls\T3000",
-  "Machine"
-)
-
-[Environment]::SetEnvironmentVariable(
-  "T3000_DATA",
-  "C:\ProgramData\T3\T3000",
-  "Machine"
-)
-
-[Environment]::SetEnvironmentVariable(
-  "T3000_PORT",
-  "9103",
-  "Machine"
-)
+cd api
+cargo run --example run_server
 ```
 
-## Service Installation
+It reads the same databases and settings as the program; start it from `<install-dir>` so it finds
+`Database` and `ResourceFile`.
 
-### Install as Windows Service
+## Installing as a Windows service
+
+If the PC has to serve the interface without anyone logged in:
 
 ```powershell
-# Create service
-New-Service -Name "T3000Service" `
-  -BinaryPathName "C:\Program Files\T3 Controls\T3000\T3000Service.exe" `
-  -DisplayName "T3000 Building Automation Service" `
-  -Description "T3000 BACnet and Modbus communication service" `
+New-Service -Name "<app>Service" `
+  -BinaryPathName "<install-dir>\<app>.exe" `
+  -DisplayName "<app> Building Automation Service" `
   -StartupType Automatic
 
-# Start service
-Start-Service -Name "T3000Service"
-
-# Check status
-Get-Service -Name "T3000Service"
+Start-Service -Name "<app>Service"
+Get-Service -Name "<app>Service"
 ```
 
-### Service Configuration
+The service runs as LocalSystem by default, so it has to be able to read `<runtime-dir>`.
 
-```xml
-<!-- Service configuration file -->
-<service>
-  <id>T3000Service</id>
-  <name>T3000 Building Automation</name>
-  <description>BACnet/Modbus communication service</description>
-  <executable>T3000Service.exe</executable>
-  <startmode>Automatic</startmode>
-  <delayedAutoStart>false</delayedAutoStart>
-  <priority>Normal</priority>
-  <stoptimeout>15000</stoptimeout>
-</service>
-```
+## Logs
 
-## Verification Script
-
-```powershell
-# Post-installation verification
-function Test-T3000Installation {
-    $checks = @{
-        "Installation Path" = Test-Path "C:\Program Files\T3 Controls\T3000"
-        "Executable" = Test-Path "C:\Program Files\T3 Controls\T3000\T3000.exe"
-        "Database" = Test-Path "C:\ProgramData\T3\T3000\t3000.db"
-        "Modbus Port" = Test-NetConnection -Port 502 -ComputerName localhost
-        "BACnet Port" = Test-NetConnection -Port 47808 -ComputerName localhost
-        "API Port" = Test-NetConnection -Port 9103 -ComputerName localhost
-    }
-
-    $checks.GetEnumerator() | ForEach-Object {
-        Write-Host "$($_.Key): $($_.Value)"
-    }
-}
-
-Test-T3000Installation
-```
-
-## System Requirements
-
-### Minimum Requirements
-- **OS**: Windows 10 (64-bit)
-- **Processor**: Intel Core i3 or equivalent
-- **RAM**: 4 GB
-- **Storage**: 500 MB available space
-- **Network**: Ethernet or Wi-Fi adapter
-
-### Recommended Requirements
-- **OS**: Windows 11 (64-bit)
-- **Processor**: Intel Core i5 or better
-- **RAM**: 8 GB or more
-- **Storage**: 1 GB SSD space
-- **Network**: Gigabit Ethernet adapter
-
-## Installation Steps
-
-### 1. Download the Installer
-
-Visit the official website to download the latest version:
-```
-https://temcocontrols.com/downloads/t3000
-```
-
-Select the appropriate version for your system architecture (x64).
-
-### 2. Run the Installer
-
-1. Locate the downloaded file: `T3000_Setup_v9.0.exe`
-2. Right-click and select **Run as Administrator**
-3. If prompted by User Account Control, click **Yes**
-
-### 3. Follow the Installation Wizard
-
-**Welcome Screen**
-- Click **Next** to continue
-
-**License Agreement**
-- Read the terms and conditions
-- Select **I accept the agreement**
-- Click **Next**
-
-**Choose Install Location**
-- Default: `C:\Program Files\T3 Controls\T3000`
-- Click **Browse** to change location (optional)
-- Click **Next**
-
-**Select Components**
-- T3000 Application (Required)
-- USB Drivers (Recommended)
-- Documentation (Optional)
-- Sample Projects (Optional)
-- Click **Next**
-
-**Start Menu Folder**
-- Default: `T3 Controls\T3000`
-- Click **Next**
-
-**Additional Tasks**
-- Create desktop shortcut
-- Create Quick Launch icon
-- Click **Next**
-
-**Ready to Install**
-- Review your selections
-- Click **Install**
-
-### 4. Complete Installation
-
-Wait for the installation to complete (typically 2-3 minutes).
-
-When finished:
-- Click **Finish** to exit the installer
-- Optionally select **Launch T3000** to start the application
-
-## Post-Installation Configuration
-
-### First Launch
-
-When you launch T3000 for the first time:
-
-1. **License Activation**
-   - Enter your license key (provided with purchase)
-   - Or select **Trial Mode** for evaluation (30 days)
-
-2. **Initial Configuration Wizard**
-   - Select your network adapter
-   - Choose default communication protocol
-   - Set up database location
-
-3. **User Account**
-   - Create administrator account
-   - Set password (minimum 8 characters)
-
-### Verify Installation
-
-To verify T3000 is installed correctly:
-
-1. Click **Help** → **About**
-2. Check version number matches downloaded version
-3. Verify all components are listed
-
-## Installing USB Drivers
-
-If you need to connect via USB-RS485 adapters:
-
-1. Connect the USB adapter
-2. Windows will attempt to install drivers automatically
-3. If manual installation is needed:
-   - Open **Device Manager**
-   - Locate the device under **Ports (COM & LPT)**
-   - Right-click and select **Update Driver**
-   - Browse to: `C:\Program Files\T3 Controls\T3000\Drivers\USB`
-
-## Firewall Configuration
-
-Add firewall exceptions for T3000:
-
-1. Open **Windows Defender Firewall**
-2. Click **Allow an app through firewall**
-3. Click **Change settings**
-4. Find **T3000** in the list
-5. Check both **Private** and **Public** networks
-6. Click **OK**
-
-Or add manually:
-- Port **502** (Modbus TCP)
-- Port **47808** (BACnet)
-
-## Updating T3000
-
-To update to a newer version:
-
-1. Download the latest installer
-2. Run the installer (existing installation will be detected)
-3. Select **Upgrade** when prompted
-4. Your settings and data will be preserved
-
-## Uninstalling
-
-To remove T3000:
-
-1. Go to **Settings** → **Apps** → **Installed apps**
-2. Find **T3000 Building Automation System**
-3. Click **Uninstall**
-4. Follow the uninstall wizard
-
-**Note**: Your project files and database will be preserved unless you explicitly choose to delete them.
-
-## Troubleshooting Installation Issues
-
-### Installation Fails
-
-- Ensure you have administrator privileges
-- Temporarily disable antivirus software
-- Check available disk space
-- Download installer again (may be corrupted)
-
-### USB Drivers Not Working
-
-- Try different USB port
-- Reinstall USB drivers manually
-- Check for Windows updates
-
-### Application Won't Start
-
-- Right-click and **Run as Administrator**
-- Check Windows Event Viewer for errors
-- Verify .NET Framework is installed
+| What | Where |
+|---|---|
+| service log files | `<runtime-dir>\ResourceFile\webview\t3web\logs` |
+| log stream in the interface | **T3000 Logs** (WebSocket `/ws/logging_data`) |
+| API debug log | `t3-webview-api-dll.log`, next to the executable |

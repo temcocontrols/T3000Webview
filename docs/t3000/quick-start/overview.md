@@ -2,274 +2,194 @@
 
 <!-- USER-GUIDE -->
 
-This guide will help you get started with T3000 Building Automation System quickly and efficiently.
+This page shows what the program is, the four steps from download to a live building, and where to read
+more. The details are in the [Installation Guide](./installation.md) and the
+[Configuration Guide](./configuration.md).
+
+## Names in this guide
+
+The program, its folder and its service use the program's own name. Here it is written as `<app>`.
+
+| Written as | Means |
+|---|---|
+| `<app>` | your program's name — the program is `<app>.exe`, its settings file is `<app>_config.ini`, its service is `<app>` |
+| `<version>` | the version you installed |
+| `<install-dir>` | the folder the program is in |
+| `<runtime-dir>` | the folder that holds `Database` and `ResourceFile` (usually the program folder) |
+| `<download-host>` | the website or network folder you download from |
 
 ## What is T3000?
 
-T3000 is a powerful building automation software platform designed to:
+T3000 is a building automation program for the controllers on your site. You work with it in a browser;
+the program itself talks to the controllers and serves the browser interface.
 
-- **Monitor** - Track all building systems in real-time
-- **Control** - Adjust setpoints and schedules remotely
-- **Analyze** - Review historical data and trends
-- **Optimize** - Improve energy efficiency and comfort
+- **Monitor** — live inputs, outputs, variables and programs
+- **Control** — write points, edit schedules and holidays, tune PID loops
+- **Analyze** — trend logs, trend charts, fault detection (FDD)
+- **Integrate** — BACnet/IP and Modbus TCP/RTU, an MCP server for AI assistants, a REST API
 
-## Installation Steps
+## The four steps
 
-1. **Download** - Get the latest version from the downloads page
-2. **Install** - Run the installer and follow the wizard
-3. **Configure** - Set up network and communication settings
-4. **Connect** - Add your first device to start monitoring
+1. **Install** — install the program and run `<app>.exe` → [Installation Guide](./installation.md)
+2. **Open the interface** — the Chrome button on the toolbar, or `http://localhost:9103`
+3. **Add a device** — **Discover Devices** scans the network; **Buildings** groups what it found
+4. **Configure** — network, database and communication settings → [Configuration Guide](./configuration.md)
 
-## Basic Workflow
+## First run checklist
 
-```
-1. Connect Devices
-   ↓
-2. Configure Data Points
-   ↓
-3. Create Graphics/Dashboards
-   ↓
-4. Set Up Schedules
-   ↓
-5. Configure Alarms
-```
+1. Open the interface: `http://localhost:9103/#/t3000/` on the same PC, or
+   `http://<ip-of-that-pc>:9103/#/t3000/` from another PC on the network.
+2. Pick a device in the list, or find one with **Discover Devices**.
+3. Open **Inputs** — the points of that device should be listed with their live values.
+4. Edit one value and commit it (on a test panel if you can).
+5. Click the **Windows icon** in the header to go back to the program window.
 
-## First Steps
+## Screens
 
-### 1. Launch T3000
-After installation, launch the application from your Start menu or desktop shortcut.
+| Screen | What it is for |
+|---|---|
+| Home, Dashboard | the selected device at a glance |
+| Inputs, Outputs, Variables, Programs | the point tables of the selected device, editable |
+| Schedules, Holidays | time programs and the holiday calendar |
+| PID Loops | loop parameters and tuning |
+| Graphics | user graphics bound to points |
+| Trend Logs, Trend Chart, Unified Trend Logging | captured history, charts and the logging policy |
+| Alarms | active alarms and alarm settings |
+| Haystack Tags, Auto-Tagging | tag points so they can be searched and reused |
+| FDD | fault-detection rules and their findings |
+| Network Points | points shared between devices |
+| Array, Tables, Custom Units | reference tables |
+| Buildings | sites and the devices grouped under them |
+| Discover Devices | BACnet and Modbus scans |
+| Tstat10 Simulator | simulate a Tstat10 controller |
+| Database Configuration, Sync Configuration | local database, server database, sync |
+| Design Hub, HVAC Designer, EEZ Studio | drawing and screen editors |
+| Settings, Users | device settings and accounts |
+| Documentation, Report an Issue, T3000 Logs | help inside the interface |
 
-### 2. Network Setup
-Configure your network settings to communicate with devices:
-- IP Address range
-- Subnet mask
-- Communication protocol (Modbus TCP/RTU, BACnet)
+## Common tasks
 
-### 3. Add Your First Device
-Navigate to **Device Management** and click **Add Device** to scan for and connect to devices on your network.
+**Change a setpoint** — **Inputs** or **Outputs** → pick the point → edit the value → commit.
 
-### 4. Explore the Interface
-Familiarize yourself with the main sections:
-- **Dashboard** - Overview of system status
-- **Devices** - Manage connected controllers
-- **Data Points** - View and control inputs, outputs, variables
-- **Graphics** - Visual representations of your systems
-- **Trends** - Historical data charts
+**Find a controller** — **Discover Devices** → pick the protocol → scan → add it to a building.
 
-## Common Use Cases
+**Look at history** — **Trend Logs** for what has been captured, **Trend Chart** to plot it,
+**Unified Trend Logging** for what gets captured.
 
-**HVAC Control**: Monitor temperature, humidity, and control setpoints across multiple zones.
-
-**Energy Management**: Track energy consumption and identify optimization opportunities.
-
-**Alarm Monitoring**: Get notified of critical events in real-time.
-
-**Scheduling**: Automate building operations based on occupancy and time of day.
-
-## Getting Help
-
-If you encounter any issues:
-- Check the [FAQ](../guides/faq)
-- Review [Troubleshooting Guide](../guides/troubleshooting)
+**Get help** — **Documentation** for the page matching the screen you are on, **T3000 Logs** for what the
+service is doing, **Report an Issue** to bundle a self-check report.
 
 <!-- TECHNICAL -->
 
-## Quick Start Overview
+## Architecture
 
-## System Architecture
+| Layer | What it is |
+|---|---|
+| Web interface | React + TypeScript single-page app (Vite), served by the local service |
+| Service | Rust (axum) HTTP API, port **9103** |
+| Storage | SQLite through SeaORM; optional shared centre database (SQL Server, PostgreSQL, MySQL) |
+| Protocols | BACnet/IP (UDP 47808), Modbus TCP (502), Modbus RTU over serial |
+| AI | MCP server (JSON-RPC over HTTP) and AI chat with SSE streaming |
+| Realtime | polling over HTTP; a WebSocket only for the log stream |
 
-T3000 Web is a modern building automation platform built on:
+## Ports
 
-**Frontend Stack:**
-- React/TypeScript for UI components
-- Vite for build tooling
-- WebSocket for real-time communication
+| Port | Protocol | Used by |
+|---|---|---|
+| 9103 | TCP/HTTP | REST API, the web interface, `/api/mcp`, `/docs` |
+| 502 | TCP | Modbus TCP |
+| 47808 | UDP | BACnet/IP |
 
-**Backend Stack:**
-- Rust API server (Port 9103)
-- SQLite database for persistence
-- BACnet/Modbus protocol handlers
+## Endpoint groups
 
-**Communication Protocols:**
-- BACnet/IP (UDP 47808)
-- Modbus TCP (TCP 502)
-- WebSocket API (WS 9103)
-- REST API (HTTP 9103)
+| Prefix | Content |
+|---|---|
+| `/api/health` | liveness probe |
+| `/api/app-config` | build identity (title, exe name, version) the interface brands itself with |
+| `/api/t3_device/...` | device data — inputs, outputs, variables, programs, schedules, pid-controllers, alarms, trend logs, graphics, settings |
+| `/api/haystack/...` | point tags, sync, rebuild |
+| `/api/fdd/...` | rules, faults, analyse |
+| `/api/mcp` | MCP server — `POST` JSON-RPC, `GET` SSE stream, `DELETE` session |
+| `/api/mcp/current-device` | the device the MCP tools act on |
+| `/api/ai/...` | AI chat, sessions, AI-side MCP server registry |
+| `/api/report/...` | Report an Issue — self-check, draft, bundle, send |
+| `/api/docs/...` | documentation search and page fetch |
+| `/ws/logging_data` | WebSocket log stream |
+| `/docs/...` | the generated documentation site |
 
-## Quick Start for Developers
-
-### 1. Installation via Package Manager
+## Examples
 
 ```bash
-# Download and extract
-curl -O https://temcocontrols.com/downloads/t3000-web-v9.0.zip
-unzip t3000-web-v9.0.zip -d /opt/t3000
+# liveness
+curl http://localhost:9103/api/health
 
-# Run installer with silent mode
-sudo ./T3000_Setup_v9.0.exe /S
+# build identity the interface brands itself with
+curl http://localhost:9103/api/app-config
 
-# Or using Chocolatey (Windows)
-choco install t3000-building-automation
+# read input 1 of device 1028
+curl http://localhost:9103/api/t3_device/inputs/1028/1
+
+# active alarms
+curl http://localhost:9103/api/t3_device/alarms/active
 ```
 
-### 2. Environment Configuration
+```bash
+# write an input
+curl -X PUT http://localhost:9103/api/t3_device/inputs/1028/1 \
+  -H "Content-Type: application/json" \
+  -d '{"value": 72.5}'
+```
 
-Create configuration file `config.json`:
+## MCP
+
+`POST /api/mcp` speaks JSON-RPC: `initialize`, `tools/list`, `tools/call`. Every tool id is prefixed `t3_`
+(`t3_ping`, `t3_describe_tool`, …); the older `t3000_` ids are still accepted as aliases. The **MCP Server**
+screen shows the same configuration.
+
+VS Code:
 
 ```json
 {
-  "network": {
-    "adapter": "Ethernet",
-    "ipRange": "192.168.1.0/24",
-    "protocols": {
-      "modbusTcp": { "enabled": true, "port": 502 },
-      "bacnet": { "enabled": true, "port": 47808 },
-      "http": { "enabled": true, "port": 9103 }
-    }
-  },
-  "database": {
-    "path": "./data/t3000.db",
-    "backup": {
-      "enabled": true,
-      "interval": "daily",
-      "retention": 30
+  "servers": {
+    "T3000": {
+      "type": "http",
+      "url": "http://localhost:9103/api/mcp"
     }
   }
 }
 ```
 
-### 3. Programmatic Device Discovery
+Clients that connect through `npx mcp-remote`:
 
-```typescript
-import { T3000Client } from '@xx/xxxx-sdk';
-
-const client = new T3000Client({
-  host: 'localhost',
-  port: 9103
-});
-
-// Discover devices
-const devices = await client.discover({
-  protocol: 'bacnet',
-  timeout: 30000,
-  subnet: '192.168.1.0/24'
-});
-
-console.log(`Found ${devices.length} devices`);
-
-// Connect to device
-const device = await client.connect({
-  ip: '192.168.1.100',
-  port: 47808,
-  deviceId: 389001
-});
+```json
+{
+  "mcpServers": {
+    "T3000": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://localhost:9103/api/mcp", "--allow-http"]
+    }
+  }
+}
 ```
 
-### 4. API Integration Example
-
-```javascript
-// WebSocket connection for real-time data
-const ws = new WebSocket('ws://localhost:9103/ws');
-
-ws.onopen = () => {
-  ws.send(JSON.stringify({
-    type: 'subscribe',
-    deviceId: 389001,
-    points: ['IN1', 'IN2', 'OUT1']
-  }));
-};
-
-ws.onmessage = (event) => {
-  const data = JSON.parse(event.data);
-  console.log(`${data.point}: ${data.value}`);
-};
-```
-
-### 5. System Initialization
-
-```python
-from t3000 import T3000System
-
-# Initialize system
-system = T3000System(config_path='config.json')
-
-# Start services
-system.start_api_server(port=9103)
-system.start_bacnet_service()
-system.start_modbus_service()
-
-# Load devices from database
-devices = system.load_devices()
-print(f"Loaded {len(devices)} devices")
-
-# Enable auto-discovery
-system.enable_discovery(interval=300)  # 5 minutes
-```
-
-## Integration Patterns
-
-### REST API Usage
+## Developing
 
 ```bash
-# Get device list
-curl http://localhost:9103/api/devices
+npm install
 
-# Read data point
-curl http://localhost:9103/api/devices/389001/points/IN1
+npm run dev          # API (9103) and the Vite dev server (3003) together
+npm run api          # API only  (cd api && cargo run --example run_server)
+npm run client-dev   # web interface only (quasar dev)
 
-# Write output value
-curl -X PUT http://localhost:9103/api/devices/389001/points/OUT1 \
-  -H "Content-Type: application/json" \
-  -d '{"value": 75.0}'
+npm run build        # production web interface bundle
+npm run docs:site    # documentation site (docfx)
+npm run deploy:t3000 # publish the bundle into ResourceFile/webview
 ```
 
-### Database Schema
+The dev server runs on 3003 and proxies to the service on 9103, so a page opened on
+`http://localhost:3003` talks to the same API as the program.
 
-```sql
--- Devices table
-CREATE TABLE devices (
-  id INTEGER PRIMARY KEY,
-  serial_number INTEGER UNIQUE,
-  ip_address TEXT,
-  port INTEGER,
-  protocol TEXT,
-  status TEXT
-);
+## Environment
 
--- Data points table
-CREATE TABLE data_points (
-  id INTEGER PRIMARY KEY,
-  device_id INTEGER,
-  point_type TEXT,
-  label TEXT,
-  value REAL,
-  units TEXT,
-  last_update INTEGER,
-  FOREIGN KEY (device_id) REFERENCES devices(id)
-);
-```
-
-## Advanced Configuration
-
-### Custom Protocol Handler
-
-```rust
-use t3000_api::protocol::{ProtocolHandler, Device};
-
-struct CustomProtocol;
-
-impl ProtocolHandler for CustomProtocol {
-    async fn discover(&self) -> Vec<Device> {
-        // Custom discovery logic
-        vec![]
-    }
-
-    async fn read_point(&self, device: &Device, point: &str) -> f64 {
-        // Custom read logic
-        0.0
-    }
-}
-
-// Register handler
-system.register_protocol("custom", CustomProtocol);
-```
+`PORT`, `DATABASE_URL`, `T3_DEVICE_DATABASE_URL`, `T3_RUNTIME_PATH`, `DOCS_DIR` — all documented in the
+[Configuration Guide](./configuration.md#environment-variables).
