@@ -1,29 +1,38 @@
-# T3000 Documentation
+# Documentation
 
-Everything for T3000 in one place: hardware, protocols, the Design Studio, the API and the troubleshooting
-guides.
+Two guides, one source: **Standard Guide** for users of the program, **Developer Guide** for everyone who
+integrates with it.
 
-> **Status:** first build of the new documentation site. Navigation is generated from the folder tree for
-> now; the curated, registry-driven structure lands with `scripts/docs-registry.mjs`.
+## Standard Guide
 
-## Start here
+Install the program, connect your controllers, work with the screens.
 
 | | |
 |---|---|
-| **Quick start** | Install, connect, first screen — [start here](t3000/quick-start/overview.md) |
-| **Design Studio** | Build and deploy Tstat11 screens — [manual](t3000/t3-eez-studio/README.md) |
-| **Protocols** | BACnet, Modbus, MQTT — [building platform](t3000/building-platform/overview.md) |
-| **API reference** | REST, control messages, data points — [api](t3000/api-reference/overview.md) |
-| **Troubleshooting** | Known issues and field cases — [guides](t3000/guides/troubleshooting.md) |
-| **Release notes** | What changed, and when — [releases](t3000/releases/beta-webui-announcement.md) |
+| **Getting started** | [overview](standard/getting-started/overview.md), [installation](standard/getting-started/installation.md), [configuration](standard/getting-started/configuration.md) |
+| **Devices** | [connecting](standard/devices/connecting-devices.md), [configuration](standard/devices/configuration.md), [monitoring](standard/devices/monitoring.md), [troubleshooting](standard/devices/troubleshooting.md) |
+| **Data points** | [inputs](standard/data-points/inputs.md), [outputs](standard/data-points/outputs.md), [variables](standard/data-points/variables.md), [programs](standard/data-points/programs.md), [PID loops](standard/data-points/pid-loops.md) |
+| **Screens** | [graphics](standard/screens/graphics.md), [schedules](standard/screens/schedules.md), [holidays](standard/screens/holidays.md), [trend logs](standard/screens/trendlogs.md), [alarms](standard/screens/alarms.md) |
+| **Displays** | [Tstat LCD](standard/displays/tstat-lcd/index.md), [Design Studio manual](standard/displays/eez-studio/01-overview.md) |
+| **Shared database** | [overview](standard/shared-database/overview.md), [SQL Server setup](standard/shared-database/sql-server-setup.md), [center DB configuration](standard/shared-database/center-db-configuration.md) |
+| **Guides** | [best practices](standard/guides/best-practices.md), [troubleshooting](standard/guides/troubleshooting.md), [performance](standard/guides/performance-tuning.md), [FAQ](standard/guides/faq.md) |
+| **Releases** | [new interface in the browser](standard/releases/beta-web-ui-announcement.md) |
 
-## Sections
+## Developer Guide
 
-- **T3000 product** — [device management](t3000/device-management/), [data points](t3000/data-points/),
-  [features](t3000/features/), [architecture](t3000/architecture/)
-- **Design Studio (Tstat11)** — [user manual](t3000/t3-eez-studio/README.md) and
-  [screen API](t3000/bacnet-api/README.md)
-- **Protocols** — [building platform](t3000/building-platform/overview.md),
-  [BACnet messages](t3000/building-platform/bacnet-commands.md)
-- **API reference** — [overview](t3000/api-reference/overview.md)
-- **Engineering notes** — [legacy](legacy/) (internal design and implementation history)
+The REST API, the control messages, the MCP server and the data reference.
+
+| | |
+|---|---|
+| **Quick start** | [overview](developer/quick-start/overview.md), [installation](developer/quick-start/installation.md), [configuration](developer/quick-start/configuration.md) |
+| **API reference** | [overview](developer/api-reference/overview.md), [REST API](developer/api-reference/rest-api.md), [WebSocket API](developer/api-reference/websocket-api.md) |
+| **Building platform** | [overview](developer/building-platform/overview.md), [BACnet commands](developer/building-platform/bacnet-commands.md), [BACnet protocol](developer/building-platform/bacnet-protocol.md), [data structures](developer/building-platform/data-structures.md) |
+| **Control messages** | [index](developer/control-messages/message-index.md), [message 17](developer/control-messages/message-17.md) |
+| **Actions** | [point update APIs](developer/actions/point-update-apis.md) |
+| **Design Studio API** | [overview](developer/design-studio-api/index.md), [endpoints](developer/design-studio-api/endpoints.md), [screen JSON](developer/design-studio-api/screen-json.md) |
+| **MCP** | [overview](developer/mcp/index.md), [Claude Desktop](developer/mcp/claude-desktop.md), [VS Code Copilot](developer/mcp/vscode-copilot.md) |
+| **Devices** | [FFI device tree](developer/devices/ffi-device-tree.md), [LAN scanner](developer/devices/lan-scanner.md) |
+| **Architecture** | [system overview](developer/architecture/system-overview.md), [device loading](developer/architecture/device-loading.md), [shared database](developer/architecture/shared-database.md), [status bar](developer/architecture/status-bar.md) |
+| **Design Hub** | [design hub](developer/design-hub/index.md) |
+| **Guides** | [best practices](developer/guides/best-practices.md), [FAQ](developer/guides/faq.md) |
+| **Archive** | earlier development notes — development, implementations, code, release notes (listed in the Developer Guide sidebar) |

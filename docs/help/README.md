@@ -4,17 +4,16 @@ This folder does **not** contain documentation pages. It contains the *definitio
 of what goes into each compiled Windows help file, so that the pages themselves
 can stay exactly where the web Documentation page and the MCP tools expect them.
 
-> **Pipeline design: [DESIGN.md](./DESIGN.md)** — the help-file build and the AI upkeep loop in detail.
-
 ```
 docs/
-├── t3000/            ← page content (unchanged — used by the web viewer + MCP)
-├── legacy/           ← page content (unchanged)
+├── standard/         ← page content, end-user guide (used by the web viewer + MCP)
+├── developer/        ← page content, developer guide (+ archive/)
+├── internal/         ← working notes, never published
 ├── help/             ← this folder: only the build definitions
 │   ├── manual.json        → T3000_Help.chm   (the user manual — the one we ship)
 │   ├── reference.json     → T3Web_Ref.chm    (optional: API / integrator)
-│   └── engineering.json   → T3Web_Dev.chm    (optional: internal design notes)
-└── todo/             ← working file, not part of any help file
+│   └── engineering.json   → T3Web_Dev.chm    (optional: architecture + archive)
+└── admin/            ← generated authoring dashboard (not in the help file)
 ```
 
 Nothing is moved or copied: each manifest **points at existing `.md` files**.
@@ -34,9 +33,9 @@ shows a merged TOC pointer as a plain topic rather than an expandable book.
   "chm": "T3000_Help.chm",         // output file name
   "manual": true,                  // fold into T3000_Help.chm and merge the rest
   "chapters": [
-    { "title": "Getting Started", "from": "t3000/quick-start" },
-    { "title": "Displays",        "from": ["t3-eez-studio", "tstat-lcd"] },
-    { "title": "Overview",        "pages": ["t3000/index.md"] }
+    { "title": "Getting Started", "from": "standard/getting-started" },
+    { "title": "Displays",        "from": ["standard/displays/eez-studio", "standard/displays/tstat-lcd"] },
+    { "title": "Overview",        "pages": ["standard/index.md"] }
   ]
 }
 ```

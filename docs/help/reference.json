@@ -1,10 +1,15 @@
 {
-  "book": "T3Web Reference",
+  "book": "Reference",
   "chm": "T3Web_Ref.chm",
   "chapters": [
-    { "title": "REST API", "from": "t3000/api-reference" },
-    { "title": "Building Platform", "from": "t3000/building-platform" },
-    { "title": "Haystack & MCP", "from": "t3000/haystack" },
-    { "title": "Design Studio API", "from": "t3000/bacnet-api" }
+    { "title": "Quick Start", "from": "developer/quick-start" },
+    { "title": "REST API", "from": "developer/api-reference" },
+    { "title": "Building Platform", "from": "developer/building-platform" },
+    { "title": "Control Messages", "from": "developer/control-messages" },
+    { "title": "Actions", "from": "developer/actions" },
+    { "title": "Design Studio API", "from": "developer/design-studio-api" },
+    { "title": "MCP", "from": "developer/mcp" },
+    { "title": "Devices", "from": "developer/devices" },
+    { "title": "Guides", "from": "developer/guides" }
   ]
 }

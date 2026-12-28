@@ -9,7 +9,7 @@
       },
       {
         "files": [
-          "t3000/**/*.{md,yml}"
+          "standard/**/*.{md,yml}"
         ],
         "src": ".",
         "dest": ".",
@@ -22,7 +22,7 @@
       },
       {
         "files": [
-          "legacy/**/*.{md,yml}"
+          "developer/**/*.{md,yml}"
         ],
         "src": ".",
         "dest": ".",
@@ -80,7 +80,6 @@
     },
     "fileMetadata": {
       "_noindex": {
-        "todo/**": true,
         "admin/**": true
       }
     },
