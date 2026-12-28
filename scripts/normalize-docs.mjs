@@ -2,7 +2,7 @@
 /**
  * normalize-docs.mjs
  * ---------------------------------------------------------------------------
- * Turns the Markdown that feeds T3000_Help.chm (docs/t3000 + docs/legacy) into
+ * Turns the Markdown that feeds T3000_Help.chm (docs/standard + docs/developer) into
  * clean technical documentation. Mechanical only - it never rewrites prose,
  * never renames files and never touches fenced code blocks (ASCII diagrams,
  * string literals and arrow examples inside ``` must stay byte-identical).
@@ -31,7 +31,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ROOTS = [path.join(REPO_ROOT, 'docs', 't3000'), path.join(REPO_ROOT, 'docs', 'legacy')];
+const ROOTS = [path.join(REPO_ROOT, 'docs', 'standard'), path.join(REPO_ROOT, 'docs', 'developer')];
 
 const argv = process.argv.slice(2);
 const APPLY = argv.includes('--apply');

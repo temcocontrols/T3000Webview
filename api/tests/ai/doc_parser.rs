@@ -1,4 +1,4 @@
-//! Shared parser for `docs/t3000/haystack/mcp-api-examples.md`.
+//! Shared parser for `docs/developer/mcp/api-examples.md`.
 //!
 //! The doc is the human-facing guide: for each tool it lists a description
 //! and several plain-English example prompts (bold text). This parser turns
@@ -19,7 +19,7 @@ pub struct ToolExample {
 
 const DOC: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../docs/t3000/haystack/mcp-api-examples.md"
+    "/../docs/developer/mcp/api-examples.md"
 ));
 
 /// Parse the guide into per-tool sections.

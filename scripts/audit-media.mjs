@@ -4,7 +4,7 @@
  *
  *   node scripts/audit-media.mjs            report everything
  *   node scripts/audit-media.mjs --check    exit 1 when a *missing* image is referenced from
- *                                           user-audience docs (docs/t3000/**)
+ *                                           user-audience docs (docs/standard/**)
  *
  * Reports: missing (referenced, not on disk), unused (on disk, referenced by nothing),
  * oversized (> 2 MB or reported by --max-bytes), duplicates (same bytes, different names).
@@ -53,7 +53,7 @@ for (const md of mdFiles) {
     const abs = path.resolve(path.dirname(md), decodeURIComponent(clean));
     referenced.add(abs);
     if (!fs.existsSync(abs)) {
-      missing.push({ page: path.relative(ROOT, md).split(path.sep).join('/'), ref: clean, userAudience: md.includes(`${path.sep}t3000${path.sep}`) });
+      missing.push({ page: path.relative(ROOT, md).split(path.sep).join('/'), ref: clean, userAudience: md.includes(`${path.sep}standard${path.sep}`) });
     }
   }
 }
@@ -87,7 +87,7 @@ for (const g of duplicates.slice(0, 10)) console.log(`      ${g.map(show).join('
 if (CHECK) {
   const blocking = missing.filter((m) => m.userAudience);
   if (blocking.length) {
-    console.log(`\nFAIL: ${blocking.length} missing image(s) referenced from docs/t3000/**`);
+    console.log(`\nFAIL: ${blocking.length} missing image(s) referenced from docs/standard/**`);
     process.exitCode = 1;
   } else {
     console.log('\nOK: no missing images in user-audience docs');

@@ -249,7 +249,7 @@ static REPORT_DIR_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     #[tokio::test]
     async fn docs_page_links_to_github_when_the_page_is_not_on_disk() {
         let Ok(Json(result)) = docs_page_handler(Query(PageQuery {
-            id: "t3000/this/page/does/not/exist".to_string(),
+            id: "standard/this/page/does/not/exist".to_string(),
         }))
         .await
         else {
@@ -257,14 +257,14 @@ static REPORT_DIR_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
         };
         assert_eq!(
             result["url"].as_str(),
-            Some("https://github.com/temcocontrols/T3000Webview/blob/main/docs/t3000/this/page/does/not/exist.md")
+            Some("https://github.com/temcocontrols/T3000Webview/blob/main/docs/standard/this/page/does/not/exist.md")
         );
         assert!(result.get("markdown").is_none());
     }
 
     #[tokio::test]
     async fn docs_page_rejects_ids_that_leave_the_docs_folder() {
-        for id in ["../secret", "/etc/passwd", "..\\..\\win.ini", "t3000/../x", "c:/x"] {
+        for id in ["../secret", "/etc/passwd", "..\\..\\win.ini", "standard/../x", "c:/x"] {
             let result = docs_page_handler(Query(PageQuery { id: id.to_string() })).await;
             assert_eq!(
                 result.err().map(|(status, _)| status),

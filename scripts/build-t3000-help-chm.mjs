@@ -9,7 +9,7 @@
  * The help files are *declared* in docs/help/*.json. A manifest lists chapters
  * and points at existing Markdown (paths relative to docs/), so no page is ever
  * moved, renamed or copied - the web Documentation page and the MCP doc tools
- * keep working on docs/t3000/** and docs/legacy/** exactly as before.
+ * keep working on docs/standard/** and docs/developer/** exactly as before.
  *
  *   docs/help/manual.json       -> T3000_Help.chm   ("manual": true)  <- shipped
  *   docs/help/reference.json    -> T3Web_Ref.chm                     <- optional
@@ -170,29 +170,19 @@ function splitFrontMatter(md) {
   return { meta, body: md.slice(m[0].length) };
 }
 
-// ─── Documentation sources & Contents-tree design ────────────────────────────
-/**
- * Markdown roots folded into the help file. Each becomes a sub-book of the
- * single "T3Web" book, which is placed LAST in the Contents tree.
- */
-const DOC_ROOTS = [
-  { key: 't3000', dir: path.join(REPO_ROOT, 'docs', 't3000') },
-  { key: 'legacy', dir: path.join(REPO_ROOT, 'docs', 'legacy') },
-];
-
-/** Display name of each docs root (depth 1 of the T3Web tree). */
-const GROUP_TITLES = {
-  t3000: 'T3000 Documentation',
-  legacy: 'Engineering & Legacy Docs',
-};
-
+// ─── Contents-tree design ────────────────────────────────────────────────────
 /** Folder name -> display name, at any depth of the tree. */
 const TITLES = {
-  // ── docs/t3000
+  // ── docs/standard
+  'getting-started': 'Getting Started',
+  devices: 'Devices',
+  displays: 'Displays',
+  'shared-database': 'Shared Database',
+  // ── docs/developer
   'api-reference': 'API Reference',
   appendix: 'Appendix',
   architecture: 'Architecture',
-  'bacnet-api': 'Design Studio (Tstat11) API',
+  'design-studio-api': 'Design Studio (Tstat11) API',
   'building-platform': 'Building Platform',
   components: 'Components',
   'control-messages': 'Control Messages',
@@ -201,9 +191,11 @@ const TITLES = {
   'design-hub': 'Design Hub',
   designer: 'Designer',
   'device-management': 'Device Management',
-  features: 'Features',
+  screens: 'Screens',
+  actions: 'Actions',
   guides: 'Guides',
   haystack: 'Haystack & MCP',
+  mcp: 'MCP',
   'lvgl-svg': 'LVGL SVG',
   manual: 'Manual',
   pages: 'Pages',
@@ -214,23 +206,24 @@ const TITLES = {
   'sql-server-express': 'SQL Server Express',
   't3-eez-studio': 'Design Studio (Tstat11)',
   'tstat-lcd': 'Tstat LCD',
-  // ── docs/legacy
+  // ── docs/developer/archive
+  archive: 'Archive',
   analysis: 'Analysis',
   api: 'API',
   bacnet: 'BACnet',
-  bugs: 'Bug Investigations',
+  'bug-history': 'Bug Investigations',
   'data-flow': 'Data Flow',
-  'data-mnt': 'Data Maintenance',
+  'data-maintenance': 'Data Maintenance',
   'data-splitting': 'Data Splitting',
   database: 'Database',
-  develop: 'Developer Setup',
+  'dev-tools': 'Developer Setup',
   development: 'Development',
   hvac: 'HVAC',
   implementations: 'Implementations',
   input: 'Input',
   layout: 'Layout',
   'left-panel': 'Left Panel',
-  'legacy-code': 'Legacy Code',
+  code: 'Code',
   'new-ui': 'New UI',
   project: 'Project',
   revnotes: 'Release Notes',
@@ -249,17 +242,20 @@ const TITLES = {
 const ORDER = {
   // The top-level chapter order is encoded in the manifest chapter ids
   // ("manual-01-..."), so there is no '' entry any more.
-  t3000: [
-    'quick-start', 'shared-db', 'architecture', 'design-hub', 'components',
-    'device-management', 'data-points', 'features', 'guides', 'building-platform',
-    'api-reference', 'haystack', 'tstat-lcd', 't3-eez-studio', 'bacnet-api', 'releases',
+  standard: [
+    'getting-started', 'devices', 'data-points', 'screens', 'displays',
+    'shared-database', 'guides', 'releases',
   ],
-  legacy: ['development', 'implementations', 'legacy-code', 'releases'],
-  'legacy/development': [
-    'project', 'analysis', 'api', 'bacnet', 'database', 'data-mnt', 'data-flow',
-    'develop', 'new-ui', 'bugs',
+  developer: [
+    'quick-start', 'api-reference', 'building-platform', 'control-messages', 'actions',
+    'design-studio-api', 'mcp', 'devices', 'architecture', 'design-hub', 'guides', 'archive',
   ],
-  'legacy/implementations': ['t3-bas-web', 't3-vue', 't3000', 'hvac', 'trend-log'],
+  'developer/archive': ['development', 'implementations', 'code', 'revnotes'],
+  'developer/archive/development': [
+    'project', 'analysis', 'bacnet', 'database', 'data-maintenance', 'data-flow',
+    'dev-tools', 'new-ui', 'bug-history',
+  ],
+  'developer/archive/implementations': ['t3-bas-web', 't3-vue', 't3000', 'hvac', 'trend-log'],
 };
 
 /**
@@ -316,7 +312,7 @@ function docsForCollection(col) {
       const sub = path.dirname(relDocs);
       const segs = (sub === '.' ? '' : sub)
         .split('/')
-        .slice(1) // drop the collection folder itself (t3000 / legacy)
+        .slice(1) // drop the collection folder itself (standard / developer)
         .filter((s) => s && !/^(images?|assets|img)$/i.test(s));
       if (flatten) segs.shift(); // drop the source folder the chapter maps
       const base = path.basename(relDocs, '.md');
@@ -633,7 +629,7 @@ function localiseLinks(html, mdFile, slugByAbs) {
  * Builds the nested folder tree shared by the .hhc writer and --print-tree.
  * Keys are manifest chapter ids plus the document's own sub-folders, e.g.
  * "manual-03-devices/quick-start". `orderKey` keeps the docs-relative folder
- * path ("t3000/quick-start") because the curated ORDER table is written against
+ * path ("standard/devices") because the curated ORDER table is written against
  * those names.
  */
 function buildDocTree(docs) {

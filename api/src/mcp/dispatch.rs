@@ -3143,19 +3143,26 @@ pub async fn execute_tool(
 
         "t3_doc_list" => {
             let sections: Vec<Value> = vec![
-                ("Quick Start", &[("Overview", "quick-start/overview"), ("Installation", "quick-start/installation"), ("Configuration", "quick-start/configuration")][..]),
-                ("Shared DB", &[("Shared Center DB Summary", "shared-db/shared-center-db-summary"), ("SQL Server Express Setup", "shared-db/sql-server-express-setup"), ("T3000 Center DB Config", "shared-db/t3000-center-db-config")]),
-                ("Architecture", &[("System Overview", "architecture/system-overview"), ("Device Loading", "architecture/device-loading")]),
-                ("Device Management", &[("Connecting Devices", "device-management/connecting-devices"), ("Device Configuration", "device-management/device-configuration"), ("Device Monitoring", "device-management/device-monitoring"), ("Troubleshooting", "device-management/device-troubleshooting")]),
-                ("Data Points", &[("Inputs", "data-points/inputs"), ("Outputs", "data-points/outputs"), ("Variables", "data-points/variables"), ("Programs", "data-points/programs"), ("PID Loops", "data-points/pid-loops")]),
-                ("Features", &[("Schedules", "features/schedules"), ("Holidays", "features/holidays"), ("Graphics", "features/graphics"), ("Trend Logs", "features/trendlogs"), ("Alarms", "features/alarms")]),
-                ("API Reference", &[("Overview", "api-reference/overview"), ("Device Management", "api-reference/device-management"), ("Data Points", "api-reference/data-points"), ("Control & Automation", "api-reference/control-automation"), ("Trend Logging", "api-reference/trendlogs"), ("Generic Tables", "api-reference/generic-tables"), ("Database Management", "api-reference/database-management"), ("Developer Tools", "api-reference/developer-tools"), ("System & Utilities", "api-reference/system-utilities")]),
-                ("Guides", &[("Best Practices", "guides/best-practices"), ("Troubleshooting", "guides/troubleshooting"), ("Performance Tuning", "guides/performance-tuning"), ("FAQ", "guides/faq")]),
-                ("Building Platform", &[("Overview", "building-platform/overview"), ("Control Messages", "building-platform/control-messages/message-index"), ("BACnet Commands", "building-platform/bacnet-commands"), ("Data Structures", "building-platform/data-structures"), ("Device Settings Structure", "building-platform/device-settings-structure")]),
-                ("Haystack & MCP", &[("Claude Desktop Setup", "haystack/mcp-claude-desktop"), ("VS Code Copilot Setup", "haystack/mcp-vscode-copilot"), ("MCP API Examples", "haystack/mcp-api-examples")]),
-                ("Design Studio (Tstat11)", &[("Getting Started", "t3-eez-studio/README"), ("Overview", "t3-eez-studio/manual/01-overview"), ("Creating a Project", "t3-eez-studio/manual/02-creating-projects"), ("Designing Screens", "t3-eez-studio/manual/03-editing-screens"), ("EEZ Flow", "t3-eez-studio/manual/04-eez-flow"), ("Preview, Bind & Deploy", "t3-eez-studio/manual/05-preview-and-deploy"), ("Reference & FAQ", "t3-eez-studio/manual/06-reference-and-faq")]),
-                ("Design Studio (Tstat11) API", &[("Overview", "bacnet-api/README"), ("Screen JSON Format", "bacnet-api/screen-json"), ("Endpoints", "bacnet-api/commands")]),
-            ].into_iter().map(|(title, items)| {
+                ("Getting Started", &[("Overview", "standard/getting-started/overview"), ("Installation", "standard/getting-started/installation"), ("Configuration", "standard/getting-started/configuration")][..]),
+                ("Devices", &[("Connecting Devices", "standard/devices/connecting-devices"), ("Device Configuration", "standard/devices/configuration"), ("Device Monitoring", "standard/devices/monitoring"), ("Device Troubleshooting", "standard/devices/troubleshooting")][..]),
+                ("Data Points", &[("Inputs", "standard/data-points/inputs"), ("Outputs", "standard/data-points/outputs"), ("Variables", "standard/data-points/variables"), ("Programs", "standard/data-points/programs"), ("PID Loops", "standard/data-points/pid-loops")][..]),
+                ("Screens", &[("Graphics", "standard/screens/graphics"), ("Schedules", "standard/screens/schedules"), ("Holidays", "standard/screens/holidays"), ("Trend Logs", "standard/screens/trendlogs"), ("Alarms", "standard/screens/alarms")][..]),
+                ("Displays", &[("Tstat LCD: Overview", "standard/displays/tstat-lcd/index"), ("Tstat LCD: System Overview", "standard/displays/tstat-lcd/system-overview"), ("Tstat LCD: Screen Designer", "standard/displays/tstat-lcd/edit-mode"), ("Tstat LCD: Widget Types", "standard/displays/tstat-lcd/widget-types"), ("EEZ Studio: Overview", "standard/displays/eez-studio/01-overview"), ("EEZ Studio: Creating a Project", "standard/displays/eez-studio/02-creating-projects"), ("EEZ Studio: Designing Screens", "standard/displays/eez-studio/03-editing-screens"), ("EEZ Studio: Adding Logic", "standard/displays/eez-studio/04-eez-flow"), ("EEZ Studio: Preview & Deploy", "standard/displays/eez-studio/05-preview-and-deploy"), ("EEZ Studio: Reference & FAQ", "standard/displays/eez-studio/06-reference-and-faq")][..]),
+                ("Shared Database", &[("Shared Database Overview", "standard/shared-database/overview"), ("SQL Server Setup", "standard/shared-database/sql-server-setup"), ("Center DB Configuration", "standard/shared-database/center-db-configuration")][..]),
+                ("Guides", &[("Best Practices", "standard/guides/best-practices"), ("Performance Tuning", "standard/guides/performance-tuning"), ("FAQ", "standard/guides/faq"), ("Troubleshooting", "standard/guides/troubleshooting")][..]),
+                ("Releases", &[("What's New (Beta)", "standard/releases/beta-web-ui-announcement"), ("Changelog 2026-10-11", "standard/releases/changelog/2026-10-11")][..]),
+                ("Quick Start", &[("Overview", "developer/quick-start/overview"), ("Installation", "developer/quick-start/installation"), ("Configuration", "developer/quick-start/configuration")][..]),
+                ("API Reference", &[("API Reference Overview", "developer/api-reference/overview"), ("Control & Automation API", "developer/api-reference/control-automation"), ("Data Points API", "developer/api-reference/data-points"), ("REST API", "developer/api-reference/rest-api"), ("Database Management API", "developer/api-reference/database-management"), ("WebSocket API", "developer/api-reference/websocket-api"), ("Device Management API", "developer/api-reference/device-management"), ("Developer Tools API", "developer/api-reference/developer-tools"), ("Events", "developer/api-reference/events"), ("Generic Tables API", "developer/api-reference/generic-tables"), ("Modbus Protocol", "developer/api-reference/modbus-protocol"), ("System & Utilities API", "developer/api-reference/system-utilities"), ("Trend Logging API", "developer/api-reference/trendlogs")][..]),
+                ("Building Platform", &[("Building Platform Overview", "developer/building-platform/overview"), ("BACnet Commands", "developer/building-platform/bacnet-commands"), ("BACnet Protocol", "developer/building-platform/bacnet-protocol"), ("Data Structures", "developer/building-platform/data-structures"), ("Device Settings", "developer/building-platform/device-settings-structure"), ("Settings Field Mapping", "developer/building-platform/settings-field-mapping")][..]),
+                ("Control Messages", &[("Control Messages Index", "developer/control-messages/message-index"), ("Message 5: GETPanelRangeInfo", "developer/control-messages/message-5-get-panel-range-info"), ("Message 8: OpenEntryEditWindow", "developer/control-messages/message-8-open-entry-edit-window"), ("Message 9: SAVEIMAGE", "developer/control-messages/message-9-save-image"), ("Message 10: SaveLibraryData", "developer/control-messages/message-10-save-library-data"), ("Message 11: DELETEIMAGE", "developer/control-messages/message-11-delete-image"), ("Message 12: GETSelectedDeviceInfo", "developer/control-messages/message-12-get-selected-device-info"), ("Message 13: BINDDEVICE", "developer/control-messages/message-13-bind-device"), ("Message 14: SaveNEWLibraryData", "developer/control-messages/message-14-save-new-library-data"), ("Message 15: LOGGINGDATA", "developer/control-messages/message-15-logging-data"), ("Message 17: GETWebviewList", "developer/control-messages/message-17"), ("Message 23: APPCONFIG", "developer/control-messages/message-23-app-config"), ("Message: GETENTRIES", "developer/control-messages/message-get-entries"), ("Message: GETInitialData", "developer/control-messages/message-get-initial-data"), ("Message: GETPanelData", "developer/control-messages/message-get-panel-data"), ("Message: GETPanelsList", "developer/control-messages/message-get-panels-list"), ("Message: SaveGraphicData", "developer/control-messages/message-save-graphic-data"), ("Message: UPDATEENTRY", "developer/control-messages/message-update-entry"), ("Message: UpdateWebviewList", "developer/control-messages/message-update-webview-list")][..]),
+                ("Actions", &[("Action 17: GETWebviewList", "developer/actions/action-17-refresh"), ("Action 3 vs Action 16", "developer/actions/action-3-vs-16"), ("Action 3 Limitations", "developer/actions/action-3-limitations"), ("Point Update APIs", "developer/actions/point-update-apis"), ("Point Update Summary", "developer/actions/point-update-summary"), ("Action 16 Field Mapping", "developer/actions/action-16-field-mapping")][..]),
+                ("Design Studio API", &[("Design Studio API Overview", "developer/design-studio-api/index"), ("Design Studio API Endpoints", "developer/design-studio-api/endpoints"), ("Screen JSON Format", "developer/design-studio-api/screen-json"), ("Screen JSON Schema", "developer/design-studio-api/json-schema")][..]),
+                ("MCP", &[("Haystack & Semantic Layer", "developer/mcp/index"), ("MCP API Examples", "developer/mcp/api-examples"), ("Claude Desktop MCP Setup", "developer/mcp/claude-desktop"), ("VS Code Copilot MCP Setup", "developer/mcp/vscode-copilot")][..]),
+                ("Devices", &[("Device Configuration", "developer/devices/configuration"), ("LAN Scanner", "developer/devices/lan-scanner"), ("FFI Device Tree", "developer/devices/ffi-device-tree")][..]),
+                ("Architecture", &[("System Architecture", "developer/architecture/system-overview"), ("Device Panel Loading", "developer/architecture/device-loading"), ("Shared Database", "developer/architecture/shared-database"), ("Status Bar", "developer/architecture/status-bar")][..]),
+                ("Design Hub", &[("Design Hub", "developer/design-hub/index")][..]),
+                ("Guides", &[("Best Practices", "developer/guides/best-practices"), ("Performance Tuning", "developer/guides/performance-tuning"), ("FAQ", "developer/guides/faq"), ("Troubleshooting", "developer/guides/troubleshooting")][..]),
+                ].into_iter().map(|(title, items)| {
                 let items: Vec<Value> = items.iter().map(|(t, p)| json!({"title": t, "path": p})).collect();
                 json!({"section": title, "items": items, "count": items.len()})
             }).collect();
@@ -3193,17 +3200,17 @@ pub async fn execute_tool(
             let safe_path = crate::support::docs_index::relative_page_id(doc_path.trim_matches('/'))
                 .ok_or_else(|| format!("Invalid doc path: {}", doc_path))?;
             let md_filename = format!("{}.md", safe_path);
-            let page_url = crate::support::docs_index::github_url(&format!("t3000/{}", safe_path));
+            let page_url = crate::support::docs_index::github_url(&safe_path);
 
             // Try local filesystem first (dev mode)
-            let docs_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("docs").join("t3000");
+            let docs_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("docs");
             let content = if let Some(local_path) = crate::support::docs_index::resolve_inside(&docs_dir, &md_filename) {
                 std::fs::read_to_string(&local_path)
                     .map_err(|e| format!("Failed to read {}: {}", local_path.display(), e))?
             } else {
                 // Fallback: GitHub raw
                 let github_url = format!(
-                    "https://raw.githubusercontent.com/temcocontrols/T3000Webview/main/docs/t3000/{}",
+                    "https://raw.githubusercontent.com/temcocontrols/T3000Webview/main/docs/{}",
                     md_filename
                 );
                 let client = reqwest::Client::new();
@@ -4105,7 +4112,7 @@ pub async fn execute_tool(
             // is different from "this is not documented" — say which one it is.
             let note = if total_docs == 0 {
                 Value::String(format!(
-                    "No documentation is available on disk (looked for a 'docs' folder with a 't3000' subfolder, starting at {}). Set T3000_DOCS_ROOT to point at the markdown source.",
+                    "No documentation is available on disk (looked for a 'docs' folder with a 'standard' subfolder, starting at {}). Set T3000_DOCS_ROOT to point at the markdown source.",
                     std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_else(|_| "?".to_string())
                 ))
             } else {

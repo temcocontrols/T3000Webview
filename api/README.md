@@ -40,7 +40,7 @@ host for it once at start-up (control message 23 `APP_CONFIG`) and serves it:
 `GET /api/app-config` → `{ "source": "ffi" | "fallback", "config": { "AppTitleString": …, "AppExeOutputName": …, "Version": …, "Locale": … } }`
 `POST /api/app-config/refresh` → same shape, re-read from the host.
 
-See `docs/t3000/architecture/build-branding.md`.
+See `docs/internal/architecture/build-branding.md`.
 
 # Migration
 

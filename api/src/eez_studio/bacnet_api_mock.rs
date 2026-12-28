@@ -927,7 +927,7 @@ fn apply_delta(root: &mut Value, path: &str, new_value: &Value) -> Result<(), St
 // Screen deploy transactions
 //
 // Mirrors the firmware's `/api/eez-device/deploy/*` + `storage/capacity` +
-// `device/status` surface (see docs/t3000/t3-eez-studio/screen-deploy-lifecycle-design.md)
+// `device/status` surface (see docs/internal/features/eez-studio/screen-deploy-lifecycle-design.md)
 // so the all-or-nothing deploy path can be exercised without hardware.
 //
 // The mock keeps three things the real device keeps:

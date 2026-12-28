@@ -952,7 +952,7 @@ lazy_static::lazy_static! {
             "properties": {
                 "path": {
                     "type": "string",
-                    "description": "Documentation path from doc_list, e.g. 'quick-start/overview' or 'haystack/mcp-api-examples'"
+                    "description": "Documentation path from doc_list, e.g. 'standard/getting-started/overview' or 'developer/mcp/api-examples'"
                 }
             },
             "required": ["path"]

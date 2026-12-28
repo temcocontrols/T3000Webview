@@ -91,7 +91,7 @@ pub fn root() -> Option<PathBuf> {
 /// Only accept a folder that looks like our documentation, so an unrelated `docs` in a parent
 /// directory is never indexed.
 fn is_docs_root(path: &Path) -> bool {
-    path.is_dir() && path.join("t3000").is_dir()
+    path.is_dir() && path.join("standard").is_dir()
 }
 
 fn collect_markdown(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -303,7 +303,7 @@ pub fn resolve_inside(root: &Path, relative: &str) -> Option<PathBuf> {
     }
 }
 
-/// Public GitHub link for a docs-relative page id (`t3000/guides/troubleshooting`), so a caller
+/// Public GitHub link for a docs-relative page id (`standard/guides/troubleshooting`), so a caller
 /// can give the user something to click when the markdown is not on this machine.
 pub fn github_url(id: &str) -> Option<String> {
     let id = relative_page_id(id)?;

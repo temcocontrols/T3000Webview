@@ -24,7 +24,7 @@ const opt = (n, d = null) => {
 const since = opt('--since');
 const limit = opt('--limit', '50');
 const LEDGER = path.join(ROOT, 'docs/help/changelog-ledger.json');
-const OUT_DIR = path.join(ROOT, 'docs/t3000/releases/changelog');
+const OUT_DIR = path.join(ROOT, 'docs/standard/releases/changelog');
 
 const SCOPES = [
   ['Application', (f) => f.startsWith('src/')],

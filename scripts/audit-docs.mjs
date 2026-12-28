@@ -3,7 +3,7 @@
  * audit-docs.mjs
  * ---------------------------------------------------------------------------
  * Read-only audit of the Markdown that is folded into T3000_Help.chm
- * (docs/t3000 + docs/legacy), looking for anything that is not clean
+ * (docs/standard + docs/developer), looking for anything that is not clean
  * technical documentation:
  *
  *   - emoji / decorative symbols in headings
@@ -31,8 +31,8 @@ import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOTS = [
-  path.join(REPO_ROOT, 'docs', 't3000'),
-  path.join(REPO_ROOT, 'docs', 'legacy'),
+  path.join(REPO_ROOT, 'docs', 'standard'),
+  path.join(REPO_ROOT, 'docs', 'developer'),
 ];
 
 const args = process.argv.slice(2);
@@ -295,7 +295,7 @@ const ORDER = [
 /**
  * Findings that must be zero for the audience that ships in the CHM. Everything
  * else (status words, phase headings, changelogs) is legitimate in engineering
- * notes and must not be "cleaned" by a well-meaning bot. See DESIGN.md 9.2.
+ * notes and must not be "cleaned" by a well-meaning bot.
  */
 const BLOCKING = new Set([
   'unbalanced-fence',
@@ -309,7 +309,7 @@ const BLOCKING = new Set([
   'attribution',
   'todo-line',
 ]);
-const USER_AUDIENCE = /^docs\/t3000\//;
+const USER_AUDIENCE = /^docs\/standard\//;
 
 console.log(`\nDocs audit - ${files.length} Markdown files, ${(files.reduce((n, f) => n + fs.statSync(f).size, 0) / 1048576).toFixed(2)} MB, ${totals.headings} headings\n`);
 console.log('  count  issue');
@@ -401,6 +401,6 @@ if (args.includes('--blocking')) {
     for (const f of hits) console.log(`   ${f.kind.padEnd(16)} ${f.file}\n      ${f.detail}`);
     process.exitCode = 1;
   } else {
-    console.log('\nNo blocking findings in the user audience (docs/t3000) - gate passed.');
+    console.log('\nNo blocking findings in the user audience (docs/standard) - gate passed.');
   }
 }
