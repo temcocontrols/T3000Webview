@@ -77,30 +77,47 @@ export class GraphicRefreshApi {
     return await db.graphics.get(serialNumber, graphicId) || undefined;
   }
 
-  /**
-   * Refresh all graphics from device
-   *
-   * TODO: Implement using Action 0 (GET_PANEL_DATA) or Action 1 (GET_INITIAL_DATA)
-   * Graphics use different actions than point data (not Action 17)
-   *
-   * @param serialNumber - Device serial number
-   */
-  static async refreshAllFromDevice(_serialNumber: number): Promise<any> {
-    throw new Error('GraphicRefreshApi.refreshAllFromDevice not yet implemented - use Action 0/1');
-  }
+  // Device refreshes go through PanelDataRefreshService (Action 17, EntryType.GROUP = BAC_GRP);
+  // the two "refreshFromDevice" stubs that used to live here never worked and are gone.
 
   /**
-   * Refresh single graphic from device
+   * Write the editable cell(s) of one graphic (Action 16, entryType BAC_GRP = 10).
    *
-   * TODO: Implement using Action 7 (LOAD_GRAPHIC_ENTRY)
-   *
-   * @param serialNumber - Device serial number
-   * @param index - Graphic index
+   * The desktop writes these with WRITESCREEN_T3000 from the screen grid (BacnetScreen.cpp,
+   * SCREEN_DESCRIPTION / SCREEN_LABEL); the C++ side takes the cached Control_group_point, applies
+   * only the fields sent and writes the whole record, so only what changed has to travel.
    */
-  static async refreshSingleFromDevice(_serialNumber: number, _index: number): Promise<any> {
-    throw new Error('GraphicRefreshApi.refreshSingleFromDevice not yet implemented - use Action 7');
+  static async updateGraphic(
+    serialNumber: number,
+    panelId: number,
+    entryIndex: number,
+    patch: { description?: string; label?: string; count?: number }
+  ): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/api/t3000/ffi/call`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 16, // UPDATE_WEBVIEW_LIST
+        msgId: `graphic-write-${Date.now()}`,
+        from: 'react_graphics',
+        panelId,
+        serialNumber,
+        entryType: 10, // BAC_GRP
+        entryIndex,
+        ...patch,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`The device call failed (${response.status} ${response.statusText})`);
+    }
+
+    const json = await response.json();
+    if (typeof json?.error === 'string' && json.error !== '') {
+      throw new Error(json.error);
+    }
+    if (json?.data?.status !== true) {
+      throw new Error('The device did not confirm the write.');
+    }
   }
 }
-
-// Backward compatibility alias
-export class GraphicRefreshApiService extends GraphicRefreshApi {}

@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   DataGrid,
   DataGridHeader,
@@ -15,7 +16,7 @@ import {
   TableCellLayout,
   TableColumnDefinition,
   createTableColumn,
-  Button,
+  Link,
   Spinner,
   Text,
   Tooltip,
@@ -25,10 +26,8 @@ import {
   SearchRegular,
   ErrorCircleRegular,
   InfoRegular,
-  ImageRegular,
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
-import { API_BASE_URL } from '../../../config/constants';
 import { GraphicRefreshApi } from '../services/graphicRefreshApi';
 import type { Graphic } from '../../../../lib/t3-database/types/graphics.types';
 import { PanelDataRefreshService } from '../../../shared/services/panelDataRefreshService';
@@ -38,12 +37,57 @@ import { useRegisterCsvHandlers } from '@t3-react/shared/context/CsvOperationsCo
 import { parseCsvFile, mapCsvToObjects } from '@t3-react/shared/utils/csvUtils';
 import LogUtil from '@hvac/Util/LogUtil';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
+import { designerPath } from '@t3-react/features/designer/kinds';
+import { resolveHvacDocumentId } from '@t3-react/features/designer/documents/hvac/hvacDocumentId';
+
+/** Cell size limits - the strings the device stores (ud_str.h: STR_SCREEN_DESCRIPTION_LENGTH / STR_SCREEN_LABLE_LENGTH). */
+const MAX_FULL_LABEL = 20;
+const MAX_LABEL = 8;
+
+/**
+ * One editable text cell. It keeps its own text so a keystroke never re-renders the whole column
+ * set; the value is written to the device when the cell is left, or on Enter. Escape restores.
+ */
+const GraphicTextCell: React.FC<{
+  value: string;
+  busy: boolean;
+  onCommit: (text: string) => void;
+}> = ({ value, busy, onCommit }) => {
+  const [text, setText] = useState(value);
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    if (!editing) setText(value);
+  }, [value, editing]);
+
+  return (
+    <input
+      className={styles.editInput}
+      value={text}
+      disabled={busy}
+      onFocus={() => setEditing(true)}
+      onChange={event => setText(event.target.value)}
+      onBlur={event => {
+        setEditing(false);
+        onCommit(event.target.value);
+      }}
+      onKeyDown={event => {
+        if (event.key === 'Enter') (event.target as HTMLInputElement).blur();
+        if (event.key === 'Escape') {
+          setText(value);
+          (event.target as HTMLInputElement).blur();
+        }
+      }}
+    />
+  );
+};
 
 export const GraphicsPage: React.FC = () => {
   // [DISABLED] Auto-switch-to-next-device on scroll — commented out for now.
   // const { selectedDevice, treeData, selectDevice, getNextDevice, getFilteredDevices } = useDeviceTreeStore();
   const { selectedDevice, treeData, selectDevice, getFilteredDevices } = useDeviceTreeStore();
   const setMessage = useStatusBarStore((state) => state.setMessage);
+  const navigate = useNavigate();
 
   const [graphics, setGraphics] = useState<Graphic[]>([]);
   const [loading, setLoading] = useState(false);
@@ -52,6 +96,8 @@ export const GraphicsPage: React.FC = () => {
   const [autoRefreshed, setAutoRefreshed] = useState(false);
   const [dbChecked, setDbChecked] = useState(false);
   const deviceRefreshedRef = useRef<number | null>(null);
+  /** "<slot>.description" / "<slot>.label" while a cell is being written. */
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   // Auto-scroll feature state
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -274,16 +320,93 @@ export const GraphicsPage: React.FC = () => {
 
   useRegisterCsvHandlers(handleExport, handleImport);
 
-  const handleViewWebview = useCallback((graphic: Graphic) => {
-    if (!selectedDevice || !graphic.Graphic_ID) return;
+  /**
+   * Designer route for one graphic row — every row has one.
+   *
+   * The HVAC drawing is addressed by the device + graphic slot: the designer resolves the pair into the
+   * record id `device-<serial>-graphic-<n>` (hvacDocumentId.ts), the same URL the Design Hub's
+   * create-and-open uses. If a drawing already exists for that slot the designer loads it; if not, it
+   * opens an empty drawing bound to the same identity, ready to draw and save.
+   */
+  const drawingUrl = useCallback((graphic: Graphic): string | null => {
+    const graphicId = graphic.graphicId || graphic.Graphic_ID;
+    if (!selectedDevice || !graphicId) return null;
 
-    // Construct the webview URL for this graphic
-    const webviewUrl = `${API_BASE_URL}/api/t3_device/devices/${selectedDevice.serialNumber}/graphics/${graphic.Graphic_ID}/webview`;
+    const slot = Number(String(graphicId).replace(/\D+/g, ''));
+    if (!Number.isFinite(slot) || slot < 1) return null;
 
+    const query = new URLSearchParams({
+      device: String(selectedDevice.serialNumber),
+      graphic: String(slot),
+    });
+    const name = (graphic.graphicLabel || graphic.graphicFullLabel || '').trim() || `Graphic ${slot}`;
+    query.set('name', name);
 
-    // Open in a new window/tab
-    window.open(webviewUrl, '_blank');
+    const documentId = resolveHvacDocumentId(undefined, query);
+    return `${designerPath('hvac-schematic', documentId)}?${query.toString()}`;
   }, [selectedDevice]);
+
+  const panelIdOf = useCallback((device: typeof selectedDevice): number => {
+    if (!device) return 0;
+    return device.panelNumber ?? device.panelId ?? 0;
+  }, []);
+
+  /**
+   * Write one editable cell of a graphic to the device (Action 16, BAC_GRP).
+   *
+   * Same rules as the desktop screen grid (BacnetScreen.cpp, SCREEN_DESCRIPTION / SCREEN_LABEL):
+   * Full Label ≤ 20 characters, Label ≤ 8 and stored uppercase, and neither may repeat another row.
+   */
+  const commitGraphicText = useCallback(
+    async (item: Graphic, field: 'description' | 'label', text: string) => {
+      if (!selectedDevice) return;
+
+      const slot = Number(String(item.graphicId || item.Graphic_ID || '').replace(/\D+/g, ''));
+      if (!Number.isFinite(slot) || slot < 1) return;
+
+      const trimmed = field === 'label' ? text.trim().toUpperCase() : text.trim();
+      const max = field === 'label' ? MAX_LABEL : MAX_FULL_LABEL;
+      const title = field === 'label' ? 'Label' : 'Full Label';
+      if (trimmed.length > max) {
+        setError(`${title} can not be longer than ${max} characters.`);
+        return;
+      }
+
+      const current = field === 'label' ? item.graphicLabel || '' : item.graphicFullLabel || '';
+      if (trimmed === current.trim()) return;
+
+      const duplicate = graphics.some(other => {
+        if (other === item) return false;
+        const value = field === 'label' ? other.graphicLabel || '' : other.graphicFullLabel || '';
+        return trimmed !== '' && value.trim().toUpperCase() === trimmed.toUpperCase();
+      });
+      if (duplicate) {
+        setError(`${title} "${trimmed}" is already used by another graphic.`);
+        return;
+      }
+
+      const busy = `${slot}.${field}`;
+      setBusyKey(busy);
+      setError(null);
+      try {
+        await GraphicRefreshApi.updateGraphic(selectedDevice.serialNumber, panelIdOf(selectedDevice), slot - 1, {
+          [field]: trimmed,
+        });
+        setGraphics(prev =>
+          prev.map(row =>
+            row === item
+              ? { ...row, [field === 'label' ? 'graphicLabel' : 'graphicFullLabel']: trimmed }
+              : row
+          )
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'The write failed.');
+      } finally {
+        setBusyKey(null);
+      }
+    },
+    [selectedDevice, graphics, panelIdOf]
+  );
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sortState, setSortState] = useState<{ sortColumn: string; sortDirection: 'ascending' | 'descending' } | undefined>();
@@ -317,7 +440,8 @@ export const GraphicsPage: React.FC = () => {
   // Display data with search filtering (sorting handled by DataGrid built-in)
   const displayGraphics = React.useMemo(() => {
     if (filteredGraphics.length === 0 && graphics.length === 0) {
-      return Array(18).fill(null).map((_, index) => ({
+      // The device holds BAC_SCREEN_COUNT (16) screens, same as the desktop grid.
+      return Array(16).fill(null).map((_, index) => ({
         GraphicId: -(index + 1),
         serialNumber: selectedDevice?.serialNumber || 0,
         graphicId: '', switchNode: '', graphicLabel: '', graphicFullLabel: '',
@@ -332,11 +456,11 @@ export const GraphicsPage: React.FC = () => {
 
   // Define columns matching C++ BacnetScreen columns
   const columns: TableColumnDefinition<Graphic>[] = [
-    // 1. Graphic # (10%)
+    // 1. Graphic # (desktop: SCREEN_NUM, "Graphic")
     createTableColumn<Graphic>({
       columnId: 'Graphic_ID',
       renderHeaderCell: () => (
-        <span>ID</span>
+        <span>Graphic</span>
       ),
       renderCell: (item) => (
         <TableCellLayout>
@@ -344,31 +468,51 @@ export const GraphicsPage: React.FC = () => {
         </TableCellLayout>
       ),
     }),
-    // 2. Full Label (25%)
+    // 2. Full Label — editable (desktop SCREEN_DESCRIPTION, EditBox)
     createTableColumn<Graphic>({
       columnId: 'Full_Label',
       renderHeaderCell: () => (
         <span>Full Label</span>
       ),
-      renderCell: (item) => (
-        <TableCellLayout>
-          {!isEmptyRow(item) && (item.graphicFullLabel || '')}
-        </TableCellLayout>
-      ),
+      renderCell: (item) => {
+        if (isEmptyRow(item)) {
+          return <TableCellLayout></TableCellLayout>;
+        }
+        const slot = Number(String(item.graphicId || '').replace(/\D+/g, ''));
+        return (
+          <TableCellLayout className={styles.editableCell}>
+            <GraphicTextCell
+              value={item.graphicFullLabel || ''}
+              busy={busyKey === `${slot}.description`}
+              onCommit={text => void commitGraphicText(item, 'description', text)}
+            />
+          </TableCellLayout>
+        );
+      },
     }),
-    // 3. Label (15%)
+    // 3. Label — editable (desktop SCREEN_LABEL, EditBox, uppercase)
     createTableColumn<Graphic>({
       columnId: 'Label',
       renderHeaderCell: () => (
         <span>Label</span>
       ),
-      renderCell: (item) => (
-        <TableCellLayout>
-          {!isEmptyRow(item) && (item.graphicLabel || '')}
-        </TableCellLayout>
-      ),
+      renderCell: (item) => {
+        if (isEmptyRow(item)) {
+          return <TableCellLayout></TableCellLayout>;
+        }
+        const slot = Number(String(item.graphicId || '').replace(/\D+/g, ''));
+        return (
+          <TableCellLayout className={styles.editableCell}>
+            <GraphicTextCell
+              value={item.graphicLabel || ''}
+              busy={busyKey === `${slot}.label`}
+              onCommit={text => void commitGraphicText(item, 'label', text)}
+            />
+          </TableCellLayout>
+        );
+      },
     }),
-    // 4. Picture File (20%)
+    // 4. Picture File
     createTableColumn<Graphic>({
       columnId: 'Picture_File',
       renderHeaderCell: () => (
@@ -383,7 +527,7 @@ export const GraphicsPage: React.FC = () => {
     createTableColumn<Graphic>({
       columnId: 'Element_Count',
       renderHeaderCell: () => (
-        <span>Total Points</span>
+        <span>Element Count</span>
       ),
       renderCell: (item) => (
         <TableCellLayout>
@@ -391,28 +535,35 @@ export const GraphicsPage: React.FC = () => {
         </TableCellLayout>
       ),
     }),
-    // Actions column - View Webview
+    // Actions column - open this drawing in the HVAC designer (a link, every row enabled)
     createTableColumn<Graphic>({
       columnId: 'actions',
-      renderHeaderCell: () => <span>Action</span>,
+      renderHeaderCell: () => <span className={styles.headerCellCenter}>Action</span>,
       renderCell: (item) => {
         if (isEmptyRow(item)) {
           return <TableCellLayout></TableCellLayout>;
         }
 
+        const target = drawingUrl(item);
+        if (!target) {
+          return <TableCellLayout></TableCellLayout>;
+        }
+
         return (
           <TableCellLayout>
-            <Button
-              size="small"
-              icon={<ImageRegular />}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleViewWebview(item);
+            <Link
+              href={`#${target}`}
+              title="Open this drawing in the HVAC designer"
+              onClick={(event) => {
+                // Let the browser handle open-in-new-tab / copy-link; otherwise stay in the app.
+                if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+                event.preventDefault();
+                event.stopPropagation();
+                navigate(target);
               }}
-              title="View webview for this graphic"
             >
-              View Webview
-            </Button>
+              Open Drawing
+            </Link>
           </TableCellLayout>
         );
       },

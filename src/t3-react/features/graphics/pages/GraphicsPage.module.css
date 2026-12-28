@@ -331,11 +331,9 @@
   overflow: hidden;
 }
 
-/* Action column button - make it compact */
-.container :global([data-column-id="actions"]) :global(.fui-Button) {
-  font-size: 11px;
-  padding: 4px 8px;
-  min-width: auto;
+/* Action column link - compact */
+.container :global(.fui-DataGridCell):nth-child(6) :global(.fui-Link) {
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -351,46 +349,126 @@
   text-decoration: underline;
 }
 
-/* Column width constraints - Graphics Page Grid */
-/* 6 columns: Graphic (8%), Full Label (30%), Label (20%), Picture File (20%), Element Count (12%), Action (10%) */
+/* Column widths - Graphics Page Grid
+ *
+ * Fluent puts width / min-width / max-width inline on every header and data cell (and
+ * there is no data-column-id attribute on them), so these have to win with !important.
+ *
+ * Shares of the row, they follow the window instead of being fixed:
+ *   1 Graphic 8%  ·  2 Full Label 34%  ·  3 Label 18%  ·  4 Picture File 18%
+ *   5 Element Count 12%  ·  6 Action 10%
+ */
 
-.container :global([data-column-id="Graphic_ID"]) {
-  flex: 0 0 8%;
-  width: 8%;
-  min-width: 80px;
-  max-width: 120px;
+.container :global(.fui-DataGridHeaderCell):nth-child(1),
+.container :global(.fui-DataGridCell):nth-child(1) {
+  flex: 0 0 8% !important;
+  width: 8% !important;
+  min-width: 0 !important;
+  max-width: 8% !important;
 }
 
-.container :global([data-column-id="Full_Label"]) {
-  flex: 0 0 30%;
-  width: 30%;
-  min-width: 200px;
+.container :global(.fui-DataGridHeaderCell):nth-child(2),
+.container :global(.fui-DataGridCell):nth-child(2) {
+  flex: 0 0 34% !important;
+  width: 34% !important;
+  min-width: 0 !important;
+  max-width: 34% !important;
 }
 
-.container :global([data-column-id="Label"]) {
-  flex: 0 0 20%;
-  width: 20%;
-  min-width: 120px;
+.container :global(.fui-DataGridHeaderCell):nth-child(3),
+.container :global(.fui-DataGridCell):nth-child(3) {
+  flex: 0 0 18% !important;
+  width: 18% !important;
+  min-width: 0 !important;
+  max-width: 18% !important;
 }
 
-.container :global([data-column-id="Picture_File"]) {
-  flex: 0 0 20%;
-  width: 20%;
-  min-width: 150px;
+.container :global(.fui-DataGridHeaderCell):nth-child(4),
+.container :global(.fui-DataGridCell):nth-child(4) {
+  flex: 0 0 18% !important;
+  width: 18% !important;
+  min-width: 0 !important;
+  max-width: 18% !important;
 }
 
-.container :global([data-column-id="Element_Count"]) {
-  flex: 0 0 12%;
-  width: 12%;
-  min-width: 100px;
-  max-width: 150px;
+.container :global(.fui-DataGridHeaderCell):nth-child(5),
+.container :global(.fui-DataGridCell):nth-child(5) {
+  flex: 0 0 12% !important;
+  width: 12% !important;
+  min-width: 0 !important;
+  max-width: 12% !important;
 }
 
-.container :global([data-column-id="actions"]) {
-  flex: 0 0 10%;
-  width: 10%;
-  min-width: 120px;
-  max-width: 140px;
+/* Action: the shortest share, content centred; the floor keeps the link on one line */
+.container :global(.fui-DataGridHeaderCell):nth-child(6),
+.container :global(.fui-DataGridCell):nth-child(6) {
+  flex: 0 0 10% !important;
+  width: 10% !important;
+  min-width: 96px !important;
+  max-width: 10% !important;
+}
+
+.container :global(.fui-DataGridCell):nth-child(6) {
+  justify-content: center;
+  padding: 0 8px;
+}
+
+.headerCellCenter {
+  flex: 1 0 auto;
+  display: flex;
+  justify-content: center;
+}
+
+/* Editable cells (Full Label, Label) — same look as the PID Loops grid */
+.editableCell {
+  cursor: text;
+  padding: 0;
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  outline: none !important;
+  border: none !important;
+}
+
+.editableCell:hover {
+  background-color: transparent;
+}
+
+.editInput {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: none !important;
+  border-bottom: 1px solid #0078d4 !important;
+  border-radius: 0;
+  font-size: 12px;
+  font-family: 'Segoe UI', sans-serif;
+  outline: none !important;
+  background: transparent;
+  color: #323130;
+  line-height: 20px;
+  box-sizing: border-box;
+}
+
+.editInput:hover {
+  border-bottom-color: #106ebe !important;
+}
+
+.editInput:focus {
+  border: none !important;
+  border-bottom: 2px solid #0078d4 !important;
+  margin-bottom: -1px;
+  outline: none !important;
+}
+
+.editInput:disabled {
+  background-color: transparent;
+  border-bottom-color: #c8c6c4 !important;
+  color: #a19f9d;
+  cursor: not-allowed;
 }
 
 /* Ensure rows use flex layout */
