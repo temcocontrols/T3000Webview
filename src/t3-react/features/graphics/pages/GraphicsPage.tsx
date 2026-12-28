@@ -26,6 +26,7 @@ import {
   SearchRegular,
   ErrorCircleRegular,
   InfoRegular,
+  SaveRegular,
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { GraphicRefreshApi } from '../services/graphicRefreshApi';
@@ -44,42 +45,13 @@ import { resolveHvacDocumentId } from '@t3-react/features/designer/documents/hva
 const MAX_FULL_LABEL = 20;
 const MAX_LABEL = 8;
 
-/**
- * One editable text cell. It keeps its own text so a keystroke never re-renders the whole column
- * set; the value is written to the device when the cell is left, or on Enter. Escape restores.
- */
-const GraphicTextCell: React.FC<{
-  value: string;
-  busy: boolean;
-  onCommit: (text: string) => void;
-}> = ({ value, busy, onCommit }) => {
-  const [text, setText] = useState(value);
-  const [editing, setEditing] = useState(false);
+/** The two editable fields of a screen: Full Label = description, Label = label. */
+type GraphicField = 'description' | 'label';
 
-  useEffect(() => {
-    if (!editing) setText(value);
-  }, [value, editing]);
-
-  return (
-    <input
-      className={styles.editInput}
-      value={text}
-      disabled={busy}
-      onFocus={() => setEditing(true)}
-      onChange={event => setText(event.target.value)}
-      onBlur={event => {
-        setEditing(false);
-        onCommit(event.target.value);
-      }}
-      onKeyDown={event => {
-        if (event.key === 'Enter') (event.target as HTMLInputElement).blur();
-        if (event.key === 'Escape') {
-          setText(value);
-          (event.target as HTMLInputElement).blur();
-        }
-      }}
-    />
-  );
+/** Slot number printed in the row id ("GRP7" -> 7); 0 when there is none. */
+const slotOf = (item: Graphic): number => {
+  const slot = Number(String(item.graphicId || item.Graphic_ID || '').replace(/\D+/g, ''));
+  return Number.isFinite(slot) && slot >= 1 ? slot : 0;
 };
 
 export const GraphicsPage: React.FC = () => {
@@ -96,8 +68,11 @@ export const GraphicsPage: React.FC = () => {
   const [autoRefreshed, setAutoRefreshed] = useState(false);
   const [dbChecked, setDbChecked] = useState(false);
   const deviceRefreshedRef = useRef<number | null>(null);
-  /** "<slot>.description" / "<slot>.label" while a cell is being written. */
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  // Inline editing (same contract as the Inputs page): the cell shows text, a double-click opens
+  // an input with a save button, Enter / the button writes it, Escape restores the old text.
+  const [editingCell, setEditingCell] = useState<{ slot: number; field: GraphicField } | null>(null);
+  const [editValue, setEditValue] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   // Auto-scroll feature state
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -358,11 +333,11 @@ export const GraphicsPage: React.FC = () => {
    * Full Label ≤ 20 characters, Label ≤ 8 and stored uppercase, and neither may repeat another row.
    */
   const commitGraphicText = useCallback(
-    async (item: Graphic, field: 'description' | 'label', text: string) => {
+    async (item: Graphic, field: GraphicField, text: string) => {
       if (!selectedDevice) return;
 
-      const slot = Number(String(item.graphicId || item.Graphic_ID || '').replace(/\D+/g, ''));
-      if (!Number.isFinite(slot) || slot < 1) return;
+      const slot = slotOf(item);
+      if (slot === 0) return;
 
       const trimmed = field === 'label' ? text.trim().toUpperCase() : text.trim();
       const max = field === 'label' ? MAX_LABEL : MAX_FULL_LABEL;
@@ -385,8 +360,6 @@ export const GraphicsPage: React.FC = () => {
         return;
       }
 
-      const busy = `${slot}.${field}`;
-      setBusyKey(busy);
       setError(null);
       try {
         await GraphicRefreshApi.updateGraphic(selectedDevice.serialNumber, panelIdOf(selectedDevice), slot - 1, {
@@ -401,12 +374,57 @@ export const GraphicsPage: React.FC = () => {
         );
       } catch (err) {
         setError(err instanceof Error ? err.message : 'The write failed.');
-      } finally {
-        setBusyKey(null);
       }
     },
     [selectedDevice, graphics, panelIdOf]
   );
+
+  /** Open the editor of one cell with its current text. */
+  const handleCellDoubleClick = (item: Graphic, field: GraphicField) => {
+    const slot = slotOf(item);
+    if (slot === 0) return;
+    setEditingCell({ slot, field });
+    setEditValue((field === 'label' ? item.graphicLabel : item.graphicFullLabel) || '');
+  };
+
+  const handleEditCancel = () => {
+    setEditingCell(null);
+    setEditValue('');
+  };
+
+  /** Save the open cell (Enter, the save button, or leaving the field) and close it. */
+  const handleEditSave = async () => {
+    if (!editingCell) {
+      setEditingCell(null);
+      return;
+    }
+
+    const { slot, field } = editingCell;
+    const item = graphics.find(row => slotOf(row) === slot);
+    if (!item) {
+      handleEditCancel();
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      await commitGraphicText(item, field, editValue);
+    } finally {
+      setIsSaving(false);
+      setEditingCell(null);
+      setEditValue('');
+    }
+  };
+
+  const handleEditKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      void handleEditSave();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      handleEditCancel();
+    }
+  };
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sortState, setSortState] = useState<{ sortColumn: string; sortDirection: 'ascending' | 'descending' } | undefined>();
@@ -478,14 +496,46 @@ export const GraphicsPage: React.FC = () => {
         if (isEmptyRow(item)) {
           return <TableCellLayout></TableCellLayout>;
         }
-        const slot = Number(String(item.graphicId || '').replace(/\D+/g, ''));
+        const slot = slotOf(item);
+        const isEditing = editingCell?.slot === slot && editingCell?.field === 'description';
+
         return (
-          <TableCellLayout className={styles.editableCell}>
-            <GraphicTextCell
-              value={item.graphicFullLabel || ''}
-              busy={busyKey === `${slot}.description`}
-              onCommit={text => void commitGraphicText(item, 'description', text)}
-            />
+          <TableCellLayout>
+            {isEditing ? (
+              <div className={styles.editInputContainer}>
+                <input
+                  type="text"
+                  className={`${styles.editInput} ${styles.flex1}`}
+                  value={editValue}
+                  onChange={(e) => setEditValue(e.target.value)}
+                  onBlur={handleEditSave}
+                  onKeyDown={handleEditKeyDown}
+                  autoFocus
+                  disabled={isSaving}
+                  placeholder="Enter full label"
+                  aria-label="Edit full label"
+                />
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void handleEditSave();
+                  }}
+                  disabled={isSaving}
+                  className={styles.saveButton}
+                  title="Save"
+                >
+                  <SaveRegular className={styles.iconMedium} />
+                </button>
+              </div>
+            ) : (
+              <div
+                className={styles.editableCell}
+                onDoubleClick={() => handleCellDoubleClick(item, 'description')}
+                title="Double-click to edit"
+              >
+                <Text size={200} weight="regular">{item.graphicFullLabel || ''}</Text>
+              </div>
+            )}
           </TableCellLayout>
         );
       },
@@ -500,14 +550,46 @@ export const GraphicsPage: React.FC = () => {
         if (isEmptyRow(item)) {
           return <TableCellLayout></TableCellLayout>;
         }
-        const slot = Number(String(item.graphicId || '').replace(/\D+/g, ''));
+        const slot = slotOf(item);
+        const isEditing = editingCell?.slot === slot && editingCell?.field === 'label';
+
         return (
-          <TableCellLayout className={styles.editableCell}>
-            <GraphicTextCell
-              value={item.graphicLabel || ''}
-              busy={busyKey === `${slot}.label`}
-              onCommit={text => void commitGraphicText(item, 'label', text)}
-            />
+          <TableCellLayout>
+            {isEditing ? (
+              <div className={styles.editInputContainer}>
+                <input
+                  type="text"
+                  className={`${styles.editInput} ${styles.flex1}`}
+                  value={editValue}
+                  onChange={(e) => setEditValue(e.target.value)}
+                  onBlur={handleEditSave}
+                  onKeyDown={handleEditKeyDown}
+                  autoFocus
+                  disabled={isSaving}
+                  placeholder="Enter label"
+                  aria-label="Edit label"
+                />
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void handleEditSave();
+                  }}
+                  disabled={isSaving}
+                  className={styles.saveButton}
+                  title="Save"
+                >
+                  <SaveRegular className={styles.iconMedium} />
+                </button>
+              </div>
+            ) : (
+              <div
+                className={styles.editableCell}
+                onDoubleClick={() => handleCellDoubleClick(item, 'label')}
+                title="Double-click to edit"
+              >
+                <Text size={200} weight="regular">{item.graphicLabel || ''}</Text>
+              </div>
+            )}
           </TableCellLayout>
         );
       },

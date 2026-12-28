@@ -43,6 +43,7 @@ import {
   ErrorCircleRegular,
   InfoRegular,
   CodeRegular,
+  SaveRegular,
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { API_BASE_URL } from '@t3-react/config/constants';
@@ -451,22 +452,39 @@ export const ProgramsPage: React.FC = () => {
         return (
           <TableCellLayout>
             {isEditing ? (
-              <input
-                type="text"
-                className={styles.editInput}
-                value={editValue}
-                onChange={(e) => setEditValue(e.target.value)}
-                onBlur={handleEditSave}
-                onKeyDown={handleEditKeyDown}
-                autoFocus
-                disabled={isSaving}
-                placeholder="Enter full label"
-                aria-label="Edit full label"
-              />
+              <div className={styles.editInputContainer} onDoubleClick={(e) => e.stopPropagation()}>
+                <input
+                  type="text"
+                  className={`${styles.editInput} ${styles.flex1}`}
+                  value={editValue}
+                  onChange={(e) => setEditValue(e.target.value)}
+                  onBlur={handleEditSave}
+                  onKeyDown={handleEditKeyDown}
+                  autoFocus
+                  disabled={isSaving}
+                  placeholder="Enter full label"
+                  aria-label="Edit full label"
+                />
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void handleEditSave();
+                  }}
+                  disabled={isSaving}
+                  className={styles.saveButton}
+                  title="Save"
+                >
+                  <SaveRegular className={styles.iconMedium} />
+                </button>
+              </div>
             ) : (
               <div
                 className={styles.editableCell}
-                onDoubleClick={() => handleCellDoubleClick(item, 'programLabel', item.programLabel ?? '')}
+                onDoubleClick={(e) => {
+                  // Editing this cell must not also open the Control Basic drawer (the row handles that).
+                  e.stopPropagation();
+                  handleCellDoubleClick(item, 'programLabel', item.programLabel ?? '');
+                }}
                 title="Double-click to edit"
               >
                 <Text size={200} weight="regular">{item.programLabel ?? ''}</Text>
@@ -603,22 +621,39 @@ export const ProgramsPage: React.FC = () => {
         return (
           <TableCellLayout>
             {isEditing ? (
-              <input
-                type="text"
-                className={styles.editInput}
-                value={editValue}
-                onChange={(e) => setEditValue(e.target.value)}
-                onBlur={handleEditSave}
-                onKeyDown={handleEditKeyDown}
-                autoFocus
-                disabled={isSaving}
-                placeholder="Enter label"
-                aria-label="Edit label"
-              />
+              <div className={styles.editInputContainer} onDoubleClick={(e) => e.stopPropagation()}>
+                <input
+                  type="text"
+                  className={`${styles.editInput} ${styles.flex1}`}
+                  value={editValue}
+                  onChange={(e) => setEditValue(e.target.value)}
+                  onBlur={handleEditSave}
+                  onKeyDown={handleEditKeyDown}
+                  autoFocus
+                  disabled={isSaving}
+                  placeholder="Enter label"
+                  aria-label="Edit label"
+                />
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void handleEditSave();
+                  }}
+                  disabled={isSaving}
+                  className={styles.saveButton}
+                  title="Save"
+                >
+                  <SaveRegular className={styles.iconMedium} />
+                </button>
+              </div>
             ) : (
               <div
                 className={styles.editableCell}
-                onDoubleClick={() => handleCellDoubleClick(item, 'programList', item.programList || '')}
+                onDoubleClick={(e) => {
+                  // Editing this cell must not also open the Control Basic drawer (the row handles that).
+                  e.stopPropagation();
+                  handleCellDoubleClick(item, 'programList', item.programList || '');
+                }}
                 title="Double-click to edit"
               >
                 <Text size={200} weight="regular">{item.programList || ''}</Text>

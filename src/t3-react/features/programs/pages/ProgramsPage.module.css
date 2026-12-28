@@ -518,6 +518,21 @@
   cursor: not-allowed;
 }
 
+.editInputContainer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.flex1 {
+  flex: 1;
+}
+
+.iconMedium {
+  font-size: 18px;
+}
+
 /* Save button for inline editing */
 .saveButton {
   padding: 2px 4px;
