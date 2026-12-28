@@ -566,3 +566,80 @@
 .rotating {
   animation: rotate 1s linear infinite;
 }
+
+/* ============================================================================
+   PID GRID CELL STYLES
+   ============================================================================ */
+
+.headerText {
+  font-size: 12px;
+  font-weight: 600;
+  color: #323130;
+  white-space: nowrap;
+}
+
+/* Centred header — the A/M column. `flex: 1 0 auto` fills the header cell without being
+   squeezed below its text, so the label stays centred at any column width. */
+.headerTextCenter {
+  flex: 1 0 auto;
+  display: flex;
+  justify-content: center;
+  /* keeps the column wide enough for the label (the desktop A/M column is 80 px) */
+  min-width: 48px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #323130;
+  white-space: nowrap;
+}
+
+/* Read-only cells (Input, Value, Units, Setpoint, Set V..., Action) */
+.readOnlyCell {
+  font-size: 12px;
+  color: #323130;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Auto / Manual switch in the A/M column — switch only, centred */
+.autoManualContainer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.autoManualSwitch {
+  transform: scale(0.85);
+  transform-origin: center;
+}
+
+/* Hour / Min picker in the Time column */
+.editSelect {
+  width: 100%;
+  height: 20px;
+  padding: 0 2px;
+  border: none;
+  border-bottom: 1px solid #0078d4;
+  border-radius: 0;
+  background: transparent;
+  color: #323130;
+  font-size: 12px;
+  font-family: 'Segoe UI', sans-serif;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.editSelect:hover {
+  border-bottom-color: #106ebe;
+}
+
+.editSelect:focus {
+  border-bottom: 2px solid #0078d4;
+}
+
+.editSelect:disabled {
+  border-bottom-color: #c8c6c4;
+  color: #a19f9d;
+  cursor: not-allowed;
+}

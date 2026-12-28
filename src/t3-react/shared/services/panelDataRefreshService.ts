@@ -14,6 +14,7 @@ import { T3Transport } from '@transport/core/T3Transport';
 import { EntryType } from '@transport/types/message-enums';
 import { T3Database } from '@db';
 import { API_BASE_URL } from '@t3-react/config/constants';
+import { INPUT_ANALOG_RANGES } from '@t3-shared/data/rangeTables';
 import LogUtil from '@hvac/Util/LogUtil';
 
 export type PointType = 'input' | 'output' | 'variable' | 'program' | 'schedule' | 'pidloop' | 'holiday' | 'trendlog' | 'alarm' | 'graphic';
@@ -530,20 +531,49 @@ export class PanelDataRefreshService {
       transformed.holiday1 = item.holiday1?.toString();
       transformed.holiday2 = item.holiday2?.toString();
     } else if (type === 'pidloop') {
-      // PID Loop transformation - map C++ fields to database format
-      const indexValue = item.index?.toString() || item.pidLoopIndex;
-      transformed.PID_ID = indexValue ? `PID${parseInt(indexValue) + 1}` : undefined;
+      // PID Loop transformation.
+      //
+      // PID_TABLE mirrors the desktop controller grid cell for cell
+      // (global_function.cpp SaveToAccess, case BAC_PID): the columns are the text the
+      // grid shows, not the raw words — and the write DTO is camelCase
+      // (api/src/t3_device/routes/pid_batch_routes.rs, PidUpdate).
+      //
+      // Action 17 keys: index, id, pid, input_panel, input_type, input_number,
+      // input_value, units, auto_manual, output_value, setpoint_panel,
+      // setpoint_type, setpoint_number, setpoint_value, time_type, action,
+      // proportional, integral, differential, bias
+      const indexValue = item.index?.toString() ?? item.pidLoopIndex;
+      const loopIndex = Number(indexValue);
+      transformed.PID_ID = Number.isFinite(loopIndex) ? String(loopIndex + 1) : undefined;
       transformed.panel = item.pid?.toString() || item.panel;
-      transformed.label = item.label;
-      transformed.full_label = item.description || item.full_label || item.fullLabel;
-      transformed.auto_manual = item.auto_manual?.toString() || item.autoManual?.toString();
-      transformed.input = item.input?.toString();
-      transformed.output = item.output?.toString();
-      transformed.setpoint = item.setpoint?.toString();
-      transformed.proportional = item.proportional?.toString();
-      transformed.integral = item.integral?.toString();
-      transformed.derivative = item.derivative?.toString();
-      transformed.status = item.status?.toString();
+
+      // Point references print as "1-IN3" / "1-VAR2" / "1-OUT1"; the label of the
+      // point lives in INPUT_TABLE / VARIABLE_TABLE, which this transform cannot see.
+      const pointRef = (panel: any, pointType: any, number: any): string => {
+        const kind = { 1: 'OUT', 2: 'IN', 3: 'VAR' }[Number(pointType)];
+        if (!kind) return '';
+        return `${Number(panel)}-${kind}${Number(number) + 1}`;
+      };
+      const inputUnits = (): string => {
+        const option = INPUT_ANALOG_RANGES.find(entry => entry.value === Number(item.units));
+        const unit = option?.unit ?? '';
+        return unit === 'Deg.C' ? '\u00b0C' : unit === 'Deg.F' ? '\u00b0F' : unit;
+      };
+      const dataBias = Number(item.bias ?? 0);
+
+      transformed.inputField = pointRef(item.input_panel, item.input_type, item.input_number);
+      transformed.inputValue = (Number(item.input_value ?? 0) / 1000).toFixed(1);
+      transformed.units = inputUnits();
+      transformed.autoManual = Number(item.auto_manual ?? 0) === 0 ? 'Auto' : 'Manual';
+      transformed.outputField = `${(Number(item.output_value ?? 0) / 1000).toFixed(1)}%`;
+      transformed.setValue = pointRef(item.setpoint_panel, item.setpoint_type, item.setpoint_number);
+      transformed.unitsState = '';
+      transformed.actionField = Number(item.action ?? 0) === 0 ? '-' : '+';
+      transformed.proportional = String(Number(item.proportional ?? 0));
+      transformed.resetField = String(Number(item.integral ?? 0));
+      transformed.rate = (Number(item.differential ?? 0) / 100).toFixed(2);
+      transformed.bias = String(dataBias <= 100 ? dataBias : 0);
+      transformed.status = item.status?.toString() ?? '';
     } else if (type === 'holiday') {
       // Holiday transformation - map C++ fields to database format
       const indexValue = item.index?.toString() || item.holidayIndex;

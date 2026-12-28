@@ -27,13 +27,18 @@ pub struct BatchSavePidsRequest {
 pub struct PidUpdate {
     #[serde(rename = "PID_ID")]
     pub pid_id: Option<String>,
+    pub input_field: Option<String>,
+    pub input_value: Option<String>,
+    pub units: Option<String>,
     pub auto_manual: Option<String>,
-    pub input: Option<String>,
-    pub output: Option<String>,
-    pub setpoint: Option<String>,
+    pub output_field: Option<String>,
+    pub set_value: Option<String>,
+    pub units_state: Option<String>,
+    pub action_field: Option<String>,
     pub proportional: Option<String>,
-    pub integral: Option<String>,
-    pub derivative: Option<String>,
+    pub reset_field: Option<String>,
+    pub rate: Option<String>,
+    pub bias: Option<String>,
     pub status: Option<String>,
 }
 
@@ -134,12 +139,17 @@ async fn execute_batch_save(
                     .filter(pid_controllers::Column::SerialNumber.eq(serial))
                     .filter(pid_controllers::Column::LoopField.eq(pid_id))
                     .col_expr(pid_controllers::Column::AutoManual, Expr::value(pid_update.auto_manual.clone()))
-                    .col_expr(pid_controllers::Column::InputField, Expr::value(pid_update.input.clone()))
-                    .col_expr(pid_controllers::Column::OutputField, Expr::value(pid_update.output.clone()))
-                    .col_expr(pid_controllers::Column::SetValue, Expr::value(pid_update.setpoint.clone()))
+                    .col_expr(pid_controllers::Column::InputField, Expr::value(pid_update.input_field.clone()))
+                    .col_expr(pid_controllers::Column::InputValue, Expr::value(pid_update.input_value.clone()))
+                    .col_expr(pid_controllers::Column::Units, Expr::value(pid_update.units.clone()))
+                    .col_expr(pid_controllers::Column::OutputField, Expr::value(pid_update.output_field.clone()))
+                    .col_expr(pid_controllers::Column::SetValue, Expr::value(pid_update.set_value.clone()))
+                    .col_expr(pid_controllers::Column::UnitsState, Expr::value(pid_update.units_state.clone()))
+                    .col_expr(pid_controllers::Column::ActionField, Expr::value(pid_update.action_field.clone()))
                     .col_expr(pid_controllers::Column::Proportional, Expr::value(pid_update.proportional.clone()))
-                    .col_expr(pid_controllers::Column::ResetField, Expr::value(pid_update.integral.clone()))
-                    .col_expr(pid_controllers::Column::Rate, Expr::value(pid_update.derivative.clone()))
+                    .col_expr(pid_controllers::Column::ResetField, Expr::value(pid_update.reset_field.clone()))
+                    .col_expr(pid_controllers::Column::Rate, Expr::value(pid_update.rate.clone()))
+                    .col_expr(pid_controllers::Column::Bias, Expr::value(pid_update.bias.clone()))
                     .col_expr(pid_controllers::Column::Status, Expr::value(pid_update.status.clone()))
                     .exec(&txn)
                     .await;
@@ -168,12 +178,17 @@ async fn execute_batch_save(
                     serial_number: Set(serial),
                     loop_field: Set(Some(pid_id.to_string())),
                     auto_manual: Set(pid_update.auto_manual.clone()),
-                    input_field: Set(pid_update.input.clone()),
-                    output_field: Set(pid_update.output.clone()),
-                    set_value: Set(pid_update.setpoint.clone()),
+                    input_field: Set(pid_update.input_field.clone()),
+                    input_value: Set(pid_update.input_value.clone()),
+                    units: Set(pid_update.units.clone()),
+                    output_field: Set(pid_update.output_field.clone()),
+                    set_value: Set(pid_update.set_value.clone()),
+                    units_state: Set(pid_update.units_state.clone()),
+                    action_field: Set(pid_update.action_field.clone()),
                     proportional: Set(pid_update.proportional.clone()),
-                    reset_field: Set(pid_update.integral.clone()),
-                    rate: Set(pid_update.derivative.clone()),
+                    reset_field: Set(pid_update.reset_field.clone()),
+                    rate: Set(pid_update.rate.clone()),
+                    bias: Set(pid_update.bias.clone()),
                     status: Set(pid_update.status.clone()),
                     ..Default::default()
                 };
