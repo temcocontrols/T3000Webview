@@ -1,30 +1,38 @@
 /**
- * Documentation Sidebar
- * Left navigation tree with collapsible sections and tab switching
+ * Documentation sidebar.
+ *
+ * A single navigation tree — the sections of the guide you are reading (Standard or
+ * Developer), taken from the generated `docNavSections`. No tabs: the guide is switched
+ * from the dashboard or from the small link at the bottom of the tree.
  */
-
-import React, { useState } from 'react';
+import React from 'react';
 import { Text } from '@fluentui/react-components';
 import {
-  ChevronDownRegular,
-  ChevronRightRegular,
-  ChevronDoubleLeftRegular,
-  ChevronDoubleRightRegular,
-  BookRegular,
-  ArchiveRegular,
-  RocketRegular,
-  DesktopRegular,
-  DataUsageRegular,
   AppsListRegular,
-  CodeRegular,
+  AppFolderRegular,
+  ArchiveRegular,
+  ArrowRightRegular,
   BookOpenRegular,
+  BookRegular,
   ChevronDoubleDownRegular,
   ChevronDoubleUpRegular,
+  ChevronDoubleLeftRegular,
+  ChevronDoubleRightRegular,
+  ChevronDownRegular,
+  ChevronRightRegular,
+  CodeRegular,
+  DataUsageRegular,
+  DesktopRegular,
+  RocketRegular,
+  SettingsRegular,
   SparkleRegular,
 } from '@fluentui/react-icons';
-import { docStructure } from '../utils/docStructure';
-import { legacyDocsStructure } from '../utils/legacyDocsStructure';
-import { LegacyDocSidebar } from './LegacyDocSidebar';
+import {
+  DOC_GUIDES,
+  sectionsOfGuide,
+  type DocGuideId,
+  type DocNavSection,
+} from '../utils/docNav';
 import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import styles from './DocSidebar.module.css';
 
@@ -33,97 +41,59 @@ interface DocSidebarProps {
   onNavigate: (path: string) => void;
   expandedSections: Set<string>;
   onToggleSection: (title: string) => void;
+  guide: DocGuideId;
+  onGuideChange: (guide: DocGuideId) => void;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
 }
 
-type DocTab = 'user-guide' | 'legacy';
+const iconMap: Record<string, React.ReactElement> = {
+  Rocket: <RocketRegular />,
+  Desktop: <DesktopRegular />,
+  DataUsage: <DataUsageRegular />,
+  AppsList: <AppsListRegular />,
+  Code: <CodeRegular />,
+  BookOpen: <BookOpenRegular />,
+  Sparkle: <SparkleRegular />,
+  Settings: <SettingsRegular />,
+  AppFolder: <AppFolderRegular />,
+  Archive: <ArchiveRegular />,
+};
 
 export const DocSidebar: React.FC<DocSidebarProps> = ({
   currentPath,
   onNavigate,
   expandedSections,
   onToggleSection,
+  guide,
+  onGuideChange,
   isCollapsed = false,
   onToggleCollapse,
 }) => {
   const brand = useBrandText();
-  const [activeTab, setActiveTab] = useState<DocTab>(
-    currentPath.startsWith('legacy/') ? 'legacy' : 'user-guide'
-  );
+  const sections: DocNavSection[] = sectionsOfGuide(guide);
+  const otherGuide = DOC_GUIDES.find((g) => g.id !== guide);
 
-  const [legacyExpandedSections, setLegacyExpandedSections] = useState<Set<string>>(
-    new Set(['api', 'bacnet', 'bugs'])  // Default expanded sections
-  );
+  const allExpanded = sections.length > 0 && sections.every((s) => expandedSections.has(s.title));
 
-  const handleLegacyToggleSection = (folder: string) => {
-    const newExpanded = new Set(legacyExpandedSections);
-    if (newExpanded.has(folder)) {
-      newExpanded.delete(folder);
-    } else {
-      newExpanded.add(folder);
-    }
-    setLegacyExpandedSections(newExpanded);
-  };
-
-  // Handle expand/collapse all for user guide
   const handleExpandCollapseAll = () => {
-    if (activeTab === 'user-guide') {
-      // Check if all sections are expanded
-      const allExpanded = docStructure.every(section => expandedSections.has(section.title));
-
-      if (allExpanded) {
-        // Collapse all
-        docStructure.forEach(section => onToggleSection(section.title));
-      } else {
-        // Expand all
-        docStructure.forEach(section => {
-          if (!expandedSections.has(section.title)) {
-            onToggleSection(section.title);
-          }
-        });
-      }
+    if (allExpanded) {
+      sections.forEach((s) => onToggleSection(s.title));
     } else {
-      // Legacy docs - expand/collapse all
-      const allExpanded = legacyDocsStructure
-        .filter(section => section.items.length > 0)
-        .every(section => legacyExpandedSections.has(section.folder));
-
-      if (allExpanded) {
-        // Collapse all
-        setLegacyExpandedSections(new Set());
-      } else {
-        // Expand all
-        const allFolders = legacyDocsStructure
-          .filter(section => section.items.length > 0)
-          .map(section => section.folder);
-        setLegacyExpandedSections(new Set(allFolders));
-      }
+      sections.forEach((s) => {
+        if (!expandedSections.has(s.title)) onToggleSection(s.title);
+      });
     }
-  };
-
-  // Check if all are expanded
-  const allExpanded = activeTab === 'user-guide'
-    ? docStructure.every(section => expandedSections.has(section.title))
-    : legacyDocsStructure
-        .filter(section => section.items.length > 0)
-        .every(section => legacyExpandedSections.has(section.folder));
-
-  // Icon mapping
-  const iconMap: Record<string, React.ReactElement> = {
-    Rocket: <RocketRegular />,
-    Desktop: <DesktopRegular />,
-    DataUsage: <DataUsageRegular />,
-    AppsList: <AppsListRegular />,
-    Code: <CodeRegular />,
-    BookOpen: <BookOpenRegular />,
-    Sparkle: <SparkleRegular />,
   };
 
   return (
     <div className={`${styles.sidebar} ${isCollapsed ? styles.collapsed : ''}`}>
       <div className={styles.header}>
-        {!isCollapsed && <Text weight="semibold" size={400}>Documentation</Text>}
+        {!isCollapsed && (
+          <Text weight="semibold" size={400}>
+            Documentation
+          </Text>
+        )}
         <div className={styles.headerButtons}>
           {!isCollapsed && (
             <button
@@ -135,7 +105,11 @@ export const DocSidebar: React.FC<DocSidebarProps> = ({
             </button>
           )}
           {onToggleCollapse && (
-            <button className={styles.collapseButton} onClick={onToggleCollapse} title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+            <button
+              className={styles.collapseButton}
+              onClick={onToggleCollapse}
+              title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
               {isCollapsed ? <ChevronDoubleRightRegular /> : <ChevronDoubleLeftRegular />}
             </button>
           )}
@@ -143,27 +117,8 @@ export const DocSidebar: React.FC<DocSidebarProps> = ({
       </div>
 
       {!isCollapsed && (
-        <div className={styles.tabs}>
-          <button
-            className={`${styles.tab} ${activeTab === 'user-guide' ? styles.tabActive : ''}`}
-            onClick={() => setActiveTab('user-guide')}
-          >
-            <BookRegular className={styles.tabIcon} />
-            <span>{brand('T3000')}</span>
-          </button>
-          <button
-            className={`${styles.tab} ${activeTab === 'legacy' ? styles.tabActive : ''}`}
-            onClick={() => setActiveTab('legacy')}
-          >
-            <ArchiveRegular className={styles.tabIcon} />
-            <span>Legacy</span>
-          </button>
-        </div>
-      )}
-
-      {!isCollapsed && activeTab === 'user-guide' && (
         <nav className={styles.nav}>
-          {docStructure.map((section) => {
+          {sections.map((section) => {
             const isExpanded = expandedSections.has(section.title);
 
             return (
@@ -178,13 +133,11 @@ export const DocSidebar: React.FC<DocSidebarProps> = ({
                     <ChevronRightRegular className={styles.chevron} />
                   )}
 
-                  {section.icon && (
-                    <span className={styles.sectionIcon}>
-                      {iconMap[section.icon] || <BookRegular />}
-                    </span>
-                  )}
+                  <span className={styles.sectionIcon}>{iconMap[section.icon] || <BookRegular />}</span>
 
-                  <Text weight="semibold" size={200} className={styles.sectionTitle}>{brand(section.title)}</Text>
+                  <Text weight="semibold" size={200} className={styles.sectionTitle}>
+                    {section.title}
+                  </Text>
 
                   <span className={styles.itemCount}>({section.items.length})</span>
                 </button>
@@ -192,10 +145,11 @@ export const DocSidebar: React.FC<DocSidebarProps> = ({
                 {isExpanded && (
                   <div className={styles.items}>
                     {section.items.map((item) => {
-                      // Highlight menu item if exact match OR if current path contains key part of item path
-                      const isActive = currentPath === item.path ||
-                                     currentPath.startsWith(item.path + '/') ||
-                                     (item.path.includes('control-messages') && currentPath.includes('control-messages'));
+                      const isActive =
+                        currentPath === item.path ||
+                        currentPath.startsWith(item.path + '/') ||
+                        (item.path.includes('control-messages') &&
+                          currentPath.includes('control-messages'));
 
                       return (
                         <button
@@ -215,13 +169,22 @@ export const DocSidebar: React.FC<DocSidebarProps> = ({
         </nav>
       )}
 
-      {!isCollapsed && activeTab === 'legacy' && (
-        <LegacyDocSidebar
-          currentPath={currentPath}
-          onNavigate={onNavigate}
-          expandedSections={legacyExpandedSections}
-          onToggleSection={handleLegacyToggleSection}
-        />
+      {!isCollapsed && otherGuide && (
+        <button
+          className={styles.guideSwitch}
+          onClick={() => onGuideChange(otherGuide.id)}
+          title={otherGuide.description}
+        >
+          <span className={styles.guideSwitchLabel}>
+            {otherGuide.id === 'developer' ? (
+              <CodeRegular className={styles.guideSwitchIcon} />
+            ) : (
+              <BookRegular className={styles.guideSwitchIcon} />
+            )}
+            <span>{otherGuide.label}</span>
+          </span>
+          <ArrowRightRegular className={styles.guideSwitchArrow} />
+        </button>
       )}
     </div>
   );

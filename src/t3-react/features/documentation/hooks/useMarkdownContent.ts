@@ -19,7 +19,7 @@ interface ResolvedDocPaths {
 }
 
 function buildDocPaths(path: string): { local: ResolvedDocPaths; githubRaw: ResolvedDocPaths } {
-  // Doc ids are docs-relative ("t3000/..." or "legacy/...") and DOCS_CONFIG
+  // Doc ids are docs-relative ("standard/..." or "developer/...") and DOCS_CONFIG
   // points at /docs, so the id maps to the file as-is - no prefix stripping.
   const normalized = path.replace(/^\/+/, '');
   const markdownPath = normalized.toLowerCase().endsWith('.md') ? normalized : `${normalized}.md`;
@@ -42,7 +42,7 @@ function rewriteRelativeImagePaths(markdown: string, path: string, assetBaseUrl:
   const baseDir = lastSlash >= 0 ? pathWithoutExt.slice(0, lastSlash) : '';
 
   // Convert markdown image refs like ![alt](images/foo.png)
-  // into absolute docs refs like ![alt](/docs/t3000/quick-start/images/foo.png).
+  // into absolute docs refs like ![alt](/docs/standard/getting-started/images/foo.png).
   return markdown.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (full, alt, rawUrl) => {
     const url = String(rawUrl).trim();
     if (!url) {

@@ -6,5 +6,5 @@
 export { DocSidebar } from './DocSidebar';
 export { DocContent } from './DocContent';
 export { DocBreadcrumb } from './DocBreadcrumb';
-export { LegacyDocSidebar } from './LegacyDocSidebar';
+export { DocHome } from './DocHome';
 export { ControlMessagesPage } from './ControlMessagesPage';

@@ -54,6 +54,8 @@ function brandFenced(block: string, brand: DocBrand): string {
     out = out
       .replace(/"T3000"(\s*):/g, `${key}$1:`)
       .replace(/"t3000"(\s*):/g, `${key}$1:`)
+      .replace(/<app>\.exe/g, brand.exe || `${brand.name}.exe`)
+      .replace(/<app>/g, brand.name)
       .replace(/(^|[\s(\[│┌├└─>])T3000(?=$|[\s)\],;:'’])/gm, `$1${brand.name}`);
   }
   return out;

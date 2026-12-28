@@ -1,9 +1,10 @@
 /**
  * Documentation Content Area
- * Renders markdown content with User Guide / Technical tabs
+ *
+ * Renders one markdown page. There are no per-page User/Developer tabs any more: the guide
+ * switch in the sidebar decides which page you are reading (`standard/...` or `developer/...`).
  */
-
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Text, Spinner } from '@fluentui/react-components';
 import { Marked } from 'marked';
 import { useMarkdownContent } from '../hooks/useMarkdownContent';
@@ -17,24 +18,15 @@ interface DocContentProps {
   onNavigate?: (path: string) => void;
 }
 
-type DocMode = 'user' | 'technical' | 'example';
-
-interface ParsedContent {
-  hasUserGuide: boolean;
-  hasTechnical: boolean;
-  hasExample: boolean;
-  userGuideHtml: string;
-  technicalHtml: string;
-  fullHtml: string;
-}
+/** Pages a guide id can point at. */
+const CONTROL_MESSAGES_ID = 'developer/building-platform/control-messages/message-index';
+const DEVICE_SETTINGS_ID = 'developer/building-platform/device-settings-structure';
 
 /**
- * Resolve a relative markdown link (e.g. "03-editing-screens.md", "../README.md")
- * against the path of the document it appears in, and return the documentation
- * path used by the viewer/route (always prefixed with "t3000/").
+ * Resolve a relative markdown link (e.g. "../features/trendlogs.md") against the page it
+ * appears in and return the documentation id the viewer routes on.
  *
- * Absolute URLs, mailto:, in-page anchors and root-relative paths are not
- * touched — they should keep their default browser behaviour.
+ * Absolute URLs, mailto:, in-page anchors and root-relative paths are not touched.
  */
 function resolveDocPath(currentPath: string, href: string): string | null {
   const target = href.split('#')[0].split('?')[0].trim();
@@ -63,37 +55,32 @@ function resolveDocPath(currentPath: string, href: string): string | null {
 
   const docPath = resolved.join('/');
   if (!docPath) return null;
-  return docPath.startsWith('t3000/') ? docPath : `t3000/${docPath}`;
+  return docPath.startsWith('standard/') || docPath.startsWith('developer/') ? docPath : `standard/${docPath}`;
 }
 
-/**
- * Slug used for heading anchors, so documents can link to a section with
- * `[text](#some-heading)` exactly like they do on GitHub.
- */
+/** Slug used for heading anchors, so documents can link to a section with "#anchor". */
 function slugify(text: string): string {
   return text
-    .replace(/<[^>]+>/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .trim()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/\s+/g, '-');
 }
 
 /** Give every heading an id so in-page `#anchor` links have something to scroll to. */
 function addHeadingAnchors(html: string): string {
-  return html.replace(/<h([1-6])>([\s\S]*?)<\/h\1>/g, (match, level, inner) => {
-    if (/id=/.test(match)) return match;
-    return `<h${level} id="${slugify(inner)}">${inner}</h${level}>`;
+  return html.replace(/<h([23])>(.*?)<\/h\1>/gi, (match, level, content) => {
+    const text = String(content).replace(/<[^>]+>/g, '');
+    const id = slugify(text);
+    return id ? `<h${level} id="${id}">${content}</h${level}>` : match;
   });
 }
 
-/**
- * External links (http/https) open in a new tab. Internal documentation links
- * are left untouched — those are routed by the click handler below.
- */
+/** External links open in a new tab. */
 function externalLinksInNewTab(html: string): string {
   return html.replace(
     /<a\s+href="(https?:\/\/[^"]+)"/gi,
-    '<a target="_blank" rel="noopener noreferrer" href="$1"'
+    '<a target="_blank" rel="noopener noreferrer" href="$1"',
   );
 }
 
@@ -104,11 +91,11 @@ function processMarkdownHtml(html: string): string {
 
 export const DocContent: React.FC<DocContentProps> = ({ path, onNavigate }) => {
   const { content, loading, error } = useMarkdownContent(path);
-  const [mode, setMode] = useState<DocMode>('user');
+  const [showExample, setShowExample] = useState(false);
 
   // Markdown is injected as raw HTML, so relative links would otherwise be
-  // resolved by the browser against the app URL (e.g. "/03-editing-screens.md").
-  // Intercept them and route to the matching documentation page instead.
+  // resolved by the browser against the app URL. Intercept them and route
+  // to the matching documentation page instead.
   const handleMarkdownClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (!onNavigate) return;
     const anchor = (event.target as HTMLElement).closest?.('a');
@@ -131,84 +118,17 @@ export const DocContent: React.FC<DocContentProps> = ({ path, onNavigate }) => {
 
     event.preventDefault();
     onNavigate(docPath);
-  };  const parsedContent = useMemo<ParsedContent>(() => {
-    if (!content) {
-      return {
-        hasUserGuide: false,
-        hasTechnical: false,
-        hasExample: false,
-        userGuideHtml: '',
-        technicalHtml: '',
-        fullHtml: '',
-      };
-    }
+  };
 
-    // Check for section markers
-    const hasUserGuide = content.includes('<!-- USER-GUIDE -->');
-    const hasTechnical = content.includes('<!-- TECHNICAL -->');
-    const hasExample = path === 't3000/building-platform/device-settings-structure';
-
+  const html = useMemo(() => {
+    if (!content) return '';
     // Standard markdown (and GitHub) treats a single newline as a space, so
-    // hard-wrapped source lines reflow into one full-width paragraph. With
-    // `breaks: true` every wrapped line became a <br>, which made wrapped docs
-    // render as a ragged column that only filled part of the content area.
-    const marked = new Marked({
-      gfm: true,
-      breaks: false,
-    });
+    // hard-wrapped source lines reflow into one full-width paragraph.
+    const marked = new Marked({ gfm: true, breaks: false });
+    return processMarkdownHtml(marked.parse(content) as string);
+  }, [content]);
 
-    if (!hasUserGuide && !hasTechnical) {
-      // No sections, render all content
-      return {
-        hasUserGuide: false,
-        hasTechnical: false,
-        hasExample,
-        userGuideHtml: '',
-        technicalHtml: '',
-        fullHtml: processMarkdownHtml(marked.parse(content) as string),
-      };
-    }
-
-    // Extract user guide section
-    let userGuideContent = '';
-    if (hasUserGuide) {
-      if (hasTechnical) {
-        // Extract content between USER-GUIDE and TECHNICAL
-        const userGuideMatch = content.match(/<!-- USER-GUIDE -->([\s\S]*?)<!-- TECHNICAL -->/);
-        if (userGuideMatch) {
-          userGuideContent = userGuideMatch[1].trim();
-        }
-      } else {
-        // No technical section, take everything after USER-GUIDE
-        const userGuideMatch = content.match(/<!-- USER-GUIDE -->([\s\S]*)/);
-        if (userGuideMatch) {
-          userGuideContent = userGuideMatch[1].trim();
-        }
-      }
-    }
-
-    // Extract technical section
-    let technicalContent = '';
-    if (hasTechnical) {
-      // Take everything after TECHNICAL marker
-      const technicalMatch = content.match(/<!-- TECHNICAL -->([\s\S]*)/);
-      if (technicalMatch) {
-        technicalContent = technicalMatch[1].trim();
-      }
-    }
-
-    return {
-      hasUserGuide,
-      hasTechnical,
-      hasExample,
-      userGuideHtml: userGuideContent ? processMarkdownHtml(marked.parse(userGuideContent) as string) : '',
-      technicalHtml: technicalContent ? processMarkdownHtml(marked.parse(technicalContent) as string) : '',
-      fullHtml: processMarkdownHtml(marked.parse(content) as string),
-    };
-  }, [content, path]);
-
-  // Show custom Control Messages component for the message index
-  if (path === 't3000/building-platform/control-messages/message-index' && onNavigate) {
+  if (path === CONTROL_MESSAGES_ID && onNavigate) {
     return <ControlMessagesPage onNavigate={onNavigate} />;
   }
 
@@ -217,83 +137,66 @@ export const DocContent: React.FC<DocContentProps> = ({ path, onNavigate }) => {
       <div className={styles.contentLoading}>
         <div className={styles.loading}>
           <Spinner size="tiny" />
-          <Text size={200} weight="regular">Loading documentation...</Text>
+          <Text size={200} weight="regular">
+            Loading documentation...
+          </Text>
         </div>
       </div>
     );
   }
 
   if (error) {
-    const normalized = path.startsWith('legacy/') ? path.replace('legacy/', '') : path;
-    const markdownPath = normalized.toLowerCase().endsWith('.md') ? normalized : `${normalized}.md`;
-    const localPath = `${DOCS_CONFIG.baseUrl}/${markdownPath}`;
-    const githubPath = `${DOCS_CONFIG.githubRawUrl}/${markdownPath}`;
-
+    const markdownPath = path.toLowerCase().endsWith('.md') ? path : `${path}.md`;
     return (
       <div className={styles.error}>
-        <Text weight="semibold" size={500}>Error loading documentation</Text>
+        <Text weight="semibold" size={500}>
+          Error loading documentation
+        </Text>
         <Text size={300}>{error.message}</Text>
         <Text size={200} className={styles.errorHint}>
-          Tried local: {localPath}
+          Tried local: {DOCS_CONFIG.baseUrl}/{markdownPath}
         </Text>
         <Text size={200} className={styles.errorHint}>
-          Tried GitHub fallback: {githubPath}
+          Tried GitHub fallback: {DOCS_CONFIG.githubRawUrl}/{markdownPath}
         </Text>
+        {onNavigate && (
+          <button className={styles.docTab} onClick={() => onNavigate('')}>
+            <span>Open the documentation home</span>
+          </button>
+        )}
       </div>
     );
   }
 
-  const showTabs = parsedContent.hasUserGuide || parsedContent.hasTechnical || parsedContent.hasExample;
-
-  let contentToRender;
-  if (mode === 'example' && parsedContent.hasExample) {
-    contentToRender = <DeviceSettingsExample />;
-  } else {
-    const htmlToRender = showTabs
-      ? (mode === 'user' ? parsedContent.userGuideHtml : parsedContent.technicalHtml)
-      : parsedContent.fullHtml;
-    contentToRender = (
-      <div
-        className={styles.markdown}
-        onClick={handleMarkdownClick}
-        dangerouslySetInnerHTML={{ __html: htmlToRender }}
-      />
-    );
-  }
+  const canShowExample = path === DEVICE_SETTINGS_ID;
 
   return (
     <div className={styles.content}>
-      {showTabs && (
+      {canShowExample && (
         <div className={styles.docTabs}>
           <button
-            className={`${styles.docTab} ${mode === 'user' ? styles.docTabActive : ''}`}
-            onClick={() => setMode('user')}
-            disabled={!parsedContent.hasUserGuide}
+            className={`${styles.docTab} ${!showExample ? styles.docTabActive : ''}`}
+            onClick={() => setShowExample(false)}
           >
-            <span className={styles.docTabIcon}>☰</span>
-            <span>Overview</span>
+            <span>Reference</span>
           </button>
-          {parsedContent.hasTechnical && (
-            <button
-              className={`${styles.docTab} ${mode === 'technical' ? styles.docTabActive : ''}`}
-              onClick={() => setMode('technical')}
-            >
-              <span className={styles.docTabIcon}>&lt;/&gt;</span>
-              <span>Developer</span>
-            </button>
-          )}
-          {parsedContent.hasExample && (
-            <button
-              className={`${styles.docTab} ${mode === 'example' ? styles.docTabActive : ''}`}
-              onClick={() => setMode('example')}
-            >
-              <span className={styles.docTabIcon}>○</span>
-              <span>Example</span>
-            </button>
-          )}
+          <button
+            className={`${styles.docTab} ${showExample ? styles.docTabActive : ''}`}
+            onClick={() => setShowExample(true)}
+          >
+            <span>Example</span>
+          </button>
         </div>
       )}
-      {contentToRender}
+      {showExample && canShowExample ? (
+        <DeviceSettingsExample />
+      ) : (
+        <div
+          className={styles.markdown}
+          onClick={handleMarkdownClick}
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      )}
     </div>
   );
 };

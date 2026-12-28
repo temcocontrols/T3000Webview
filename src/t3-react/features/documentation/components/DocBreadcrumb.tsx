@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbButton, BreadcrumbDivider } from '@fluentui/react-components';
-import { getBreadcrumbs } from '../utils/docStructure';
+import { getBreadcrumbs } from '../utils/docNav';
 import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
 import styles from './DocBreadcrumb.module.css';
 

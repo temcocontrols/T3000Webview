@@ -24,7 +24,7 @@ const messages: Message[] = [
     number: 0,
     description: 'Load all cached data for a panel',
     usage: 'Initial panel view load',
-    path: 't3000/building-platform/control-messages/message-get-panel-data',
+    path: 'developer/building-platform/control-messages/message-get-panel-data',
   },
   {
     name: 'GET_INITIAL_DATA',
@@ -32,7 +32,7 @@ const messages: Message[] = [
     number: 1,
     description: 'Load graphics screen data',
     usage: 'Opening graphics editor',
-    path: 't3000/building-platform/control-messages/message-get-initial-data',
+    path: 'developer/building-platform/control-messages/message-get-initial-data',
   },
   {
     name: 'SAVE_GRAPHIC_DATA',
@@ -40,7 +40,7 @@ const messages: Message[] = [
     number: 2,
     description: 'Save graphics screen changes',
     usage: 'Saving graphics edits',
-    path: 't3000/building-platform/control-messages/message-save-graphic-data',
+    path: 'developer/building-platform/control-messages/message-save-graphic-data',
   },
   {
     name: 'UPDATE_ENTRY',
@@ -48,7 +48,7 @@ const messages: Message[] = [
     number: 3,
     description: 'Update single entry field',
     usage: 'Quick field update',
-    path: 't3000/building-platform/control-messages/message-update-entry',
+    path: 'developer/building-platform/control-messages/message-update-entry',
   },
   {
     name: 'GET_PANELS_LIST',
@@ -56,7 +56,7 @@ const messages: Message[] = [
     number: 4,
     description: 'Get all online panels',
     usage: 'Device list refresh',
-    path: 't3000/building-platform/control-messages/message-get-panels-list',
+    path: 'developer/building-platform/control-messages/message-get-panels-list',
   },
   {
     name: 'GET_PANEL_RANGE_INFO',
@@ -64,7 +64,7 @@ const messages: Message[] = [
     number: 5,
     description: 'Get panel range information',
     usage: 'Panel capability detection',
-    path: 't3000/building-platform/control-messages/message-5-get-panel-range-info',
+    path: 'developer/building-platform/control-messages/message-5-get-panel-range-info',
   },
   {
     name: 'GET_ENTRIES',
@@ -72,7 +72,7 @@ const messages: Message[] = [
     number: 6,
     description: 'Get multiple specific entries',
     usage: 'Batch data retrieval',
-    path: 't3000/building-platform/control-messages/message-get-entries',
+    path: 'developer/building-platform/control-messages/message-get-entries',
   },
   {
     name: 'LOAD_GRAPHIC_ENTRY',
@@ -80,7 +80,7 @@ const messages: Message[] = [
     number: 7,
     description: 'Load specific graphic entry',
     usage: 'Graphics screen display',
-    path: 't3000/building-platform/control-messages/message-get-initial-data',
+    path: 'developer/building-platform/control-messages/message-get-initial-data',
   },
   {
     name: 'OPEN_ENTRY_EDIT_WINDOW',
@@ -88,7 +88,7 @@ const messages: Message[] = [
     number: 8,
     description: 'Open entry edit dialog',
     usage: 'UI interaction',
-    path: 't3000/building-platform/control-messages/message-8-open-entry-edit-window',
+    path: 'developer/building-platform/control-messages/message-8-open-entry-edit-window',
   },
   {
     name: 'SAVE_IMAGE',
@@ -96,7 +96,7 @@ const messages: Message[] = [
     number: 9,
     description: 'Save graphic image file',
     usage: 'Graphics asset management',
-    path: 't3000/building-platform/control-messages/message-9-save-image',
+    path: 'developer/building-platform/control-messages/message-9-save-image',
   },
   {
     name: 'SAVE_LIBRARY_DATA',
@@ -104,7 +104,7 @@ const messages: Message[] = [
     number: 10,
     description: 'Save library data',
     usage: 'Library management',
-    path: 't3000/building-platform/control-messages/message-10-save-library-data',
+    path: 'developer/building-platform/control-messages/message-10-save-library-data',
   },
   {
     name: 'DELETE_IMAGE',
@@ -112,7 +112,7 @@ const messages: Message[] = [
     number: 11,
     description: 'Delete graphic image file',
     usage: 'Graphics asset cleanup',
-    path: 't3000/building-platform/control-messages/message-11-delete-image',
+    path: 'developer/building-platform/control-messages/message-11-delete-image',
   },
   {
     name: 'GET_SELECTED_DEVICE_INFO',
@@ -120,7 +120,7 @@ const messages: Message[] = [
     number: 12,
     description: 'Get selected device information',
     usage: 'Device context retrieval',
-    path: 't3000/building-platform/control-messages/message-12-get-selected-device-info',
+    path: 'developer/building-platform/control-messages/message-12-get-selected-device-info',
   },
   {
     name: 'BIND_DEVICE',
@@ -128,7 +128,7 @@ const messages: Message[] = [
     number: 13,
     description: 'Bind device to panel',
     usage: 'Device association',
-    path: 't3000/building-platform/control-messages/message-13-bind-device',
+    path: 'developer/building-platform/control-messages/message-13-bind-device',
   },
   {
     name: 'SAVE_NEW_LIBRARY_DATA',
@@ -136,7 +136,7 @@ const messages: Message[] = [
     number: 14,
     description: 'Save new library data',
     usage: 'Library creation',
-    path: 't3000/building-platform/control-messages/message-14-save-new-library-data',
+    path: 'developer/building-platform/control-messages/message-14-save-new-library-data',
   },
   {
     name: 'LOGGING_DATA',
@@ -144,7 +144,7 @@ const messages: Message[] = [
     number: 15,
     description: 'Bulk data collection (Action 15)',
     usage: 'Comprehensive data logging',
-    path: 't3000/building-platform/control-messages/message-15-logging-data',
+    path: 'developer/building-platform/control-messages/message-15-logging-data',
   },
   {
     name: 'UPDATE_WEBVIEW_LIST',
@@ -152,7 +152,7 @@ const messages: Message[] = [
     number: 16,
     description: 'Write values to device entries',
     usage: 'Updating setpoints, outputs, variables',
-    path: 't3000/building-platform/control-messages/message-update-webview-list',
+    path: 'developer/building-platform/control-messages/message-update-webview-list',
   },
   {
     name: 'GET_WEBVIEW_LIST',
@@ -160,7 +160,7 @@ const messages: Message[] = [
     number: 17,
     description: 'Read specific entry type with range',
     usage: 'Loading inputs, outputs, programs, etc.',
-    path: 't3000/building-platform/control-messages/message-17',
+    path: 'developer/building-platform/control-messages/message-17',
   },
 ];
 

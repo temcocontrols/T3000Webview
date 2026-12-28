@@ -1,0 +1,156 @@
+/* Documentation dashboard */
+
+.home {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 28px 48px;
+  background: #ffffff;
+  /* clear the inherited standard scrollbar props so the 6px webkit bar applies */
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.home::-webkit-scrollbar {
+  width: 6px !important;
+  height: 6px !important;
+}
+
+.home::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+.home::-webkit-scrollbar-thumb {
+  background: #c8c6c4 !important;
+  border-radius: 3px !important;
+}
+
+.home::-webkit-scrollbar-thumb:hover {
+  background: #a19f9d !important;
+}
+
+/* Firefox has no ::-webkit-scrollbar — it only understands the standard properties. */
+@supports not selector(::-webkit-scrollbar) {
+  .home {
+    scrollbar-width: thin;
+    scrollbar-color: #c8c6c4 transparent;
+  }
+}
+
+.title {
+  display: block;
+  color: #201f1e;
+  margin: 0 0 8px;
+}
+
+.summary {
+  display: block;
+  color: #605e5c;
+  max-width: 780px;
+  line-height: 1.5;
+  margin-bottom: 20px;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #0f6cbd;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.switch:hover {
+  color: #115ea3;
+  text-decoration: underline;
+}
+
+.switchIcon {
+  font-size: 14px;
+}
+
+.switchArrow {
+  font-size: 12px;
+}
+
+.guide {
+  border-top: 1px solid #edebe9;
+  padding: 22px 0 26px;
+}
+
+.guideHead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.guideTitle {
+  color: #201f1e;
+  margin: 0;
+}
+
+.guideCount {
+  color: #8a8886;
+  font-size: 12px;
+}
+
+.guideText {
+  display: block;
+  color: #605e5c;
+  margin: 4px 0 14px;
+}
+
+.sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 2px 24px;
+  margin-bottom: 14px;
+}
+
+.section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: left;
+  color: #323130;
+  font-size: 13px;
+}
+
+.section:hover {
+  background: #f3f2f1;
+  color: #0f6cbd;
+}
+
+.sectionName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sectionCount {
+  color: #a19f9d;
+  font-size: 11px;
+}
+
+.sectionArrow {
+  font-size: 11px;
+  color: #c8c6c4;
+  flex: 0 0 auto;
+}
+
+.section:hover .sectionArrow {
+  color: #0f6cbd;
+}

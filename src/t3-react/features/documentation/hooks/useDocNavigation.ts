@@ -1,84 +1,111 @@
 /**
- * Hook to manage documentation navigation state
+ * Documentation navigation state.
+ *
+ * Doc ids are docs-relative and carry their guide: `standard/...` or `developer/...`.
+ * The URL mirrors the id: `/t3000/documentation/standard/getting-started/overview`.
  */
-
 import { useState, useCallback, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { docStructure } from '../utils/docStructure';
+import {
+  findNavEntry,
+  guideInfo,
+  guideOfPath,
+  sectionsOfGuide,
+  type DocGuideId,
+} from '../utils/docNav';
 
-export function useDocNavigation(initialPath: string = 't3000/quick-start/overview') {
+const LAST_GUIDE_KEY = 't3.docs.guide';
+
+/** Sections open on arrival: the section of the page, plus the first section of the guide. */
+function initialExpanded(path: string): Set<string> {
+  const first = sectionsOfGuide(guideOfPath(path))[0]?.title;
+  const entry = findNavEntry(path);
+  return new Set([first, entry?.section.title].filter((t): t is string => !!t));
+}
+
+function storedGuide(): DocGuideId | null {
+  try {
+    const v = window.localStorage.getItem(LAST_GUIDE_KEY);
+    return v === 'standard' || v === 'developer' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function pathFromLocation(pathname: string, fallback: string): string {
+  const match = pathname.match(/\/t3000\/documentation\/?(.*)$/);
+  const rest = match?.[1]?.replace(/\/+$/, '') ?? '';
+  if (!rest) return fallback;
+  // a doc id always starts with its guide; a bare path belongs to the standard guide
+  return rest.startsWith('standard/') || rest.startsWith('developer/') ? rest : `standard/${rest}`;
+}
+
+export function useDocNavigation() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Extract doc path from URL
-  const getDocPathFromUrl = useCallback(() => {
-    const match = location.pathname.match(/\/t3000\/documentation\/(.*)/);
-    if (match && match[1]) {
-      // Doc ids are docs-relative and already carry their collection folder:
-      // "t3000/..." or "legacy/...". Only a bare path defaults to t3000.
-      const path = match[1];
-      return path.startsWith('t3000/') || path.startsWith('legacy/') ? path : `t3000/${path}`;
-    }
-    return initialPath;
-  }, [location.pathname, initialPath]);
+  const initial = pathFromLocation(location.pathname, guideInfo(storedGuide() ?? 'standard').home);
+  const [currentPath, setCurrentPath] = useState<string>(initial);
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(() => initialExpanded(initial));
 
-  const [currentPath, setCurrentPath] = useState<string>(getDocPathFromUrl());
-  const [expandedSections, setExpandedSections] = useState<Set<string>>(
-    new Set(['Shared DB'])
+  // URL → state: keep the guide's first section open and open the section the page lives in.
+  useEffect(() => {
+    const path = pathFromLocation(location.pathname, guideInfo(storedGuide() ?? 'standard').home);
+    setCurrentPath(path);
+    setExpandedSections((prev) => {
+      const next = new Set(prev);
+      const first = sectionsOfGuide(guideOfPath(path))[0]?.title;
+      if (first) next.add(first);
+      const entry = findNavEntry(path);
+      if (entry) next.add(entry.section.title);
+      return next;
+    });
+  }, [location.pathname]);
+
+  const navigateToDoc = useCallback(
+    (path: string) => {
+      if (!path) {
+        navigate('/t3000/documentation');
+        return;
+      }
+      setCurrentPath(path);
+      navigate(`/t3000/documentation/${path}`);
+    },
+    [navigate],
   );
 
-  // Auto-expand the section that contains the current page. Resolved from
-  // docStructure so every section (including newly added ones) is covered.
-  useEffect(() => {
-    const pathFromUrl = getDocPathFromUrl();
-    setCurrentPath(pathFromUrl);
+  const guide = guideOfPath(currentPath);
 
-    const containingSection = docStructure.find((section) =>
-      section.items.some(
-        (item) =>
-          pathFromUrl === item.path || pathFromUrl.startsWith(item.path + '/')
-      )
-    );
-
-    if (containingSection) {
-      setExpandedSections((prev) =>
-        prev.has(containingSection.title)
-          ? prev
-          : new Set(prev).add(containingSection.title)
-      );
-    }
-  }, [getDocPathFromUrl]);
-
-  const navigateToDoc = useCallback((path: string) => {
-    setCurrentPath(path);
-    // Update URL without the 't3000/' prefix since route already has it
-    const urlPath = path.replace(/^t3000\//, '');
-    navigate(`/t3000/documentation/${urlPath}`);
-  }, [navigate]);
+  /** Switch the guide and open its landing page (the dashboard of that guide). */
+  const switchGuide = useCallback(
+    (next: DocGuideId) => {
+      try {
+        window.localStorage.setItem(LAST_GUIDE_KEY, next);
+      } catch {
+        /* private mode — the switch still works for this session */
+      }
+      const info = guideInfo(next);
+      navigateToDoc(info.home);
+    },
+    [navigateToDoc],
+  );
 
   const toggleSection = useCallback((sectionTitle: string) => {
     setExpandedSections((prev) => {
       const next = new Set(prev);
-      if (next.has(sectionTitle)) {
-        next.delete(sectionTitle);
-      } else {
-        next.add(sectionTitle);
-      }
+      if (next.has(sectionTitle)) next.delete(sectionTitle);
+      else next.add(sectionTitle);
       return next;
     });
   }, []);
 
-  const isSectionExpanded = useCallback(
-    (sectionTitle: string) => {
-      return expandedSections.has(sectionTitle);
-    },
-    [expandedSections]
-  );
-
   return {
     currentPath,
+    guide,
+    guideInfo: guideInfo(guide),
+    expandedSections,
     navigateToDoc,
+    switchGuide,
     toggleSection,
-    isSectionExpanded,
   };
 }

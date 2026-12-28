@@ -86,58 +86,49 @@
   background: #e1dfdd;
 }
 
-.tabs {
-  display: flex;
-  gap: 0;
-  padding: 0;
-  background: #ffffff;
-  border-bottom: 1px solid #edebe9;
+.guideSwitch {
   flex-shrink: 0;
-}
-
-.tab {
-  flex: 1;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 6px;
+  width: 100%;
   padding: 10px 16px;
-  background: transparent;
   border: none;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 500;
-  color: #605e5c;
-  transition: all 0.2s ease;
-}
-
-.tab:hover {
-  color: #323130;
+  border-top: 1px solid #edebe9;
   background: #fafafa;
+  color: #605e5c;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
 }
 
-.tab.tabActive {
-  color: #0078d4;
-  border-bottom-color: #0078d4;
-  font-weight: 600;
+.guideSwitch:hover {
+  background: #f3f2f1;
+  color: #0f6cbd;
 }
 
-.tab.tabActive:hover {
-  background: #f9f9f9;
+.guideSwitchLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.tabIcon {
-  font-size: 18px;
+.guideSwitchIcon {
+  font-size: 14px;
+}
+
+.guideSwitchArrow {
+  font-size: 12px;
 }
 
 .nav {
   flex: 1;
   padding: 8px 0;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #c8c6c4 #f3f2f1;
+  /* clear the inherited standard scrollbar props so the 6px webkit bar applies */
+  scrollbar-width: auto;
+  scrollbar-color: auto;
 }
 
 .nav::-webkit-scrollbar {
@@ -145,7 +136,7 @@
 }
 
 .nav::-webkit-scrollbar-track {
-  background: #f3f2f1 !important;
+  background: transparent !important;
 }
 
 .nav::-webkit-scrollbar-thumb {
@@ -155,6 +146,14 @@
 
 .nav::-webkit-scrollbar-thumb:hover {
   background: #a19f9d !important;
+}
+
+/* Firefox has no ::-webkit-scrollbar — it only understands the standard properties. */
+@supports not selector(::-webkit-scrollbar) {
+  .nav {
+    scrollbar-width: thin;
+    scrollbar-color: #c8c6c4 transparent;
+  }
 }
 
 .section {

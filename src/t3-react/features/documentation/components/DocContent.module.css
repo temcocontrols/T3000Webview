@@ -6,6 +6,9 @@
   padding: 16px 24px 16px 24px;
   background: #ffffff;
   /* webkit fallbacks below */
+  /* clear the inherited standard scrollbar props so the 6px webkit bar applies */
+  scrollbar-width: auto;
+  scrollbar-color: auto;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -18,6 +21,8 @@
   padding: 16px 24px 16px 24px;
   background: #ffffff;
   /* webkit fallbacks below */
+  scrollbar-width: auto;
+  scrollbar-color: auto;
 }
 
 .content::-webkit-scrollbar {
@@ -35,6 +40,15 @@
 
 .content::-webkit-scrollbar-thumb:hover {
   background: #a19f9d !important;
+}
+
+/* Firefox has no ::-webkit-scrollbar — it only understands the standard properties. */
+@supports not selector(::-webkit-scrollbar) {
+  .content,
+  .contentLoading {
+    scrollbar-width: thin;
+    scrollbar-color: #c8c6c4 transparent;
+  }
 }
 
 /* Documentation Mode Tabs */
@@ -141,11 +155,15 @@
   margin-top: 0;
 }
 
+/* The global stylesheet gives h1..h6 a 6rem/3.75rem line-height (Material base); without an
+   explicit value here the 16px page title renders in a 78px line box, which reads as huge
+   top/bottom margins. Set the line-height and keep the margins tight. */
 .markdown h1 {
   font-size: 16px;
   font-weight: 600;
+  line-height: 1.5;
   margin: 0 0 14px 0;
-  padding-bottom: 6px;
+  padding-bottom: 8px;
   border-bottom: 1px solid #edebe9;
   color: #323130;
 }
@@ -153,13 +171,15 @@
 .markdown h2 {
   font-size: 14px;
   font-weight: 600;
-  margin: 12px 0 10px 0;
+  line-height: 1.5;
+  margin: 14px 0 10px 0;
   color: #323130;
 }
 
 .markdown h3 {
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.5;
   margin: 12px 0 8px 0;
   color: #323130;
 }
@@ -167,7 +187,8 @@
 .markdown h4 {
   font-size: 12px;
   font-weight: 600;
-  margin: 16px 0 8px 0;
+  line-height: 1.5;
+  margin: 14px 0 8px 0;
   color: #323130;
 }
 
