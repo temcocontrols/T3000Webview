@@ -608,3 +608,12 @@
 .rotating {
   animation: rotate 1s linear infinite;
 }
+
+/* The table is as wide as the pane, and Full Label is the column that takes the spare width: every other
+   column keeps the width it was given, so the narrow Edit column at the end stays narrow however wide
+   the window is. (Fluent writes the cell widths inline, hence the important.) */
+.scrollContainer :global(.fui-DataGridRow) > :nth-child(2) {
+  flex: 1 0 280px !important;
+  width: 280px !important;
+  max-width: none !important;
+}

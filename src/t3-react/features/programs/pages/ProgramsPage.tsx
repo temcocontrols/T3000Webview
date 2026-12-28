@@ -68,6 +68,31 @@ interface ProgramPoint {
   autoManual?: string;
 }
 
+/** `BAC_PROGRAM_ITEM_COUNT` in T3000 - the device holds sixteen programs. */
+const PROGRAM_SLOTS = 16;
+
+/**
+ * The device's run time for a program, in the words the desktop grid uses
+ * (BacnetProgram.cpp: `com_prg >= 50` is its "endless loop" mark, everything else is a millisecond count).
+ */
+function executionTimeText(value: string | undefined): string {
+  const text = (value ?? '').trim();
+  if (text === '') {
+    return '';
+  }
+  if (text.toLowerCase() === 'endless loop') {
+    return 'Endless Loop';
+  }
+  const ms = parseInt(text, 10);
+  if (!Number.isFinite(ms)) {
+    return '';
+  }
+  return ms >= 50 ? 'Endless Loop' : `${ms} ms`;
+}
+
+/** Auto or Manual in one word: the switch alone does not say which side is which. */
+const autoManualText = (value: string | undefined): string => ((isAutoMode(value) ?? true) ? 'Auto' : 'Manual');
+
 export const ProgramsPage: React.FC = () => {
   // [DISABLED] Auto-switch-to-next-device on scroll — commented out for now.
   // const { selectedDevice, treeData, selectDevice, getNextDevice, getFilteredDevices } = useDeviceTreeStore();
@@ -217,11 +242,12 @@ export const ProgramsPage: React.FC = () => {
     if (programs.length === 0) return;
     const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<ProgramPoint>[] = [
       { header: 'Program', accessor: p => p.programId },
-      { header: 'Full Label', accessor: p => p.programList },
+      { header: 'Full Label', accessor: p => p.programLabel },
       { header: 'Status', accessor: p => p.programStatus },
       { header: 'Auto/Manual', accessor: p => p.autoManual },
       { header: 'Size', accessor: p => p.programSize },
-      { header: 'Label', accessor: p => p.programLabel },
+      { header: 'Execution Time', accessor: p => executionTimeText(p.programPointer) },
+      { header: 'Label', accessor: p => p.programList },
     ];
     exportToCsv(programs, csvColumns, `programs_${selectedDevice?.serialNumber || 'export'}.csv`);
   };
@@ -231,11 +257,12 @@ export const ProgramsPage: React.FC = () => {
     if (rows.length === 0) return;
     const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<ProgramPoint>[] = [
       { header: 'Program', accessor: p => p.programId, setter: (p, v) => { p.programId = v; } },
-      { header: 'Full Label', accessor: p => p.programList, setter: (p, v) => { p.programList = v; } },
+      { header: 'Full Label', accessor: p => p.programLabel, setter: (p, v) => { p.programLabel = v; } },
       { header: 'Status', accessor: p => p.programStatus, setter: (p, v) => { p.programStatus = v; } },
       { header: 'Auto/Manual', accessor: p => p.autoManual, setter: (p, v) => { p.autoManual = v; } },
       { header: 'Size', accessor: p => p.programSize, setter: (p, v) => { p.programSize = v; } },
-      { header: 'Label', accessor: p => p.programLabel, setter: (p, v) => { p.programLabel = v; } },
+      { header: 'Execution Time', accessor: p => executionTimeText(p.programPointer), setter: (p, v) => { p.programPointer = v; } },
+      { header: 'Label', accessor: p => p.programList, setter: (p, v) => { p.programList = v; } },
     ];
     const imported = mapCsvToObjects(headers, rows, csvColumns, () => ({ serialNumber: selectedDevice?.serialNumber || 0 } as ProgramPoint));
     setPrograms(imported);
@@ -374,7 +401,7 @@ export const ProgramsPage: React.FC = () => {
       );
     }
     if (programs.length === 0) {
-      return Array(18).fill(null).map(() => ({
+      return Array(PROGRAM_SLOTS).fill(null).map(() => ({
         serialNumber: selectedDevice?.serialNumber || 0,
         programId: '', switchNode: '', programLabel: '', programList: '',
         programSize: '', programPointer: '', programStatus: '', autoManual: '',
@@ -491,6 +518,7 @@ export const ProgramsPage: React.FC = () => {
     // 4. Auto/Manual
     createTableColumn<ProgramPoint>({
       columnId: 'autoManual',
+      compare: (a, b) => autoManualText(a.autoManual).localeCompare(autoManualText(b.autoManual)),
       renderHeaderCell: () => (
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <span>Auto/Manual</span>
@@ -520,6 +548,7 @@ export const ProgramsPage: React.FC = () => {
           <TableCellLayout>
             <div
               onClick={handleToggle}
+              title={`Auto/Manual: ${autoManualText(item.autoManual)}`}
               style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}
             >
               <Switch
@@ -542,9 +571,10 @@ export const ProgramsPage: React.FC = () => {
         </TableCellLayout>
       ),
     }),
-    // 6. Execution time (Run Status)
+    // 6. Execution time (Run Status) - the device's millisecond count, in the desktop grid's words
     createTableColumn<ProgramPoint>({
       columnId: 'executionTime',
+      compare: (a, b) => (parseInt(a.programPointer || '0', 10) || 0) - (parseInt(b.programPointer || '0', 10) || 0),
       renderHeaderCell: () => (
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <span>Execution Time</span>
@@ -552,7 +582,7 @@ export const ProgramsPage: React.FC = () => {
       ),
       renderCell: (item) => (
         <TableCellLayout>
-          {!isEmptyRow(item) && (item.programPointer || '')}
+          {!isEmptyRow(item) && executionTimeText(item.programPointer)}
         </TableCellLayout>
       ),
     }),
@@ -598,29 +628,34 @@ export const ProgramsPage: React.FC = () => {
         );
       },
     }),
-    // 8. Programming column (last position)
+    // 8. Programming column (last position): the row's way into the Control Basic editor.
+    //    The row's double-click opens the same editor, so the button is the signpost rather than the only way in.
     createTableColumn<ProgramPoint>({
       columnId: 'programming',
-      renderHeaderCell: () => <span>Programming</span>,
+      renderHeaderCell: () => <span>Edit</span>,
       renderCell: (item) => {
         if (isEmptyRow(item)) {
           return <TableCellLayout></TableCellLayout>;
         }
 
+        const hint = `Open the Control Basic editor for program ${item.programId || ''}`;
+
         return (
           <TableCellLayout>
-            <Button
-              size="small"
-              appearance="subtle"
-              icon={<CodeRegular />}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenProgramming(item);
-              }}
-              title="Open programming editor"
-            >
-              Edit
-            </Button>
+            <Tooltip content={hint} relationship="label">
+              <Button
+                size="small"
+                appearance="subtle"
+                icon={<CodeRegular />}
+                aria-label={hint}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenProgramming(item);
+                }}
+              >
+                Edit
+              </Button>
+            </Tooltip>
           </TableCellLayout>
         );
       },
@@ -758,16 +793,18 @@ export const ProgramsPage: React.FC = () => {
                     onSortChange={handleSortChange}
                     resizableColumns
                     resizableColumnsOptions={{ autoFitColumns: false }}
+                    /* The table spans the pane; the spare width goes to Full Label (see the .spareWidth rule),
+                       never to the narrow Edit column at the end. */
                     style={{ width: '100%', border: '1px solid #d1d1d1', borderRadius: 0, backgroundColor: '#fff' }}
                     columnSizingOptions={{
-                      program: { idealWidth: 80, minWidth: 50 },
-                      fullLabel: { idealWidth: 300, minWidth: 100 },
-                      status: { idealWidth: 100, minWidth: 50 },
-                      autoManual: { idealWidth: 120, minWidth: 70 },
-                      size: { idealWidth: 100, minWidth: 40 },
-                      executionTime: { idealWidth: 150, minWidth: 70 },
-                      label: { idealWidth: 180, minWidth: 70 },
-                      programming: { idealWidth: 120, minWidth: 55 },
+                      program: { idealWidth: 84, minWidth: 60 },
+                      fullLabel: { idealWidth: 280, minWidth: 120 },
+                      status: { idealWidth: 96, minWidth: 60 },
+                      autoManual: { idealWidth: 118, minWidth: 78 },
+                      size: { idealWidth: 88, minWidth: 56 },
+                      executionTime: { idealWidth: 142, minWidth: 90 },
+                      label: { idealWidth: 132, minWidth: 78 },
+                      programming: { idealWidth: 96, minWidth: 96 },
                     }}
                   >
                     <DataGridHeader>
@@ -779,7 +816,10 @@ export const ProgramsPage: React.FC = () => {
                     </DataGridHeader>
                     <DataGridBody<ProgramPoint>>
                       {({ item, rowId }) => (
-                        <DataGridRow<ProgramPoint> key={rowId}>
+                        <DataGridRow<ProgramPoint>
+                          key={rowId}
+                          onDoubleClick={() => handleOpenProgramming(item)}
+                        >
                           {({ renderCell }) => (
                             <DataGridCell>{renderCell(item)}</DataGridCell>
                           )}
@@ -820,6 +860,8 @@ export const ProgramsPage: React.FC = () => {
         open={isProgrammingOpen}
         onOpenChange={setIsProgrammingOpen}
         selectedProgram={selectedProgramForProgramming}
+        serialNumber={selectedDevice?.serialNumber}
+        onWritten={() => { void fetchPrograms(); }}
       />
     </div>
   );

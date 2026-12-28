@@ -1,0 +1,274 @@
+/* The Control Basic editor: the program's name, one row of actions, the source, and the two panes
+   that answer for it - what just happened, and where the program sits in the 2000-byte pool. */
+
+.header {
+  padding: 10px 16px;
+  border-bottom: 1px solid #e1dfdd;
+}
+
+/* Two lines in the header: the editor's name with the program's number, then the program's own name and
+   whether the device is running it. */
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #201f1e;
+}
+
+.title__program {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #eff6fc;
+  color: #0f548c;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.subtitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.subtitle__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #605e5c;
+}
+
+.body {
+  padding: 0;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* One row of actions, grouped: what changes the device, what touches the file, and Help on its own. */
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.toolbar__group {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.toolbar__rule {
+  width: 1px;
+  height: 20px;
+  background: #e1dfdd;
+}
+
+.toolbar__spacer {
+  flex: 1 1 auto;
+}
+
+/* Small buttons with small glyphs: the label is what the reader is looking for, the icon only agrees
+   with it. Fluent sizes the icon slot itself, hence the overrides on its own class. */
+.action {
+  min-width: 0;
+  padding-inline: 8px;
+  column-gap: 4px;
+  font-size: 12px;
+}
+
+/* Square and flat: the actions read as labels on the drawer's own surface rather than as buttons
+   sitting on it. */
+.action:global(.fui-Button) {
+  border-radius: 0;
+}
+
+/* Send, the one that writes the device, keeps the accent colour it had as the primary button. */
+.action.accent:global(.fui-Button) {
+  color: #0f6cbd;
+  font-weight: 600;
+}
+
+.action.accent:global(.fui-Button):hover {
+  color: #115ea3;
+}
+
+.action > :global(span.fui-Button__icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  min-width: 14px;
+  height: 14px;
+  font-size: 14px;
+  line-height: 14px;
+}
+
+/* Fluent draws its glyphs at a fixed 24px; the button's own icon is the label's companion, not a
+   headline, so it is drawn at 14. */
+.action > :global(span.fui-Button__icon) > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* The source, with a strip that names it and counts it. */
+.editor {
+  flex: 1 1 auto;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #d1d1d1;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.editor__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid #e1dfdd;
+  background: #fafafa;
+  font-size: 12px;
+  color: #323130;
+}
+
+.editor__hint {
+  font-size: 11px;
+  color: #605e5c;
+}
+
+.editor__body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The two panes under the editor. */
+.panels {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 12px;
+  min-height: 148px;
+}
+
+.panel {
+  flex: 1 1 60%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel--memory {
+  flex: 0 0 212px;
+}
+
+.panel__head {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #323130;
+}
+
+/* What just happened: the compiler's own words, one line each. */
+.log {
+  flex: 1 1 auto;
+  min-height: 96px;
+  max-height: 176px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid #dbe3ec;
+  border-radius: 6px;
+  background: #f3f6fa;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  /* A thin bar of our own: the browser's default one is half the pane wide. */
+  scrollbar-width: thin;
+  scrollbar-color: #b8c2cc transparent;
+}
+
+.log::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.log::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.log::-webkit-scrollbar-thumb {
+  background: #b8c2cc;
+  border-radius: 3px;
+}
+
+.log::-webkit-scrollbar-thumb:hover {
+  background: #98a4b0;
+}
+
+.log__line {
+  color: #605e5c;
+  word-break: break-word;
+}
+
+.log__error {
+  color: #a4262c;
+  word-break: break-word;
+}
+
+/* Where the program sits in the device's pool. */
+.memory {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #dbe3ec;
+  border-radius: 6px;
+  background: #f3f6fa;
+  font-size: 12px;
+  color: #323130;
+}
+
+.memory__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.memory__row b {
+  font-weight: 600;
+  color: #201f1e;
+}
+
+.memory__bar {
+  height: 6px;
+  border-radius: 3px;
+  background: #e1dfdd;
+  overflow: hidden;
+}
+
+.memory__bar span {
+  display: block;
+  height: 100%;
+  background: #0078d4;
+  transition: width .2s ease;
+}

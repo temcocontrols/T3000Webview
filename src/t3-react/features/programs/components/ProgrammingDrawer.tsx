@@ -1,24 +1,20 @@
 /**
- * Programming Drawer Component
+ * Programming Drawer - the Control Basic editor: the program's source, the log that answers for it, the
+ * memory panel, and six actions - Send, Clear, Renumber, Load, Save and Refresh.
  *
- * Matches C++ BacnetProgramEdit window layout (BacnetProgramEdit.cpp)
- * - Code editor area (RichEdit control) - Using Monaco Editor
- * - Information/console window
- * - Memory statistics panel
- * - Action buttons (Send, Clear, Load, Save, Refresh, Help)
- *
- * C++ Reference: T3000-Source/T3000/BacnetProgramEdit.cpp
- * Dialog: IDD_DIALOG_BACNET_PROGRAM_EDIT
+ * The text is the device's: the drawer reads it through webview action 24 and hands it back through
+ * action 25, so the compiler and the disassembler stay where they already are, in the C++
+ * (see services/programCodeService.ts).
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Badge,
   Drawer,
   DrawerBody,
   DrawerHeader,
   DrawerHeaderTitle,
   Button,
-  Text,
 } from '@fluentui/react-components';
 import {
   Dismiss24Regular,
@@ -28,8 +24,12 @@ import {
   SendRegular,
   DeleteRegular,
   QuestionCircleRegular,
+  NumberSymbolRegular,
 } from '@fluentui/react-icons';
 import Editor from '@monaco-editor/react';
+import '@t3-react/shared/monacoSetup';
+import { readProgramCode, writeProgramCode } from '../services/programCodeService';
+import styles from './ProgrammingDrawer.module.css';
 
 interface ProgramPoint {
   serialNumber: number;
@@ -47,60 +47,175 @@ interface ProgrammingDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   selectedProgram: ProgramPoint | null;
+  /** The device the program belongs to, for the log line the API writes. */
+  serialNumber?: number;
+  /** Called after a program was sent, so the page can re-read the grid. */
+  onWritten?: () => void;
+}
+
+/** The device's program pool: 2000 bytes (BacnetProgramEdit.cpp: `bac_program_pool_size = 2000`). */
+const PROGRAM_POOL = 2000;
+
+/** `PRG7` -> 6: the device numbers programs from 1, the protocol from 0. */
+function indexOf(programId: string | undefined): number {
+  const digits = parseInt((programId ?? '').replace(/\D+/g, ''), 10);
+  return Number.isFinite(digits) && digits > 0 ? digits - 1 : -1;
+}
+
+/** Renumber the lines 10, 20, 30 ... as the desktop editor's Renumber does, leaving blank lines alone. */
+function renumbered(text: string): string {
+  let next = 10;
+  return text
+    .split(/\r?\n/)
+    .map((line) => {
+      const body = line.replace(/^\s*\d+\s*/, '').trimEnd();
+      if (body.trim() === '') {
+        return '';
+      }
+      const numbered = `${next} ${body}`;
+      next += 10;
+      return numbered;
+    })
+    .join('\n');
 }
 
 export const ProgrammingDrawer: React.FC<ProgrammingDrawerProps> = ({
   open,
   onOpenChange,
   selectedProgram,
+  serialNumber,
+  onWritten,
 }) => {
-  const [programCode, setProgramCode] = useState('10 SET = TEMP\n20 REM IF CNT < 10 THEN CNT = CNT + 1 ELSE CNT = 0\n30 V3 = FFFFF\n');
-  const [consoleOutput, setConsoleOutput] = useState('Ready. Use buttons above to compile, save, or load program code.');
+  const [programCode, setProgramCode] = useState('');
+  const [output, setOutput] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [size, setSize] = useState<number | undefined>(undefined);
+  const [free, setFree] = useState<number>(PROGRAM_POOL);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
 
-  const handleSend = () => {
-    setConsoleOutput('Compiling program...\nSending to device...');
-    // TODO: Implement send to device functionality
-  };
+  const programId = selectedProgram?.programId ?? '';
+  const index = indexOf(programId);
+  const say = useCallback((lines: string[]) => setOutput(lines), []);
 
-  const handleClear = () => {
+  /** Read the program from the device and show what the desktop editor would show. */
+  const loadFromDevice = useCallback(async () => {
+    if (index < 0) {
+      return;
+    }
+    setBusy(true);
+    say([`Reading program ${index + 1} from the device...`]);
+    try {
+      const read = await readProgramCode(index, serialNumber);
+      setProgramCode(read.code);
+      setSize(read.size);
+      setFree(read.free);
+      say([`Read ${read.size} bytes, ${read.free} free.`]);
+    } catch (error) {
+      say([error instanceof Error ? error.message : 'Reading the program failed.']);
+    } finally {
+      setBusy(false);
+    }
+  }, [index, serialNumber, say]);
+
+  // A drawer that opens on a program reads it; closing keeps nothing of the last one.
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
     setProgramCode('');
-    setConsoleOutput('Editor cleared.');
-  };
+    setSize(undefined);
+    setFree(PROGRAM_POOL);
+    void loadFromDevice();
+  }, [open, loadFromDevice]);
 
-  const handleLoad = () => {
-    // TODO: Implement file load functionality
-    setConsoleOutput('Load file functionality will be implemented.');
-  };
+  const handleSend = useCallback(async () => {
+    if (index < 0 || busy) {
+      return;
+    }
+    setBusy(true);
+    say(['Compiling program...', 'Sending to device...']);
+    try {
+      const written = await writeProgramCode(index, programCode, serialNumber);
+      setSize(written.size);
+      setFree(written.free);
+      say([
+        written.message,
+        `Total size ${PROGRAM_POOL} bytes.`,
+        `Already used ${written.size}`,
+      ]);
+      onWritten?.();
+    } catch (error) {
+      // The compiler's own words: it says which line it could not read.
+      const text = error instanceof Error ? error.message : 'The program could not be sent.';
+      say(['Errors, program NOT sent!', ...text.split(/\r?\n/).filter((line) => line.trim() !== '')]);
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, index, onWritten, programCode, say, serialNumber]);
 
-  const handleSave = () => {
-    // TODO: Implement file save functionality
-    setConsoleOutput('Save file functionality will be implemented.');
-  };
+  const handleClear = useCallback(() => {
+    setProgramCode('');
+    say(['Editor cleared.']);
+  }, [say]);
 
-  const handleRefresh = () => {
-    // TODO: Implement refresh from device functionality
-    setConsoleOutput('Refreshing program from device...');
-  };
+  const handleLoad = useCallback(() => {
+    fileInput.current?.click();
+  }, []);
 
-  const handleHelp = () => {
-    // TODO: Show programming help
-    setConsoleOutput('Programming Help:\n- Use F2 to send\n- Use F3 to clear\n- Use F6 to save\n- Use F7 to load\n- Use F8 to refresh');
-  };
+  const handleSave = useCallback(() => {
+    const blob = new Blob([programCode], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${programId || 'program'}.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
+    say([`Saved ${programId || 'program'}.txt`]);
+  }, [programCode, programId, say]);
 
-  const programSize = selectedProgram?.programSize ? parseInt(selectedProgram.programSize) : 0;
-  const poolSize = 2000;
-  const freeMemory = poolSize - programSize;
+  const handleRenumber = useCallback(() => {
+    setProgramCode((text) => renumbered(text));
+    say(['Lines renumbered 10, 20, 30 ...']);
+  }, [say]);
+
+  const handleHelp = useCallback(() => {
+    say([
+      'Control Basic:',
+      '- Send      compiles the text and writes it to the device',
+      '- Clear     empties the editor',
+      '- Renumber  numbers the lines 10, 20, 30 ...',
+      '- Load      reads a .txt file into the editor',
+      '- Save      writes the editor to a .txt file',
+      '- Refresh   reads the program back from the device',
+      '',
+      'A label, Status or Auto/Manual is changed on the Programs grid, not here.',
+    ]);
+  }, [say]);
+
+  const usedPercent = Math.min(100, Math.round(((size ?? 0) / PROGRAM_POOL) * 100));
+  const statusText = selectedProgram?.programStatus ?? '';
+  const isOn = statusText.toLowerCase() === 'on' || statusText === '1';
+  const lineCount = programCode === '' ? 0 : programCode.split('\n').length;
+
+  // The log follows its own last line, the way a console does.
+  useEffect(() => {
+    const log = logRef.current;
+    if (log) {
+      log.scrollTop = log.scrollHeight;
+    }
+  }, [output]);
 
   return (
     <Drawer
       type="overlay"
       separator
       open={open}
-      onOpenChange={(_, { open }) => onOpenChange(open)}
+      onOpenChange={(_, { open: isOpen }) => onOpenChange(isOpen)}
       position="end"
-      style={{ width: '700px' }}
+      style={{ width: 'min(760px, 96vw)' }}
     >
-      <DrawerHeader style={{ minHeight: '40px', padding: '8px 16px' }}>
+      <DrawerHeader className={styles.header}>
         <DrawerHeaderTitle
           action={
             <Button
@@ -111,75 +226,132 @@ export const ProgrammingDrawer: React.FC<ProgrammingDrawerProps> = ({
             />
           }
         >
-          <Text size={300} weight="semibold">
-            Bacnet Program IDE - Program {selectedProgram?.programId || ''}
-          </Text>
+          <div className={styles.heading}>
+            <div className={styles.title}>
+              <span>Control Basic</span>
+              <span className={styles.title__program}>{selectedProgram?.programId || ''}</span>
+            </div>
+            {selectedProgram && (
+              <div className={styles.subtitle}>
+                <span className={styles.subtitle__label} title={selectedProgram.programLabel || ''}>
+                  {selectedProgram.programLabel || 'No description'}
+                </span>
+                <Badge appearance="filled" color={isOn ? 'success' : 'warning'} size="small">
+                  {isOn ? 'ON' : 'OFF'}
+                </Badge>
+              </div>
+            )}
+          </div>
         </DrawerHeaderTitle>
       </DrawerHeader>
-      <DrawerBody style={{ padding: 0, display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <DrawerBody className={styles.body}>
         {selectedProgram && (
-          <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '8px', padding: '8px' }}>
-            {/* Toolbar with action buttons */}
-            <div style={{ display: 'flex', gap: '8px', padding: '8px', borderBottom: '1px solid #e1dfdd' }}>
+          <div className={styles.content}>
+            {/* One row of actions: what writes the device, what touches the file, and Help on its own. */}
+            <div className={styles.toolbar}>
+              <div className={styles.toolbar__group}>
+                <Button
+                  className={`${styles.action} ${styles.accent}`}
+                  appearance="subtle"
+                  icon={<SendRegular style={{ fontSize: '14px' }} />}
+                  size="small"
+                  disabled={busy || index < 0}
+                  onClick={() => { void handleSend(); }}
+                >
+                  Send
+                </Button>
+                <Button
+                  className={styles.action}
+                  appearance="subtle"
+                  icon={<DeleteRegular style={{ fontSize: '14px' }} />}
+                  size="small"
+                  disabled={busy}
+                  onClick={handleClear}
+                >
+                  Clear
+                </Button>
+                <Button
+                  className={styles.action}
+                  appearance="subtle"
+                  icon={<NumberSymbolRegular style={{ fontSize: '14px' }} />}
+                  size="small"
+                  disabled={busy}
+                  onClick={handleRenumber}
+                >
+                  Renumber
+                </Button>
+              </div>
+              <span className={styles.toolbar__rule} aria-hidden="true" />
+              <div className={styles.toolbar__group}>
+                <Button
+                  className={styles.action}
+                  appearance="subtle"
+                  icon={<FolderOpenRegular style={{ fontSize: '14px' }} />}
+                  size="small"
+                  disabled={busy}
+                  onClick={handleLoad}
+                >
+                  Load
+                </Button>
+                <Button
+                  className={styles.action}
+                  appearance="subtle"
+                  icon={<SaveRegular style={{ fontSize: '14px' }} />}
+                  size="small"
+                  disabled={busy}
+                  onClick={handleSave}
+                >
+                  Save
+                </Button>
+                <Button
+                  className={styles.action}
+                  appearance="subtle"
+                  icon={<ArrowClockwiseRegular style={{ fontSize: '14px' }} />}
+                  size="small"
+                  disabled={busy || index < 0}
+                  onClick={() => { void loadFromDevice(); }}
+                >
+                  Refresh
+                </Button>
+              </div>
+              <span className={styles.toolbar__spacer} />
               <Button
-                appearance="primary"
-                icon={<SendRegular style={{ fontSize: '16px' }} />}
+                className={styles.action}
+                appearance="subtle"
+                icon={<QuestionCircleRegular style={{ fontSize: '14px' }} />}
                 size="small"
-                title="Send (F2) - Compile and send to device"
-                onClick={handleSend}
-              >
-                Send (F2)
-              </Button>
-              <Button
-                appearance="secondary"
-                icon={<DeleteRegular style={{ fontSize: '16px' }} />}
-                size="small"
-                title="Clear (F3) - Clear the editor"
-                onClick={handleClear}
-              >
-                Clear (F3)
-              </Button>
-              <Button
-                appearance="secondary"
-                icon={<FolderOpenRegular style={{ fontSize: '16px' }} />}
-                size="small"
-                title="Load File (F7) - Load from file"
-                onClick={handleLoad}
-              >
-                Load (F7)
-              </Button>
-              <Button
-                appearance="secondary"
-                icon={<SaveRegular style={{ fontSize: '16px' }} />}
-                size="small"
-                title="Save File (F6) - Save to file"
-                onClick={handleSave}
-              >
-                Save (F6)
-              </Button>
-              <Button
-                appearance="secondary"
-                icon={<ArrowClockwiseRegular style={{ fontSize: '16px' }} />}
-                size="small"
-                title="Refresh (F8) - Refresh from device"
-                onClick={handleRefresh}
-              >
-                Refresh (F8)
-              </Button>
-              <div style={{ flex: 1 }} />
-              <Button
-                appearance="secondary"
-                icon={<QuestionCircleRegular style={{ fontSize: '16px' }} />}
-                size="small"
-                title="Help - Programming help"
                 onClick={handleHelp}
               >
                 Help
               </Button>
             </div>
 
-            {/* Code Editor Area */}
-            <div style={{ flex: '1 1 60%', minHeight: '300px', display: 'flex', flexDirection: 'column', border: '1px solid #d1d1d1', borderRadius: '4px', overflow: 'hidden', backgroundColor: '#f8f8f8' }}>
+            {/* The file the Load button opens: .txt, as the desktop dialogs use. */}
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".txt,text/plain"
+              style={{ display: 'none' }}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) {
+                  return;
+                }
+                void file.text().then((text) => {
+                  setProgramCode(text.replace(/\r\n/g, '\n'));
+                  say([`Loaded ${file.name}`]);
+                });
+              }}
+            />
+
+            {/* The program's text, in the editor this drawer has always used. */}
+            <div className={styles.editor}>
+              <div className={styles.editor__bar}>
+                <span>Control Basic source</span>
+                <span className={styles.editor__hint}>{busy ? 'Working...' : `${lineCount} lines`}</span>
+              </div>
+              <div className={styles.editor__body}>
               <Editor
                 height="100%"
                 defaultLanguage="vb"
@@ -209,77 +381,49 @@ export const ProgrammingDrawer: React.FC<ProgrammingDrawerProps> = ({
                   },
                 }}
               />
+              </div>
             </div>
 
-            {/* Bottom Section: Information Window + Statistics */}
-            <div style={{ flex: '0 0 auto', display: 'flex', gap: '8px', minHeight: '150px' }}>
-              {/* Information/Console Window */}
-              <div style={{ flex: '1 1 60%', display: 'flex', flexDirection: 'column' }}>
-                <Text size={200} weight="semibold" style={{ marginBottom: '4px' }}>
-                  Information Window
-                </Text>
-                <div
-                  style={{
-                    flex: 1,
-                    border: '1px solid #d1d1d1',
-                    borderRadius: '4px',
-                    padding: '8px',
-                    backgroundColor: '#fafafa',
-                    fontFamily: 'Consolas, "Courier New", monospace',
-                    fontSize: '12px',
-                    overflowY: 'auto',
-                    minHeight: '120px',
-                    whiteSpace: 'pre-wrap',
-                  }}
-                >
-                  <Text size={100} style={{ color: '#605e5c' }}>
-                    {consoleOutput}
-                  </Text>
+            {/* What just happened, and where the program sits. */}
+            <div className={styles.panels}>
+              <section className={styles.panel}>
+                <h3 className={styles.panel__head}>Information</h3>
+                <div className={styles.log} ref={logRef} role="log" aria-live="polite">
+                  {output.map((line, at) => (
+                    <div key={at} className={line.startsWith('Errors') ? styles.log__error : styles.log__line}>
+                      {line === '' ? '\u00a0' : line}
+                    </div>
+                  ))}
                 </div>
-              </div>
+              </section>
 
-              {/* Statistics Panel */}
-              <div style={{ flex: '0 0 200px', display: 'flex', flexDirection: 'column' }}>
-                <Text size={200} weight="semibold" style={{ marginBottom: '4px' }}>
-                  Memory Statistics
-                </Text>
-                <div
-                  style={{
-                    flex: 1,
-                    border: '1px solid #d1d1d1',
-                    borderRadius: '4px',
-                    padding: '12px',
-                    backgroundColor: '#f5f5f5',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '12px',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text size={200}>Programs pool size:</Text>
-                    <Text size={200} weight="semibold" style={{ color: '#d13438' }}>
-                      {poolSize}
-                    </Text>
+              <section className={`${styles.panel} ${styles['panel--memory']}`}>
+                <h3 className={styles.panel__head}>Memory</h3>
+                <div className={styles.memory}>
+                  <div className={styles.memory__row}>
+                    <span>Pool</span>
+                    <b>{PROGRAM_POOL} bytes</b>
                   </div>
-                  <div style={{ height: '1px', backgroundColor: '#e1dfdd' }} />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text size={200}>Programs size:</Text>
-                    <Text size={200} weight="semibold" style={{ color: '#d13438' }}>
-                      {programSize}
-                    </Text>
+                  <div
+                    className={styles.memory__bar}
+                    role="progressbar"
+                    aria-valuenow={usedPercent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    title={`${usedPercent}% of the pool used`}
+                  >
+                    <span style={{ width: `${usedPercent}%` }} />
                   </div>
-                  <div style={{ height: '1px', backgroundColor: '#e1dfdd' }} />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text size={200}>Free memory:</Text>
-                    <Text size={200} weight="semibold" style={{ color: '#d13438' }}>
-                      {freeMemory}
-                    </Text>
+                  <div className={styles.memory__row}>
+                    <span>Program</span>
+                    <b>{size ?? 0}</b>
                   </div>
-                  <div style={{ marginTop: 'auto', paddingTop: '8px' }}>
-                    <Text size={100} style={{ color: '#605e5c' }}>Bytes</Text>
+                  <div className={styles.memory__row}>
+                    <span>Free</span>
+                    <b>{free}</b>
                   </div>
                 </div>
-              </div>
+              </section>
             </div>
           </div>
         )}

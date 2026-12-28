@@ -58,6 +58,7 @@
     "@fluentui/react-components": "^9.47.0",
     "@fluentui/react-icons": "^2.0.239",
     "@monaco-editor/react": "^4.7.0",
+    "monaco-editor": "^0.55.1",
     "@popperjs/core": "^2.11.8",
     "@quasar/extras": "^1.15.11",
     "@svgdotjs/svg.js": "^3.2.4",
