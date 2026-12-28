@@ -45,7 +45,7 @@ export function inT3000(): boolean {
 function call<T>(action: number, payload: Record<string, unknown>, responseAction: string, timeoutMs = 12000): Promise<T> {
   const host = webviewHost();
   if (!host) {
-    return Promise.reject(new Error('T3000 host is not available'));
+    return Promise.reject(new Error(brandNow('T3000 host is not available')));
   }
 
   return new Promise<T>((resolve, reject) => {

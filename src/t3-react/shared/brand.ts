@@ -42,9 +42,10 @@ export function brandFromConfig(config: AppBrandConfig): AppBrand | null {
 
 /**
  * Whole-word "T3000" that is a product name: not followed by a word char or a hyphen
- * (`T3000-x`), and not followed by `.<word>` (`T3000.db`; `T3000.exe` is handled separately).
+ * (`T3000-x`), not followed by `.<word>` (`T3000.db`; `T3000.exe` is handled separately),
+ * and not a path segment (`<host-repo>/T3000/global_function.cpp`).
  */
-const PRODUCT_WORD = /\bT3000\b(?![\w-])(?!\.\w)/g;
+const PRODUCT_WORD = /(?<![/\\])\bT3000\b(?![\w-])(?!\.\w)(?![/\\])/g;
 
 /** Brand one run of prose. */
 export function brandProse(text: string, brand: AppBrand): string {
@@ -53,6 +54,10 @@ export function brandProse(text: string, brand: AppBrand): string {
   if (brand.exe) out = out.replace(/T3000\.exe/g, brand.exe);
   if (brand.name) {
     out = out.replace(PRODUCT_WORD, brand.name);
+    // The docs use the `<app>` placeholder so the markdown stays portable; in the app it
+    // resolves to the name of the running build (`<app>` → "T1111", `<app>.exe` → "T1111.exe").
+    out = out.replace(/<app>\.exe/g, brand.exe || `${brand.name}.exe`);
+    out = out.replace(/<app>/g, brand.name);
     // Heading slugs: keep `#t3000-something` links pointing at the branded heading.
     const slug = brand.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
     if (slug && slug !== 't3000') out = out.replace(/#t3000-/g, `#${slug}-`);

@@ -15,6 +15,7 @@
  */
 
 import { API_BASE_URL } from '../../../config/constants';
+import { brandNow } from '../../../shared/hooks/useBrandText';
 import type { ClientContext, ReportKind } from '../types';
 
 export interface AiDraftInput {
@@ -122,7 +123,7 @@ function factSection(input: AiDraftInput): string[] {
     `- Screen: ${input.area || '(unknown)'}`,
     `- Expected: ${input.expected || '(not stated)'}`,
     `- Steps they gave: ${input.steps || '(none)'}`,
-    `- T3000 version: ${input.context.exeVersion || 'unknown'}`,
+    `- ${brandNow('T3000')} version: ${input.context.exeVersion || 'unknown'}`,
     `- Windows: ${input.context.windowsVersion || 'unknown'}`,
     `- Device serial: ${input.context.deviceSerial ?? 'none selected'}`,
     `- Runtime log lines available: ${logLines}`,
@@ -131,7 +132,7 @@ function factSection(input: AiDraftInput): string[] {
 
 function buildPrompt(input: AiDraftInput, docs: AiDoc[]): string {
   return [
-    `You are helping a building-automation engineer write ${KIND_WORDS[input.kind]} for the T3000 software.`,
+    `You are helping a building-automation engineer write ${KIND_WORDS[input.kind]} for the ${brandNow('T3000')} software.`,
     'Write the issue body in GitHub markdown.',
     '',
     ...RULES,
@@ -148,7 +149,7 @@ function buildRefinePrompt(
   instruction: string
 ): string {
   return [
-    `You are rewriting ${KIND_WORDS[input.kind]} for the T3000 software.`,
+    `You are rewriting ${KIND_WORDS[input.kind]} for the ${brandNow('T3000')} software.`,
     'Rewrite the whole body so it reflects the change the user asks for. Return the body only.',
     '',
     ...RULES,

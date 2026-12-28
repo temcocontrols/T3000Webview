@@ -70,6 +70,7 @@ import "eez-studio-ui/_stylesheets/main-dark-runtime.less";
 import "flexlayout-react/style/light.css";
 import { LogUtil } from "@hvac";
 import { folderNameOf, projectFoldersOf, retryPlan, targetExists, targetNameOf } from "./designerCreateGuard";
+import { useBrandText } from "@t3-react/shared/hooks/useBrandText";
 
 const useBackendStyles = makeStyles({
     bar: {
@@ -147,6 +148,7 @@ async function targetFolderExists(target: string): Promise<boolean | undefined> 
 
 function BackendStatusBar() {
     const s = useBackendStyles();
+    const brand = useBrandText();
     const [health, setHealth] = useState<boolean | undefined>(undefined);
     const [visible, setVisible] = useState(true);
 
@@ -174,10 +176,10 @@ function BackendStatusBar() {
     );
 
     const text = health === undefined
-        ? "Establishing connection to T3000 services..."
+        ? brand("Establishing connection to T3000 services...")
         : health
-        ? "T3000 services connected — loading workspace"
-        : "T3000 services unavailable — verify T3000 is running, then reload the page";
+        ? brand("T3000 services connected — loading workspace")
+        : brand("T3000 services unavailable — verify T3000 is running, then reload the page");
 
     return (
         <div className={barClass}>
@@ -188,6 +190,7 @@ function BackendStatusBar() {
 }
 
 export function EezStudioApp() {
+    const brand = useBrandText();
     const [showContent, setShowContent] = useState(false);
     const [backendUp, setBackendUp] = useState<boolean | undefined>(undefined);
     /**
@@ -696,13 +699,11 @@ export function EezStudioApp() {
                             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                                 <ErrorCircleRegular style={{ fontSize: 18, color: "#c50f1f", flexShrink: 0 }} />
                                 <div style={{ fontSize: 14, fontWeight: 700, color: "#1c2b3a" }}>
-                                    T3000 backend is unreachable
+                                    {brand("T3000 backend is unreachable")}
                                 </div>
                             </div>
                             <div style={{ fontSize: 13, color: "#6b7f94", lineHeight: 1.6 }}>
-                                Creating or opening LVGL projects requires the T3000 backend, which
-                                creates the project folder on disk. Make sure T3000 is running, then reload
-                                this page.
+                                {brand("Creating or opening LVGL projects requires the T3000 backend, which creates the project folder on disk. Make sure T3000 is running, then reload this page.")}
                             </div>
                             <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
                                 <Button

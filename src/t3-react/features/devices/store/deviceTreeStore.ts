@@ -31,6 +31,7 @@ import { T3Transport } from '../../../../lib/t3-transport/core/T3Transport';
 import { T3Database } from '../../../../lib/t3-database';
 import PanelDataRefreshService from '../../../shared/services/panelDataRefreshService';
 import LogUtil from '@hvac/Util/LogUtil';
+import { brandNow } from '../../../shared/hooks/useBrandText';
 
 /**
  * Clean device name: remove null bytes and garbage characters from C++ buffers
@@ -410,8 +411,8 @@ export const useDeviceTreeStore = create<DeviceTreeState>()(
             if (!opts?.quiet) {
               setMessage(
                 opts?.mode === 'udp'
-                  ? 'Scanning the network (UDP) for T3000 devices...'
-                  : 'Scanning network + serial (COM) ports for T3000 devices...',
+                  ? brandNow('Scanning the network (UDP) for T3000 devices...')
+                  : brandNow('Scanning network + serial (COM) ports for T3000 devices...'),
                 'info'
               );
             }
@@ -553,7 +554,7 @@ export const useDeviceTreeStore = create<DeviceTreeState>()(
           }
 
           // Step 2: Sync device list with T3000
-          if (!quiet) setMessage('Syncing device list with T3000...', 'info');
+          if (!quiet) setMessage(brandNow('Syncing device list with T3000...'), 'info');
 
           // Initialize T3Transport with FFI
           const transport = new T3Transport({
@@ -571,7 +572,7 @@ export const useDeviceTreeStore = create<DeviceTreeState>()(
           if (!response?.success) {
             const cpp = (response?.data ?? {}) as { error?: string; code?: string };
             const reason = cpp.error || response?.error || response?.message || 'unknown FFI error';
-            throw new Error(`T3000 panel list unavailable: ${reason}${cpp.code ? ` (${cpp.code})` : ''}`);
+            throw new Error(`${brandNow('T3000')} panel list unavailable: ${reason}${cpp.code ? ` (${cpp.code})` : ''}`);
           }
 
           // Check if response has data
@@ -587,7 +588,7 @@ export const useDeviceTreeStore = create<DeviceTreeState>()(
             // "failed to save any to database".
             if (Array.isArray(panels) && panels.length === 0) {
               setMessage(
-                'T3000 UDP panel list is empty — serial (RS485) devices come from the T3000 database',
+                brandNow('T3000 UDP panel list is empty — serial (RS485) devices come from the T3000 database'),
                 'info'
               );
               await transport.disconnect();
@@ -773,7 +774,7 @@ export const useDeviceTreeStore = create<DeviceTreeState>()(
           } else {
             LogUtil.Warn('[loadDevicesWithSync] No panel list in response:', response);
             setMessage(
-              'T3000 UDP panel list is empty — serial (RS485) devices come from the T3000 database',
+              brandNow('T3000 UDP panel list is empty — serial (RS485) devices come from the T3000 database'),
               'info'
             );
           }

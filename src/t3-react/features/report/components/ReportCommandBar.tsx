@@ -137,8 +137,8 @@ export const ReportCommandBar: React.FC = () => {
         <Tooltip
           content={
             state.insideT3000
-              ? 'Running inside the T3000 application — screen capture, the runtime log and the device details are available.'
-              : 'Opened in a browser. Screen capture and the runtime log are read from the T3000 application, so they are unavailable here; everything you type still works.'
+              ? brand('Running inside the T3000 application — screen capture, the runtime log and the device details are available.')
+              : brand('Opened in a browser. Screen capture and the runtime log are read from the T3000 application, so they are unavailable here; everything you type still works.')
           }
           relationship="description"
         >
@@ -148,7 +148,7 @@ export const ReportCommandBar: React.FC = () => {
             color={state.insideT3000 ? 'success' : 'informative'}
             icon={state.insideT3000 ? <DesktopRegular /> : <GlobeRegular />}
           >
-            {state.insideT3000 ? 'Inside T3000' : 'Browser preview'}
+            {state.insideT3000 ? brand('Inside T3000') : 'Browser preview'}
           </Badge>
         </Tooltip>
       </div>

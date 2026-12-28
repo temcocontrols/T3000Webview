@@ -143,7 +143,7 @@ export const ReportHistoryPage: React.FC = () => {
       <div className={styles.body}>
         <div className={styles.summary}>
           <span className={styles.folder} title={dir}>
-            {dir || 'Reports are saved next to T3000'}
+            {dir || brand('Reports are saved next to T3000')}
           </span>
           <Tooltip content="Copy the folder that holds every report" relationship="label">
             <Button

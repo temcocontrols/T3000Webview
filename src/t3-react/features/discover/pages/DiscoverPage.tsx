@@ -28,6 +28,7 @@ import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
 import { API_BASE_URL } from '@t3-react/config/constants';
 import styles from './DiscoverPage.module.css';
+import { brandNow, useBrandText } from '@t3-react/shared/hooks/useBrandText';
 
 // Device interface matching C++ ScanDlg columns:
 // SCAN_TABLE_TYPE=0, BUILDING=1, FLOOR=2, ROOM=3, SUBNET=4, SERIALID=5, IPADDRESS=6, COMPORT=7, PROTOCOL=8, MODBUSID=9
@@ -48,6 +49,7 @@ interface Device {
 }
 
 export const DiscoverPage: React.FC = () => {
+  const brand = useBrandText();
   const { selectedDevice, loadDevicesWithSync } = useDeviceTreeStore();
   const [devices, setDevices] = useState<Device[]>([]);
   const [loading] = useState(false);
@@ -105,7 +107,7 @@ export const DiscoverPage: React.FC = () => {
   const handleStartScan = async () => {
     setScanDrawerOpen(true);
     setScanStatus('scanning');
-    setScanMessage('T3000 is scanning, please wait...');
+    setScanMessage(brandNow('T3000 is scanning, please wait...'));
     setScanSteps([
       { mode: 'Ethernet Scan', status: 'In Progress', reply: '---', notes: 'Scanning network...' },
       { mode: 'BACnet MSTP', status: 'Waiting', reply: '---', notes: '' },
@@ -402,9 +404,9 @@ export const DiscoverPage: React.FC = () => {
               <div className={styles.infoStrip}>
                 <InfoRegular className={styles.infoStripIcon} />
                 <span>
-                  Discover T3000 devices on your network. Click <strong>Start Scan</strong> to search
-                  for BACnet and Modbus devices. Found devices are automatically saved to the database
-                  and appear in the device tree.
+                  {brand('Discover T3000 devices on your network. Click ')}
+                  <strong>Start Scan</strong>
+                  {brand(' to search for BACnet and Modbus devices. Found devices are automatically saved to the database and appear in the device tree.')}
                 </span>
               </div>
 
