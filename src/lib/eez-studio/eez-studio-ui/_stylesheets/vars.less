@@ -1,7 +1,7 @@
 // NOTE (designer P2.7): every colour below now reads a custom property with the original literal as the
 // fallback. Without the Designer's theme bridge the compiled CSS is therefore identical to before, and
 // inside `documents/lvgl` the `--eez-*` properties (defined from Fluent tokens in `lvgl-theme-bridge.css`)
-// take over. See `docs/t3000/architecture/designer/theme-and-css.md` §3.3 for the mapping and the rule
+// take over. See `docs/internal/features/designer/theme-and-css.md` §3.3 for the mapping and the rule
 // that these variables must never be passed through a Less colour function (they are `var()` now).
 @backgroundColor: var(--eez-background, var(--bs-body-bg));
 @textColor: var(--eez-text, var(--bs-body-color));

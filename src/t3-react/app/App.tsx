@@ -214,7 +214,7 @@ const ProjectDetailPage = React.lazy(() =>
 
 /**
  * DISABLED 2026-09-30 — the view switcher is parked, so this page is not routed. Uncomment to restore;
- * the replacement is a WEBVIEW button in the T3000 app (see `docs/t3000/features/view-switcher.md`).
+ * the replacement is a WEBVIEW button in the T3000 app (see `docs/internal/features/view-switcher.md`).
  *
  * It stood in for both apps: the classic root (`#/`) redirected here while the choice was unknown (the inline
  * script in `index.html`), and both UIs' *Help ▸ Switch View* pointed here. Contracts live in
@@ -711,7 +711,7 @@ export const App: React.FC = () => {
                     </Route>
 
                     {/*
-                     * DISABLED 2026-09-30 — view switcher parked (`docs/t3000/features/view-switcher.md`);
+                     * DISABLED 2026-09-30 — view switcher parked (`docs/internal/features/view-switcher.md`);
                      * uncomment this block to restore it.
                      *
                      * View switcher — deliberately outside every layout: no menu bar, no device tree, no

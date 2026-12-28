@@ -55,7 +55,7 @@ export function initializeReactApp() {
  * either app renders — the listener had to be in place when the hash changed inside the classic app, which the
  * `index.html` startup redirect never sees.
  *
- * DISABLED 2026-09-30 — the view switcher feature is parked (see `docs/t3000/features/view-switcher.md`); the
+ * DISABLED 2026-09-30 — the view switcher feature is parked (see `docs/internal/features/view-switcher.md`); the
  * replacement is a WEBVIEW button in the T3000 app, not an automatic chooser. Restore by uncommenting the
  * import above and the call below.
  */

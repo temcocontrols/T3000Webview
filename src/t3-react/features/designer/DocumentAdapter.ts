@@ -2,7 +2,7 @@
  * Designer — the contracts between the shell and a document adapter.
  *
  * The shell knows nothing about any engine; an adapter supplies the content of every area.
- * See `docs/t3000/architecture/designer/interfaces.md` for the full specification.
+ * See `docs/internal/features/designer/interfaces.md` for the full specification.
  */
 import type { ReactElement, ReactNode } from "react";
 import type { DocumentKind, EngineId } from "./kinds";

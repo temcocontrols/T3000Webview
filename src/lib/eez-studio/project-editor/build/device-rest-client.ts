@@ -841,7 +841,7 @@ export class DeviceRestClient {
     // All-or-nothing deployment: capacity preflight, then begin → stage every
     // file → commit. A failure before commit leaves the previous screen set
     // active on the device. Contract:
-    // docs/t3000/t3-eez-studio/device-interface-deployment-via-bacnet-design.md
+    // docs/internal/features/eez-studio/device-interface-deployment-via-bacnet-design.md
 
     /** Free space and slot state, used as the pre-deploy gate. */
     async getCapacity(): Promise<DeviceCapacity> {

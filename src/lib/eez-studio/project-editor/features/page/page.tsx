@@ -73,7 +73,7 @@ import type { WasmRuntime } from "project-editor/flow/runtime/wasm-runtime";
 import { LVGLPage } from "project-editor/lvgl/Page";
 // SVG design surface (additive, feature-flagged): the DEFAULT for the LVGL version whose runtime
 // carries the scene dump, the canvas for every other version and for an explicit opt-out (`?svg=0`,
-// `localStorage["t3.lvgl.svgRenderer"] = "0"`). See docs/t3000/architecture/lvgl-svg/.
+// `localStorage["t3.lvgl.svgRenderer"] = "0"`). See docs/internal/features/lvgl-svg/.
 import { LVGLSvgPage } from "project-editor/lvgl/svg/LVGLSvgPage";
 import { reportSurfaceChoice } from "project-editor/lvgl/svg/feature-flag";
 import type { LVGLPageRuntime } from "project-editor/lvgl/page-runtime";

@@ -1364,7 +1364,7 @@ export const eezHelpMenu: MenuItem = {
   icon: 'QuestionCircle',
   children: [
     { id: 'eez-help-docs', label: 'Documentation', type: 'item', action: MenuAction.EezDocumentation, shortcut: 'F1', icon: 'Book' },
-    // DISABLED 2026-09-30 — view switcher parked (see docs/t3000/features/view-switcher.md).
+    // DISABLED 2026-09-30 — view switcher parked (see docs/internal/features/view-switcher.md).
     // { id: 'eez-help-switch-view', label: 'Switch View (Classic / New)', type: 'item', action: () => { window.location.hash = SWITCH_VIEW_HASH; }, icon: 'ArrowSync' },
     { id: 'eez-help-div1', type: 'divider' },
     { id: 'eez-help-about', label: 'About EEZ Studio', type: 'item', action: MenuAction.EezAbout, icon: 'Info' },

@@ -12,7 +12,7 @@
  *
  * Rendering uses `react-dom/server` on purpose: the repo has no @testing-library dependency, and
  * every assertion here is structural. Effects (engine init) are covered by the manual verification
- * steps in docs/t3000/architecture/designer/design.md §11.
+ * steps in docs/internal/features/designer/design.md §11.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";

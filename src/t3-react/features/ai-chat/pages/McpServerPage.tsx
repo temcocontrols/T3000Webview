@@ -292,7 +292,7 @@ const McpTab: React.FC = () => {
           <div style={{ padding: '10px 12px', background: 'var(--colorNeutralBackground2)', borderRadius: 4 }}>
             <div style={{ fontWeight: 600, marginBottom: 4, borderLeft: '3px solid var(--colorBrandForeground1, #0078d4)', paddingLeft: 8 }}>
               Claude Desktop
-              <a href="#/t3000/documentation/t3000/haystack/mcp-claude-desktop" style={{ fontSize: 11, color: 'var(--colorBrandForeground1, #0078d4)', textDecoration: 'none', marginLeft: 8, fontWeight: 400 }}>Full Details →</a>
+              <a href="#/t3000/documentation/developer/mcp/claude-desktop" style={{ fontSize: 11, color: 'var(--colorBrandForeground1, #0078d4)', textDecoration: 'none', marginLeft: 8, fontWeight: 400 }}>Full Details →</a>
             </div>
             <ol style={{ margin: 0, paddingLeft: 18, color: 'var(--colorNeutralForeground2)' }}>
               <li>Open <code>Claude</code> → Settings → Developer → Edit Config</li>
@@ -307,7 +307,7 @@ const McpTab: React.FC = () => {
           <div style={{ padding: '10px 12px', background: 'var(--colorNeutralBackground2)', borderRadius: 4 }}>
             <div style={{ fontWeight: 600, marginBottom: 4, borderLeft: '3px solid var(--colorBrandForeground1, #0078d4)', paddingLeft: 8 }}>
               VS Code Copilot
-              <a href="#/t3000/documentation/t3000/haystack/mcp-vscode-copilot" style={{ fontSize: 11, color: 'var(--colorBrandForeground1, #0078d4)', textDecoration: 'none', marginLeft: 8, fontWeight: 400 }}>Full Details →</a>
+              <a href="#/t3000/documentation/developer/mcp/vscode-copilot" style={{ fontSize: 11, color: 'var(--colorBrandForeground1, #0078d4)', textDecoration: 'none', marginLeft: 8, fontWeight: 400 }}>Full Details →</a>
             </div>
             <ol style={{ margin: 0, paddingLeft: 18, color: 'var(--colorNeutralForeground2)' }}>
               <li>In your project, create <code>.vscode/mcp.json</code></li>
@@ -321,7 +321,7 @@ const McpTab: React.FC = () => {
           <div style={{ padding: '10px 12px', background: 'var(--colorNeutralBackground2)', borderRadius: 4 }}>
             <div style={{ fontWeight: 600, marginBottom: 4, borderLeft: '3px solid var(--colorBrandForeground1, #0078d4)', paddingLeft: 8 }}>
               Cursor / Cline / Continue.dev
-              <a href="#/t3000/documentation/t3000/haystack/mcp-claude-desktop" style={{ fontSize: 11, color: 'var(--colorBrandForeground1, #0078d4)', textDecoration: 'none', marginLeft: 8, fontWeight: 400 }}>Full Details →</a>
+              <a href="#/t3000/documentation/developer/mcp/claude-desktop" style={{ fontSize: 11, color: 'var(--colorBrandForeground1, #0078d4)', textDecoration: 'none', marginLeft: 8, fontWeight: 400 }}>Full Details →</a>
             </div>
             <ol style={{ margin: 0, paddingLeft: 18, color: 'var(--colorNeutralForeground2)' }}>
               <li>Open your MCP settings (Cursor: <code>.cursor/mcp.json</code>, Cline: MCP Servers view, Continue: <code>config.json</code>)</li>
@@ -556,7 +556,7 @@ const ExamplesTab: React.FC = () => {
           The MCP endpoint is at <code>{MCP_URL}</code>.
         </div>
         <a
-          href="#/t3000/documentation/t3000/haystack/mcp-api-examples"
+          href="#/t3000/documentation/developer/mcp/api-examples"
           style={{ fontSize: 11, color: 'var(--colorBrandForeground1, #0078d4)', textDecoration: 'none', whiteSpace: 'nowrap', flexShrink: 0, marginTop: 2 }}
         >
           Full Docs →
@@ -628,7 +628,7 @@ const ExamplesTab: React.FC = () => {
         color: 'var(--colorNeutralForeground3)',
       }}>
         <BookOpenRegular style={{ fontSize: 14 }} />
-        <span>See the full <a href="#/t3000/documentation/t3000/haystack/mcp-api-examples" style={{ color: 'var(--colorBrandForeground1)' }}>MCP API Examples</a> doc for prompt examples across the tool categories.</span>
+        <span>See the full <a href="#/t3000/documentation/developer/mcp/api-examples" style={{ color: 'var(--colorBrandForeground1)' }}>MCP API Examples</a> doc for prompt examples across the tool categories.</span>
       </div>
     </div>
   );

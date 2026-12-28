@@ -8,7 +8,7 @@
  * ProjectContext` that reads observables in `render()` and branches on `this.context.runtime`.
  * A thin function component would silently lose all three, so this mirrors that structure.
  *
- * The DOM contract is in docs/t3000/architecture/lvgl-svg/rendering.md §3: `<defs>`, `#content` and
+ * The DOM contract is in docs/internal/features/lvgl-svg/rendering.md §3: `<defs>`, `#content` and
  * `#overlay` are created and owned imperatively by `SvgSink` (not by JSX), so React never fights the
  * patcher over children it did not render.
  */
@@ -706,7 +706,7 @@ export const LVGLSvgPage = observer(
          * plus `EezStudio_FlowEditorSelection`) are laid over this surface exactly as they are over the
          * canvas. Measured on a live page: dragging a switch here wrote `left/top` 196,48 → 221,60 into
          * the model with one `Changed (Left, Top)` undo step, and the property panel followed — see
-         * `docs/t3000/architecture/lvgl-svg/editor-integration.md` §7.
+         * `docs/internal/features/lvgl-svg/editor-integration.md` §7.
          */
         private handlePointerDown = (
             event: React.PointerEvent<SVGSVGElement>

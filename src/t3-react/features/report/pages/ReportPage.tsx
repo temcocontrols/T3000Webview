@@ -200,13 +200,13 @@ const clearStoredDraft = () => {
 };
 
 /**
- * The documentation page routes by path (`/t3000/documentation/<path>`), while the API hands out
- * docs ids like `t3000/guides/trend-logs`. Strip the collection prefix the route already carries.
+ * The documentation page routes by path (`/t3000/documentation/<path>`) and the API hands out the
+ * same docs ids (`standard/guides/troubleshooting`), so the link is the id under the root.
  */
 const docLink = (suggestion: Suggestion): string | null => {
   const id = suggestion.doc_id?.trim();
   if (id) {
-    return `${DOCS_ROOT}/${id.replace(/^t3000\//, '')}`;
+    return `${DOCS_ROOT}/${id}`;
   }
   return suggestion.doc_url ?? null;
 };

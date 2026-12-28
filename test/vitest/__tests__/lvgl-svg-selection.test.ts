@@ -3,7 +3,7 @@
  *
  * All three modules are pure, so the interaction contract is pinned here rather than in the browser.
  * What the *editor* does with those clicks — drag, resize, marquee, undo — is described in
- * `docs/t3000/architecture/lvgl-svg/editor-integration.md` §7 and covered by the live checks recorded
+ * `docs/internal/features/lvgl-svg/editor-integration.md` §7 and covered by the live checks recorded
  * there, because it lives outside this surface.
  */
 

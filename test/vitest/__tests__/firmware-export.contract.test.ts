@@ -7,7 +7,7 @@ import { transformToDeviceJson } from "../../../src/lib/eez-studio/project-edito
  * The renderer (main/TemcoScreen/ui_json_render.c in the firmware repo) reads
  * exactly these fields, so this test is the guard rail that fails the moment the
  * exporter stops emitting one of them. If the device format intentionally
- * changes, update this test AND docs/t3000/t3-eez-studio/phase2-device-renderer-design.md.
+ * changes, update this test AND docs/internal/features/eez-studio/phase2-device-renderer-design.md.
  */
 
 /** Minimal .eez-project exercising the contract points the renderer relies on. */

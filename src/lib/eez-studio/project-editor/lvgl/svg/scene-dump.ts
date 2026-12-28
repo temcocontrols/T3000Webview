@@ -12,7 +12,7 @@
  *     merges in what only the EEZ widget tree knows — `type`, `objId`, `name`, label text and
  *     image sources (and, optionally, clip/transform).
  *
- * Wire vs Scene (see docs/t3000/architecture/lvgl-svg/scene-contract.md §4):
+ * Wire vs Scene (see docs/internal/features/lvgl-svg/scene-contract.md §4):
  *   | layer | format |
  *   |---|---|
  *   | wire  | colours `0xRRGGBB` ints, enums as LVGL ints, opacities 0..255, short keys |

@@ -1,7 +1,7 @@
 /**
  * Designer — publisher for the app-wide editor status contract.
  *
- * The contract already exists and is documented (`docs/t3000/design-hub/README.md:134`):
+ * The contract already exists and is documented (`docs/developer/design-hub/index.md:134`):
  *   producer  `features/design-hub/hooks/useEditorCommands.tsx:31` dispatches it
  *   consumer  `features/design-hub/components/EditorStatusBar.tsx:44-45` listens
  * …but nothing dispatched it before the Designer (the HVAC page passes props instead).

@@ -2,7 +2,7 @@
  * LVGL 9 SVG renderer — Scene contract (types + validation).
  *
  * ADDITIVE: this is a new file. Nothing in the existing editor is modified.
- * See docs/t3000/architecture/lvgl-svg/scene-contract.md for the design.
+ * See docs/internal/features/lvgl-svg/scene-contract.md for the design.
  *
  * This module is deliberately **dependency-free** (no EEZ Studio imports, no DOM, no WASM,
  * no MobX) so the renderer can be unit-tested against hand-written fixtures.
