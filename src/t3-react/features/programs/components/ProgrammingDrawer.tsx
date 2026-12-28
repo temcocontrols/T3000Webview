@@ -49,6 +49,8 @@ interface ProgrammingDrawerProps {
   selectedProgram: ProgramPoint | null;
   /** The device the program belongs to, for the log line the API writes. */
   serialNumber?: number;
+  /** The device's BACnet object instance: which panel the read and the write go to. */
+  objectInstance?: number;
   /** Called after a program was sent, so the page can re-read the grid. */
   onWritten?: () => void;
 }
@@ -84,6 +86,7 @@ export const ProgrammingDrawer: React.FC<ProgrammingDrawerProps> = ({
   onOpenChange,
   selectedProgram,
   serialNumber,
+  objectInstance,
   onWritten,
 }) => {
   const [programCode, setProgramCode] = useState('');
@@ -106,7 +109,7 @@ export const ProgrammingDrawer: React.FC<ProgrammingDrawerProps> = ({
     setBusy(true);
     say([`Reading program ${index + 1} from the device...`]);
     try {
-      const read = await readProgramCode(index, serialNumber);
+      const read = await readProgramCode(index, serialNumber, objectInstance);
       setProgramCode(read.code);
       setSize(read.size);
       setFree(read.free);
@@ -116,7 +119,7 @@ export const ProgrammingDrawer: React.FC<ProgrammingDrawerProps> = ({
     } finally {
       setBusy(false);
     }
-  }, [index, serialNumber, say]);
+  }, [index, serialNumber, objectInstance, say]);
 
   // A drawer that opens on a program reads it; closing keeps nothing of the last one.
   useEffect(() => {
@@ -136,7 +139,7 @@ export const ProgrammingDrawer: React.FC<ProgrammingDrawerProps> = ({
     setBusy(true);
     say(['Compiling program...', 'Sending to device...']);
     try {
-      const written = await writeProgramCode(index, programCode, serialNumber);
+      const written = await writeProgramCode(index, programCode, serialNumber, objectInstance);
       setSize(written.size);
       setFree(written.free);
       say([
@@ -152,7 +155,7 @@ export const ProgrammingDrawer: React.FC<ProgrammingDrawerProps> = ({
     } finally {
       setBusy(false);
     }
-  }, [busy, index, onWritten, programCode, say, serialNumber]);
+  }, [busy, index, onWritten, programCode, say, serialNumber, objectInstance]);
 
   const handleClear = useCallback(() => {
     setProgramCode('');

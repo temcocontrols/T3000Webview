@@ -861,6 +861,7 @@ export const ProgramsPage: React.FC = () => {
         onOpenChange={setIsProgrammingOpen}
         selectedProgram={selectedProgramForProgramming}
         serialNumber={selectedDevice?.serialNumber}
+        objectInstance={selectedDevice?.objectInstance}
         onWritten={() => { void fetchPrograms(); }}
       />
     </div>

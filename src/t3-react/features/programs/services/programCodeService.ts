@@ -51,11 +51,16 @@ async function callFfi<T>(action: number, payload: Record<string, unknown>): Pro
 }
 
 /** Read program `index` (0-based) from the device and disassemble it to Control Basic text. */
-export async function readProgramCode(index: number, serialNumber?: number): Promise<ProgramCode> {
+export async function readProgramCode(
+	index: number,
+	serialNumber?: number,
+	objectInstance?: number
+): Promise<ProgramCode> {
 	const json = await callFfi<{ code?: string; size?: number; free?: number }>(24, {
 		entryIndex: index,
 		entryType: 6, // BAC_PRG
 		serialNumber,
+		objectInstance,
 	});
 	return {
 		code: json.code ?? '',
@@ -73,12 +78,14 @@ export async function readProgramCode(index: number, serialNumber?: number): Pro
 export async function writeProgramCode(
 	index: number,
 	code: string,
-	serialNumber?: number
+	serialNumber?: number,
+	objectInstance?: number
 ): Promise<ProgramWriteResult> {
 	const json = await callFfi<{ message?: string; size?: number; free?: number }>(25, {
 		entryIndex: index,
 		entryType: 6, // BAC_PRG
 		serialNumber,
+		objectInstance,
 		code,
 	});
 	return {
