@@ -2,10 +2,9 @@
  * Schedules Page - Azure Portal Complete Sample
  *
  * Complete Azure Portal blade layout matching Inputs/Outputs/Variables/Programs pattern
- * Based on C++ BacnetWeeklyRoutine.cpp structure and Rust SCHEDULES entity:
- * - Columns: Schedule, Auto/Manual, Output, Variable, Holiday1, Status1, Holiday2, Status2
+ * Mirrors the desktop SCHEDULE dialog (BacnetWeeklyRoutine.cpp) column for column:
+ * - Columns: Schedule, Full Label, Auto/Manual, Output, Holiday1, State1, Holiday2, State2, Label
  * - Auto/Manual toggle
- * - Inline editing for fields
  *
  * C++ Reference: T3000-Source/T3000/BacnetWeeklyRoutine.cpp
  * Rust Entity: api/src/entity/t3_device/schedules.rs
@@ -43,25 +42,33 @@ import { exportToCsv, parseCsvFile, mapCsvToObjects } from '@t3-react/shared/uti
 import LogUtil from '@hvac/Util/LogUtil';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
 
-// Types based on Rust entity (schedules.rs) and C++ BacnetWeeklyRoutine structure
+// Types based on Rust entity (schedules.rs) - GET /devices/:id/schedules returns camelCase
 interface SchedulePoint {
   serialNumber: number;
   scheduleId?: string;
+  description?: string;   // Full Label (C++ description)
+  label?: string;
   autoManual?: string;
-  outputField?: string;
-  variableField?: string;
-  holiday1?: string;
-  status1?: string;
-  holiday2?: string;
-  status2?: string;
-  intervalField?: string;
-  scheduleTime?: string;
-  mondayTime?: string;
-  tuesdayTime?: string;
-  wednesdayTime?: string;
-  thursdayTime?: string;
-  fridayTime?: string;
+  outputField?: string;   // C++ value 0/1
+  holiday1?: string;      // holiday label shown for override_1
+  status1?: string;       // C++ override_1_value 0/1
+  holiday2?: string;      // holiday label shown for override_2
+  status2?: string;       // C++ override_2_value 0/1
 }
+
+/** C++ prints 0 as OFF and 1 as ON for Output / State1 / State2. */
+const onOffText = (value?: string): string => {
+  const text = String(value ?? '').trim().toLowerCase();
+  return text === '1' || text === 'on' ? 'ON' : 'OFF';
+};
+
+/** C++ prints 0 as Auto and 1 as Manual. */
+const autoManualText = (value?: string): string => {
+  const isAuto = isAutoMode(value);
+  if (isAuto === true) return 'Auto';
+  if (isAuto === false) return 'Manual';
+  return '';
+};
 
 export const SchedulesPage: React.FC = () => {
   // [DISABLED] Auto-switch-to-next-device on scroll — commented out for now.
@@ -105,7 +112,7 @@ export const SchedulesPage: React.FC = () => {
     setError(null);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/t3_device/devices/${selectedDevice.serialNumber}/table/SCHEDULES`);
+      const response = await fetch(`${API_BASE_URL}/api/t3_device/devices/${selectedDevice.serialNumber}/schedules`);
 
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -113,8 +120,8 @@ export const SchedulesPage: React.FC = () => {
 
       const result = await response.json();
 
-      if (result.data && Array.isArray(result.data)) {
-        setSchedules(result.data);
+      if (result.schedules && Array.isArray(result.schedules)) {
+        setSchedules(result.schedules);
       } else {
         LogUtil.Warn('Unexpected response format:', result);
         setSchedules([]);
@@ -194,13 +201,14 @@ export const SchedulesPage: React.FC = () => {
     if (schedules.length === 0) return;
     const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<SchedulePoint>[] = [
       { header: 'Schedule', accessor: s => s.scheduleId },
-      { header: 'Auto/Manual', accessor: s => s.autoManual },
-      { header: 'Output', accessor: s => s.outputField },
-      { header: 'Variable', accessor: s => s.variableField },
+      { header: 'Full Label', accessor: s => s.description },
+      { header: 'Auto/Manual', accessor: s => autoManualText(s.autoManual) },
+      { header: 'Output', accessor: s => onOffText(s.outputField) },
       { header: 'Holiday1', accessor: s => s.holiday1 },
-      { header: 'Status1', accessor: s => s.status1 },
+      { header: 'State1', accessor: s => onOffText(s.status1) },
       { header: 'Holiday2', accessor: s => s.holiday2 },
-      { header: 'Status2', accessor: s => s.status2 },
+      { header: 'State2', accessor: s => onOffText(s.status2) },
+      { header: 'Label', accessor: s => s.label },
     ];
     exportToCsv(schedules, csvColumns, `schedules_${selectedDevice?.serialNumber || 'export'}.csv`);
   };
@@ -210,13 +218,14 @@ export const SchedulesPage: React.FC = () => {
     if (rows.length === 0) return;
     const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<SchedulePoint>[] = [
       { header: 'Schedule', accessor: s => s.scheduleId, setter: (s, v) => { s.scheduleId = v; } },
-      { header: 'Auto/Manual', accessor: s => s.autoManual, setter: (s, v) => { s.autoManual = v; } },
-      { header: 'Output', accessor: s => s.outputField, setter: (s, v) => { s.outputField = v; } },
-      { header: 'Variable', accessor: s => s.variableField, setter: (s, v) => { s.variableField = v; } },
+      { header: 'Full Label', accessor: s => s.description, setter: (s, v) => { s.description = v; } },
+      { header: 'Auto/Manual', accessor: s => autoManualText(s.autoManual), setter: (s, v) => { s.autoManual = v; } },
+      { header: 'Output', accessor: s => onOffText(s.outputField), setter: (s, v) => { s.outputField = v; } },
       { header: 'Holiday1', accessor: s => s.holiday1, setter: (s, v) => { s.holiday1 = v; } },
-      { header: 'Status1', accessor: s => s.status1, setter: (s, v) => { s.status1 = v; } },
+      { header: 'State1', accessor: s => onOffText(s.status1), setter: (s, v) => { s.status1 = v; } },
       { header: 'Holiday2', accessor: s => s.holiday2, setter: (s, v) => { s.holiday2 = v; } },
-      { header: 'Status2', accessor: s => s.status2, setter: (s, v) => { s.status2 = v; } },
+      { header: 'State2', accessor: s => onOffText(s.status2), setter: (s, v) => { s.status2 = v; } },
+      { header: 'Label', accessor: s => s.label, setter: (s, v) => { s.label = v; } },
     ];
     const imported = mapCsvToObjects(headers, rows, csvColumns, () => ({ serialNumber: selectedDevice?.serialNumber || 0 } as SchedulePoint));
     setSchedules(imported);
@@ -294,20 +303,14 @@ export const SchedulesPage: React.FC = () => {
       return Array(18).fill(null).map((_, _index) => ({
         serialNumber: 0,
         scheduleId: '',
+        description: '',
+        label: '',
         autoManual: '',
         outputField: '',
-        variableField: '',
         holiday1: '',
         status1: '',
         holiday2: '',
         status2: '',
-        intervalField: '',
-        scheduleTime: '',
-        mondayTime: '',
-        tuesdayTime: '',
-        wednesdayTime: '',
-        thursdayTime: '',
-        fridayTime: '',
       } as SchedulePoint));
     }
     return schedules;
@@ -335,9 +338,10 @@ export const SchedulesPage: React.FC = () => {
     // TODO: Call API to update auto_manual value
   };
 
-  // Column definitions matching C++ BacnetWeeklyRoutine.cpp
+  // Column definitions mirroring the desktop SCHEDULE dialog (BacnetWeeklyRoutine.cpp):
+  // NUM | Full Label | Auto/Manual | Output | Holiday1 | State1 | Holiday2 | State2 | Label
   const columns: TableColumnDefinition<SchedulePoint>[] = [
-    // 1. Schedule ID (with refresh icon)
+    // 1. Schedule ID
     createTableColumn<SchedulePoint>({
       columnId: 'scheduleId',
       renderHeaderCell: () => (
@@ -356,12 +360,25 @@ export const SchedulesPage: React.FC = () => {
       },
     }),
 
-    // 2. Auto/Manual
+    // 2. Full Label (= C++ description)
+    createTableColumn<SchedulePoint>({
+      columnId: 'description',
+      renderHeaderCell: () => (
+        <span>Full Label</span>
+      ),
+      renderCell: (item) => (
+        <TableCellLayout>
+          {!isEmptyRow(item) && (item.description || '')}
+        </TableCellLayout>
+      ),
+    }),
+
+    // 3. Auto/Manual
     createTableColumn<SchedulePoint>({
       columnId: 'autoManual',
       renderHeaderCell: () => (
         <div className={styles.headerCell}>
-          <span>Auto/Man</span>
+          <span>Auto/Manual</span>
         </div>
       ),
       renderCell: (item) => {
@@ -372,9 +389,11 @@ export const SchedulesPage: React.FC = () => {
               <div className={styles.headerCellWith8Gap}>
                 <Switch
                   checked={!isAuto}
+                  disabled={isAutoMode(item.autoManual) === undefined}
                   onChange={() => handleAutoManualToggle(item)}
+                  title={autoManualText(item.autoManual)}
+                  aria-label={`Auto/Manual: ${autoManualText(item.autoManual)}`}
                 />
-                <Text size={200}>{isAuto ? 'AUTO' : 'MAN'}</Text>
               </div>
             )}
           </TableCellLayout>
@@ -382,7 +401,7 @@ export const SchedulesPage: React.FC = () => {
       },
     }),
 
-    // 3. Output
+    // 4. Output (C++ value -> OFF / ON)
     createTableColumn<SchedulePoint>({
       columnId: 'outputField',
       renderHeaderCell: () => (
@@ -390,25 +409,12 @@ export const SchedulesPage: React.FC = () => {
       ),
       renderCell: (item) => (
         <TableCellLayout>
-          {!isEmptyRow(item) && (item.outputField || '---')}
+          {!isEmptyRow(item) && onOffText(item.outputField)}
         </TableCellLayout>
       ),
     }),
 
-    // 4. Variable
-    createTableColumn<SchedulePoint>({
-      columnId: 'variableField',
-      renderHeaderCell: () => (
-        <span>Variable</span>
-      ),
-      renderCell: (item) => (
-        <TableCellLayout>
-          {!isEmptyRow(item) && (item.variableField || '---')}
-        </TableCellLayout>
-      ),
-    }),
-
-    // 5. Holiday1
+    // 5. Holiday1 (override_1 holiday label)
     createTableColumn<SchedulePoint>({
       columnId: 'holiday1',
       renderHeaderCell: () => (
@@ -416,27 +422,27 @@ export const SchedulesPage: React.FC = () => {
       ),
       renderCell: (item) => (
         <TableCellLayout>
-          {!isEmptyRow(item) && (item.holiday1 || '---')}
+          {!isEmptyRow(item) && (item.holiday1 || '')}
         </TableCellLayout>
       ),
     }),
 
-    // 6. Status1
+    // 6. State1 (override_1_value -> OFF / ON)
     createTableColumn<SchedulePoint>({
       columnId: 'status1',
       renderHeaderCell: () => (
         <div className={styles.headerCell}>
-          <span>Label</span>
+          <span>State1</span>
         </div>
       ),
       renderCell: (item) => (
         <TableCellLayout>
-          {!isEmptyRow(item) && (item.status1 || '---')}
+          {!isEmptyRow(item) && onOffText(item.status1)}
         </TableCellLayout>
       ),
     }),
 
-    // 7. Holiday2
+    // 7. Holiday2 (override_2 holiday label)
     createTableColumn<SchedulePoint>({
       columnId: 'holiday2',
       renderHeaderCell: () => (
@@ -444,22 +450,35 @@ export const SchedulesPage: React.FC = () => {
       ),
       renderCell: (item) => (
         <TableCellLayout>
-          {!isEmptyRow(item) && (item.holiday2 || '---')}
+          {!isEmptyRow(item) && (item.holiday2 || '')}
         </TableCellLayout>
       ),
     }),
 
-    // 8. Status2
+    // 8. State2 (override_2_value -> OFF / ON)
     createTableColumn<SchedulePoint>({
       columnId: 'status2',
       renderHeaderCell: () => (
         <div className={styles.headerCell}>
-          <span>Status</span>
+          <span>State2</span>
         </div>
       ),
       renderCell: (item) => (
         <TableCellLayout>
-          {!isEmptyRow(item) && (item.status2 || '---')}
+          {!isEmptyRow(item) && onOffText(item.status2)}
+        </TableCellLayout>
+      ),
+    }),
+
+    // 9. Label (C++ label)
+    createTableColumn<SchedulePoint>({
+      columnId: 'label',
+      renderHeaderCell: () => (
+        <span>Label</span>
+      ),
+      renderCell: (item) => (
+        <TableCellLayout>
+          {!isEmptyRow(item) && (item.label || '')}
         </TableCellLayout>
       ),
     }),
@@ -469,8 +488,10 @@ export const SchedulesPage: React.FC = () => {
   const filteredSchedules = displaySchedules.filter(schedule =>
     searchQuery === '' ||
     schedule.scheduleId?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    schedule.outputField?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    schedule.variableField?.toLowerCase().includes(searchQuery.toLowerCase())
+    schedule.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    schedule.label?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    schedule.holiday1?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    schedule.holiday2?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   return (

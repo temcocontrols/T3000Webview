@@ -212,7 +212,8 @@
 .scrollContainer {
   flex: 1;
   overflow-y: auto;
-  overflow-x: auto;
+  /* Column widths are percentages that sum to 100%, so the grid always fits. */
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   scrollbar-width: thin;
@@ -418,6 +419,92 @@
 
 .container :global(.fui-DataGridCell) > * {
   line-height: normal;
+}
+
+/* Column widths - Schedules Page Grid
+ *
+ * Fluent puts width / min-width / max-width inline on every header and data cell (and
+ * there is no data-column-id attribute on them), so these have to win with !important.
+ * Shares sum to 100% so the grid never needs a horizontal scrollbar:
+ *   1 Schedule 9%  ·  2 Full Label 22%  ·  3 Auto/Manual 11%  ·  4 Output 9%
+ *   5 Holiday1 11% ·  6 State1 9%      ·  7 Holiday2 11%    ·  8 State2 9%  ·  9 Label 9%
+ */
+
+.container :global(.fui-DataGridHeaderCell):nth-child(1),
+.container :global(.fui-DataGridCell):nth-child(1) {
+  flex: 0 0 9% !important;
+  width: 9% !important;
+  min-width: 0 !important;
+  max-width: 9% !important;
+}
+
+.container :global(.fui-DataGridHeaderCell):nth-child(2),
+.container :global(.fui-DataGridCell):nth-child(2) {
+  flex: 0 0 22% !important;
+  width: 22% !important;
+  min-width: 0 !important;
+  max-width: 22% !important;
+}
+
+/* Auto/Manual - switch only, centred */
+.container :global(.fui-DataGridHeaderCell):nth-child(3),
+.container :global(.fui-DataGridCell):nth-child(3) {
+  flex: 0 0 11% !important;
+  width: 11% !important;
+  min-width: 0 !important;
+  max-width: 11% !important;
+}
+
+.container :global(.fui-DataGridCell):nth-child(3) {
+  justify-content: center;
+}
+
+.container :global(.fui-DataGridHeaderCell):nth-child(4),
+.container :global(.fui-DataGridCell):nth-child(4) {
+  flex: 0 0 9% !important;
+  width: 9% !important;
+  min-width: 0 !important;
+  max-width: 9% !important;
+}
+
+.container :global(.fui-DataGridHeaderCell):nth-child(5),
+.container :global(.fui-DataGridCell):nth-child(5) {
+  flex: 0 0 11% !important;
+  width: 11% !important;
+  min-width: 0 !important;
+  max-width: 11% !important;
+}
+
+.container :global(.fui-DataGridHeaderCell):nth-child(6),
+.container :global(.fui-DataGridCell):nth-child(6) {
+  flex: 0 0 9% !important;
+  width: 9% !important;
+  min-width: 0 !important;
+  max-width: 9% !important;
+}
+
+.container :global(.fui-DataGridHeaderCell):nth-child(7),
+.container :global(.fui-DataGridCell):nth-child(7) {
+  flex: 0 0 11% !important;
+  width: 11% !important;
+  min-width: 0 !important;
+  max-width: 11% !important;
+}
+
+.container :global(.fui-DataGridHeaderCell):nth-child(8),
+.container :global(.fui-DataGridCell):nth-child(8) {
+  flex: 0 0 9% !important;
+  width: 9% !important;
+  min-width: 0 !important;
+  max-width: 9% !important;
+}
+
+.container :global(.fui-DataGridHeaderCell):nth-child(9),
+.container :global(.fui-DataGridCell):nth-child(9) {
+  flex: 0 0 9% !important;
+  width: 9% !important;
+  min-width: 0 !important;
+  max-width: 9% !important;
 }
 
 /* Grid border wrapper */

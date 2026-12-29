@@ -519,17 +519,24 @@ export class PanelDataRefreshService {
       transformed.executionTime = item.execution_time?.toString() ?? '';
       transformed.programCode = item.program_code ?? item.programCode ?? '';
     } else if (type === 'schedule') {
-      // Schedule transformation - map C++ fields to database format
-      const indexValue = item.index?.toString() || item.scheduleIndex;
-      transformed.Schedule_ID = indexValue ? `SCH${parseInt(indexValue) + 1}` : undefined;
-      transformed.panel = item.pid?.toString() || item.panel;
-      transformed.label = item.label;
-      transformed.full_label = item.description || item.full_label || item.fullLabel;
-      transformed.auto_manual = item.auto_manual?.toString() || item.autoManual?.toString();
-      transformed.output = item.output?.toString();
-      transformed.status = item.status?.toString();
-      transformed.holiday1 = item.holiday1?.toString();
-      transformed.holiday2 = item.holiday2?.toString();
+      // Schedule transformation.
+      // Keys must match the Rust ScheduleUpdate deserializer (schedules_batch_routes.rs,
+      // rename_all = "camelCase" with scheduleId renamed to "Schedule_ID").
+      // Action 17 (entryType 4 = BAC_SCH) sends: id ("SCH1"), index, description
+      // (the SCHEDULE dialog's "Full Label"), label, auto_manual, output, state1,
+      // state2, holiday1, holiday1_label, holiday2, holiday2_label.
+      const indexValue = item.index?.toString() ?? item.scheduleIndex;
+      transformed.Schedule_ID =
+        item.id || (indexValue !== undefined && indexValue !== '' ? `SCH${parseInt(indexValue, 10) + 1}` : undefined);
+      transformed.description = item.description ?? item.full_label ?? item.fullLabel ?? '';
+      transformed.label = item.label ?? '';
+      transformed.autoManual = item.auto_manual?.toString() ?? item.autoManual?.toString() ?? '';
+      transformed.output = item.output?.toString() ?? '';
+      transformed.status1 = item.state1?.toString() ?? '';
+      transformed.status2 = item.state2?.toString() ?? '';
+      // The SCHEDULE dialog prints the holiday label, falling back to AR<n>.
+      transformed.holiday1 = item.holiday1_label || (item.holiday1 ? `AR${item.holiday1}` : '');
+      transformed.holiday2 = item.holiday2_label || (item.holiday2 ? `AR${item.holiday2}` : '');
     } else if (type === 'pidloop') {
       // PID Loop transformation.
       //
