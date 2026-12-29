@@ -415,8 +415,12 @@ CREATE TABLE TSTAT_SCHEDULES (
     Day_Setpoint INT,
     Night_Setpoint INT,
     Awake_Setpoint INT,
+    Away_Setpoint INT,
     Sleep_Setpoint INT,
-    Status NVARCHAR(64)
+    Temp_Setpoint INT,
+    Status NVARCHAR(64),
+    created_at NVARCHAR(64),
+    updated_at NVARCHAR(64)
 );
 
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'GRAPHIC_LABELS')

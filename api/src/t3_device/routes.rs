@@ -41,6 +41,7 @@ use crate::t3_device::routes::custom_units_refresh_routes::create_custom_units_r
 use crate::t3_device::routes::custom_units_update_routes::create_custom_units_update_routes;
 use crate::t3_device::routes::programs_update_routes::create_programs_update_routes;
 use crate::t3_device::routes::schedules_update_routes::create_schedules_update_routes;
+use crate::t3_device::routes::schedule_time_routes::create_schedule_time_routes;
 use crate::t3_device::routes::holidays_update_routes::create_holidays_update_routes;
 use crate::t3_device::routes::pid_controllers_update_routes::create_pid_controllers_update_routes;
 use crate::t3_device::routes::graphics_update_routes::create_graphics_update_routes;
@@ -87,6 +88,7 @@ pub mod programs_update_routes;
 pub mod program_refresh_routes;
 pub mod schedules_batch_routes;
 pub mod schedules_update_routes;
+pub mod schedule_time_routes;
 pub mod schedule_refresh_routes;
 pub mod settings_routes;
 pub mod specialized_routes;
@@ -401,6 +403,7 @@ pub fn t3_device_routes() -> Router<T3AppState> {
         .merge(create_custom_units_update_routes())  // ENABLED
         .merge(create_programs_update_routes())
         .merge(create_schedules_update_routes())
+        .merge(create_schedule_time_routes())
         .merge(create_holidays_update_routes())
         .merge(create_pid_controllers_update_routes())
         .merge(create_graphics_update_routes())

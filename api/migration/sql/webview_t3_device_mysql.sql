@@ -387,8 +387,12 @@ CREATE TABLE IF NOT EXISTS TSTAT_SCHEDULES (
     Day_Setpoint INT,
     Night_Setpoint INT,
     Awake_Setpoint INT,
+    Away_Setpoint INT,
     Sleep_Setpoint INT,
-    Status TEXT
+    Temp_Setpoint INT,
+    Status TEXT,
+    created_at TEXT,
+    updated_at TEXT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS GRAPHIC_LABELS (

@@ -157,7 +157,6 @@ async fn create_t3_device_connection() -> Result<DatabaseConnection, Box<dyn std
             sql.to_owned()
         )).await.ok();
     }
-
     Ok(db)
 }
 

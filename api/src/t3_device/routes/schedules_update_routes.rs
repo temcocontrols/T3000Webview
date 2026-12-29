@@ -19,13 +19,19 @@ use sea_orm::*;
 // Entry type constants matching C++ defines
 const BAC_SCH: i32 = 4;
 
-/// Request payload for updating full schedule record
+/// Request payload for updating a schedule record.
+///
+/// Every field is optional: only the ones present are sent to the device, so an
+/// inline cell edit changes one column and leaves the rest of the record alone.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateScheduleFullRequest {
+    pub description: Option<String>,
+    pub label: Option<String>,
     pub auto_manual: Option<i32>,
     pub output_field: Option<i32>,
     pub variable_field: Option<i32>,
+    /// 1..=BAC_HOLIDAY_COUNT, 0 = no holiday
     pub holiday1: Option<i32>,
     pub holiday2: Option<i32>,
     pub status1: Option<i32>,
@@ -86,39 +92,48 @@ pub async fn update_schedule_full(
         }
     };
 
-    // Collect updated field names
+    // Collect updated field names and build the request - only the fields that were
+    // sent are included, so the device keeps everything else.
     let mut updated_fields = Vec::new();
-    if payload.auto_manual.is_some() {
-        updated_fields.push("autoManual");
-    }
-    if payload.output_field.is_some() {
-        updated_fields.push("outputField");
-    }
-    if payload.variable_field.is_some() {
-        updated_fields.push("variableField");
-    }
-    if payload.holiday1.is_some() {
-        updated_fields.push("holiday1");
-    }
-    if payload.holiday2.is_some() {
-        updated_fields.push("holiday2");
-    }
-
-    // Prepare input JSON for UPDATE_WEBVIEW_LIST action
-    let input_json = json!({
+    let mut input_json = json!({
         "action": WebViewMessageType::UPDATE_WEBVIEW_LIST as i32,
         "panelId": panel_id,
         "serialNumber": serial,
         "entryType": BAC_SCH,  // 4 = SCHEDULE
         "entryIndex": index,
-        "auto_manual": payload.auto_manual.unwrap_or(0),
-        "output": payload.output_field.unwrap_or(0),
-        "variable": payload.variable_field.unwrap_or(0),
-        "holiday1": payload.holiday1.unwrap_or(0),
-        "holiday2": payload.holiday2.unwrap_or(0),
-        "status1": payload.status1.unwrap_or(0),
-        "status2": payload.status2.unwrap_or(0),
     });
+    if let Some(v) = &payload.description {
+        updated_fields.push("description");
+        input_json["description"] = json!(v);
+    }
+    if let Some(v) = &payload.label {
+        updated_fields.push("label");
+        input_json["label"] = json!(v);
+    }
+    if let Some(v) = payload.auto_manual {
+        updated_fields.push("autoManual");
+        input_json["auto_manual"] = json!(v);
+    }
+    if let Some(v) = payload.output_field {
+        updated_fields.push("outputField");
+        input_json["output"] = json!(v);
+    }
+    if let Some(v) = payload.holiday1 {
+        updated_fields.push("holiday1");
+        input_json["holiday1"] = json!(v);
+    }
+    if let Some(v) = payload.holiday2 {
+        updated_fields.push("holiday2");
+        input_json["holiday2"] = json!(v);
+    }
+    if let Some(v) = payload.status1 {
+        updated_fields.push("status1");
+        input_json["state1"] = json!(v);
+    }
+    if let Some(v) = payload.status2 {
+        updated_fields.push("status2");
+        input_json["state2"] = json!(v);
+    }
 
     // Call FFI function
     let updated_fields_clone = updated_fields.clone();
@@ -164,10 +179,11 @@ async fn save_schedule_to_db(
     index: i32,
     payload: &UpdateScheduleFullRequest,
 ) -> Result<(), String> {
-    // Find existing schedule record
+    // Find existing schedule record (Schedule_ID is "SCH<n>", 1-based)
+    let schedule_id = format!("SCH{}", index + 1);
     let existing_schedule = schedules::Entity::find()
         .filter(schedules::Column::SerialNumber.eq(serial))
-        .filter(schedules::Column::ScheduleId.eq(index.to_string()))
+        .filter(schedules::Column::ScheduleId.eq(&schedule_id))
         .one(db)
         .await
         .map_err(|e| format!("Database query error: {}", e))?;
@@ -176,6 +192,12 @@ async fn save_schedule_to_db(
         // Update existing record
         let mut active_model: schedules::ActiveModel = schedule_model.into();
 
+        if let Some(val) = &payload.description {
+            active_model.description = Set(Some(val.clone()));
+        }
+        if let Some(val) = &payload.label {
+            active_model.label = Set(Some(val.clone()));
+        }
         if let Some(val) = payload.auto_manual {
             active_model.auto_manual = Set(Some(val.to_string()));
         }
@@ -186,10 +208,11 @@ async fn save_schedule_to_db(
             active_model.variable_field = Set(Some(val.to_string()));
         }
         if let Some(val) = payload.holiday1 {
-            active_model.holiday1 = Set(Some(val.to_string()));
+            // Same text the refresh path stores (holiday label, AR<n> fallback)
+            active_model.holiday1 = Set(Some(if val > 0 { format!("AR{}", val) } else { String::new() }));
         }
         if let Some(val) = payload.holiday2 {
-            active_model.holiday2 = Set(Some(val.to_string()));
+            active_model.holiday2 = Set(Some(if val > 0 { format!("AR{}", val) } else { String::new() }));
         }
         if let Some(val) = payload.status1 {
             active_model.status1 = Set(Some(val.to_string()));
@@ -200,7 +223,7 @@ async fn save_schedule_to_db(
 
         schedules::Entity::update_many()
             .filter(schedules::Column::SerialNumber.eq(serial))
-            .filter(schedules::Column::ScheduleId.eq(index.to_string()))
+            .filter(schedules::Column::ScheduleId.eq(&schedule_id))
             .set(active_model)
             .exec(db)
             .await

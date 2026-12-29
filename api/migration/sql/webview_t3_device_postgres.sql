@@ -387,8 +387,12 @@ CREATE TABLE IF NOT EXISTS TSTAT_SCHEDULES (
     Day_Setpoint INTEGER,
     Night_Setpoint INTEGER,
     Awake_Setpoint INTEGER,
+    Away_Setpoint INTEGER,
     Sleep_Setpoint INTEGER,
-    Status TEXT
+    Temp_Setpoint INTEGER,
+    Status TEXT,
+    created_at TEXT,
+    updated_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS GRAPHIC_LABELS (

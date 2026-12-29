@@ -463,8 +463,12 @@ CREATE TABLE IF NOT EXISTS TSTAT_SCHEDULES (
     Day_Setpoint INTEGER,                      -- C++ daysetpoint
     Night_Setpoint INTEGER,                    -- C++ nightsetpoint
     Awake_Setpoint INTEGER,                    -- C++ awakesetpoint
+    Away_Setpoint INTEGER,                     -- C++ awaysetpoint
     Sleep_Setpoint INTEGER,                    -- C++ sleepsetpoint
-    Status TEXT                                -- Status
+    Temp_Setpoint INTEGER,                     -- C++ temp setpoint
+    Status TEXT,                               -- Status
+    created_at TEXT,                           -- Row created timestamp
+    updated_at TEXT                            -- Row updated timestamp
 );
 
 -- GRAPHIC_LABELS table (Graphic screen label positioning - Str_label_point)
