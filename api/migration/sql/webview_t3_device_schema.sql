@@ -252,6 +252,9 @@ CREATE TABLE IF NOT EXISTS PID_TABLE (
 CREATE TABLE IF NOT EXISTS HOLIDAYS (
     SerialNumber INTEGER NOT NULL,             -- C++ SerialNumber (references DEVICES.SerialNumber)
     Holiday_ID TEXT,                           -- C++ Holiday_ID
+    Description TEXT,                          -- C++ description (HOLIDAY dialog "Full Label", 20 chars)
+    Label TEXT,                                -- C++ label (HOLIDAY dialog "Label", 8 chars)
+    Dates TEXT,                                -- calendar date list "01-01,12-25" (C++ 46-byte day-of-year bitmap)
     Auto_Manual TEXT,                          -- C++ Auto_Manual
     Holiday_Value TEXT,                        -- C++ Holiday_Value
     Status TEXT,                               -- C++ Status

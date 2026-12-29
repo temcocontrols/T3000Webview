@@ -203,6 +203,9 @@ CREATE TABLE IF NOT EXISTS PID_TABLE (
 CREATE TABLE IF NOT EXISTS HOLIDAYS (
     SerialNumber INTEGER NOT NULL,
     Holiday_ID TEXT,
+    Description TEXT,
+    Label TEXT,
+    Dates TEXT,
     Auto_Manual TEXT,
     Holiday_Value TEXT,
     Status TEXT,

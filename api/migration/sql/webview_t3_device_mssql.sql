@@ -219,6 +219,9 @@ IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'HOLIDAYS')
 CREATE TABLE HOLIDAYS (
     SerialNumber INT NOT NULL,
     Holiday_ID NVARCHAR(64),
+    Description NVARCHAR(255),
+    Label NVARCHAR(64),
+    Dates NVARCHAR(512),
     Auto_Manual NVARCHAR(64),
     Holiday_Value NVARCHAR(255),
     Status NVARCHAR(64),

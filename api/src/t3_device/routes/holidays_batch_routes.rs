@@ -27,9 +27,17 @@ pub struct BatchSaveHolidaysRequest {
 pub struct HolidayUpdate {
     #[serde(rename = "Holiday_ID")]
     pub holiday_id: Option<String>,
+    // "autoManual" is what serde expects; the older snake_case key is still accepted
+    // so a payload built by an older page keeps working.
+    #[serde(alias = "auto_manual")]
     pub auto_manual: Option<String>,
     pub value: Option<String>,
     pub status: Option<String>,
+    // HOLIDAY dialog columns: Full Label (C++ description) and Label (C++ label).
+    pub description: Option<String>,
+    pub label: Option<String>,
+    // Calendar date list, "01-01,12-25" (C++ 46-byte day-of-year bitmap).
+    pub dates: Option<String>,
 }
 
 /// Response for batch save operation
@@ -125,14 +133,30 @@ async fn execute_batch_save(
 
         match existing {
             Ok(Some(_)) => {
-                let update_result = holidays::Entity::update_many()
+                let mut update = holidays::Entity::update_many()
                     .filter(holidays::Column::SerialNumber.eq(serial))
-                    .filter(holidays::Column::HolidayId.eq(holiday_id))
-                    .col_expr(holidays::Column::AutoManual, Expr::value(holiday_update.auto_manual.clone()))
-                    .col_expr(holidays::Column::HolidayValue, Expr::value(holiday_update.value.clone()))
-                    .col_expr(holidays::Column::Status, Expr::value(holiday_update.status.clone()))
-                    .exec(&txn)
-                    .await;
+                    .filter(holidays::Column::HolidayId.eq(holiday_id));
+                // Only touch what the payload carries, so a partial update cannot
+                // wipe the columns it leaves out.
+                if holiday_update.auto_manual.is_some() {
+                    update = update.col_expr(holidays::Column::AutoManual, Expr::value(holiday_update.auto_manual.clone()));
+                }
+                if holiday_update.value.is_some() {
+                    update = update.col_expr(holidays::Column::HolidayValue, Expr::value(holiday_update.value.clone()));
+                }
+                if holiday_update.status.is_some() {
+                    update = update.col_expr(holidays::Column::Status, Expr::value(holiday_update.status.clone()));
+                }
+                if holiday_update.description.is_some() {
+                    update = update.col_expr(holidays::Column::Description, Expr::value(holiday_update.description.clone()));
+                }
+                if holiday_update.label.is_some() {
+                    update = update.col_expr(holidays::Column::Label, Expr::value(holiday_update.label.clone()));
+                }
+                if holiday_update.dates.is_some() {
+                    update = update.col_expr(holidays::Column::Dates, Expr::value(holiday_update.dates.clone()));
+                }
+                let update_result = update.exec(&txn).await;
 
                 match update_result {
                     Ok(res) => {
@@ -157,6 +181,9 @@ async fn execute_batch_save(
                 let new_holiday = holidays::ActiveModel {
                     serial_number: Set(serial),
                     holiday_id: Set(Some(holiday_id.to_string())),
+                    description: Set(holiday_update.description.clone()),
+                    label: Set(holiday_update.label.clone()),
+                    dates: Set(holiday_update.dates.clone()),
                     auto_manual: Set(holiday_update.auto_manual.clone()),
                     holiday_value: Set(holiday_update.value.clone()),
                     status: Set(holiday_update.status.clone()),

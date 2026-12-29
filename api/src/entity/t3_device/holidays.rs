@@ -11,6 +11,12 @@ pub struct Model {
 
     #[sea_orm(column_name = "Holiday_ID")]
     pub holiday_id: Option<String>,             // C++ Holiday_ID
+    #[sea_orm(column_name = "Description")]
+    pub description: Option<String>,            // C++ description (the HOLIDAY dialog's "Full Label")
+    #[sea_orm(column_name = "Label")]
+    pub label: Option<String>,                  // C++ label (the HOLIDAY dialog's "Label")
+    #[sea_orm(column_name = "Dates")]
+    pub dates: Option<String>,                  // calendar date list, "01-01,12-25" (C++ day-of-year bitmap)
     #[sea_orm(column_name = "Auto_Manual")]
     pub auto_manual: Option<String>,            // C++ Auto_Manual
     #[sea_orm(column_name = "Holiday_Value")]
