@@ -158,6 +158,8 @@ CREATE TABLE IF NOT EXISTS PROGRAMS (
 CREATE TABLE IF NOT EXISTS SCHEDULES (
     SerialNumber INT NOT NULL,
     Schedule_ID TEXT,
+    Description TEXT,
+    Label TEXT,
     Auto_Manual TEXT,
     Output_Field TEXT,
     Variable_Field TEXT,

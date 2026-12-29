@@ -11,6 +11,10 @@ pub struct Model {
 
     #[sea_orm(column_name = "Schedule_ID")]
     pub schedule_id: Option<String>,            // C++ Schedule_ID
+    #[sea_orm(column_name = "Description")]
+    pub description: Option<String>,            // C++ Description (the SCHEDULE dialog's "Full Label")
+    #[sea_orm(column_name = "Label")]
+    pub label: Option<String>,                  // C++ Label (the SCHEDULE dialog's "Label")
     #[sea_orm(column_name = "Auto_Manual")]
     pub auto_manual: Option<String>,            // C++ Auto_Manual
     #[sea_orm(column_name = "Output_Field")]

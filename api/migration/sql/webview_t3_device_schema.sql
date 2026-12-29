@@ -203,6 +203,8 @@ CREATE TABLE IF NOT EXISTS PROGRAMS (
 CREATE TABLE IF NOT EXISTS SCHEDULES (
     SerialNumber INTEGER NOT NULL,             -- C++ SerialNumber (references DEVICES.SerialNumber)
     Schedule_ID TEXT,                          -- C++ Schedule_ID
+    Description TEXT,                          -- C++ Description (SCHEDULE dialog "Full Label")
+    Label TEXT,                                -- C++ Label (SCHEDULE dialog "Label")
     Auto_Manual TEXT,                          -- C++ Auto_Manual
     Output_Field TEXT,                         -- C++ Output
     Variable_Field TEXT,                       -- C++ Variable

@@ -172,6 +172,8 @@ IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'SCHEDULES')
 CREATE TABLE SCHEDULES (
     SerialNumber INT NOT NULL,
     Schedule_ID NVARCHAR(64),
+    Description NVARCHAR(255),
+    Label NVARCHAR(64),
     Auto_Manual NVARCHAR(64),
     Output_Field NVARCHAR(255),
     Variable_Field NVARCHAR(255),

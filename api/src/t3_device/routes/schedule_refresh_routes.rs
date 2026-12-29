@@ -238,59 +238,93 @@ async fn save_schedules_to_db(
     let mut saved_count = 0;
 
     for item in items {
-        // Extract schedule index
-        let schedule_index = item.get("scheduleId")
-            .or_else(|| item.get("schedule_id"))
-            .or_else(|| item.get("scheduleIndex"))
-            .or_else(|| item.get("schedule_index"))
-            .and_then(|v| v.as_i64())
-            .map(|v| v as i32);
+        // Schedule id: the Action-17 payload carries `id` ("SCH1") + `index` (0-based).
+        // Older callers send a numeric `scheduleId` / `scheduleIndex`.
+        let schedule_id = item.get("id")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string())
+            .or_else(|| item.get("Schedule_ID").or_else(|| item.get("scheduleId")).and_then(|v| v.as_str()).map(|s| s.to_string()))
+            .or_else(|| {
+                item.get("index")
+                    .or_else(|| item.get("scheduleIndex"))
+                    .or_else(|| item.get("schedule_index"))
+                    .and_then(|v| v.as_i64())
+                    .map(|v| format!("SCH{}", v + 1))
+            });
 
-        if schedule_index.is_none() {
-            warn!("Skipping item without scheduleId/schedule_index: {:?}", item);
+        if schedule_id.is_none() {
+            warn!("Skipping item without schedule id/index: {:?}", item);
             continue;
         }
-        let schedule_index = schedule_index.unwrap();
+        let schedule_id = schedule_id.unwrap();
 
         // Find existing schedule record using schedule_id
         let existing_schedule = schedules::Entity::find()
             .filter(schedules::Column::SerialNumber.eq(serial))
-            .filter(schedules::Column::ScheduleId.eq(schedule_index.to_string()))
+            .filter(schedules::Column::ScheduleId.eq(&schedule_id))
             .one(db)
             .await
             .map_err(|e| format!("Database query error: {}", e))?;
+
+        // Text a value from either the Action-17 key or the DB column name.
+        let text_of = |keys: &[&str]| -> Option<String> {
+            for key in keys {
+                if let Some(v) = item.get(*key) {
+                    if v.is_null() {
+                        continue;
+                    }
+                    if let Some(s) = v.as_str() {
+                        return Some(s.to_string());
+                    }
+                    if v.is_number() || v.is_boolean() {
+                        return Some(v.to_string());
+                    }
+                }
+            }
+            None
+        };
+
+        let description = text_of(&["description", "Description", "full_label"]);
+        let label = text_of(&["label", "Label"]);
+        let auto_manual = text_of(&["auto_manual", "autoManual", "Auto_Manual"]);
+        let output = text_of(&["output", "outputField", "output_field", "Output_Field"]);
+        let status1 = text_of(&["state1", "status1", "Status1"]);
+        let status2 = text_of(&["state2", "status2", "Status2"]);
+        // Holiday cells store the text the SCHEDULE dialog shows (fall back to AR<n>).
+        let holiday1 = text_of(&["holiday1_label"])
+            .or_else(|| text_of(&["holiday1", "Holiday1"]))
+            .filter(|s| !s.is_empty());
+        let holiday2 = text_of(&["holiday2_label"])
+            .or_else(|| text_of(&["holiday2", "Holiday2"]))
+            .filter(|s| !s.is_empty());
 
         if let Some(schedule_model) = existing_schedule {
             // Update existing record
             let mut active_model: schedules::ActiveModel = schedule_model.into();
 
-            // Update fields from C++ response (matching T3000.db SCHEDULES table schema)
-            if let Some(val) = item.get("autoManual").or_else(|| item.get("auto_manual")).and_then(|v| v.as_i64()) {
-                active_model.auto_manual = Set(Some(val.to_string()));
+            if description.is_some() {
+                active_model.description = Set(description);
             }
-            if let Some(val) = item.get("outputField").or_else(|| item.get("output_field")).and_then(|v| v.as_i64()) {
-                active_model.output_field = Set(Some(val.to_string()));
+            if label.is_some() {
+                active_model.label = Set(label);
             }
-            if let Some(val) = item.get("variableField").or_else(|| item.get("variable_field")).and_then(|v| v.as_i64()) {
-                active_model.variable_field = Set(Some(val.to_string()));
+            if auto_manual.is_some() {
+                active_model.auto_manual = Set(auto_manual);
             }
-            if let Some(val) = item.get("holiday1").and_then(|v| v.as_i64()) {
-                active_model.holiday1 = Set(Some(val.to_string()));
+            if output.is_some() {
+                active_model.output_field = Set(output);
             }
-            if let Some(val) = item.get("status1").and_then(|v| v.as_i64()) {
-                active_model.status1 = Set(Some(val.to_string()));
+            if status1.is_some() {
+                active_model.status1 = Set(status1);
             }
-            if let Some(val) = item.get("holiday2").and_then(|v| v.as_i64()) {
-                active_model.holiday2 = Set(Some(val.to_string()));
+            if status2.is_some() {
+                active_model.status2 = Set(status2);
             }
-            if let Some(val) = item.get("status2").and_then(|v| v.as_i64()) {
-                active_model.status2 = Set(Some(val.to_string()));
+            if holiday1.is_some() {
+                active_model.holiday1 = Set(holiday1);
             }
-            if let Some(val) = item.get("intervalField").or_else(|| item.get("interval_field")).and_then(|v| v.as_i64()) {
-                active_model.interval_field = Set(Some(val.to_string()));
-            }
-            if let Some(val) = item.get("scheduleTime").or_else(|| item.get("schedule_time")).and_then(|v| v.as_str()) {
-                active_model.schedule_time = Set(Some(val.to_string()));
+            if holiday2.is_some() {
+                active_model.holiday2 = Set(holiday2);
             }
 
             // Save to database
@@ -299,7 +333,24 @@ async fn save_schedules_to_db(
 
             saved_count += 1;
         } else {
-            debug!("Schedule record not found: serial={}, schedule_id={}", serial, schedule_index);
+            let new_schedule = schedules::ActiveModel {
+                serial_number: Set(serial),
+                schedule_id: Set(Some(schedule_id.clone())),
+                description: Set(description),
+                label: Set(label),
+                auto_manual: Set(auto_manual),
+                output_field: Set(output),
+                holiday1: Set(holiday1),
+                status1: Set(status1),
+                holiday2: Set(holiday2),
+                status2: Set(status2),
+                ..Default::default()
+            };
+
+            new_schedule.insert(db).await
+                .map_err(|e| format!("Failed to insert schedule: {}", e))?;
+
+            saved_count += 1;
         }
     }
 

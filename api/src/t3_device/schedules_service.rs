@@ -10,6 +10,10 @@ pub struct CreateScheduleRequest {
     pub serial_number: i32,                     // Required FK to device
     #[serde(rename = "Schedule_ID")]
     pub schedule_id: Option<String>,            // T3000: Schedule_ID
+    #[serde(rename = "Description", alias = "Full_Label")]
+    pub description: Option<String>,            // T3000: Description ("Full Label")
+    #[serde(rename = "Label")]
+    pub label: Option<String>,                  // T3000: Label
     #[serde(rename = "Auto_Manual")]
     pub auto_manual: Option<String>,            // T3000: Auto_Manual
     #[serde(rename = "Output_Field")]
@@ -42,6 +46,10 @@ pub struct CreateScheduleRequest {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct UpdateScheduleRequest {
+    #[serde(rename = "Description", alias = "Full_Label")]
+    pub description: Option<String>,            // T3000: Description ("Full Label")
+    #[serde(rename = "Label")]
+    pub label: Option<String>,                  // T3000: Label
     #[serde(rename = "Auto_Manual")]
     pub auto_manual: Option<String>,            // T3000: Auto_Manual
     #[serde(rename = "Output_Field")]
@@ -97,6 +105,8 @@ impl T3ScheduleService {
         let new_schedule = schedules::ActiveModel {
             serial_number: Set(schedule_data.serial_number),
             schedule_id: Set(schedule_data.schedule_id),
+            description: Set(schedule_data.description),
+            label: Set(schedule_data.label),
             auto_manual: Set(schedule_data.auto_manual),
             output_field: Set(schedule_data.output_field),
             variable_field: Set(schedule_data.variable_field),
@@ -132,6 +142,12 @@ impl T3ScheduleService {
 
         let mut schedule: schedules::ActiveModel = schedule.into();
 
+        if let Some(description) = schedule_data.description {
+            schedule.description = Set(Some(description));
+        }
+        if let Some(label) = schedule_data.label {
+            schedule.label = Set(Some(label));
+        }
         if let Some(auto_manual) = schedule_data.auto_manual {
             schedule.auto_manual = Set(Some(auto_manual));
         }

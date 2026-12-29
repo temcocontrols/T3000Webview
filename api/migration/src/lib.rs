@@ -17,6 +17,7 @@ mod m20260715_add_auto_tagging_rules;
 mod m20260812_add_lan_scan_fields;
 mod m20260819_add_fdd_tables;
 pub mod m20261208_base_schema_sync;
+mod m20261229_add_schedules_description_label;
 
 /// Migrator for webview_database.db (users, files, app config, LCD options)
 pub struct Migrator;
@@ -55,6 +56,8 @@ impl MigratorTrait for T3DeviceMigrator {
             // Catch-up for installations created before these objects existed in the
             // base schema; idempotent, see the module docs.
             Box::new(m20261208_base_schema_sync::Migration),
+            // SCHEDULES.Description / SCHEDULES.Label (SCHEDULE dialog's Full Label + Label).
+            Box::new(m20261229_add_schedules_description_label::Migration),
         ]
     }
 }

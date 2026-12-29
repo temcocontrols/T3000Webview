@@ -22,16 +22,25 @@ pub struct BatchSaveSchedulesRequest {
     pub schedules: Vec<ScheduleUpdate>,
 }
 
+/// One schedule row as refreshed from the device (Action 17, entryType 4 = BAC_SCH).
+///
+/// Field names follow the Action-17 payload (description / label / auto_manual /
+/// output / state1 / state2 plus the holiday selectors), so the frontend can
+/// forward the device answer with only the DB column names mapped.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScheduleUpdate {
-    #[serde(rename = "Schedule_ID")]
+    #[serde(rename = "Schedule_ID", alias = "scheduleId")]
     pub schedule_id: Option<String>,
+    pub description: Option<String>,
+    pub label: Option<String>,
     pub auto_manual: Option<String>,
     pub output: Option<String>,
     pub status: Option<String>,
     pub holiday1: Option<String>,
     pub holiday2: Option<String>,
+    pub status1: Option<String>,
+    pub status2: Option<String>,
 }
 
 /// Response for batch save operation
@@ -130,10 +139,14 @@ async fn execute_batch_save(
                 let update_result = schedules::Entity::update_many()
                     .filter(schedules::Column::SerialNumber.eq(serial))
                     .filter(schedules::Column::ScheduleId.eq(schedule_id))
+                    .col_expr(schedules::Column::Description, Expr::value(schedule_update.description.clone()))
+                    .col_expr(schedules::Column::Label, Expr::value(schedule_update.label.clone()))
                     .col_expr(schedules::Column::AutoManual, Expr::value(schedule_update.auto_manual.clone()))
                     .col_expr(schedules::Column::OutputField, Expr::value(schedule_update.output.clone()))
                     .col_expr(schedules::Column::Holiday1, Expr::value(schedule_update.holiday1.clone()))
+                    .col_expr(schedules::Column::Status1, Expr::value(schedule_update.status1.clone()))
                     .col_expr(schedules::Column::Holiday2, Expr::value(schedule_update.holiday2.clone()))
+                    .col_expr(schedules::Column::Status2, Expr::value(schedule_update.status2.clone()))
                     .exec(&txn)
                     .await;
 
@@ -160,10 +173,14 @@ async fn execute_batch_save(
                 let new_schedule = schedules::ActiveModel {
                     serial_number: Set(serial),
                     schedule_id: Set(Some(schedule_id.to_string())),
+                    description: Set(schedule_update.description.clone()),
+                    label: Set(schedule_update.label.clone()),
                     auto_manual: Set(schedule_update.auto_manual.clone()),
                     output_field: Set(schedule_update.output.clone()),
                     holiday1: Set(schedule_update.holiday1.clone()),
+                    status1: Set(schedule_update.status1.clone()),
                     holiday2: Set(schedule_update.holiday2.clone()),
+                    status2: Set(schedule_update.status2.clone()),
                     ..Default::default()
                 };
 
