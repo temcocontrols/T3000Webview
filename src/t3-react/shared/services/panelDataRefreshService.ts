@@ -15,6 +15,7 @@ import { EntryType } from '@transport/types/message-enums';
 import { T3Database } from '@db';
 import { API_BASE_URL } from '@t3-react/config/constants';
 import { INPUT_ANALOG_RANGES } from '@t3-shared/data/rangeTables';
+import { bitmapToDates } from '@t3-react/shared/utils/holidayDates';
 import LogUtil from '@hvac/Util/LogUtil';
 
 export type PointType = 'input' | 'output' | 'variable' | 'program' | 'schedule' | 'pidloop' | 'holiday' | 'trendlog' | 'alarm' | 'graphic';
@@ -582,15 +583,21 @@ export class PanelDataRefreshService {
       transformed.bias = String(dataBias <= 100 ? dataBias : 0);
       transformed.status = item.status?.toString() ?? '';
     } else if (type === 'holiday') {
-      // Holiday transformation - map C++ fields to database format
+      // Holiday transformation - the BAC_HOL payload from Action 17 to the HOLIDAYS row.
+      // batch_save is camelCase (`autoManual`), only `Holiday_ID` keeps its column spelling.
       const indexValue = item.index?.toString() || item.holidayIndex;
       transformed.Holiday_ID = indexValue ? `HOL${parseInt(indexValue) + 1}` : undefined;
-      transformed.panel = item.pid?.toString() || item.panel;
+      transformed.description = item.description ?? item.fullLabel ?? item.full_label ?? '';
       transformed.label = item.label ?? '';
-      transformed.full_label = item.description ?? item.full_label ?? item.fullLabel ?? '';
-      transformed.auto_manual = item.auto_manual?.toString() ?? item.autoManual?.toString() ?? '';
-      transformed.value = item.value?.toString() ?? '';
+      transformed.autoManual = item.auto_manual !== undefined
+        ? item.auto_manual.toString()
+        : (item.autoManual?.toString() ?? '');
+      transformed.value = item.value !== undefined ? item.value.toString() : '';
       transformed.status = item.status?.toString() ?? '';
+      // C++ sends the calendar date list as 46 bytes (day-of-year bitmap).
+      transformed.dates = Array.isArray(item.data)
+        ? bitmapToDates(item.data)
+        : (item.dates ?? '');
     } else if (type === 'graphic') {
       // Graphic transformation - map C++ fields to database format
       const indexValue = item.index?.toString() || item.graphicIndex;

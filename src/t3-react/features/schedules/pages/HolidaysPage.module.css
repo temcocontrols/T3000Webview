@@ -444,6 +444,51 @@
   line-height: normal;
 }
 
+/* Column widths: NUM | Full Label | Auto/Man | Value | Label | Action */
+.container :global(.fui-DataGridHeaderCell):nth-child(1),
+.container :global(.fui-DataGridCell):nth-child(1) {
+  width: 8%;
+  min-width: 64px;
+  flex: 0 0 8%;
+}
+
+.container :global(.fui-DataGridHeaderCell):nth-child(2),
+.container :global(.fui-DataGridCell):nth-child(2) {
+  width: 32%;
+  min-width: 260px;
+  flex: 0 0 32%;
+}
+
+.container :global(.fui-DataGridHeaderCell):nth-child(3),
+.container :global(.fui-DataGridCell):nth-child(3) {
+  width: 9%;
+  min-width: 88px;
+  flex: 0 0 9%;
+}
+
+.container :global(.fui-DataGridHeaderCell):nth-child(4),
+.container :global(.fui-DataGridCell):nth-child(4) {
+  width: 9%;
+  min-width: 80px;
+  flex: 0 0 9%;
+}
+
+.container :global(.fui-DataGridHeaderCell):nth-child(5),
+.container :global(.fui-DataGridCell):nth-child(5) {
+  width: 26%;
+  min-width: 200px;
+  flex: 0 0 26%;
+}
+
+/* Action - the "Edit calendar day" link, kept narrow */
+.container :global(.fui-DataGridHeaderCell):nth-child(6),
+.container :global(.fui-DataGridCell):nth-child(6) {
+  width: 16%;
+  min-width: 132px;
+  flex: 0 0 16%;
+  white-space: nowrap;
+}
+
 /* Grid border wrapper */
 .container :global(.fui-DataGrid-root) {
   border: 1px solid #edebe9;
@@ -692,4 +737,177 @@
 .editableCell {
   cursor: text;
   min-height: 20px;
+}
+
+/* ---- copied from SchedulesPage.module.css (same edit pattern) ---- */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background-color: rgba(0, 0, 0, 0.25);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 64px;
+}
+
+.modal {
+  width: 380px;
+  max-height: calc(100vh - 128px);
+  background-color: #ffffff;
+  border: 1px solid #8a8886;
+  box-shadow: 0 6.4px 14.4px rgba(0, 0, 0, 0.13), 0 1.2px 3.6px rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+.modalWide {
+  width: 760px;
+}
+
+/* ---- copied from SchedulesPage.module.css (same edit pattern) ---- */
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid #edebe9;
+  font-size: 14px;
+  font-weight: 600;
+  color: #323130;
+}
+
+.modalClose {
+  border: none;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  color: #605e5c;
+  cursor: pointer;
+}
+
+.modalClose:hover {
+  color: #201f1e;
+}
+
+.modalBody {
+  padding: 12px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modalRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.modalLabel {
+  width: 110px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: #323130;
+}
+
+.modalInput,
+.modalSelect {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 12px;
+  font-family: 'Segoe UI', sans-serif;
+  color: #323130;
+  border: 1px solid #8a8886;
+  border-radius: 2px;
+  background-color: #ffffff;
+  box-sizing: border-box;
+}
+
+.modalInput:focus,
+.modalSelect:focus {
+  outline: none;
+  border-color: #0078d4;
+}
+
+.modalFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid #edebe9;
+}
+
+.primaryButton,
+.secondaryButton {
+  height: 28px;
+  padding: 0 14px;
+  font-size: 12px;
+  font-family: 'Segoe UI', sans-serif;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.primaryButton {
+  background-color: #0078d4;
+  border: 1px solid #0078d4;
+  color: #ffffff;
+}
+
+.primaryButton:hover {
+  background-color: #106ebe;
+}
+
+.primaryButton:disabled,
+.secondaryButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.secondaryButton {
+  background-color: #ffffff;
+  border: 1px solid #8a8886;
+  color: #323130;
+}
+
+.secondaryButton:hover {
+  background-color: #f3f2f1;
+}
+
+/* ---- copied from SchedulesPage.module.css (same edit pattern) ---- */
+/* Popup list editor (Output / State1 / State2 as OFF-ON, Holiday1 / Holiday2) */
+.cellPopup {
+  position: fixed;
+  z-index: 1000;
+  min-width: 88px;
+  background-color: #ffffff;
+  border: 1px solid #8a8886;
+  box-shadow: 0 3.2px 7.2px rgba(0, 0, 0, 0.13), 0 0.6px 1.8px rgba(0, 0, 0, 0.1);
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cellPopupOption {
+  padding: 4px 12px;
+  font-size: 12px;
+  font-family: 'Segoe UI', sans-serif;
+  color: #323130;
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cellPopupOption:hover {
+  background-color: #f3f2f1;
+}
+
+.cellPopupOptionActive {
+  background-color: #edebe9;
+  font-weight: 600;
 }
