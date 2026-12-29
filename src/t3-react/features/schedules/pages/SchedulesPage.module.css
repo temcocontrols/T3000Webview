@@ -399,6 +399,17 @@
   font-size: 12px;
   font-family: inherit;
   line-height: normal;
+  /* fill the cell so the editable area is the whole cell, even when empty */
+  width: 100%;
+  min-width: 0;
+}
+
+/* TableCellLayout wraps children in __content, which is auto-sized: without this an
+ * empty editable cell collapses and has nothing to double-click on. */
+.container :global(.fui-TableCellLayout__content) {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
 }
 
 /* Links in grid - Azure Portal link color */
@@ -426,33 +437,34 @@
  * Fluent puts width / min-width / max-width inline on every header and data cell (and
  * there is no data-column-id attribute on them), so these have to win with !important.
  * Shares sum to 100% so the grid never needs a horizontal scrollbar:
- *   1 Schedule 9%  ·  2 Full Label 22%  ·  3 Auto/Manual 11%  ·  4 Output 9%
- *   5 Holiday1 11% ·  6 State1 9%      ·  7 Holiday2 11%    ·  8 State2 9%  ·  9 Label 9%
+ *   1 Schedule 8%  ·  2 Full Label 20%  ·  3 Auto/Manual 10%  ·  4 Output 8%
+ *   5 Holiday1 10% ·  6 State1 8%       ·  7 Holiday2 10%     ·  8 State2 8%
+ *   9 Label 10%    · 10 Action 8%
  */
 
 .container :global(.fui-DataGridHeaderCell):nth-child(1),
 .container :global(.fui-DataGridCell):nth-child(1) {
-  flex: 0 0 9% !important;
-  width: 9% !important;
+  flex: 0 0 8% !important;
+  width: 8% !important;
   min-width: 0 !important;
-  max-width: 9% !important;
+  max-width: 8% !important;
 }
 
 .container :global(.fui-DataGridHeaderCell):nth-child(2),
 .container :global(.fui-DataGridCell):nth-child(2) {
-  flex: 0 0 22% !important;
-  width: 22% !important;
+  flex: 0 0 20% !important;
+  width: 20% !important;
   min-width: 0 !important;
-  max-width: 22% !important;
+  max-width: 20% !important;
 }
 
 /* Auto/Manual - switch only, centred */
 .container :global(.fui-DataGridHeaderCell):nth-child(3),
 .container :global(.fui-DataGridCell):nth-child(3) {
-  flex: 0 0 11% !important;
-  width: 11% !important;
+  flex: 0 0 10% !important;
+  width: 10% !important;
   min-width: 0 !important;
-  max-width: 11% !important;
+  max-width: 10% !important;
 }
 
 .container :global(.fui-DataGridCell):nth-child(3) {
@@ -461,50 +473,348 @@
 
 .container :global(.fui-DataGridHeaderCell):nth-child(4),
 .container :global(.fui-DataGridCell):nth-child(4) {
-  flex: 0 0 9% !important;
-  width: 9% !important;
+  flex: 0 0 8% !important;
+  width: 8% !important;
   min-width: 0 !important;
-  max-width: 9% !important;
+  max-width: 8% !important;
 }
 
 .container :global(.fui-DataGridHeaderCell):nth-child(5),
 .container :global(.fui-DataGridCell):nth-child(5) {
-  flex: 0 0 11% !important;
-  width: 11% !important;
+  flex: 0 0 10% !important;
+  width: 10% !important;
   min-width: 0 !important;
-  max-width: 11% !important;
+  max-width: 10% !important;
 }
 
 .container :global(.fui-DataGridHeaderCell):nth-child(6),
 .container :global(.fui-DataGridCell):nth-child(6) {
-  flex: 0 0 9% !important;
-  width: 9% !important;
+  flex: 0 0 8% !important;
+  width: 8% !important;
   min-width: 0 !important;
-  max-width: 9% !important;
+  max-width: 8% !important;
 }
 
 .container :global(.fui-DataGridHeaderCell):nth-child(7),
 .container :global(.fui-DataGridCell):nth-child(7) {
-  flex: 0 0 11% !important;
-  width: 11% !important;
+  flex: 0 0 10% !important;
+  width: 10% !important;
   min-width: 0 !important;
-  max-width: 11% !important;
+  max-width: 10% !important;
 }
 
 .container :global(.fui-DataGridHeaderCell):nth-child(8),
 .container :global(.fui-DataGridCell):nth-child(8) {
-  flex: 0 0 9% !important;
-  width: 9% !important;
+  flex: 0 0 8% !important;
+  width: 8% !important;
   min-width: 0 !important;
-  max-width: 9% !important;
+  max-width: 8% !important;
 }
 
 .container :global(.fui-DataGridHeaderCell):nth-child(9),
 .container :global(.fui-DataGridCell):nth-child(9) {
-  flex: 0 0 9% !important;
-  width: 9% !important;
+  flex: 0 0 10% !important;
+  width: 10% !important;
   min-width: 0 !important;
-  max-width: 9% !important;
+  max-width: 10% !important;
+}
+
+/* Action - Edit button, centred */
+.container :global(.fui-DataGridHeaderCell):nth-child(10),
+.container :global(.fui-DataGridCell):nth-child(10) {
+  flex: 0 0 8% !important;
+  width: 8% !important;
+  min-width: 0 !important;
+  max-width: 8% !important;
+}
+
+.container :global(.fui-DataGridCell):nth-child(10) {
+  justify-content: center;
+}
+
+/* Modal dialog (Edit Schedule + Sub Panel Zone Schedule) */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background-color: rgba(0, 0, 0, 0.25);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 64px;
+}
+
+.modal {
+  width: 380px;
+  max-height: calc(100vh - 128px);
+  background-color: #ffffff;
+  border: 1px solid #8a8886;
+  box-shadow: 0 6.4px 14.4px rgba(0, 0, 0, 0.13), 0 1.2px 3.6px rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+.modalWide {
+  width: 760px;
+}
+
+.modalTime {
+  width: 900px;
+}
+
+/* Weekly time table (desktop CBacnetScheduleTime dialog) */
+.timeTable {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+.timeTable th,
+.timeTable td {
+  border: 1px solid #edebe9;
+  padding: 3px 6px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.timeTable th {
+  font-weight: 600;
+  color: #323130;
+  background-color: #ffffff;
+}
+
+.timeRowHead {
+  width: 46px;
+  text-align: left !important;
+  font-weight: 400;
+  background-color: #ffffff;
+}
+
+.timeRowOn td {
+  background-color: #ffffff;
+}
+
+.timeRowOff td {
+  background-color: #f3f2f1;
+}
+
+.timeCell {
+  cursor: text;
+  min-width: 58px;
+  height: 20px;
+}
+
+.timeCell:hover {
+  background-color: #deecf9;
+}
+
+.timeInput {
+  width: 52px;
+  height: 18px;
+  padding: 0 2px;
+  font-size: 12px;
+  font-family: 'Segoe UI', sans-serif;
+  border: 1px solid #0078d4;
+  border-radius: 0;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.timeInput:focus {
+  outline: none;
+}
+
+.footerSpacer {
+  flex: 1;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid #edebe9;
+  font-size: 14px;
+  font-weight: 600;
+  color: #323130;
+}
+
+.modalClose {
+  border: none;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  color: #605e5c;
+  cursor: pointer;
+}
+
+.modalClose:hover {
+  color: #201f1e;
+}
+
+.modalBody {
+  padding: 12px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modalRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.modalLabel {
+  width: 110px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: #323130;
+}
+
+.modalInput,
+.modalSelect {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 12px;
+  font-family: 'Segoe UI', sans-serif;
+  color: #323130;
+  border: 1px solid #8a8886;
+  border-radius: 2px;
+  background-color: #ffffff;
+  box-sizing: border-box;
+}
+
+.modalInput:focus,
+.modalSelect:focus {
+  outline: none;
+  border-color: #0078d4;
+}
+
+.modalFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid #edebe9;
+}
+
+.primaryButton,
+.secondaryButton {
+  height: 28px;
+  padding: 0 14px;
+  font-size: 12px;
+  font-family: 'Segoe UI', sans-serif;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.primaryButton {
+  background-color: #0078d4;
+  border: 1px solid #0078d4;
+  color: #ffffff;
+}
+
+.primaryButton:hover {
+  background-color: #106ebe;
+}
+
+.primaryButton:disabled,
+.secondaryButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.secondaryButton {
+  background-color: #ffffff;
+  border: 1px solid #8a8886;
+  color: #323130;
+}
+
+.secondaryButton:hover {
+  background-color: #f3f2f1;
+}
+
+/* Inline confirm for "Clear Schedule" (no modal) */
+.inlineConfirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #d2d0ce;
+  border-radius: 2px;
+  background-color: #fff4ce;
+  box-sizing: border-box;
+}
+
+.inlineConfirmText {
+  font-size: 12px;
+  font-family: 'Segoe UI', sans-serif;
+  color: #323130;
+  white-space: nowrap;
+}
+
+.inlineConfirmYes,
+.inlineConfirmNo {
+  height: 20px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-family: 'Segoe UI', sans-serif;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.inlineConfirmYes {
+  background-color: #d13438;
+  border: 1px solid #d13438;
+  color: #ffffff;
+}
+
+.inlineConfirmYes:hover {
+  background-color: #b32d31;
+}
+
+.inlineConfirmNo {
+  background-color: #ffffff;
+  border: 1px solid #8a8886;
+  color: #323130;
+}
+
+.inlineConfirmNo:hover {
+  background-color: #f3f2f1;
+}
+
+.inlineConfirmYes:disabled,
+.inlineConfirmNo:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Sub Panel Zone Schedule table */
+.zoneTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.zoneTable th,
+.zoneTable td {
+  border: 1px solid #edebe9;
+  padding: 4px 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.zoneTable th {
+  background-color: #d6e4f7;
+  color: #323130;
+  font-weight: 600;
 }
 
 /* Grid border wrapper */
@@ -516,15 +826,70 @@
 .editableCell {
   cursor: text;
   padding: 0;
-  min-height: 20px;
+  min-height: 24px;
   display: flex;
   align-items: center;
   outline: none !important;
   border: none !important;
+  /* an empty value has no text, so the hit area has to come from the box itself */
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
 }
 
 .editableCell:hover {
   background-color: transparent;
+}
+
+/* Inline editor container (Full Label / Label) */
+.editInputContainer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.flex1 {
+  flex: 1;
+  min-width: 0;
+}
+
+.iconMedium {
+  font-size: 18px;
+}
+
+/* Popup list editor (Output / State1 / State2 as OFF-ON, Holiday1 / Holiday2) */
+.cellPopup {
+  position: fixed;
+  z-index: 1000;
+  min-width: 88px;
+  background-color: #ffffff;
+  border: 1px solid #8a8886;
+  box-shadow: 0 3.2px 7.2px rgba(0, 0, 0, 0.13), 0 0.6px 1.8px rgba(0, 0, 0, 0.1);
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cellPopupOption {
+  padding: 4px 12px;
+  font-size: 12px;
+  font-family: 'Segoe UI', sans-serif;
+  color: #323130;
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cellPopupOption:hover {
+  background-color: #f3f2f1;
+}
+
+.cellPopupOptionActive {
+  background-color: #edebe9;
+  font-weight: 600;
 }
 
 .editInput {
