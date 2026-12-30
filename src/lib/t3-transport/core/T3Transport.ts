@@ -313,6 +313,9 @@ export class T3Transport {
         case 12: // BAC_ALARMM / ALARM LOG
           endIndex = 15;  // BAC_ALARMLOG_COUNT (16 items, 0-15)
           break;
+        case 40: // READ_REMOTE_POINT / NETWORK POINTS
+          endIndex = 127; // BAC_REMOTE_POINT_COUNT (128 items, 0-127)
+          break;
         case 15: // BAC_ALARMS / ALARM SETTINGS
           endIndex = 31;  // BAC_ALARM_COUNT (32 items, 0-31)
           break;

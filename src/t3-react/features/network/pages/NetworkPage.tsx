@@ -1,30 +1,22 @@
 /**
- * Network Page - Azure Portal Complete Sample
+ * Network Page - desktop parity
  *
- * Complete Azure Portal blade layout matching Cost Management + Billing
- * Extracted from: https://portal.azure.com/#view/Microsoft_Azure_GTM/ModernBillingMenuBlade/~/BillingAccounts
- *
- * This displays network configuration and topology information for BACnet devices
- * Network structure based on C++ Subnetwork and device routing tables
- *
- * Azure Portal Structure:
- * - Blade Content Container (fxs-blade-content-container-default-details)
- * - Blade Content Wrapper (fxs-blade-content-wrapper)
- * - Part Content (fxs-part-content ext-msportal-padding)
- * - Toolbar (ext-overview-assistant-toolbar azc-toolbar)
- * - Horizontal Divider (ext-overview-hr)
- * - Blade Description (ext-blade-description)
- * - Docking Body (msportalfx-docking-body)
- * - Data Grid (fxc-gc-dataGrid) with thead/tbody structure
+ * Mirrors the desktop Network Point window (C++ CBacnetRemotePoint / BacnetRemotePoint.cpp):
+ * - 128 fixed rows (C++ BAC_REMOTE_POINT_COUNT, read with READ_REMOTE_POINT)
+ * - Columns: Item | Main Panel | Device ID | Point number | Object instance |
+ *            Type | Value | Status | Description | Last Contact
+ * - Read-only, like the desktop dialog.
+ * - Refresh reads the 128 records with Action 17 (entryType 40 = READ_REMOTE_POINT) and
+ *   stores them in the REMOTE_POINTS table; the grid renders the stored rows.
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DataGrid,
-  DataGridHeader,
-  DataGridRow,
-  DataGridHeaderCell,
   DataGridBody,
+  DataGridRow,
+  DataGridHeader,
+  DataGridHeaderCell,
   DataGridCell,
   TableCellLayout,
   TableColumnDefinition,
@@ -41,34 +33,323 @@ import {
   InfoRegular,
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
+import { API_BASE_URL } from '@t3-react/config/constants';
+import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefreshService';
 import styles from './NetworkPage.module.css';
 import { useRegisterCsvHandlers } from '@t3-react/shared/context/CsvOperationsContext';
 import { exportToCsv, parseCsvFile, mapCsvToObjects } from '@t3-react/shared/utils/csvUtils';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
+import LogUtil from '@hvac/Util/LogUtil';
 
-// Network item matching C++ NC table: Item, Product Type, Subnet, Serial NO., Address, Status, Time Since
-interface NetworkItem {
-  row?: number;
-  productType?: string;
-  subnet?: number;
-  serialNo?: number;
-  address?: number;
-  status?: string;
-  timeSince?: string;
+// C++ global_define.h / ud_str.h constants (values are the 1-based t_type the
+// desktop Network Point window switches on: BAC_xxx + 1).
+const REMOTE_POINT_COUNT = 128;     // BAC_REMOTE_POINT_COUNT
+const ADDRESS_TABLE_COUNT = 2000;   // sizeof(TSTAT_5ABCDFG_LED_ADDRESS) / sizeof(AddressMap)
+const MB_REG_TYPE = 27;             // MB_REG + 1
+const NO_DESCRIPTION_TYPES = [24, 25, 26]; // COIL_REG + 1, DIS_INPUT_REG + 1, INPUT_REG + 1
+const FLOAT_TYPES = [33, 34, 35, 36, 37, 38, 39, 40]; // MB_REG_FLOAT_*, MB_INPUT_FLOAT_*
+
+const POINT_TYPE_NAMES: Record<number, string> = {
+  1: 'OUT',
+  2: 'IN',
+  3: 'VAR',
+  21: 'BI',
+  22: 'BV',
+  23: 'MSV',
+  24: 'COIL_REG',
+  25: 'DIS_INPUT_REG',
+  26: 'INPUT_REG',
+  27: 'MB_REG',
+  28: 'AV',
+  29: 'AI',
+  30: 'AO',
+  31: 'BO',
+  33: 'MB_REG_FLOAT_ABCD',
+  34: 'MB_REG_FLOAT_CDAB',
+  35: 'MB_REG_FLOAT_BADC',
+  36: 'MB_REG_FLOAT_DCBA',
+  37: 'MB_INPUT_FLOAT_ABCD',
+  38: 'MB_INPUT_FLOAT_CDAB',
+  39: 'MB_INPUT_FLOAT_BADC',
+  40: 'MB_INPUT_FLOAT_DCBA',
+};
+
+interface RemotePointRow {
+  serialNumber: number;
+  index: number;          // 0-based row the panel uses (C++ entry_index)
+  remoteId: string;       // REM1..REM128
+  blank: boolean;         // desktop leaves the whole row empty
+  mainPanel: string;      // C++ point.panel
+  deviceId: string;       // C++ point.sub_panel
+  pointNumber: string;    // register number (dev_reg)
+  objectInstance: string;
+  typeName: string;
+  value: string;
+  status: string;         // "OK" / "-"
+  description: string;
+  timeRemaining: string;  // "Last Contact"
 }
 
-export const NetworkPage: React.FC = () => {
-  const { selectedDevice, treeData, selectDevice } = useDeviceTreeStore();
+const emptyRow = (serialNumber: number, index: number): RemotePointRow => ({
+  serialNumber,
+  index,
+  remoteId: `REM${index + 1}`,
+  blank: true,
+  mainPanel: '',
+  deviceId: '',
+  pointNumber: '',
+  objectInstance: '',
+  typeName: '',
+  value: '',
+  status: '',
+  description: '',
+  timeRemaining: '',
+});
 
-  const [networks, setNetworks] = useState<NetworkItem[]>([]);
+/** Same value text as the desktop: "-" when the sub-device is off line, 3 decimals for the float types. */
+const formatValue = (pointValue: number, pointType: number, deviceOnline: boolean): string => {
+  if (!deviceOnline) return '-';
+  if (FLOAT_TYPES.includes(pointType)) return (pointValue / 1000).toFixed(3);
+  return String(Math.trunc(pointValue / 1000));
+};
+
+const isBlankRow = (pointType: number, pointPanel: number, subPanel: number, pointNumber: number): boolean => {
+  if (subPanel === 0 && pointPanel === 0) return true;
+  if (!NO_DESCRIPTION_TYPES.includes(pointType) && pointNumber >= ADDRESS_TABLE_COUNT && pointType !== MB_REG_TYPE) {
+    return true;
+  }
+  return false;
+};
+
+/** REMOTE_POINTS row (SQLite column names) -> page model. */
+const rowToRemotePoint = (row: any, position: number): RemotePointRow => {
+  const rawIndex = row.Remote_Index ?? row.remoteIndex ?? row.remote_index ?? position;
+  const parsedIndex = Number(rawIndex);
+  const index = Number.isFinite(parsedIndex) ? parsedIndex : position;
+  const remoteId = String(row.Remote_ID ?? row.remoteId ?? `REM${index + 1}`);
+
+  const pointType = Number(row.Point_Type ?? row.pointType ?? 0);
+  const pointPanel = Number(row.Point_Panel ?? row.pointPanel ?? 0);
+  const subPanel = Number(row.Sub_Panel ?? row.subPanel ?? 0);
+  const pointNumber = Number(row.Point_Number ?? row.pointNumber ?? 0);
+  const deviceOnline = Number(row.Device_Online ?? row.deviceOnline ?? 0) !== 0;
+  const pointValue = Number(row.Point_Value ?? row.pointValue ?? 0);
+  const objectInstance = Number(row.Object_Instance ?? row.objectInstance ?? 0);
+  const timeRemaining = row.Time_Remaining ?? row.timeRemaining ?? 0;
+
+  const blank = isBlankRow(pointType, pointPanel, subPanel, pointNumber);
+
+  return {
+    serialNumber: Number(row.SerialNumber ?? row.serialNumber ?? 0),
+    index,
+    remoteId,
+    blank,
+    mainPanel: blank ? '' : String(pointPanel),
+    deviceId: blank ? '' : String(subPanel),
+    pointNumber: blank ? '' : String(pointNumber),
+    objectInstance: blank || objectInstance === 0 ? '' : String(objectInstance),
+    typeName: blank ? '' : (POINT_TYPE_NAMES[pointType] ?? ''),
+    value: blank ? '' : formatValue(pointValue, pointType, deviceOnline),
+    status: blank ? '' : (deviceOnline ? 'OK' : '-'),
+    description: blank ? '' : String(row.Description ?? row.description ?? ''),
+    timeRemaining: blank ? '' : String(timeRemaining),
+  };
+};
+
+const mergeRemoteRows = (rows: RemotePointRow[], serialNumber: number): RemotePointRow[] => {
+  const slots = Array.from({ length: REMOTE_POINT_COUNT }, (_, index) => emptyRow(serialNumber, index));
+  for (const row of rows) {
+    if (row.index >= 0 && row.index < REMOTE_POINT_COUNT) {
+      slots[row.index] = { ...row, serialNumber };
+    }
+  }
+  return slots;
+};
+
+export const NetworkPage: React.FC = () => {
+  const { selectedDevice, selectDevice, getFilteredDevices } = useDeviceTreeStore();
+
+  const [points, setPoints] = useState<RemotePointRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortState, setSortState] = useState<{ sortColumn: string; sortDirection: 'ascending' | 'descending' } | undefined>();
   const [sortKey, setSortKey] = useState(0);
-  const prevSortRef = React.useRef<{ sortColumn: string; sortDirection: string } | undefined>();
+  const prevSortRef = useRef<{ sortColumn: string; sortDirection: string } | undefined>();
+  const [autoRefreshed, setAutoRefreshed] = useState(false);
+  const [dbChecked, setDbChecked] = useState(false);
+  const deviceRefreshedRef = useRef<number | null>(null);
 
-  const handleSortChange = (_e: any, newState: { sortColumn: string; sortDirection: 'ascending' | 'descending' }) => {
+  const serialNumber = selectedDevice?.serialNumber || 0;
+
+  // Auto-select first device on page load if no device is selected
+  useEffect(() => {
+    if (!selectedDevice) {
+      const devices = getFilteredDevices();
+      if (devices.length > 0) {
+        selectDevice(devices[0]);
+      }
+    }
+  }, [selectedDevice, getFilteredDevices, selectDevice]);
+
+  // Fetch the stored remote points for the selected device
+  const fetchPoints = useCallback(async () => {
+    if (!selectedDevice) {
+      setPoints([]);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/t3_device/devices/${selectedDevice.serialNumber}/table/REMOTE_POINTS`
+      );
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch network points: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      const rows: any[] = result.data || [];
+      const mapped = rows.map((row, position) => ({
+        ...rowToRemotePoint(row, position),
+        serialNumber: selectedDevice.serialNumber,
+      }));
+      setPoints(mergeRemoteRows(mapped, selectedDevice.serialNumber));
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to load network points';
+      setError(errorMessage);
+      LogUtil.Error('Error fetching network points:', err);
+      // DON'T clear points on database fetch error - preserve what we have
+    } finally {
+      setLoading(false);
+      setDbChecked(true);
+    }
+  }, [selectedDevice]);
+
+  useEffect(() => {
+    fetchPoints();
+  }, [fetchPoints]);
+
+  // Reset auto-refresh state when device changes
+  useEffect(() => {
+    setAutoRefreshed(false);
+    setDbChecked(false);
+  }, [selectedDevice?.serialNumber]);
+
+  // Auto-refresh once per device - only when the database has no rows yet
+  useEffect(() => {
+    if (!dbChecked || loading || !selectedDevice || autoRefreshed) return;
+    if (deviceRefreshedRef.current === selectedDevice.serialNumber) return;
+
+    const checkAndRefresh = async () => {
+      deviceRefreshedRef.current = selectedDevice.serialNumber;
+
+      if (points.some(row => !row.blank)) {
+        setAutoRefreshed(true);
+        return;
+      }
+
+      try {
+        await PanelDataRefreshService.refreshAllRemotePoints(selectedDevice.serialNumber);
+        await fetchPoints();
+        setAutoRefreshed(true);
+      } catch (err) {
+        LogUtil.Error('Auto-refresh failed:', err);
+      }
+    };
+
+    checkAndRefresh();
+  }, [dbChecked, loading, selectedDevice, autoRefreshed, fetchPoints, points]);
+
+  // Refresh from device (manual toolbar button)
+  const handleRefreshFromDevice = async () => {
+    if (!selectedDevice) return;
+    setRefreshing(true);
+    setError(null);
+
+    try {
+      await PanelDataRefreshService.refreshAllRemotePoints(selectedDevice.serialNumber);
+      await fetchPoints();
+    } catch (err) {
+      LogUtil.Error('Refresh from device failed:', err);
+      setError(err instanceof Error ? err.message : 'Failed to refresh from device');
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  usePageRefresh(handleRefreshFromDevice);
+
+  // Display the fixed 128-row grid, with optional search filtering
+  const displayPoints = useMemo(() => {
+    const rows = mergeRemoteRows(points, serialNumber);
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return rows;
+
+    return rows.filter(row =>
+      !row.blank && (
+        String(row.index + 1).includes(query) ||
+        row.mainPanel.toLowerCase().includes(query) ||
+        row.deviceId.toLowerCase().includes(query) ||
+        row.pointNumber.toLowerCase().includes(query) ||
+        row.objectInstance.toLowerCase().includes(query) ||
+        row.typeName.toLowerCase().includes(query) ||
+        row.value.toLowerCase().includes(query) ||
+        row.status.toLowerCase().includes(query) ||
+        row.description.toLowerCase().includes(query)
+      )
+    );
+  }, [points, serialNumber, searchQuery]);
+
+  const handleExport = () => {
+    const populated = points.filter(row => !row.blank);
+    if (populated.length === 0) return;
+    const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<RemotePointRow>[] = [
+      { header: 'Item', accessor: r => String(r.index + 1) },
+      { header: 'Main Panel', accessor: r => r.mainPanel },
+      { header: 'Device ID', accessor: r => r.deviceId },
+      { header: 'Point number', accessor: r => r.pointNumber },
+      { header: 'Object instance', accessor: r => r.objectInstance },
+      { header: 'Type', accessor: r => r.typeName },
+      { header: 'Value', accessor: r => r.value },
+      { header: 'Status', accessor: r => r.status },
+      { header: 'Description', accessor: r => r.description },
+      { header: 'Last Contact', accessor: r => r.timeRemaining },
+    ];
+    exportToCsv(populated, csvColumns, `network_points_${selectedDevice?.serialNumber || 'export'}.csv`);
+  };
+
+  const handleImport = async (file: File) => {
+    const { headers, rows } = await parseCsvFile(file);
+    if (rows.length === 0) return;
+    const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<RemotePointRow>[] = [
+      { header: 'Item', accessor: r => String(r.index + 1), setter: (r, v) => { r.index = (parseInt(v) || 1) - 1; } },
+      { header: 'Main Panel', accessor: r => r.mainPanel, setter: (r, v) => { r.mainPanel = v; } },
+      { header: 'Device ID', accessor: r => r.deviceId, setter: (r, v) => { r.deviceId = v; } },
+      { header: 'Point number', accessor: r => r.pointNumber, setter: (r, v) => { r.pointNumber = v; } },
+      { header: 'Object instance', accessor: r => r.objectInstance, setter: (r, v) => { r.objectInstance = v; } },
+      { header: 'Type', accessor: r => r.typeName, setter: (r, v) => { r.typeName = v; } },
+      { header: 'Value', accessor: r => r.value, setter: (r, v) => { r.value = v; } },
+      { header: 'Status', accessor: r => r.status, setter: (r, v) => { r.status = v; } },
+      { header: 'Description', accessor: r => r.description, setter: (r, v) => { r.description = v; } },
+      { header: 'Last Contact', accessor: r => r.timeRemaining, setter: (r, v) => { r.timeRemaining = v; } },
+    ];
+    const imported = mapCsvToObjects(headers, rows, csvColumns, () => emptyRow(serialNumber, 0));
+    setPoints(imported.map((row, position) => ({ ...row, index: position, remoteId: `REM${position + 1}`, blank: false })));
+  };
+
+  // Register CSV export/import handlers with global context (Tools menu)
+  useRegisterCsvHandlers(handleExport, handleImport);
+
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(e.target.value);
+  };
+
+  const handleSortChange = (_e: any, newState: any) => {
     const prev = prevSortRef.current;
     prevSortRef.current = newState;
     if (prev?.sortColumn === newState.sortColumn && prev?.sortDirection === 'descending' && newState.sortDirection === 'ascending') {
@@ -79,171 +360,116 @@ export const NetworkPage: React.FC = () => {
     }
   };
 
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchQuery(e.target.value);
-  };
-
-  // Auto-select first device on page load if none selected
-  useEffect(() => {
-    if (!selectedDevice && treeData.length > 0) {
-      const findFirstDevice = (nodes: any[]): any => {
-        for (const node of nodes) {
-          if (node.data) return node;
-          if (node.children && node.children.length > 0) {
-            const found = findFirstDevice(node.children);
-            if (found) return found;
-          }
-        }
-        return null;
-      };
-
-      const firstDeviceNode = findFirstDevice(treeData);
-      if (firstDeviceNode?.data) {
-        selectDevice(firstDeviceNode.data);
-      }
-    }
-  }, [selectedDevice, treeData, selectDevice]);
-
-  // Fetch network sub-devices from NC Modbus register 7000+
-  // C++ reads: Read_Multi(deviceId, szNode, REG_7002, 20) for each node
-  // Columns: Item, Product Type, Subnet, Serial NO., Address, Status, Time Since
-  const fetchNetworks = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      if (!selectedDevice) {
-        setNetworks([]);
-        setLoading(false);
-        return;
-      }
-      // TODO: Implement FFI call to read Modbus registers 7000+ from the NC
-      // Requires new FFI action for READ_MULTI_HOLDING_REGISTERS
-      setNetworks([]);
-      setError('Network sub-device scanning not yet implemented. Requires FFI Modbus register read support for register 7000+.');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load network data');
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedDevice]);
-
-  useEffect(() => {
-    fetchNetworks();
-  }, [fetchNetworks]);
-
-  // Handlers
-  const handleRefresh = () => {
-    fetchNetworks();
-  };
-
-  usePageRefresh(handleRefresh);
-
-  const handleExport = () => {
-    if (networks.length === 0) return;
-    const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<NetworkItem>[] = [
-      { header: 'Item', accessor: n => n.row },
-      { header: 'Product Type', accessor: n => n.productType },
-      { header: 'Subnet', accessor: n => n.subnet },
-      { header: 'Serial NO.', accessor: n => n.serialNo },
-      { header: 'Address', accessor: n => n.address },
-      { header: 'Status', accessor: n => n.status },
-      { header: 'Time Since', accessor: n => n.timeSince },
-    ];
-    exportToCsv(networks, csvColumns, `network_${selectedDevice?.serialNumber || 'export'}.csv`);
-  };
-
-  const handleImport = async (file: File) => {
-    const { headers, rows } = await parseCsvFile(file);
-    if (rows.length === 0) return;
-    const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<NetworkItem>[] = [
-      { header: 'Item', accessor: n => n.row, setter: (n, v) => { n.row = parseInt(v) || 0; } },
-      { header: 'Product Type', accessor: n => n.productType, setter: (n, v) => { n.productType = v; } },
-      { header: 'Subnet', accessor: n => n.subnet, setter: (n, v) => { n.subnet = parseInt(v) || 0; } },
-      { header: 'Serial NO.', accessor: n => n.serialNo, setter: (n, v) => { n.serialNo = parseInt(v) || 0; } },
-      { header: 'Address', accessor: n => n.address, setter: (n, v) => { n.address = parseInt(v) || 0; } },
-      { header: 'Status', accessor: n => n.status, setter: (n, v) => { n.status = v; } },
-      { header: 'Time Since', accessor: n => n.timeSince, setter: (n, v) => { n.timeSince = v; } },
-    ];
-    const imported = mapCsvToObjects(headers, rows, csvColumns, () => ({ row: 0 } as NetworkItem));
-    setNetworks(imported);
-  };
-
-  // Register CSV export/import handlers with global context (Tools menu)
-  useRegisterCsvHandlers(handleExport, handleImport);
-
-  // Display networks with empty rows when no data
-  const displayNetworks = React.useMemo(() => {
-    let filtered = networks;
-    if (searchQuery.trim() && networks.length > 0) {
-      const q = searchQuery.toLowerCase();
-      filtered = networks.filter(n =>
-        String(n.serialNo || '').includes(q) ||
-        (n.productType || '').toLowerCase().includes(q) ||
-        String(n.subnet || '').includes(q) ||
-        (n.status || '').toLowerCase().includes(q)
-      );
-    }
-    if (networks.length === 0) {
-      return Array(10).fill(null).map(() => ({
-        row: undefined, productType: '', subnet: undefined,
-        serialNo: undefined, address: undefined, status: '', timeSince: '',
-      } as NetworkItem));
-    }
-    return filtered;
-  }, [networks, searchQuery]);
-
-  // Helper to check if row is an empty placeholder
-  const isEmptyRow = (network: NetworkItem) => {
-    return !network.row && networks.length === 0;
-  };
-
-  // Column definitions matching C++: Item, Product Type, Subnet, Serial NO., Address, Status, Time Since
-  const columns: TableColumnDefinition<NetworkItem>[] = useMemo(() => [
-    createTableColumn<NetworkItem>({
-      columnId: 'row',
+  // Column definitions mirroring the desktop Network Point window (BacnetRemotePoint.cpp):
+  // Item | Main Panel | Device ID | Point number | Object instance | Type | Value |
+  // Status | Description | Last Contact
+  const columns: TableColumnDefinition<RemotePointRow>[] = [
+    createTableColumn<RemotePointRow>({
+      columnId: 'item',
+      compare: (a, b) => a.index - b.index,
       renderHeaderCell: () => <span>Item</span>,
-      renderCell: (n) => <TableCellLayout>{!isEmptyRow(n) && n.row}</TableCellLayout>,
+      renderCell: (item) => (
+        <TableCellLayout>
+          <span>{item.index + 1}</span>
+        </TableCellLayout>
+      ),
     }),
-    createTableColumn<NetworkItem>({
-      columnId: 'productType',
-      renderHeaderCell: () => <span>Product Type</span>,
-      renderCell: (n) => <TableCellLayout>{!isEmptyRow(n) && (n.productType || '---')}</TableCellLayout>,
+    createTableColumn<RemotePointRow>({
+      columnId: 'mainPanel',
+      compare: (a, b) => Number(a.mainPanel || 0) - Number(b.mainPanel || 0),
+      renderHeaderCell: () => <span>Main Panel</span>,
+      renderCell: (item) => (
+        <TableCellLayout>
+          <Text size={200} weight="regular">{item.mainPanel || '\u00A0'}</Text>
+        </TableCellLayout>
+      ),
     }),
-    createTableColumn<NetworkItem>({
-      columnId: 'subnet',
-      renderHeaderCell: () => <span>Subnet</span>,
-      renderCell: (n) => <TableCellLayout>{!isEmptyRow(n) && (n.subnet ?? '---')}</TableCellLayout>,
+    createTableColumn<RemotePointRow>({
+      columnId: 'deviceId',
+      compare: (a, b) => Number(a.deviceId || 0) - Number(b.deviceId || 0),
+      renderHeaderCell: () => <span>Device ID</span>,
+      renderCell: (item) => (
+        <TableCellLayout>
+          <Text size={200} weight="regular">{item.deviceId || '\u00A0'}</Text>
+        </TableCellLayout>
+      ),
     }),
-    createTableColumn<NetworkItem>({
-      columnId: 'serialNo',
-      renderHeaderCell: () => <span>Serial NO.</span>,
-      renderCell: (n) => <TableCellLayout>{!isEmptyRow(n) && (n.serialNo ?? '---')}</TableCellLayout>,
+    createTableColumn<RemotePointRow>({
+      columnId: 'pointNumber',
+      compare: (a, b) => Number(a.pointNumber || 0) - Number(b.pointNumber || 0),
+      renderHeaderCell: () => <span>Point number</span>,
+      renderCell: (item) => (
+        <TableCellLayout>
+          <Text size={200} weight="regular">{item.pointNumber || '\u00A0'}</Text>
+        </TableCellLayout>
+      ),
     }),
-    createTableColumn<NetworkItem>({
-      columnId: 'address',
-      renderHeaderCell: () => <span>Address</span>,
-      renderCell: (n) => <TableCellLayout>{!isEmptyRow(n) && (n.address ?? '---')}</TableCellLayout>,
+    createTableColumn<RemotePointRow>({
+      columnId: 'objectInstance',
+      compare: (a, b) => Number(a.objectInstance || 0) - Number(b.objectInstance || 0),
+      renderHeaderCell: () => <span>Object instance</span>,
+      renderCell: (item) => (
+        <TableCellLayout>
+          <Text size={200} weight="regular">{item.objectInstance || '\u00A0'}</Text>
+        </TableCellLayout>
+      ),
     }),
-    createTableColumn<NetworkItem>({
+    createTableColumn<RemotePointRow>({
+      columnId: 'typeName',
+      compare: (a, b) => a.typeName.localeCompare(b.typeName),
+      renderHeaderCell: () => <span>Type</span>,
+      renderCell: (item) => (
+        <TableCellLayout>
+          <Text size={200} weight="regular">{item.typeName || '\u00A0'}</Text>
+        </TableCellLayout>
+      ),
+    }),
+    createTableColumn<RemotePointRow>({
+      columnId: 'value',
+      renderHeaderCell: () => <span>Value</span>,
+      renderCell: (item) => (
+        <TableCellLayout>
+          <Text size={200} weight="regular">{item.value || '\u00A0'}</Text>
+        </TableCellLayout>
+      ),
+    }),
+    createTableColumn<RemotePointRow>({
       columnId: 'status',
+      compare: (a, b) => a.status.localeCompare(b.status),
       renderHeaderCell: () => <span>Status</span>,
-      renderCell: (n) => {
-        if (isEmptyRow(n)) return <TableCellLayout />;
-        return (
-          <TableCellLayout>
-            <Badge appearance="filled" color={n.status === 'On line' ? 'success' : 'warning'}>
-              {n.status || '---'}
+      renderCell: (item) => (
+        <TableCellLayout>
+          {item.status ? (
+            <Badge appearance="filled" color={item.status === 'OK' ? 'success' : 'danger'}>
+              {item.status}
             </Badge>
-          </TableCellLayout>
-        );
-      },
+          ) : (
+            <Text size={200} weight="regular">{'\u00A0'}</Text>
+          )}
+        </TableCellLayout>
+      ),
     }),
-    createTableColumn<NetworkItem>({
-      columnId: 'timeSince',
-      renderHeaderCell: () => <span>Time Since</span>,
-      renderCell: (n) => <TableCellLayout>{!isEmptyRow(n) && (n.timeSince || '---')}</TableCellLayout>,
+    createTableColumn<RemotePointRow>({
+      columnId: 'description',
+      compare: (a, b) => a.description.localeCompare(b.description),
+      renderHeaderCell: () => <span>Description</span>,
+      renderCell: (item) => (
+        <TableCellLayout>
+          <Text size={200} weight="regular">{item.description || '\u00A0'}</Text>
+        </TableCellLayout>
+      ),
     }),
-  ], []);
+    createTableColumn<RemotePointRow>({
+      columnId: 'timeRemaining',
+      compare: (a, b) => Number(a.timeRemaining || 0) - Number(b.timeRemaining || 0),
+      renderHeaderCell: () => <span>Last Contact</span>,
+      renderCell: (item) => (
+        <TableCellLayout>
+          <Text size={200} weight="regular">{item.timeRemaining || '\u00A0'}</Text>
+        </TableCellLayout>
+      ),
+    }),
+  ];
 
   // ========================================
   // RENDER: Complete Azure Portal Blade Layout
@@ -261,20 +487,17 @@ export const NetworkPage: React.FC = () => {
             <div className={styles.partContent}>
 
               {/* ========================================
-                  ERROR MESSAGE (if any)
+                  ERROR MESSAGE
                   ======================================== */}
               {error && (
-                <div style={{ marginBottom: '12px', padding: '8px 12px', backgroundColor: '#fef6f6', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <ErrorCircleRegular style={{ color: '#d13438', fontSize: '16px', flexShrink: 0 }} />
-                  <Text style={{ color: '#d13438', fontWeight: 500, fontSize: '13px' }}>
-                    {error}
-                  </Text>
+                <div className={styles.errorMessage}>
+                  <ErrorCircleRegular className={styles.iconError} />
+                  <Text className={styles.textError}>{error}</Text>
                 </div>
               )}
 
               {/* ========================================
                   TOOLBAR - Azure Portal Command Bar
-                  Matches: ext-overview-assistant-toolbar
                   ======================================== */}
               {selectedDevice && (
               <>
@@ -286,51 +509,45 @@ export const NetworkPage: React.FC = () => {
                     <input
                       className={styles.searchInput}
                       type="text"
-                      placeholder="Search networks..."
+                      placeholder="Search network points..."
                       value={searchQuery}
                       onChange={handleSearchChange}
                       spellCheck="false"
                       role="searchbox"
-                      aria-label="Search networks"
+                      aria-label="Search network points"
                     />
                   </div>
 
                   {/* Refresh Button */}
                   <button
                     className={styles.toolbarButton}
-                    onClick={handleRefresh}
-                    disabled={loading}
-                    title="Refresh"
-                    aria-label="Refresh"
+                    onClick={handleRefreshFromDevice}
+                    disabled={refreshing}
+                    title="Refresh from Device"
+                    aria-label="Refresh from Device"
                   >
-                    <ArrowClockwiseRegular className={loading ? styles.rotating : ''} />
-                    <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
+                    <ArrowClockwiseRegular className={refreshing ? styles.rotating : ''} />
+                    <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
                   </button>
 
                   <div className={styles.toolbarSeparator} role="separator" />
 
                   {/* Info Button with Tooltip */}
-                  {selectedDevice && (
-                    <Tooltip
-                      content={`Showing network topology for ${selectedDevice.nameShowOnTree} (SN: ${selectedDevice.serialNumber}). This table displays all configured networks and their connection status.`}
-                      relationship="description"
+                  <Tooltip
+                    content={`Showing network points for ${selectedDevice.nameShowOnTree} (SN: ${selectedDevice.serialNumber}). This table lists the 128 remote points the controller polls from its sub-devices (desktop Network Point window).`}
+                    relationship="description"
+                  >
+                    <button
+                      className={`${styles.toolbarButton} ${styles.marginLeft8}`}
+                      title="Information"
+                      aria-label="Information about this page"
                     >
-                      <button
-                        className={`${styles.toolbarButton} ${styles.marginLeft8}`}
-                        title="Information"
-                        aria-label="Information about this page"
-                      >
-                        <InfoRegular />
-                      </button>
-                    </Tooltip>
-                  )}
+                      <InfoRegular />
+                    </button>
+                  </Tooltip>
                 </div>
               </div>
 
-              {/* ========================================
-                  HORIZONTAL DIVIDER
-                  Matches: ext-overview-hr
-                  ======================================== */}
               <div style={{ padding: '0' }}>
                 <hr className={styles.overviewHr} />
               </div>
@@ -339,15 +556,14 @@ export const NetworkPage: React.FC = () => {
 
               {/* ========================================
                   DOCKING BODY - Main Content
-                  Matches: msportalfx-docking-body
                   ======================================== */}
               <div className={styles.dockingBody}>
 
                 {/* Loading State */}
-                {loading && networks.length === 0 && (
+                {loading && points.length === 0 && (
                   <div className={styles.loadingBar}>
                     <Spinner size="tiny" />
-                    <Text size={200} weight="regular">Loading networks...</Text>
+                    <Text size={200} weight="regular">Loading network points...</Text>
                   </div>
                 )}
 
@@ -357,57 +573,41 @@ export const NetworkPage: React.FC = () => {
                     <div style={{ textAlign: 'center' }}>
                       <Text size={400} weight="semibold">No device selected</Text>
                       <br />
-                      <Text size={200}>Please select a device from the tree to view network</Text>
+                      <Text size={200}>Please select a device from the tree to view network points</Text>
                     </div>
                   </div>
                 )}
 
                 {/* Data Grid - Always show with header (even when there's an error) */}
                 {selectedDevice && !loading && (
-                  <>
-                    <DataGrid
-                      key={sortKey}
-                      items={displayNetworks}
-                      columns={columns}
-                      sortable
-                      sortState={sortState}
-                      onSortChange={handleSortChange}
-                      resizableColumns
-                      resizableColumnsOptions={{ autoFitColumns: false }}
-                      style={{ width: '100%', border: '1px solid #d1d1d1', borderRadius: 0, backgroundColor: '#fff' }}
-                    >
-                      <DataGridHeader>
-                        <DataGridRow>
-                          {({ renderHeaderCell }) => (
-                            <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>
+                  <DataGrid
+                    key={sortKey}
+                    items={displayPoints}
+                    columns={columns}
+                    sortable
+                    sortState={sortState}
+                    onSortChange={handleSortChange}
+                    resizableColumns
+                    resizableColumnsOptions={{ autoFitColumns: false }}
+                    style={{ width: '100%', border: '1px solid #d1d1d1', borderRadius: 0, backgroundColor: '#fff' }}
+                  >
+                    <DataGridHeader>
+                      <DataGridRow>
+                        {({ renderHeaderCell }) => (
+                          <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>
+                        )}
+                      </DataGridRow>
+                    </DataGridHeader>
+                    <DataGridBody<RemotePointRow>>
+                      {({ item, rowId }) => (
+                        <DataGridRow<RemotePointRow> key={rowId}>
+                          {({ renderCell }) => (
+                            <DataGridCell>{renderCell(item)}</DataGridCell>
                           )}
                         </DataGridRow>
-                      </DataGridHeader>
-                      <DataGridBody<NetworkItem>>
-                        {({ item, rowId }) => (
-                          <DataGridRow<NetworkItem> key={rowId}>
-                            {({ renderCell }) => (
-                              <DataGridCell>{renderCell(item)}</DataGridCell>
-                            )}
-                          </DataGridRow>
-                        )}
-                      </DataGridBody>
-                    </DataGrid>
-
-                    {/* No Data Message - Commented out - showing empty grid instead
-                    {networks.length === 0 && (
-                      <div style={{ marginTop: '24px', textAlign: 'center', padding: '0 20px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '8px' }}>
-                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ opacity: 0.5 }}>
-                            <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM12 4C16.41 4 20 7.59 20 12C20 16.41 16.41 20 12 20C7.59 20 4 16.41 4 12C4 7.59 7.59 4 12 4ZM10 8V16H14V8H10Z" fill="currentColor"/>
-                          </svg>
-                          <Text size={400} weight="semibold">No networks found</Text>
-                        </div>
-                        <Text size={300} style={{ display: 'block', marginBottom: '16px', color: '#605e5c', textAlign: 'center' }}>This device has no configured networks</Text>
-                      </div>
-                    )}
-                    */}
-                  </>
+                      )}
+                    </DataGridBody>
+                  </DataGrid>
                 )}
 
               </div>
@@ -418,3 +618,5 @@ export const NetworkPage: React.FC = () => {
     </div>
   );
 };
+
+export default NetworkPage;

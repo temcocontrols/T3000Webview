@@ -78,6 +78,7 @@ export const EntryType = {
   ARRAY: 11,      // ENUM_ARRAY (Arrays)
   ALARMM: 12,     // BAC_ALARMM (Alarm Monitors)
   ALARMS: 15,     // BAC_ALARMS (Alarm Settings)
+  READ_REMOTE_POINT: 40,     // Network Points (C++ READ_REMOTE_POINT, like READ_MISC 96)
   READ_SETTING_COMMAND: 98,  // Device Settings (Str_Setting_Info - 400 bytes)
 } as const;
 

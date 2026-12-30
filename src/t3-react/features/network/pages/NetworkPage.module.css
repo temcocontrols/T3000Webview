@@ -408,3 +408,56 @@
 .container :global(.fui-DataGrid-root) {
   border: 1px solid #edebe9;
 }
+/* ========================================
+   Error banner + toolbar helpers (desktop Network Point parity)
+   ======================================== */
+.errorMessage {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background-color: #fef6f6;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.successMessage {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background-color: #f0f9ff;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.iconError {
+  color: #d13438;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.textError {
+  color: #d13438;
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.marginLeft8 {
+  margin-left: 8px;
+}
+
+@keyframes networkRotating {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rotating {
+  animation: networkRotating 1s linear infinite;
+}

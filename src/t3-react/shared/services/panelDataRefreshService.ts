@@ -18,7 +18,7 @@ import { INPUT_ANALOG_RANGES } from '@t3-shared/data/rangeTables';
 import { bitmapToDates } from '@t3-react/shared/utils/holidayDates';
 import LogUtil from '@hvac/Util/LogUtil';
 
-export type PointType = 'input' | 'output' | 'variable' | 'program' | 'schedule' | 'pidloop' | 'holiday' | 'trendlog' | 'alarm' | 'array' | 'graphic';
+export type PointType = 'input' | 'output' | 'variable' | 'program' | 'schedule' | 'pidloop' | 'holiday' | 'trendlog' | 'alarm' | 'array' | 'remotepoint' | 'graphic';
 
 export interface RefreshOptions {
   serialNumber: number;
@@ -130,6 +130,7 @@ export class PanelDataRefreshService {
         'graphic': EntryType.GROUP,          // BAC_GRP = 10
         'alarm': EntryType.ALARMM,           // BAC_ALARMM = 12 (alarm log)
         'array': EntryType.ARRAY,            // ENUM_ARRAY = 11 (arrays)
+        'remotepoint': EntryType.READ_REMOTE_POINT, // READ_REMOTE_POINT = 40 (Network Points)
       };
 
       const entryType = entryTypeMap[type];
@@ -419,6 +420,30 @@ export class PanelDataRefreshService {
       }
     }
 
+    // Remote points: single POST to save-refreshed endpoint (persists into REMOTE_POINTS)
+    if (type === 'remotepoint') {
+      try {
+        const url = `${API_BASE_URL}/api/t3_device/remote-points/${serialNumber}/save-refreshed`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: transformedItems }),
+        });
+        if (response.ok) {
+          const result = await response.json();
+          const savedCount = result.savedCount || 0;
+          LogUtil.Info(`[PanelDataRefreshService] Saved ${savedCount}/${items.length} remote point(s) to database`);
+          return savedCount;
+        }
+        const errorText = await response.text().catch(() => response.statusText);
+        LogUtil.Error(`[PanelDataRefreshService] remote point save-refreshed failed: ${errorText}`);
+        return 0;
+      } catch (err) {
+        LogUtil.Error(`[PanelDataRefreshService] Failed to save remote points:`, err);
+        throw err;
+      }
+    }
+
     // Alarms: single batch POST to save-refreshed endpoint (persists into ALARM_LOG)
     if (type === 'alarm') {
       try {
@@ -694,6 +719,30 @@ export class PanelDataRefreshService {
       transformed.label = item.label ?? '';
       transformed.arraySize = Number(item.array_size ?? item.arraySize ?? 0);
       transformed.panel = item.pid != null ? String(item.pid) : (item.panel ?? '');
+    } else if (type === 'remotepoint') {
+      // Remote point (Network Point window) - map C++ READ_REMOTE_POINT (Action 17)
+      // fields to REMOTE_POINTS columns.
+      transformed.index = Number(item.index ?? 0);
+      transformed.remoteIndex = Number(item.index ?? 0);
+      transformed.panel = item.pid != null ? String(item.pid) : (item.panel ?? '');
+      transformed.pointPanel = Number(item.main_panel ?? 0);
+      transformed.subPanel = Number(item.device_id ?? 0);
+      transformed.pointNumber = Number(item.point_number ?? 0);
+      transformed.objectInstance = Number(item.object_instance ?? 0);
+      transformed.pointType = Number(item.point_type ?? 0);
+      transformed.typeName = item.type_name ?? '';
+      transformed.value = item.value ?? '';
+      transformed.pointValue = Number(item.point_value ?? 0);
+      transformed.status = item.status ?? '';
+      transformed.description = item.description ?? '';
+      transformed.timeRemaining = Number(item.time_remaining ?? 0);
+      transformed.network = Number(item.network ?? 0);
+      transformed.autoManual = Number(item.auto_manual ?? 0);
+      transformed.digitalAnalog = Number(item.digital_analog ?? 0);
+      transformed.deviceOnline = Number(item.device_online ?? 0);
+      transformed.productId = Number(item.product_id ?? 0);
+      transformed.countField = Number(item.count ?? 0);
+      transformed.readWrite = Number(item.read_write ?? 0);
     }
 
     return transformed;
@@ -849,6 +898,24 @@ export class PanelDataRefreshService {
    */
   static async refreshSingleAlarm(serialNumber: number, index: number): Promise<RefreshResult> {
     return this.refreshFromDevice({ serialNumber, type: 'alarm', index });
+  }
+
+  // =============================================================================
+  // Remote Point (Network Point window) Refresh Methods
+  // =============================================================================
+
+  /**
+   * Refresh all remote points for a device
+   */
+  static async refreshAllRemotePoints(serialNumber: number): Promise<RefreshResult> {
+    return this.refreshFromDevice({ serialNumber, type: 'remotepoint' });
+  }
+
+  /**
+   * Refresh single remote point for a device
+   */
+  static async refreshSingleRemotePoint(serialNumber: number, index: number): Promise<RefreshResult> {
+    return this.refreshFromDevice({ serialNumber, type: 'remotepoint', index });
   }
 }
 
