@@ -351,10 +351,11 @@ CREATE TABLE IF NOT EXISTS REMOTE_POINTS (
     Read_Write INT,
     Time_Remaining INT,
     Object_Instance INT,
-    Status TEXT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    Status TEXT,
+    Description TEXT
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE IF NOT EXISTS EMAIL_ALARMS (
+    CREATE TABLE IF NOT EXISTS EMAIL_ALARMS (
     SerialNumber INT NOT NULL,
     Email_ID TEXT,
     Panel TEXT,

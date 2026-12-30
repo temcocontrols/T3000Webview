@@ -422,7 +422,8 @@ CREATE TABLE IF NOT EXISTS REMOTE_POINTS (
     Read_Write INTEGER,                        -- C++ read_write (0=read only, 1=written)
     Time_Remaining INTEGER,                    -- C++ time_remaining
     Object_Instance INTEGER,                   -- C++ object_instance
-    Status TEXT                                -- C++ Status
+    Status TEXT,                               -- C++ Status
+    Description TEXT                           -- Network Point window "Description" (address table name)
 );
 
 -- EMAIL_ALARMS table (Email notification settings - Str_Email_point)

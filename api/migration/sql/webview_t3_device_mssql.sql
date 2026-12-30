@@ -377,10 +377,11 @@ CREATE TABLE REMOTE_POINTS (
     Read_Write INT,
     Time_Remaining INT,
     Object_Instance INT,
-    Status NVARCHAR(64)
-);
+    Status NVARCHAR(64),
+    Description NVARCHAR(255)
+    );
 
-IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EMAIL_ALARMS')
+    IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EMAIL_ALARMS')
 CREATE TABLE EMAIL_ALARMS (
     SerialNumber INT NOT NULL,
     Email_ID NVARCHAR(64),

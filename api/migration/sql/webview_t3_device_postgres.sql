@@ -351,10 +351,11 @@ CREATE TABLE IF NOT EXISTS REMOTE_POINTS (
     Read_Write INTEGER,
     Time_Remaining INTEGER,
     Object_Instance INTEGER,
-    Status TEXT
-);
+    Status TEXT,
+    Description TEXT
+    );
 
-CREATE TABLE IF NOT EXISTS EMAIL_ALARMS (
+    CREATE TABLE IF NOT EXISTS EMAIL_ALARMS (
     SerialNumber INTEGER NOT NULL,
     Email_ID TEXT,
     Panel TEXT,
