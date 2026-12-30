@@ -48,9 +48,26 @@ interface Device {
   lastChecked: string;
 }
 
+// C++ Building_Protocol[] (global_define.h) — DEVICES.subnet_protocol codes
+const PROTOCOL_NAMES: Record<number, string> = {
+  0: 'Modbus 485',
+  1: 'Modbus TCP',
+  2: 'Bacnet MSTP',
+  3: 'Bacnet IP',
+  4: 'GSM',
+  5: 'Auto',
+  6: 'Remote Device',
+};
+
+const protocolName = (device: any): string => {
+  const code = Number(device.subnetProtocol);
+  if (Number.isFinite(code) && PROTOCOL_NAMES[code]) return PROTOCOL_NAMES[code];
+  return device.connectionType || '';
+};
+
 export const DiscoverPage: React.FC = () => {
   const brand = useBrandText();
-  const { selectedDevice, loadDevicesWithSync } = useDeviceTreeStore();
+  const { scanForDevices, awaitDeepScan } = useDeviceTreeStore();
   const [devices, setDevices] = useState<Device[]>([]);
   const [loading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +106,7 @@ export const DiscoverPage: React.FC = () => {
         serialNumber: String(d.serialNumber),
         ipAddress: d.ipAddress || '',
         port: String(d.port || ''),
-        protocol: d.connectionType || 'BACnet',
+        protocol: protocolName(d),
         modbusId: String(d.modbusAddress || ''),
         isOnline: d.isOnline === 1 || d.isOnline === true,
         lastChecked: d.lastChecked || '',
@@ -103,24 +120,41 @@ export const DiscoverPage: React.FC = () => {
 
   usePageRefresh(handleRefresh);
 
-  // Start Scan: trigger FFI scan with progress drawer (C++ equivalent: CScanDbWaitDlg)
+  // Start Scan: full discovery (UDP broadcast + serial COM + TCP sub-ports), same pass
+  // as the desktop ScanAll()/CScanDbWaitDlg — POST /devices/scan-refresh with deep probe.
   const handleStartScan = async () => {
     setScanDrawerOpen(true);
     setScanStatus('scanning');
     setScanMessage(brandNow('T3000 is scanning, please wait...'));
     setScanSteps([
-      { mode: 'Ethernet Scan', status: 'In Progress', reply: '---', notes: 'Scanning network...' },
-      { mode: 'BACnet MSTP', status: 'Waiting', reply: '---', notes: '' },
+      { mode: 'Ethernet Scan (UDP)', status: 'In Progress', reply: '---', notes: 'Broadcast discovery on the local network' },
+      { mode: 'Serial COM ports', status: 'Waiting', reply: '---', notes: 'RS485 / MSTP devices' },
+      { mode: 'TCP sub-ports', status: 'Waiting', reply: '---', notes: 'Devices behind Minipanel / CM5 gateways' },
     ]);
     setError(null);
     try {
-      await loadDevicesWithSync();
-      setScanStatus('done');
-      setScanMessage('Scan complete!');
+      const result = await scanForDevices({ mode: 'full', deep: true, quiet: true });
+      if (!result) {
+        throw new Error('Scan failed — see the status bar for details');
+      }
+
+      const found = (count?: number) => `${count ?? 0} found`;
+      const comPorts = (result.com_ports ?? []).join(', ');
+      let deepNote = comPorts ? `COM ports: ${comPorts}` : 'No serial devices found';
+      if (result.deep_scan === 'running') {
+        // Serial COM + sub-port probing continues in the backend; wait for it so the
+        // grid shows everything the scan found.
+        await awaitDeepScan();
+        deepNote = comPorts ? `Deep scan finished — COM ports: ${comPorts}` : 'Deep scan finished';
+      }
+
       setScanSteps([
-        { mode: 'Ethernet Scan', status: 'Completed', reply: `${devices.length} found`, notes: 'Devices saved to database' },
-        { mode: 'BACnet MSTP', status: 'Completed', reply: 'N/A', notes: 'Via FFI GET_PANELS_LIST (Action 4)' },
+        { mode: 'Ethernet Scan (UDP)', status: 'Completed', reply: found(result.udp_count), notes: 'UDP 0x64/0x65 broadcast' },
+        { mode: 'Serial COM ports', status: 'Completed', reply: found(result.serial_count), notes: deepNote },
+        { mode: 'TCP sub-ports', status: 'Completed', reply: found(result.tcp_sub_count), notes: 'Devices behind Minipanel / CM5 gateways' },
       ]);
+      setScanStatus('done');
+      setScanMessage(`Scan complete — ${result.scanned ?? 0} device(s) found`);
       await handleRefresh();
     } catch (err) {
       setScanStatus('error');
@@ -165,28 +199,8 @@ export const DiscoverPage: React.FC = () => {
     );
   });
 
-  // Display data with 10 empty rows when no devices
-  const displayDevices = React.useMemo(() => {
-    if (devices.length === 0) {
-      return Array(18).fill(null).map((_, _index) => ({
-        id: '',
-        model: '',
-        building: '',
-        floor: '',
-        room: '',
-        subnet: '',
-        serialNumber: '',
-        ipAddress: '',
-        port: '',
-        protocol: '',
-        modbusId: '',
-      }));
-    }
-    return filteredDevices;
-  }, [devices.length, filteredDevices]);
-
-  // Helper to identify empty rows
-  const isEmptyRow = (item: Device) => !item.id && devices.length === 0;
+  // The grid lists exactly what is in the database (no placeholder rows any more).
+  const displayDevices = filteredDevices;
 
   // Column definitions matching C++ InitScanGrid()
   const columns: TableColumnDefinition<Device>[] = [
@@ -205,7 +219,7 @@ export const DiscoverPage: React.FC = () => {
       ),
       renderCell: (item) => (
         <TableCellLayout truncate title={item.model}>
-          {!isEmptyRow(item) && item.model}
+          {item.model}
         </TableCellLayout>
       ),
     }),
@@ -224,7 +238,7 @@ export const DiscoverPage: React.FC = () => {
       ),
       renderCell: (item) => (
         <TableCellLayout truncate title={item.building}>
-          {!isEmptyRow(item) && item.building}
+          {item.building}
         </TableCellLayout>
       ),
     }),
@@ -243,7 +257,7 @@ export const DiscoverPage: React.FC = () => {
       ),
       renderCell: (item) => (
         <TableCellLayout truncate title={item.floor}>
-          {!isEmptyRow(item) && item.floor}
+          {item.floor}
         </TableCellLayout>
       ),
     }),
@@ -262,7 +276,7 @@ export const DiscoverPage: React.FC = () => {
       ),
       renderCell: (item) => (
         <TableCellLayout truncate title={item.room}>
-          {!isEmptyRow(item) && item.room}
+          {item.room}
         </TableCellLayout>
       ),
     }),
@@ -281,7 +295,7 @@ export const DiscoverPage: React.FC = () => {
       ),
       renderCell: (item) => (
         <TableCellLayout truncate title={item.subnet}>
-          {!isEmptyRow(item) && item.subnet}
+          {item.subnet}
         </TableCellLayout>
       ),
     }),
@@ -300,7 +314,7 @@ export const DiscoverPage: React.FC = () => {
       ),
       renderCell: (item) => (
         <TableCellLayout truncate title={item.serialNumber}>
-          {!isEmptyRow(item) && item.serialNumber}
+          {item.serialNumber}
         </TableCellLayout>
       ),
     }),
@@ -319,7 +333,7 @@ export const DiscoverPage: React.FC = () => {
       ),
       renderCell: (item) => (
         <TableCellLayout truncate title={item.ipAddress}>
-          {!isEmptyRow(item) && item.ipAddress}
+          {item.ipAddress}
         </TableCellLayout>
       ),
     }),
@@ -338,7 +352,7 @@ export const DiscoverPage: React.FC = () => {
       ),
       renderCell: (item) => (
         <TableCellLayout truncate title={item.port}>
-          {!isEmptyRow(item) && item.port}
+          {item.port}
         </TableCellLayout>
       ),
     }),
@@ -357,7 +371,7 @@ export const DiscoverPage: React.FC = () => {
       ),
       renderCell: (item) => (
         <TableCellLayout truncate title={item.protocol}>
-          {!isEmptyRow(item) && item.protocol}
+          {item.protocol}
         </TableCellLayout>
       ),
     }),
@@ -376,7 +390,28 @@ export const DiscoverPage: React.FC = () => {
       ),
       renderCell: (item) => (
         <TableCellLayout truncate title={item.modbusId}>
-          {!isEmptyRow(item) && item.modbusId}
+          {item.modbusId}
+        </TableCellLayout>
+      ),
+    }),
+    createTableColumn<Device>({
+      columnId: 'isOnline',
+      compare: (a, b) => Number(a.isOnline) - Number(b.isOnline),
+      renderHeaderCell: () => (
+        <div className={styles.sortHeader} onClick={() => handleSort('isOnline')}>
+          <span>Status</span>
+          {sortColumn === 'isOnline' ? (
+            sortDirection === 'ascending' ? <ArrowSortUpRegular /> : <ArrowSortDownRegular />
+          ) : (
+            <ArrowSortRegular className={styles.sortIconMuted} />
+          )}
+        </div>
+      ),
+      renderCell: (item) => (
+        <TableCellLayout truncate title={item.lastChecked || ''}>
+          <Badge appearance="filled" color={item.isOnline ? 'success' : 'subtle'} size="small">
+            {item.isOnline ? 'Online' : 'Offline'}
+          </Badge>
         </TableCellLayout>
       ),
     }),
@@ -411,8 +446,6 @@ export const DiscoverPage: React.FC = () => {
               </div>
 
               {/* Toolbar */}
-              {selectedDevice && (
-              <>
               <div className={styles.toolbar}>
                 <div className={styles.toolbarContainer}>
                   {/* Search Input Box */}
@@ -459,8 +492,6 @@ export const DiscoverPage: React.FC = () => {
               <div className={styles.noPaddingWrapper}>
                 <hr className={styles.overviewHr} />
               </div>
-              </>
-              )}
 
               <div className={styles.dockingBody}>
                 {/* Loading State */}
@@ -471,19 +502,25 @@ export const DiscoverPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* No Device Selected */}
-                {!selectedDevice && !loading && (
+                {/* Empty state — nothing discovered / saved yet */}
+                {!loading && displayDevices.length === 0 && (
                   <div className={styles.noData}>
                     <div className={styles.centerText}>
-                      <Text size={400} weight="semibold">No device selected</Text>
+                      <Text size={400} weight="semibold">
+                        {devices.length === 0 ? 'No devices found' : 'No matching devices'}
+                      </Text>
                       <br />
-                      <Text size={200}>Please select a device from the tree to view inputs</Text>
+                      <Text size={200}>
+                        {devices.length === 0
+                          ? 'Click Start Scan to discover T3000 devices on the network'
+                          : 'No device matches the search filter'}
+                      </Text>
                     </div>
                   </div>
                 )}
 
                 {/* Data Grid - Always show grid with headers */}
-                {selectedDevice && !loading && (
+                {!loading && (
                   <>
                   <DataGrid
                     items={displayDevices}

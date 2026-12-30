@@ -22,6 +22,7 @@ import type {
   BuildingInfo,
   ScanOptions,
   DeviceStatus,
+  DevicesResponse,
 } from '../../../shared/types/device';
 import DeviceApiService from '../../../services/deviceApi';
 import { buildTreeFromDevices, buildFlatDeviceNodes } from '../lib/treeBuilder';
@@ -51,7 +52,7 @@ const isSubDevice = (d: DeviceInfo): boolean =>
 
 // Prevent duplicate bursts when multiple components trigger fetches at the same time.
 let fetchDevicesInFlight: Promise<void> | null = null;
-let scanInFlight: Promise<void> | null = null;
+let scanInFlight: Promise<DevicesResponse | undefined> | null = null;
 /** Options of a scan request that arrived while a scan was already running. */
 let queuedScanOptions: ScanOptions | null = null;
 /** Options of the scan currently running (null when idle). */
@@ -118,7 +119,7 @@ interface DeviceTreeState {
   // Actions: Data fetching
   fetchDevices: () => Promise<void>;
   refreshDevices: () => Promise<void>;
-  scanForDevices: (options?: ScanOptions) => Promise<void>;
+  scanForDevices: (options?: ScanOptions) => Promise<DevicesResponse | undefined>;
   /**
    * Poll the backend until the detached deep scan (serial COM + TCP sub-ports)
    * finishes, then re-read the device list and report what it added.
@@ -379,7 +380,7 @@ export const useDeviceTreeStore = create<DeviceTreeState>()(
               .getState()
               .setMessage('A device scan is already running — waiting for it to finish...', 'info');
           }
-          await scanInFlight;
+          const joined = await scanInFlight;
           // A request that arrived while the drain loop was finishing may not have
           // been picked up ? run it instead of dropping it.
           if (queuedScanOptions && !scanInFlight) {
@@ -387,14 +388,14 @@ export const useDeviceTreeStore = create<DeviceTreeState>()(
             queuedScanOptions = null;
             return get().scanForDevices(next);
           }
-          return;
+          return joined;
         }
 
         runningScanOptions = options ?? null;
         // The scan body is a plain function so the queued (stronger) request can
         // run inside the same shared promise ? every caller then waits for the
         // discovery it asked for, not just for the first pass.
-        const runScanOnce = async (opts?: ScanOptions) => {
+        const runScanOnce = async (opts?: ScanOptions): Promise<DevicesResponse | undefined> => {
           const { setMessage } = useStatusBarStore.getState();
           if ((opts?.mode ?? 'full') === 'full' && detachedDeepScanRunning) {
             if (!opts?.quiet) {
@@ -474,29 +475,33 @@ export const useDeviceTreeStore = create<DeviceTreeState>()(
                 detachedDeepScanRunning = false;
               });
             }
+            return response;
           } catch (error) {
             const reason = error instanceof Error ? error.message : String(error);
             LogUtil.Error('[scanForDevices] Scan failed:', error);
             setMessage(`Network scan failed — ${reason}`, 'warning');
+            return undefined;
           }
         };
 
         scanInFlight = (async () => {
+          let last: DevicesResponse | undefined;
           try {
-            await runScanOnce(options);
+            last = await runScanOnce(options);
             while (queuedScanOptions) {
               const next = queuedScanOptions;
               queuedScanOptions = null;
               runningScanOptions = mergeScanOptions(runningScanOptions, next);
-              await runScanOnce(next);
+              last = (await runScanOnce(next)) ?? last;
             }
           } finally {
             runningScanOptions = null;
           }
+          return last;
         })();
 
         try {
-          await scanInFlight;
+          return await scanInFlight;
         } finally {
           scanInFlight = null;
         }
