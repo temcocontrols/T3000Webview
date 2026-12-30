@@ -116,8 +116,9 @@ export class PanelDataRefreshService {
 
       await transport.connect('ffi');
 
-      // Map type to entryType: 0=OUTPUT, 1=INPUT, 2=VARIABLE, 3=CONTROLLER, 4=SCHEDULE, 5=ANNUAL, 6=PROGRAM, 7=TABLE, 10=GROUP, 15=ALARMS
-      const entryTypeMap: Record<PointType, EntryType> = {
+      // Map type to entryType: 0=OUTPUT, 1=INPUT, 2=VARIABLE, 3=CONTROLLER, 4=SCHEDULE, 5=ANNUAL, 6=PROGRAM, 7=TABLE, 10=GROUP
+      // The alarm log is entry type 12 (BAC_ALARMM), not 15 (BAC_ALARMS = alarm settings).
+      const entryTypeMap: Record<PointType, number> = {
         'output': EntryType.OUTPUT,          // BAC_OUT = 0
         'input': EntryType.INPUT,            // BAC_IN = 1
         'variable': EntryType.VARIABLE,      // BAC_VAR = 2
@@ -127,7 +128,7 @@ export class PanelDataRefreshService {
         'program': EntryType.PROGRAM,        // BAC_PRG = 6
         'trendlog': EntryType.AMON,          // BAC_AMON = 9 (Analog Monitors / Trendlogs)
         'graphic': EntryType.GROUP,          // BAC_GRP = 10
-        'alarm': EntryType.ALARMS,           // BAC_ALARMS = 15
+        'alarm': EntryType.ALARMM,           // BAC_ALARMM = 12 (alarm log)
       };
 
       const entryType = entryTypeMap[type];
@@ -353,7 +354,7 @@ export class PanelDataRefreshService {
     );
 
     // Get the appropriate database entity
-    const entityMap: Record<PointType, any> = {
+    const entityMap: Partial<Record<PointType, any>> = {
       'input': db.inputs,
       'output': db.outputs,
       'variable': db.variables,
@@ -389,6 +390,30 @@ export class PanelDataRefreshService {
         return 0;
       } catch (err) {
         LogUtil.Error(`[PanelDataRefreshService] Failed to save trendlogs:`, err);
+        throw err;
+      }
+    }
+
+    // Alarms: single batch POST to save-refreshed endpoint (persists into ALARM_LOG)
+    if (type === 'alarm') {
+      try {
+        const url = `${API_BASE_URL}/api/t3_device/alarms/${serialNumber}/save-refreshed`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: transformedItems }),
+        });
+        if (response.ok) {
+          const result = await response.json();
+          const savedCount = result.savedCount || 0;
+          LogUtil.Info(`[PanelDataRefreshService] Saved ${savedCount}/${items.length} alarm log row(s) to database`);
+          return savedCount;
+        }
+        const errorText = await response.text().catch(() => response.statusText);
+        LogUtil.Error(`[PanelDataRefreshService] alarm save-refreshed failed: ${errorText}`);
+        return 0;
+      } catch (err) {
+        LogUtil.Error(`[PanelDataRefreshService] Failed to save alarm log rows:`, err);
         throw err;
       }
     }
@@ -627,6 +652,16 @@ export class PanelDataRefreshService {
       transformed.numInputs = item.num_inputs ?? 0;
       transformed.inputs = item.input ?? [];
       transformed.ranges = item.range ?? [];
+    } else if (type === 'alarm') {
+      // Alarm log transformation - map C++ BAC_ALARMM (Action 17) fields to ALARM_LOG columns
+      transformed.alarmIndex = Number(item.index ?? item.alarmIndex ?? 0);
+      transformed.alarm = Number(item.alarm ?? 0);
+      transformed.panel = item.panel != null ? String(item.panel) : '';
+      transformed.message = item.message ?? '';
+      transformed.alarmTime = Number(item.alarm_time ?? item.alarmTime ?? item.time ?? 0);
+      transformed.acknowledged = Number(item.acknowledged ?? 0);
+      transformed.restored = Number(item.restored ?? 0);
+      transformed.ddelete = Number(item.ddelete ?? 0);
     }
 
     return transformed;

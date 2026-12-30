@@ -10,6 +10,39 @@ import { API_BASE_URL } from '@t3-react/config/constants';
 import { AlarmRefreshApi } from '@t3-react/features/alarms/services/alarmRefreshApi';
 import { Alarm } from '../types/alarm.types';
 
+const ALARM_TIME_MIN = 1420041600; // 2015-01-01
+const ALARM_TIME_MAX = 2051193600; // 2035-01-01
+
+const formatAlarmTime = (value: any): string => {
+  const unixSeconds = Number(value ?? 0);
+  if (!unixSeconds || unixSeconds < ALARM_TIME_MIN || unixSeconds > ALARM_TIME_MAX) return '';
+  const date = new Date(unixSeconds * 1000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(date.getFullYear() % 100)}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+};
+
+const isSet = (value: any): boolean => {
+  if (typeof value === 'number') return value !== 0;
+  if (typeof value === 'boolean') return value;
+  const text = String(value ?? '').trim().toLowerCase();
+  return text === '1' || text === 'true' || text === 'yes' || text === 'ack' || text === 'done';
+};
+
+/** ALARM_LOG row (16-record panel alarm log) -> shared Alarm card shape. */
+const rowToAlarm = (row: any, position: number): Alarm | null => {
+  if (!isSet(row.Alarm ?? row.alarm)) return null;
+  const index = Number(row.Alarm_index ?? row.alarmIndex ?? row.alarm_index ?? position);
+  return {
+    alarm_id: String((Number.isFinite(index) ? index : position) + 1),
+    panel: String(row.Panel ?? row.panel ?? ''),
+    message: String(row.Message ?? row.message ?? ''),
+    time_stamp: formatAlarmTime(row.Alarm_time ?? row.alarmTime ?? row.alarm_time ?? row.time),
+    acknowledged: isSet(row.Acknowledged ?? row.acknowledged) ? '1' : '0',
+    status: isSet(row.Restored ?? row.restored) ? 'Yes' : '0',
+  };
+};
+
 export const useAlarmsPage = () => {
   const { selectedDevice } = useDeviceTreeStore();
 
@@ -32,13 +65,17 @@ export const useAlarmsPage = () => {
 
     try {
       const response = await fetch(
-        `${API_BASE_URL}/api/t3_device/devices/${selectedDevice.serialNumber}/table/ALARMS`
+        `${API_BASE_URL}/api/t3_device/devices/${selectedDevice.serialNumber}/table/ALARM_LOG`
       );
 
       if (!response.ok) throw new Error('Failed to fetch alarms');
 
       const result = await response.json();
-      setAlarms(result.data || []);
+      const rows: any[] = result.data || [];
+      const mapped = rows
+        .map((row, position) => rowToAlarm(row, position))
+        .filter((alarm): alarm is Alarm => alarm !== null);
+      setAlarms(mapped);
     } catch (err) {
       console.error('[useAlarmsPage] Error fetching alarms:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch alarms');

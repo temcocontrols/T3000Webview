@@ -1,4 +1,17 @@
-import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
+/**
+ * Alarms Page - desktop parity
+ *
+ * Mirrors the desktop ALARM window (C++ BacnetAlarmLog.cpp):
+ * - 12 fixed rows shown in the grid (the panel log holds 16, C++ BAC_ALARMLOG_COUNT);
+ *   a row is filled only when alarm == 1
+ * - Columns: NUM | Panel | Message | Time | Acknowlege | Res | Delete
+ * - Click Acknowlege toggles acknowledged 0/1; Res sets restored = 1 (one-way);
+ *   Delete sets ddelete = 1 (one-way). Each click writes that record through
+ *   Action 16 (UPDATE_WEBVIEW_LIST, entryType 12 = BAC_ALARMM) and then updates
+ *   the ALARM_LOG table.
+ */
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useResponsive } from '@t3-shared/core/hooks/useResponsive';
 import { AlarmsPageMobile } from '@t3-mobile/features/alarms/pages/AlarmsPageMobile';
 import {
@@ -11,8 +24,6 @@ import {
   TableCellLayout,
   TableColumnDefinition,
   createTableColumn,
-  Badge,
-  Button,
   Spinner,
   Text,
   Tooltip,
@@ -20,119 +31,122 @@ import {
 import {
   ArrowClockwiseRegular,
   SearchRegular,
-  Save24Regular,
-  Dismiss24Regular,
-  CheckmarkCircle24Regular,
   ErrorCircleRegular,
   InfoRegular,
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { API_BASE_URL } from '@t3-react/config/constants';
-import { AlarmRefreshApi } from '../services/alarmRefreshApi';
+import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefreshService';
 import styles from './AlarmsPage.module.css';
 import { useRegisterCsvHandlers } from '@t3-react/shared/context/CsvOperationsContext';
-import { exportToCsv, parseCsvFile, mapCsvToObjects } from '@t3-react/shared/utils/csvUtils';
+import { exportToCsv } from '@t3-react/shared/utils/csvUtils';
 import LogUtil from '@hvac/Util/LogUtil';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
 
-// Alarm interface matching ALARMS entity and C++ BacnetAlarmLog (7 columns)
-interface Alarm {
-  alarm_id: string;              // NUM (Column 0)
-  panel: string;                 // Panel (Column 1)
-  message: string;               // Message (Column 2)
-  time_stamp: string;            // Time (Column 3)
-  acknowledged: string;          // Acknowledge (Column 4)
-  status: string;                // Res - Resolved (Column 5)
-  // Column 6 is Delete button action
-  // Additional fields from entity
-  priority?: string;
-  notification_id?: string;
-  alarm_state?: string;
-  alarm_type?: string;
-  source?: string;
-  description?: string;
-  action_field?: string;
-  low_limit?: string;
-  high_limit?: string;
+// C++ global_define.h constants
+// The panel log holds 16 records (BAC_ALARMLOG_COUNT); the grid shows 12 rows.
+const ALARM_LOG_DISPLAY_ROWS = 12;
+const ALARM_TIME_MIN = 1420041600; // 2015-01-01
+const ALARM_TIME_MAX = 2051193600; // 2035-01-01
+
+interface AlarmLogEntry {
+  serialNumber: number;
+  index: number;         // 0-based row the panel uses (C++ entry_index)
+  alarm: boolean;        // C++ alarm (1 = row active)
+  panel: string;         // C++ alarm_panel
+  message: string;       // C++ alarm_message
+  alarmTime: number;     // C++ alarm_time (unix seconds)
+  acknowledged: boolean; // C++ acknowledged (0/1)
+  restored: boolean;     // C++ restored (0/1)
+  ddelete: boolean;      // C++ ddelete (0/1)
 }
 
+type AlarmFlagPatch = Partial<Pick<AlarmLogEntry, 'acknowledged' | 'restored' | 'ddelete'>>;
+
+const parseFlag = (value: unknown): boolean => {
+  if (typeof value === 'number') return value !== 0;
+  if (typeof value === 'boolean') return value;
+  const text = String(value ?? '').trim().toLowerCase();
+  return text === '1' || text === 'true' || text === 'yes' || text === 'ack' || text === 'done';
+};
+
+const emptyRow = (serialNumber: number, index: number): AlarmLogEntry => ({
+  serialNumber,
+  index,
+  alarm: false,
+  panel: '',
+  message: '',
+  alarmTime: 0,
+  acknowledged: false,
+  restored: false,
+  ddelete: false,
+});
+
+/** ALARM_LOG row (SQLite column names) -> page model. */
+const rowToAlarm = (row: any, position: number): AlarmLogEntry => {
+  const rawIndex = row.Alarm_index ?? row.alarmIndex ?? row.alarm_index ?? row.index ?? position;
+  const parsedIndex = Number(rawIndex);
+  return {
+    serialNumber: Number(row.SerialNumber ?? row.serialNumber ?? 0),
+    index: Number.isFinite(parsedIndex) ? parsedIndex : position,
+    alarm: parseFlag(row.Alarm ?? row.alarm),
+    panel: String(row.Panel ?? row.panel ?? ''),
+    message: String(row.Message ?? row.message ?? ''),
+    alarmTime: Number(row.Alarm_time ?? row.alarmTime ?? row.alarm_time ?? row.time ?? 0),
+    acknowledged: parseFlag(row.Acknowledged ?? row.acknowledged),
+    restored: parseFlag(row.Restored ?? row.restored),
+    ddelete: parseFlag(row.Ddelete ?? row.ddelete),
+  };
+};
+
+const mergeAlarmRows = (rows: AlarmLogEntry[], serialNumber: number): AlarmLogEntry[] => {
+  const slots = Array.from({ length: ALARM_LOG_DISPLAY_ROWS }, (_, index) => emptyRow(serialNumber, index));
+  for (const row of rows) {
+    if (row.index >= 0 && row.index < ALARM_LOG_DISPLAY_ROWS) {
+      slots[row.index] = { ...row, serialNumber };
+    }
+  }
+  return slots;
+};
+
+/** C++ BacnetAlarmLog.cpp Time column: "%y/%m/%d %H:%M:%S", blank outside 2015..2035. */
+const formatAlarmTime = (unixSeconds: number): string => {
+  if (!unixSeconds || unixSeconds < ALARM_TIME_MIN || unixSeconds > ALARM_TIME_MAX) return '';
+  const date = new Date(unixSeconds * 1000);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(date.getFullYear() % 100)}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+};
 
 const AlarmsPageDesktop: React.FC = () => {
-  const { selectedDevice, treeData, selectDevice } = useDeviceTreeStore();
-  const [alarms, setAlarms] = useState<Alarm[]>([]);
+  const { selectedDevice, selectDevice, getFilteredDevices } = useDeviceTreeStore();
+  const [alarms, setAlarms] = useState<AlarmLogEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [editedValues, setEditedValues] = useState<Record<string, Partial<Alarm>>>({});
-  const [hasChanges, setHasChanges] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [sortState, setSortState] = useState<{ sortColumn: string; sortDirection: 'ascending' | 'descending' } | undefined>();
   const [sortKey, setSortKey] = useState(0);
-  const prevSortRef = React.useRef<{ sortColumn: string; sortDirection: string } | undefined>();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [refreshing, setRefreshing] = useState(false);
+  const prevSortRef = useRef<{ sortColumn: string; sortDirection: string } | undefined>();
   const [autoRefreshed, setAutoRefreshed] = useState(false);
   const [dbChecked, setDbChecked] = useState(false);
   const deviceRefreshedRef = useRef<number | null>(null);
 
-  const handleExport = () => {
-    if (alarms.length === 0) return;
-    const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<Alarm>[] = [
-      { header: 'Alarm ID', accessor: a => a.alarm_id },
-      { header: 'Panel', accessor: a => a.panel },
-      { header: 'Message', accessor: a => a.message },
-      { header: 'Timestamp', accessor: a => a.time_stamp },
-      { header: 'Acknowledged', accessor: a => a.acknowledged },
-      { header: 'Status', accessor: a => a.status },
-      { header: 'Priority', accessor: a => a.priority },
-    ];
-    exportToCsv(alarms, csvColumns, `alarms_${selectedDevice?.serialNumber || 'export'}.csv`);
-  };
-
-  const handleImport = async (file: File) => {
-    const { headers, rows } = await parseCsvFile(file);
-    if (rows.length === 0) return;
-    const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<Alarm>[] = [
-      { header: 'Alarm ID', accessor: a => a.alarm_id, setter: (a, v) => { a.alarm_id = v; } },
-      { header: 'Panel', accessor: a => a.panel, setter: (a, v) => { a.panel = v; } },
-      { header: 'Message', accessor: a => a.message, setter: (a, v) => { a.message = v; } },
-      { header: 'Timestamp', accessor: a => a.time_stamp, setter: (a, v) => { a.time_stamp = v; } },
-      { header: 'Acknowledged', accessor: a => a.acknowledged, setter: (a, v) => { a.acknowledged = v; } },
-      { header: 'Status', accessor: a => a.status, setter: (a, v) => { a.status = v; } },
-      { header: 'Priority', accessor: a => a.priority, setter: (a, v) => { a.priority = v; } },
-    ];
-    const imported = mapCsvToObjects(headers, rows, csvColumns, () => ({ alarm_id: '', panel: '', message: '', time_stamp: '', acknowledged: '', status: '' } as Alarm));
-    setAlarms(imported);
-  };
-
-  // Register CSV export/import handlers with global context (Tools menu)
-  useRegisterCsvHandlers(handleExport, handleImport);
-
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchQuery(e.target.value);
-  };
+  const serialNumber = selectedDevice?.serialNumber || 0;
 
   // Auto-select first device on page load if no device is selected
   useEffect(() => {
-    if (!selectedDevice && treeData.length > 0) {
-      const findFirstDevice = (nodes: any[]): any => {
-        for (const node of nodes) {
-          if (node.data) return node;
-          if (node.children && node.children.length > 0) {
-            const found = findFirstDevice(node.children);
-            if (found) return found;
-          }
-        }
-        return null;
-      };
-
-      const firstDeviceNode = findFirstDevice(treeData);
-      if (firstDeviceNode?.data) {
-        selectDevice(firstDeviceNode.data);
+    if (!selectedDevice) {
+      const devices = getFilteredDevices();
+      if (devices.length > 0) {
+        selectDevice(devices[0]);
       }
     }
-  }, [selectedDevice, treeData, selectDevice]);
+  }, [selectedDevice, getFilteredDevices, selectDevice]);
 
-  // Fetch alarms data
+  // Fetch the alarm log for the selected device
   const fetchAlarms = useCallback(async () => {
     if (!selectedDevice) {
       setAlarms([]);
@@ -142,16 +156,20 @@ const AlarmsPageDesktop: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
-      // Using generic table API
-      const response = await fetch(`${API_BASE_URL}/api/t3_device/devices/${selectedDevice.serialNumber}/table/ALARMS`);
-      if (!response.ok) throw new Error('Failed to fetch alarms');
+      const url = `${API_BASE_URL}/api/t3_device/devices/${selectedDevice.serialNumber}/table/ALARM_LOG`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Failed to fetch alarms: ${response.statusText}`);
 
-      const result = await response.json();
-      setAlarms(result.data || []);
+      const data = await response.json();
+      const rows: any[] = data.data || [];
+      const mapped = rows.map((row, position) => ({
+        ...rowToAlarm(row, position),
+        serialNumber: selectedDevice.serialNumber,
+      }));
+      setAlarms(mergeAlarmRows(mapped, selectedDevice.serialNumber));
     } catch (err) {
       LogUtil.Error('Error fetching alarms:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch alarms');
-      setAlarms([]);
     } finally {
       setIsLoading(false);
       setDbChecked(true);
@@ -162,13 +180,14 @@ const AlarmsPageDesktop: React.FC = () => {
     fetchAlarms();
   }, [fetchAlarms]);
 
-  // Reset auto-refresh state when device changes (don't clear data to avoid visual flash)
+  // Reset auto-refresh state when device changes
   useEffect(() => {
     setAutoRefreshed(false);
     setDbChecked(false);
+    setStatus(null);
   }, [selectedDevice?.serialNumber]);
 
-  // Auto-refresh once per device - ONLY after initial DB fetch completes
+  // Auto-refresh once per device - only when the database has no alarm log yet
   useEffect(() => {
     if (!dbChecked || isLoading || !selectedDevice || autoRefreshed) return;
     if (deviceRefreshedRef.current === selectedDevice.serialNumber) return;
@@ -176,9 +195,13 @@ const AlarmsPageDesktop: React.FC = () => {
     const checkAndRefresh = async () => {
       deviceRefreshedRef.current = selectedDevice.serialNumber;
 
+      if (alarms.some(row => row.alarm)) {
+        setAutoRefreshed(true);
+        return;
+      }
+
       try {
-        const serial = selectedDevice.serialNumber;
-        await AlarmRefreshApi.refreshAllFromDevice(serial);
+        await PanelDataRefreshService.refreshAllAlarms(selectedDevice.serialNumber);
         await fetchAlarms();
         setAutoRefreshed(true);
       } catch (err) {
@@ -187,17 +210,17 @@ const AlarmsPageDesktop: React.FC = () => {
     };
 
     checkAndRefresh();
-  }, [dbChecked, isLoading, selectedDevice, autoRefreshed, fetchAlarms]);
+  }, [dbChecked, isLoading, selectedDevice, autoRefreshed, fetchAlarms, alarms]);
 
-  // Refresh from device (Trigger #2 - Manual button)
+  // Refresh from device (manual toolbar button)
   const handleRefreshFromDevice = async () => {
     if (!selectedDevice) return;
     setRefreshing(true);
     setError(null);
+    setStatus(null);
 
     try {
-      const serial = selectedDevice.serialNumber;
-      await AlarmRefreshApi.refreshAllFromDevice(serial);
+      await PanelDataRefreshService.refreshAllAlarms(selectedDevice.serialNumber);
       await fetchAlarms();
     } catch (err) {
       LogUtil.Error('Refresh from device failed:', err);
@@ -209,213 +232,264 @@ const AlarmsPageDesktop: React.FC = () => {
 
   usePageRefresh(handleRefreshFromDevice);
 
-  // Handle field edit
-  const handleFieldEdit = (alarmId: string, field: keyof Alarm, value: string) => {
-    setEditedValues(prev => ({
-      ...prev,
-      [alarmId]: {
-        ...(prev[alarmId] || {}),
-        [field]: value,
-      },
-    }));
-    setHasChanges(true);
+  const alarmRows = useMemo(
+    () => mergeAlarmRows(alarms, serialNumber),
+    [alarms, serialNumber]
+  );
+
+  // Display the fixed 12-row log, with optional search filtering over active rows
+  const displayAlarms = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return alarmRows;
+
+    return alarmRows.filter(row => {
+      if (!row.alarm) return false;
+      return (
+        String(row.index + 1).includes(query) ||
+        row.panel.toLowerCase().includes(query) ||
+        row.message.toLowerCase().includes(query) ||
+        formatAlarmTime(row.alarmTime).toLowerCase().includes(query) ||
+        (row.acknowledged ? 'ack' : 'unack').includes(query) ||
+        (row.restored ? 'done' : 'no').includes(query) ||
+        (row.ddelete ? 'yes' : 'no').includes(query)
+      );
+    });
+  }, [alarmRows, searchQuery]);
+
+  // ---------------------------------------------------------------- writes
+
+  /** Action 16 (UPDATE_WEBVIEW_LIST) - writes the changed flag for one alarm row. */
+  const writeAlarmToDevice = async (alarm: AlarmLogEntry, patch: AlarmFlagPatch): Promise<void> => {
+    if (!selectedDevice) return;
+
+    const payload: Record<string, unknown> = {
+      action: 16,               // UPDATE_WEBVIEW_LIST
+      panelId: selectedDevice.panelId || 1,
+      serialNumber: selectedDevice.serialNumber,
+      entryType: 12,            // BAC_ALARMM
+      entryIndex: alarm.index,
+    };
+    if (patch.acknowledged !== undefined) payload.acknowledged = patch.acknowledged ? 1 : 0;
+    if (patch.restored !== undefined) payload.restored = patch.restored ? 1 : 0;
+    if (patch.ddelete !== undefined) payload.ddelete = patch.ddelete ? 1 : 0;
+
+    const response = await fetch(`${API_BASE_URL}/api/t3000/ffi/call`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Device update failed: ${response.status}: ${errorText}`);
+    }
   };
 
-  // Get current value (edited or original)
-  const getCurrentValue = (alarm: Alarm, field: keyof Alarm): string => {
-    const alarmId = alarm.alarm_id;
-    return editedValues[alarmId]?.[field] ?? alarm[field] ?? '';
+  /** Store the same alarm log record in the ALARM_LOG table. */
+  const saveAlarmToDatabase = async (alarm: AlarmLogEntry): Promise<void> => {
+    if (!selectedDevice) return;
+    const response = await fetch(
+      `${API_BASE_URL}/api/t3_device/alarms/${selectedDevice.serialNumber}/batch_save`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          alarms: [{
+            alarmIndex: alarm.index,
+            alarm: alarm.alarm ? 1 : 0,
+            panel: alarm.panel,
+            message: alarm.message,
+            alarmTime: alarm.alarmTime,
+            acknowledged: alarm.acknowledged ? 1 : 0,
+            restored: alarm.restored ? 1 : 0,
+            ddelete: alarm.ddelete ? 1 : 0,
+          }],
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Database save failed: ${response.status}: ${errorText}`);
+    }
   };
 
-  // Save all changes
-  const handleSaveAll = async () => {
+  /** One change: optimistic UI, then the device, then the database. */
+  const applyAlarmChange = async (alarm: AlarmLogEntry, patch: AlarmFlagPatch, note: string) => {
+    const updated = { ...alarm, ...patch };
+    const before = alarmRows;
+
     setIsSaving(true);
+    setError(null);
+    setStatus(null);
+    setAlarms(before.map(row => (row.index === updated.index ? updated : row)));
+
     try {
-      // TODO: Implement batch save when API is ready
-      setEditedValues({});
-      setHasChanges(false);
-    } catch (error) {
-      LogUtil.Error('Error saving changes:', error);
+      await writeAlarmToDevice(updated, patch);
+      await saveAlarmToDatabase(updated);
+      setStatus(`Alarm ${updated.index + 1}: ${note} written to the device`);
+    } catch (err) {
+      LogUtil.Error('Failed to write alarm:', err);
+      setAlarms(before);
+      setError(err instanceof Error ? err.message : 'Failed to write alarm');
     } finally {
       setIsSaving(false);
     }
   };
 
-  // Discard changes
-  const handleDiscardChanges = () => {
-    setEditedValues({});
-    setHasChanges(false);
+  // Desktop column clicks: Ack toggles, Res/Delete are one-way
+  const handleAcknowledgeClick = (alarm: AlarmLogEntry) => {
+    if (!alarm.alarm || isSaving) return;
+    const next = !alarm.acknowledged;
+    void applyAlarmChange(alarm, { acknowledged: next }, next ? 'Acknowledge = ACK' : 'Acknowledge = UNACK');
   };
 
-  // Toggle Acknowledge
-  const handleAcknowledgeToggle = (alarm: Alarm) => {
-    const currentValue = getCurrentValue(alarm, 'acknowledged');
-    const newValue = currentValue === 'Yes' ? 'No' : 'Yes';
-    handleFieldEdit(alarm.alarm_id, 'acknowledged', newValue);
+  const handleRestoredClick = (alarm: AlarmLogEntry) => {
+    if (!alarm.alarm || isSaving || alarm.restored) return;
+    void applyAlarmChange(alarm, { restored: true }, 'Res = Done');
   };
 
-  // Handle Delete
-  const handleDelete = (_alarm: Alarm) => {
-    // TODO: Implement delete logic
+  const handleDeleteClick = (alarm: AlarmLogEntry) => {
+    if (!alarm.alarm || isSaving || alarm.ddelete) return;
+    void applyAlarmChange(alarm, { ddelete: true }, 'Delete = YES');
   };
 
-  const handleSortChange = (_e: any, newState: { sortColumn: string; sortDirection: 'ascending' | 'descending' }) => {
+  // ---------------------------------------------------------------- CSV
+
+  const handleExport = () => {
+    const active = alarmRows.filter(row => row.alarm);
+    if (active.length === 0) return;
+    const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<AlarmLogEntry>[] = [
+      { header: 'NUM', accessor: row => String(row.index + 1) },
+      { header: 'Panel', accessor: row => row.panel },
+      { header: 'Message', accessor: row => row.message },
+      { header: 'Time', accessor: row => formatAlarmTime(row.alarmTime) },
+      { header: 'Acknowlege', accessor: row => (row.acknowledged ? 'ACK' : '') },
+      { header: 'Res', accessor: row => (row.restored ? 'Done' : 'NO') },
+      { header: 'Delete', accessor: row => (row.ddelete ? 'YES' : 'NO') },
+    ];
+    exportToCsv(active, csvColumns, `alarms_${selectedDevice?.serialNumber || 'export'}.csv`);
+  };
+
+  useRegisterCsvHandlers(handleExport);
+
+  const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(event.target.value);
+  };
+
+  const handleSortChange = (_e: any, newState: any) => {
     const prev = prevSortRef.current;
     prevSortRef.current = newState;
     if (prev?.sortColumn === newState.sortColumn && prev?.sortDirection === 'descending' && newState.sortDirection === 'ascending') {
       setSortState(undefined);
-      setSortKey(k => k + 1);
+      setSortKey(key => key + 1);
     } else {
       setSortState(newState);
     }
   };
 
-  // Display alarms with empty rows when no data (show 10 empty rows)
-  const displayAlarms = React.useMemo(() => {
-    if (alarms.length === 0) {
-      return Array(18).fill(null).map((_, _index) => ({
-        alarm_id: '',
-        panel: '',
-        message: '',
-        time_stamp: '',
-        acknowledged: '',
-        status: '',
-      } as Alarm));
-    }
-    return alarms;
-  }, [alarms]);
+  const renderClickableCell = (
+    row: AlarmLogEntry,
+    value: string,
+    onClick: () => void,
+    enabled: boolean,
+    title: string
+  ) => (
+    <TableCellLayout>
+      {row.alarm && (
+        <div
+          className={enabled ? styles.clickableCell : `${styles.clickableCell} ${styles.clickableCellDisabled}`}
+          onClick={enabled ? onClick : undefined}
+          title={title}
+        >
+          <Text size={200} weight="regular">{value || '\u00A0'}</Text>
+        </div>
+      )}
+    </TableCellLayout>
+  );
 
-  // Helper to check if row is an empty placeholder
-  const isEmptyRow = (alarm: Alarm) => {
-    return !alarm.alarm_id && alarms.length === 0;
-  };
-
-  // Column definitions based on C++ BacnetAlarmLog.cpp (7 columns)
-  const columns: TableColumnDefinition<Alarm>[] = useMemo(() => [
-    // Column 1: NUM (Alarm ID with refresh icon)
-    createTableColumn<Alarm>({
-      columnId: 'alarm_id',
-      compare: (a, b) => Number(a.alarm_id) - Number(b.alarm_id),
+  // Column definitions mirroring the desktop ALARM dialog (BacnetAlarmLog.cpp):
+  // NUM | Panel | Message | Time | Acknowlege | Res | Delete
+  const columns: TableColumnDefinition<AlarmLogEntry>[] = [
+    createTableColumn<AlarmLogEntry>({
+      columnId: 'num',
+      compare: (a, b) => a.index - b.index,
       renderHeaderCell: () => <span>NUM</span>,
-      renderCell: (alarm) => {
-        return (
-          <TableCellLayout className={styles.numCell}>
-            {!isEmptyRow(alarm) && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>{alarm.alarm_id}</span>
-              </div>
-            )}
-          </TableCellLayout>
-        );
-      },
-    }),
-
-    // Column 2: Panel
-    createTableColumn<Alarm>({
-      columnId: 'panel',
-      compare: (a, b) => (a.panel || '').localeCompare(b.panel || ''),
-      renderHeaderCell: () => <div className={styles.headerText}>Panel</div>,
-      renderCell: (alarm) => (
-        <TableCellLayout className={styles.readOnlyCell}>
-          {!isEmptyRow(alarm) && getCurrentValue(alarm, 'panel')}
-        </TableCellLayout>
-      ),
-    }),
-
-    // Column 3: Message
-    createTableColumn<Alarm>({
-      columnId: 'message',
-      compare: (a, b) => (a.message || '').localeCompare(b.message || ''),
-      renderHeaderCell: () => <div className={styles.headerText}>Message</div>,
-      renderCell: (alarm) => (
-        <TableCellLayout className={styles.messageCell}>
-          {!isEmptyRow(alarm) && getCurrentValue(alarm, 'message')}
-        </TableCellLayout>
-      ),
-    }),
-
-    // Column 4: Time
-    createTableColumn<Alarm>({
-      columnId: 'time_stamp',
-      compare: (a, b) => (a.time_stamp || '').localeCompare(b.time_stamp || ''),
-      renderHeaderCell: () => <div className={styles.headerText}>Time</div>,
-      renderCell: (alarm) => (
-        <TableCellLayout className={styles.timeCell}>
-          {!isEmptyRow(alarm) && getCurrentValue(alarm, 'time_stamp')}
-        </TableCellLayout>
-      ),
-    }),
-
-    // Column 5: Acknowledge
-    createTableColumn<Alarm>({
-      columnId: 'acknowledged',
-      compare: (a, b) => (a.acknowledged || '').localeCompare(b.acknowledged || ''),
-      renderHeaderCell: () => <div className={styles.headerText}>Acknowledge</div>,
-      renderCell: (alarm) => {
-        const isAcknowledged = getCurrentValue(alarm, 'acknowledged') === 'Yes';
-        return (
-          <TableCellLayout>
-            {!isEmptyRow(alarm) && (
-              <div className={styles.acknowledgeContainer}>
-                <Button
-                  appearance={isAcknowledged ? 'primary' : 'secondary'}
-                  size="small"
-                  icon={isAcknowledged ? <CheckmarkCircle24Regular /> : undefined}
-                  onClick={() => handleAcknowledgeToggle(alarm)}
-                >
-                  {isAcknowledged ? 'Acknowledged' : 'Acknowledge'}
-                </Button>
-              </div>
-            )}
-          </TableCellLayout>
-        );
-      },
-    }),
-
-    // Column 6: Res (Resolved status)
-    createTableColumn<Alarm>({
-      columnId: 'status',
-      compare: (a, b) => (a.status || '').localeCompare(b.status || ''),
-      renderHeaderCell: () => <div className={styles.headerText}>Res</div>,
-      renderCell: (alarm) => {
-        const status = getCurrentValue(alarm, 'status');
-        const isResolved = status === 'Resolved' || status === 'Yes';
-        return (
-          <TableCellLayout>
-            {!isEmptyRow(alarm) && (
-              <Badge
-                appearance={isResolved ? 'success' : 'important'}
-                className={styles.statusBadge}
-              >
-                {isResolved ? 'Resolved' : 'Active'}
-              </Badge>
-            )}
-          </TableCellLayout>
-        );
-      },
-    }),
-
-    // Column 7: Delete
-    createTableColumn<Alarm>({
-      columnId: 'delete',
-      renderHeaderCell: () => <div className={styles.headerText}>Delete</div>,
-      renderCell: (alarm) => (
+      renderCell: (row) => (
         <TableCellLayout>
-          {!isEmptyRow(alarm) && (
-            <Button
-              appearance="secondary"
-              size="small"
-              onClick={() => handleDelete(alarm)}
-            >
-              Delete
-            </Button>
+          {row.alarm && <span>{row.index + 1}</span>}
+        </TableCellLayout>
+      ),
+    }),
+    createTableColumn<AlarmLogEntry>({
+      columnId: 'panel',
+      compare: (a, b) => a.panel.localeCompare(b.panel),
+      renderHeaderCell: () => <span>Panel</span>,
+      renderCell: (row) => (
+        <TableCellLayout>
+          {row.alarm && <Text size={200} weight="regular">{row.panel || '\u00A0'}</Text>}
+        </TableCellLayout>
+      ),
+    }),
+    createTableColumn<AlarmLogEntry>({
+      columnId: 'message',
+      compare: (a, b) => a.message.localeCompare(b.message),
+      renderHeaderCell: () => <span>Message</span>,
+      renderCell: (row) => (
+        <TableCellLayout>
+          {row.alarm && <Text size={200} weight="regular">{row.message || '\u00A0'}</Text>}
+        </TableCellLayout>
+      ),
+    }),
+    createTableColumn<AlarmLogEntry>({
+      columnId: 'time',
+      compare: (a, b) => a.alarmTime - b.alarmTime,
+      renderHeaderCell: () => <span>Time</span>,
+      renderCell: (row) => (
+        <TableCellLayout>
+          {row.alarm && (
+            <Text size={200} weight="regular">{formatAlarmTime(row.alarmTime) || '\u00A0'}</Text>
           )}
         </TableCellLayout>
       ),
     }),
-  ], [editedValues]);
-
-  // Count active vs resolved alarms
+    createTableColumn<AlarmLogEntry>({
+      columnId: 'acknowledge',
+      compare: (a, b) => Number(a.acknowledged) - Number(b.acknowledged),
+      renderHeaderCell: () => <span>Acknowlege</span>,
+      renderCell: (row) => renderClickableCell(
+        row,
+        row.acknowledged ? 'ACK' : '',
+        () => handleAcknowledgeClick(row),
+        !isSaving,
+        row.acknowledged ? 'Click to unacknowledge' : 'Click to acknowledge'
+      ),
+    }),
+    createTableColumn<AlarmLogEntry>({
+      columnId: 'res',
+      compare: (a, b) => Number(a.restored) - Number(b.restored),
+      renderHeaderCell: () => <span>Res</span>,
+      renderCell: (row) => renderClickableCell(
+        row,
+        row.restored ? 'Done' : 'NO',
+        () => handleRestoredClick(row),
+        !isSaving && !row.restored,
+        row.restored ? 'Restored' : 'Click to mark as restored'
+      ),
+    }),
+    createTableColumn<AlarmLogEntry>({
+      columnId: 'delete',
+      compare: (a, b) => Number(a.ddelete) - Number(b.ddelete),
+      renderHeaderCell: () => <span>Delete</span>,
+      renderCell: (row) => renderClickableCell(
+        row,
+        row.ddelete ? 'YES' : 'NO',
+        () => handleDeleteClick(row),
+        !isSaving && !row.ddelete,
+        row.ddelete ? 'Deleted' : 'Click to mark as deleted'
+      ),
+    }),
+  ];
 
   return (
     <div className={styles.container}>
@@ -428,14 +502,17 @@ const AlarmsPageDesktop: React.FC = () => {
             {/* Part Content - Main Content Area */}
             <div className={styles.partContent}>
               {/* ========================================
-                  ERROR MESSAGE (if any)
+                  ERROR / STATUS MESSAGES
                   ======================================== */}
               {error && (
-                <div style={{ marginBottom: '12px', padding: '8px 12px', backgroundColor: '#fef6f6', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <ErrorCircleRegular style={{ color: '#d13438', fontSize: '16px', flexShrink: 0 }} />
-                  <Text style={{ color: '#d13438', fontWeight: 500, fontSize: '13px' }}>
-                    {error}
-                  </Text>
+                <div className={styles.errorMessage}>
+                  <ErrorCircleRegular className={styles.iconError} />
+                  <Text className={styles.textError}>{error}</Text>
+                </div>
+              )}
+              {status && !error && (
+                <div className={styles.successMessage}>
+                  <Text size={200}>{status}</Text>
                 </div>
               )}
 
@@ -443,95 +520,62 @@ const AlarmsPageDesktop: React.FC = () => {
                   TOOLBAR - Azure Portal Command Bar
                   ======================================== */}
               {selectedDevice && (
-              <>
-              <div className={styles.toolbar}>
-                <div className={styles.toolbarContainer}>
-                  <div className={styles.searchInputWrapper}>
-                    <SearchRegular className={styles.searchIcon} />
-                    <input
-                      className={styles.searchInput}
-                      type="text"
-                      placeholder="Search alarms..."
-                      value={searchQuery}
-                      onChange={handleSearchChange}
-                      spellCheck="false"
-                      role="searchbox"
-                      aria-label="Search alarms"
-                    />
+                <>
+                  <div className={styles.toolbar}>
+                    <div className={styles.toolbarContainer}>
+                      <div className={styles.searchInputWrapper}>
+                        <SearchRegular className={styles.searchIcon} />
+                        <input
+                          className={styles.searchInput}
+                          type="text"
+                          placeholder="Search alarms..."
+                          value={searchQuery}
+                          onChange={handleSearchChange}
+                          spellCheck="false"
+                          role="searchbox"
+                          aria-label="Search alarms"
+                        />
+                      </div>
+
+                      <button
+                        className={styles.toolbarButton}
+                        onClick={handleRefreshFromDevice}
+                        disabled={refreshing}
+                        title="Refresh from Device"
+                        aria-label="Refresh from Device"
+                      >
+                        <ArrowClockwiseRegular className={refreshing ? styles.rotating : ''} />
+                        <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
+                      </button>
+
+                      <div className={styles.toolbarSeparator} role="separator" />
+
+                      <Tooltip
+                        content={`Showing alarm log for ${selectedDevice.nameShowOnTree} (SN: ${selectedDevice.serialNumber}). This table displays the 12-row alarm log read from the device.`}
+                        relationship="description"
+                      >
+                        <button
+                          className={styles.toolbarButton}
+                          style={{ marginLeft: '8px' }}
+                          title="Information"
+                          aria-label="Information about this page"
+                        >
+                          <InfoRegular />
+                        </button>
+                      </Tooltip>
+                    </div>
                   </div>
 
-                  <button
-                    className={styles.toolbarButton}
-                    onClick={handleRefreshFromDevice}
-                    disabled={refreshing}
-                    title="Refresh from Device"
-                    aria-label="Refresh from Device"
-                  >
-                    <ArrowClockwiseRegular className={refreshing ? styles.rotating : ''} />
-                    <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
-                  </button>
-
-                  <div className={styles.toolbarSeparator} role="separator" />
-
-                  {/* Info Button with Tooltip */}
-                  {selectedDevice && (
-                    <Tooltip
-                      content={`Showing alarm log for ${selectedDevice.nameShowOnTree} (SN: ${selectedDevice.serialNumber}). This table displays all alarm records including active and resolved alarms.`}
-                      relationship="description"
-                    >
-                      <button
-                        className={styles.toolbarButton}
-                        style={{ marginLeft: '8px' }}
-                        title="Information"
-                        aria-label="Information about this page"
-                      >
-                        <InfoRegular />
-                      </button>
-                    </Tooltip>
-                  )}
-
-                  {hasChanges && (
-                    <>
-                      <div className={styles.toolbarSeparator} role="separator" />
-                      <button
-                        className={styles.toolbarButton}
-                        onClick={handleDiscardChanges}
-                        title="Discard Changes"
-                        aria-label="Discard Changes"
-                      >
-                        <Dismiss24Regular />
-                        <span>Discard</span>
-                      </button>
-                      <button
-                        className={`${styles.toolbarButton} ${styles.toolbarButtonPrimary}`}
-                        onClick={handleSaveAll}
-                        disabled={isSaving}
-                        title="Save All"
-                        aria-label="Save All"
-                      >
-                        <Save24Regular />
-                        <span>{isSaving ? 'Saving...' : 'Save All'}</span>
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* ========================================
-                  HORIZONTAL DIVIDER
-                  ======================================== */}
-              <div style={{ padding: '0' }}>
-                <hr className={styles.overviewHr} />
-              </div>
-              </>
+                  <div style={{ padding: '0' }}>
+                    <hr className={styles.overviewHr} />
+                  </div>
+                </>
               )}
 
               {/* ========================================
                   DOCKING BODY - Main Content
                   ======================================== */}
               <div className={styles.dockingBody}>
-
-                {/* Loading State */}
                 {isLoading && alarms.length === 0 && (
                   <div className={styles.loadingBar}>
                     <Spinner size="tiny" />
@@ -539,7 +583,6 @@ const AlarmsPageDesktop: React.FC = () => {
                   </div>
                 )}
 
-                {/* No Device Selected */}
                 {!selectedDevice && !isLoading && (
                   <div className={styles.noData}>
                     <div style={{ textAlign: 'center' }}>
@@ -550,60 +593,35 @@ const AlarmsPageDesktop: React.FC = () => {
                   </div>
                 )}
 
-                {/* Data Grid - Always show with header when device is selected */}
-                {selectedDevice && !isLoading && !error && (
-                  <>
-                    <DataGrid
-                      key={sortKey}
-                      items={displayAlarms}
-                      columns={columns}
-                      sortable
-                      sortState={sortState}
-                      onSortChange={handleSortChange}
-                      resizableColumns
-                      resizableColumnsOptions={{ autoFitColumns: false }}
-                      style={{ width: '100%', border: '1px solid #d1d1d1', borderRadius: 0, backgroundColor: '#fff' }}
-                    >
-                      <DataGridHeader>
-                        <DataGridRow>
-                          {({ renderHeaderCell }) => (
-                            <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>
+                {selectedDevice && !isLoading && (
+                  <DataGrid
+                    key={sortKey}
+                    items={displayAlarms}
+                    columns={columns}
+                    sortable
+                    sortState={sortState}
+                    onSortChange={handleSortChange}
+                    resizableColumns
+                    resizableColumnsOptions={{ autoFitColumns: false }}
+                    style={{ width: '100%', border: '1px solid #d1d1d1', borderRadius: 0, backgroundColor: '#fff' }}
+                  >
+                    <DataGridHeader>
+                      <DataGridRow>
+                        {({ renderHeaderCell }) => (
+                          <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>
+                        )}
+                      </DataGridRow>
+                    </DataGridHeader>
+                    <DataGridBody<AlarmLogEntry>>
+                      {({ item, rowId }) => (
+                        <DataGridRow<AlarmLogEntry> key={rowId}>
+                          {({ renderCell }) => (
+                            <DataGridCell>{renderCell(item)}</DataGridCell>
                           )}
                         </DataGridRow>
-                      </DataGridHeader>
-                      <DataGridBody<Alarm>>
-                        {({ item, rowId }) => (
-                          <DataGridRow<Alarm> key={rowId}>
-                            {({ renderCell }) => (
-                              <DataGridCell>{renderCell(item)}</DataGridCell>
-                            )}
-                          </DataGridRow>
-                        )}
-                      </DataGridBody>
-                    </DataGrid>
-
-                    {/* No Data Message - Commented out - showing empty grid instead
-                    {alarms.length === 0 && (
-                      <div style={{ marginTop: '24px', textAlign: 'center', padding: '0 20px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '8px' }}>
-                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ opacity: 0.5 }}>
-                            <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM12 4C16.41 4 20 7.59 20 12C20 16.41 16.41 20 12 20C7.59 20 4 16.41 4 12C4 7.59 7.59 4 12 4ZM10 8V16H14V8H10Z" fill="currentColor"/>
-                          </svg>
-                          <Text size={400} weight="semibold">No alarms found</Text>
-                        </div>
-                        <Text size={300} style={{ display: 'block', marginBottom: '16px', color: '#605e5c', textAlign: 'center' }}>This device has no alarm logs</Text>
-                        <Button
-                          appearance="subtle"
-                          icon={<ArrowSyncRegular />}
-                          onClick={fetchAlarms}
-                          style={{ minWidth: '120px', fontWeight: 'normal' }}
-                        >
-                          Refresh
-                        </Button>
-                      </div>
-                    )}
-                    */}
-                  </>
+                      )}
+                    </DataGridBody>
+                  </DataGrid>
                 )}
               </div>
             </div>

@@ -31,9 +31,7 @@ export class AlarmRefreshApi {
    * Refresh all alarms from device and auto-save to database
    *
    * Uses Action 17 (GET_WEBVIEW_LIST) via PanelDataRefreshService
-   * Reads indexes 0-31 from device and saves to database
-   *
-   * NOTE: C++ BacnetWebView.cpp needs update to handle BAC_ALARMS (15) case
+   * Reads the 16 alarm log records (BAC_ALARMM = 12) and saves them to ALARM_LOG
    *
    * @param serialNumber - Device serial number
    * @returns Refresh result with counts and status
@@ -48,10 +46,8 @@ export class AlarmRefreshApi {
    * Uses Action 17 (GET_WEBVIEW_LIST) via PanelDataRefreshService
    * Reads specific index from device and saves to database
    *
-   * NOTE: C++ BacnetWebView.cpp needs update to handle BAC_ALARMS (15) case
-   *
    * @param serialNumber - Device serial number
-   * @param index - Alarm index (0-31)
+   * @param index - Alarm index (0-15)
    * @returns Refresh result with counts and status
    */
   static async refreshSingleFromDevice(serialNumber: number, index: number): Promise<RefreshResult> {
