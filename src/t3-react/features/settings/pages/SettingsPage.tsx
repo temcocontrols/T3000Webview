@@ -51,8 +51,6 @@ import {
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { SettingsRefreshApi, type DeviceSettings } from '../services/settingsRefreshApi';
-import { T3Transport } from '@transport/core/T3Transport';
-import { WebViewMessageType } from '@transport/types/message-enums';
 import { SettingsUpdateApi } from '../services/settingsUpdateApi';
 import { AdvancedSettingsDialog } from '../components/AdvancedSettingsDialog';
 import { WifiSettingsDialog } from '../components/WifiSettingsDialog';
@@ -743,93 +741,83 @@ export const SettingsPage: React.FC = () => {
   }, [selectedDevice, devices, selectDevice]);
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // EXTERNAL DATA FETCH data NOT in Str_Setting_Info (400 bytes)
+  // EXTERNAL DATA FETCH — data NOT in Str_Setting_Info (400 bytes)
   //
-  // Email, Users, Expansion IO are separate C++ structures fetched via live FFI,
-  // the same path as basic settings (GET_WEBVIEW_LIST / Action 17).
-  //
-  //   Entry types 43 (email) and 37 (expansion IO) require C++ to add the
-  //     corresponding cases in the GET_WEBVIEW_LIST switch currently unimplemented.
-  //     Users (entryType 14 = ENUM_USER_NAME) may already work.
-  //
-  // Old REST API calls (DB-backed, commented out):
-  // const base = `http://localhost:9103/api/t3_device`;
-  // fetch(`${base}/devices/${serialNumber}/settings/email`)  GET EMAIL_ALARMS table
-  // fetch(`${base}/users/${serialNumber}`)                    GET USERS table
-  // fetch(`${base}/devices/${serialNumber}/settings/expansion-io`) GET EXTIO_DEVICES table
+  // Email, Users and Expansion IO are not part of the 400-byte settings block and
+  // the C++ Action 17 handler has no cases for them (entryType 43 / 37 / 14 come
+  // back empty), so they are loaded from the DB-backed REST endpoints instead.
   // ─────────────────────────────────────────────────────────────────────────────
   const fetchExternalSettings = useCallback(async (serialNumber: number) => {
-    const transport = new T3Transport({ apiBaseUrl: `${API_BASE_URL}/api` });
+    const base = `${API_BASE_URL}/api/t3_device`;
+
+    // Email (EMAIL_ALARMS row)
     try {
-      await transport.connect('ffi');
-
-      // Get device info (panelId, objectinstance) from device list
-      const deviceListResp = await transport.getDeviceList();
-      const deviceList: any[] = Array.isArray(deviceListResp.data)
-        ? deviceListResp.data
-        : (deviceListResp.data?.data ?? []);
-      const device = deviceList.find((d: any) => d.serial_number === serialNumber);
-      if (!device) {
-        LogUtil.Warn('[fetchExternalSettings] Device not found in list for serial:', serialNumber);
-        return;
-      }
-
-      // ── Email (Str_Email_point entryType 43 = READ_EMAIL_ALARM) ────────────
-      //   Waiting for C++ to add case 43 in GET_WEBVIEW_LIST handler
-      try {
-        await transport.send(WebViewMessageType.GET_WEBVIEW_LIST, {
-          panelId: device.panel_number,
-          serialNumber,
-          entryType: 43,  // READ_EMAIL_ALARM
-          entryIndexStart: 0,
-          entryIndexEnd: 0,
-          objectinstance: device.object_instance,
-        });
-        // TODO: parse resp.data when C++ implements this mirrors Str_Email_point fields
-      } catch (e) {
-        LogUtil.Warn('[fetchExternalSettings] Email FFI call failed:', e);
-      }
-
-      // ── Users (Str_userlogin_point[8] entryType 14 = ENUM_USER_NAME) ───────
-      try {
-        const resp = await transport.send(WebViewMessageType.GET_WEBVIEW_LIST, {
-          panelId: device.panel_number,
-          serialNumber,
-          entryType: 14,  // ENUM_USER_NAME / BAC_USER
-          entryIndexStart: 0,
-          entryIndexEnd: 7,  // 8 user slots
-          objectinstance: device.object_instance,
-        });
-        const items: any[] = resp?.data?.device_data ?? [];
-        if (items.length > 0) {
-          const users = items.map((item: any) => ({
-            name:         item.Name         ?? item.name         ?? '',
-            password:     item.Password     ?? item.password     ?? '',
-            access_level: item.AccessLevel  ?? item.access_level ?? 1,
-          }));
-          setUserLoginSettings(prev => ({ ...prev, users }));
+      const response = await fetch(`${base}/devices/${serialNumber}/settings/email`);
+      if (response.ok) {
+        const body = await response.json();
+        const row = body?.data;
+        if (row) {
+          setEmailSettings({
+            smtp_domain: row.SMTP_Server ?? '',
+            smtp_port: row.SMTP_Port ?? 0,
+            email_address: row.Email_Address ?? '',
+            user_name: row.User_Name ?? '',
+            password: '', // write-only: the API never returns it
+            secure_connection_type: row.Secure_Connection_Type ?? 0,
+            To1Addr: row.To1_Addr ?? '',
+            To2Addr: row.To2_Addr ?? '',
+            error_code: row.Error_Code ?? 0,
+          });
         }
-      } catch (e) {
-        LogUtil.Warn('[fetchExternalSettings] Users FFI call failed:', e);
       }
+    } catch (e) {
+      LogUtil.Warn('[fetchExternalSettings] Email settings load failed:', e);
+    }
 
-      // ── Expansion IO (Str_Extio_point[] entryType 37 = READEXT_IO_T3000) ───
-      //   Waiting for C++ to add case 37 in GET_WEBVIEW_LIST handler
-      try {
-        await transport.send(WebViewMessageType.GET_WEBVIEW_LIST, {
-          panelId: device.panel_number,
-          serialNumber,
-          entryType: 37,  // READEXT_IO_T3000
-          entryIndexStart: 0,
-          entryIndexEnd: 11,  // up to 12 expansion IO devices
-          objectinstance: device.object_instance,
-        });
-        // TODO: parse resp.data when C++ implements this mirrors Str_Extio_point fields
-      } catch (e) {
-        LogUtil.Warn('[fetchExternalSettings] Expansion IO FFI call failed:', e);
+    // Users (8 slots: name / access level / has_password)
+    try {
+      const response = await fetch(`${base}/users/${serialNumber}`);
+      if (response.ok) {
+        const body = await response.json();
+        const rows: any[] = Array.isArray(body) ? body : (body?.data ?? []);
+        if (rows.length > 0) {
+          setUserLoginSettings(prev => ({
+            ...prev,
+            users: rows.map((u: any) => ({
+              name: u.name ?? '',
+              password: u.password ?? '',
+              access_level: u.access_level ?? 1,
+            })),
+          }));
+        }
       }
-    } finally {
-      await transport.disconnect();
+    } catch (e) {
+      LogUtil.Warn('[fetchExternalSettings] Users load failed:', e);
+    }
+
+    // Expansion IO devices
+    try {
+      const response = await fetch(`${base}/devices/${serialNumber}/settings/expansion-io`);
+      if (response.ok) {
+        const body = await response.json();
+        const rows: any[] = body?.data ?? [];
+        if (rows.length > 0) {
+          setExpansionSettings({
+            devices: rows.map((r: any) => ({
+              product_id: r.Product_ID ?? 0,
+              port: r.Port ?? 0,
+              modbus_id: r.Modbus_ID ?? 0,
+              last_contact_time: r.Last_Contact_Time ?? 0,
+              input_start: r.Input_Start ?? 0,
+              input_end: r.Input_End ?? 0,
+              output_start: r.Output_Start ?? 0,
+              output_end: r.Output_End ?? 0,
+            })),
+          });
+        }
+      }
+    } catch (e) {
+      LogUtil.Warn('[fetchExternalSettings] Expansion IO load failed:', e);
     }
   }, []);
 
@@ -845,28 +833,34 @@ export const SettingsPage: React.FC = () => {
     try {
       const serial = selectedDevice.serialNumber;
 
-      // Use SettingsRefreshApi to get device settings
-      // Try loading from DB first (fast), fall back to device refresh if needed
-      let settings: DeviceSettings | undefined = await SettingsRefreshApi.loadFromDB(serial);
+      // Read from the device first so the page shows live values. When the panel
+      // does not answer, fall back to the copy cached by the last successful read.
+      const result = await SettingsRefreshApi.refreshFromDevice(serial, {
+        panelId: selectedDevice.panelNumber ?? selectedDevice.panelId,
+        objectInstance: selectedDevice.objectInstance,
+      });
 
-      if (!settings) {
-        // No cached data - fetch from device
-        const result = await SettingsRefreshApi.refreshFromDevice(serial, {
-          panelId: selectedDevice.panelNumber ?? selectedDevice.panelId,
-          objectInstance: selectedDevice.objectInstance,
-        });
+      let settings: DeviceSettings | undefined;
+      let offlineMessage: string | null = null;
 
-        if (!result.success || !result.data) {
+      if (result.success && result.data) {
+        settings = result.data;
+      } else {
+        settings = await SettingsRefreshApi.loadFromDB(serial);
+        if (!settings) {
           throw new Error(result.message || 'Failed to refresh settings from device');
         }
-
-        settings = result.data;
+        offlineMessage = `${result.message || 'The device did not answer'} — showing the settings last read from this device`;
       }
 
       // A newer request started while we were reading — discard this stale result
       // so it cannot overwrite the fields or clear a newer request's error.
       if (requestId !== settingsRequestId.current) {
         return settings;
+      }
+
+      if (offlineMessage) {
+        setError(offlineMessage);
       }
 
       // Map DeviceSettings to component state
@@ -1002,8 +996,16 @@ export const SettingsPage: React.FC = () => {
     try {
       const result = await SettingsRefreshApi.refreshFromDevice(selectedDevice.serialNumber, { panelId: selectedDevice.panelNumber ?? selectedDevice.panelId, objectInstance: selectedDevice.objectInstance });
 
-      if (!result.success) {
-        throw new Error(result.message);
+      // Keep the page usable when the panel does not answer: fall back to the copy
+      // cached by the last successful read and say so.
+      let refreshed: DeviceSettings | undefined = result.success ? result.data : undefined;
+      let offlineMessage: string | null = null;
+      if (!refreshed) {
+        refreshed = await SettingsRefreshApi.loadFromDB(selectedDevice.serialNumber);
+        if (!refreshed) {
+          throw new Error(result.message);
+        }
+        offlineMessage = `${result.message || 'The device did not answer'} — showing the settings last read from this device`;
       }
 
       // A newer request started while we were reading — discard this stale result.
@@ -1011,9 +1013,13 @@ export const SettingsPage: React.FC = () => {
         return;
       }
 
+      if (offlineMessage) {
+        setError(offlineMessage);
+      }
+
       // Use the refreshed data directly instead of calling fetchSettings again
-      if (result.data) {
-        const settings = result.data;
+      if (refreshed) {
+        const settings = refreshed;
 
         // Update all state with the refreshed settings
         setNetworkSettings({
@@ -1115,12 +1121,14 @@ export const SettingsPage: React.FC = () => {
         void fetchExternalSettings(selectedDevice.serialNumber);
       }
 
-      setSuccessMessage('Settings refreshed successfully from device');
+      if (!offlineMessage) {
+        setSuccessMessage('Settings refreshed successfully from device');
 
-      // Auto-hide success message after 5 seconds
-      setTimeout(() => {
-        setSuccessMessage(null);
-      }, 5000);
+        // Auto-hide success message after 5 seconds
+        setTimeout(() => {
+          setSuccessMessage(null);
+        }, 5000);
+      }
 
     } catch (err) {
       if (requestId !== settingsRequestId.current) return; // stale

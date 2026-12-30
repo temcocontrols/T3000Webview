@@ -146,6 +146,15 @@ export class SettingsRefreshApi {
   static _lastReceivedRaw: number[] = [];
 
   /**
+   * Per-device cache of the last Str_Setting_Info read, stored through the generic
+   * config API (APPLICATION_CONFIG, device_serial scoped). Settings are not in any
+   * of the device tables, so this is what lets the page show the last known values
+   * when a panel does not answer.
+   */
+  private static readonly CACHE_KEY = 'device.settings.raw';
+  private static readonly CONFIG_ENDPOINT = `${API_BASE_URL}/api/config`;
+
+  /**
    * Refresh device settings from device using GET_WEBVIEW_LIST (Action 17)
    *
    * Uses READ_SETTING_COMMAND to read Str_Setting_Info structure (400 bytes)
@@ -193,9 +202,12 @@ export class SettingsRefreshApi {
       }
       const deviceData =
         (resp.data as any)?.data?.device_data?.[0] ||
-        (resp.data as any)?.device_data?.[0] ||
-        resp.data;
-      const all: number[] = deviceData?.All || [];
+        (resp.data as any)?.device_data?.[0];
+      if (!deviceData) {
+        // C++ answers with only the request echo when the blocking read times out.
+        throw new Error('The device did not answer the settings read — panel offline or busy');
+      }
+      const all: number[] = deviceData.All || [];
       if (all.length < 400) {
         throw new Error(
           `Settings read returned an empty/invalid array (${all.length} bytes) — device may be busy or offline`
@@ -205,8 +217,8 @@ export class SettingsRefreshApi {
       // Parse response data
       const settings = this.parseSettingsData(resp.data, serialNumber, timestamp);
 
-      // Save to database
-      await this.saveToDatabase(settings);
+      // Cache the raw block so the page still has values when the panel is offline
+      await this.saveToDatabase(settings, serialNumber);
 
       return {
         success: true,
@@ -228,19 +240,28 @@ export class SettingsRefreshApi {
   }
 
   /**
-   * Load settings from database (cached data)
+   * Load settings from the per-device cache (last successful device read)
    *
    * @param serialNumber - Device serial number
-   * @returns Settings data or undefined if not found
+   * @returns Settings data or undefined if this device was never read
    */
-  static async loadFromDB(_serialNumber: number): Promise<DeviceSettings | undefined> {
+  static async loadFromDB(serialNumber: number): Promise<DeviceSettings | undefined> {
     try {
-      // For now, return undefined to force fresh device read
-      // TODO: Implement proper database caching when NETWORK_SETTINGS table schema is defined
-      LogUtil.Debug(`[SettingsRefreshApi] Database caching not yet implemented for settings`);
-      return undefined;
+      const response = await fetch(
+        `${this.CONFIG_ENDPOINT}/${this.CACHE_KEY}?device_serial=${serialNumber}`
+      );
+      if (!response.ok) return undefined;
+
+      const row = await response.json();
+      if (!row || typeof row.config_value !== 'string') return undefined;
+
+      const all = JSON.parse(row.config_value);
+      if (!Array.isArray(all) || all.length < 400) return undefined;
+
+      const timestamp = row.updated_at ? String(row.updated_at) : new Date().toISOString();
+      return this.parseSettingsData({ data: { device_data: [{ All: all }] } }, serialNumber, timestamp);
     } catch (error) {
-      LogUtil.Error('[SettingsRefreshApi] Failed to load from database:', error);
+      LogUtil.Warn('[SettingsRefreshApi] Failed to read cached settings:', error);
       return undefined;
     }
   }
@@ -757,14 +778,29 @@ export class SettingsRefreshApi {
    *
    * @param settings - Settings data to save
    */
-  private static async saveToDatabase(settings: DeviceSettings): Promise<void> {
+  private static async saveToDatabase(settings: DeviceSettings, serialNumber: number): Promise<void> {
     try {
-      // For now, skip database save - settings will be read fresh from device each time
-      // TODO: Implement proper database caching when NETWORK_SETTINGS table schema is defined
-      LogUtil.Debug(`[SettingsRefreshApi] Database caching not yet implemented for settings (device ${settings.n_serial_number})`);
+      const raw = SettingsRefreshApi._lastReceivedRaw;
+      if (!raw || raw.length < 400) return;
+
+      const response = await fetch(this.CONFIG_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          key: this.CACHE_KEY,
+          value: JSON.stringify(raw),
+          config_type: 'json',
+          device_serial: String(serialNumber),
+        }),
+      });
+      if (!response.ok) {
+        LogUtil.Warn(`[SettingsRefreshApi] Settings cache write failed (HTTP ${response.status}) for device ${serialNumber}`);
+        return;
+      }
+      LogUtil.Debug(`[SettingsRefreshApi] Cached settings for device ${serialNumber} (${settings.n_serial_number})`);
     } catch (error) {
-      LogUtil.Error('[SettingsRefreshApi] Failed to save to database:', error);
-      // Don't throw - this is not critical for functionality
+      // Caching is best-effort — never fail a successful device read because of it.
+      LogUtil.Warn('[SettingsRefreshApi] Failed to cache settings:', error);
     }
   }
 }
