@@ -243,6 +243,18 @@ CREATE TABLE IF NOT EXISTS ALARMS (
     HighLimit TEXT
 );
 
+CREATE TABLE IF NOT EXISTS ALARM_LOG (
+    SerialNumber INTEGER NOT NULL,
+    Alarm_index TEXT,
+    Alarm TEXT,
+    Panel TEXT,
+    Message TEXT,
+    Alarm_time TEXT,
+    Acknowledged TEXT,
+    Restored TEXT,
+    Ddelete TEXT
+);
+
 CREATE TABLE IF NOT EXISTS MONITORDATA (
     SerialNumber INTEGER NOT NULL,
     Monitor_ID TEXT,

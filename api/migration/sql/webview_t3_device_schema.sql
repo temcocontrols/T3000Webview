@@ -296,6 +296,19 @@ CREATE TABLE IF NOT EXISTS ALARMS (
     HighLimit TEXT                             -- C++ HighLimit
 );
 
+-- ALARM_LOG table (16-record alarm log, C++ Alarm_point / Str_alarm_DB)
+CREATE TABLE IF NOT EXISTS ALARM_LOG (
+    SerialNumber INTEGER NOT NULL,             -- C++ SerialNumber (references DEVICES.SerialNumber)
+    Alarm_index TEXT,                          -- 0-based row index (desktop NUM = index + 1)
+    Alarm TEXT,                                -- C++ alarm (1 = active row)
+    Panel TEXT,                                -- C++ alarm_panel
+    Message TEXT,                              -- C++ alarm_message
+    Alarm_time TEXT,                           -- C++ alarm_time (unix seconds)
+    Acknowledged TEXT,                         -- C++ acknowledged (0/1)
+    Restored TEXT,                             -- C++ restored (0/1)
+    Ddelete TEXT                               -- C++ ddelete (0/1)
+);
+
 -- MONITORDATA table (Original T3000 monitor data table)
 -- Optimized schema - removed unused BinaryArray field
 CREATE TABLE IF NOT EXISTS MONITORDATA (

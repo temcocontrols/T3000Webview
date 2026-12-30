@@ -29,6 +29,7 @@ use crate::t3_device::routes::pid_loop_refresh_routes::create_pid_loop_refresh_r
 use crate::t3_device::routes::schedule_refresh_routes::create_schedule_refresh_routes;
 use crate::t3_device::routes::holiday_refresh_routes::create_holiday_refresh_routes;
 use crate::t3_device::routes::alarm_refresh_routes::create_alarm_refresh_routes;
+use crate::t3_device::routes::alarm_log_routes::create_alarm_log_routes;
 use crate::t3_device::routes::trendlog_refresh_routes::create_trendlog_refresh_routes;
 // New feature routes - Arrays, Conversion Tables, Users, Custom Units
 use crate::t3_device::routes::arrays_refresh_routes::create_arrays_refresh_routes;
@@ -59,6 +60,7 @@ use crate::t3_device::routes::expansion_io_routes::create_expansion_io_routes;
 // ---------------------------------------------------------------------------
 pub mod alarms_update_routes;
 pub mod alarm_refresh_routes;
+pub mod alarm_log_routes;
 pub mod arrays_refresh_routes;
 pub mod arrays_update_routes;
 pub mod conversion_tables_refresh_routes;
@@ -151,7 +153,7 @@ pub(super) fn get_valid_table_names() -> &'static [&'static str] {
         "DEVICES", "INPUTS", "OUTPUTS", "VARIABLES", "PROGRAMS",
         "SCHEDULES", "PID_TABLE", "HOLIDAYS", "GRAPHICS", "ALARMS",
         "MONITORDATA", "TRENDLOGS", "TRENDLOG_INPUTS", "TRENDLOG_DATA", "ARRAYS", "HAYSTACK_ENTITY"
-        , "TRENDLOG_POINT_SETS"
+        , "TRENDLOG_POINT_SETS", "ALARM_LOG"
     ]
 }
 
@@ -430,6 +432,7 @@ pub fn t3_device_routes() -> Router<T3AppState> {
         .merge(create_schedule_refresh_routes())
         .merge(create_holiday_refresh_routes())
         .merge(create_alarm_refresh_routes())
+        .merge(create_alarm_log_routes())
         .merge(create_trendlog_refresh_routes())
         .merge(create_graphics_refresh_routes())  // ENABLED
         .merge(create_arrays_refresh_routes())  // ENABLED

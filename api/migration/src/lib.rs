@@ -20,6 +20,7 @@ pub mod m20261208_base_schema_sync;
 mod m20261229_add_schedules_description_label;
 mod m20261229_add_tstat_schedule_columns;
 mod m20261229_add_holidays_description_label_dates;
+mod m20261230_add_alarm_log;
 
 /// Migrator for webview_database.db (users, files, app config, LCD options)
 pub struct Migrator;
@@ -65,6 +66,8 @@ impl MigratorTrait for T3DeviceMigrator {
             // HOLIDAYS.Description / .Label / .Dates (HOLIDAY dialog's Full Label, Label
             // and the calendar date list).
             Box::new(m20261229_add_holidays_description_label_dates::Migration),
+            // ALARM_LOG table (the desktop ALARM window's 16-record log).
+            Box::new(m20261230_add_alarm_log::Migration),
         ]
     }
 }

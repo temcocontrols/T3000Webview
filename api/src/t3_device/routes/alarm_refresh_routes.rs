@@ -12,7 +12,6 @@ use serde_json::{json, Value};
 use tracing::{ debug, error, warn };
 
 use crate::app_state::T3AppState;
-use crate::entity::t3_device::alarms;
 use crate::t3_device::action17_refresh_helper::{lookup_action17_target, normalise_action17_response};
 use crate::t3_device::ffi_sync_service::WebViewMessageType;
 use sea_orm::*;
@@ -215,57 +214,7 @@ pub async fn save_refreshed_alarms(
 }
 
 async fn save_alarms_to_db(db: &DatabaseConnection, serial: i32, items: &[Value]) -> Result<i32, String> {
-    let mut saved_count = 0;
-
-    for item in items {
-        let alarm_index = item.get("alarmId")
-            .or_else(|| item.get("alarm_id"))
-            .and_then(|v| v.as_i64())
-            .map(|v| v as i32);
-
-        if alarm_index.is_none() {
-            warn!("Skipping item without alarmId: {:?}", item);
-            continue;
-        }
-        let alarm_index = alarm_index.unwrap();
-
-        let existing_alarm = alarms::Entity::find()
-            .filter(alarms::Column::SerialNumber.eq(serial))
-            .filter(alarms::Column::AlarmId.eq(alarm_index.to_string()))
-            .one(db)
-            .await
-            .map_err(|e| format!("Database query error: {}", e))?;
-
-        if let Some(alarm_model) = existing_alarm {
-            let mut active_model: alarms::ActiveModel = alarm_model.into();
-
-            if let Some(val) = item.get("panel").and_then(|v| v.as_str()) {
-                active_model.panel = Set(Some(val.to_string()));
-            }
-            if let Some(val) = item.get("message").and_then(|v| v.as_str()) {
-                active_model.message = Set(Some(val.to_string()));
-            }
-            if let Some(val) = item.get("status").and_then(|v| v.as_i64()) {
-                active_model.status = Set(Some(val.to_string()));
-            }
-            if let Some(val) = item.get("priority").and_then(|v| v.as_i64()) {
-                active_model.priority = Set(Some(val.to_string()));
-            }
-            if let Some(val) = item.get("acknowledged").and_then(|v| v.as_i64()) {
-                active_model.acknowledged = Set(Some(val.to_string()));
-            }
-            if let Some(val) = item.get("timeStamp").or_else(|| item.get("time_stamp")).and_then(|v| v.as_str()) {
-                active_model.time_stamp = Set(Some(val.to_string()));
-            }
-
-            active_model.update(db).await.map_err(|e| format!("Failed to update alarm: {}", e))?;
-            saved_count += 1;
-        } else {
-            debug!("Alarm record not found: serial={}, alarm_id={}", serial, alarm_index);
-        }
-    }
-
-    Ok(saved_count)
+    crate::t3_device::routes::alarm_log_routes::save_alarm_log_items(db, serial, items).await
 }
 
 async fn call_refresh_ffi(action: i32, refresh_json: Value) -> Result<String, String> {

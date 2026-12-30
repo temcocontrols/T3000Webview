@@ -261,6 +261,19 @@ CREATE TABLE ALARMS (
     HighLimit NVARCHAR(255)
 );
 
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'ALARM_LOG')
+CREATE TABLE ALARM_LOG (
+    SerialNumber INT NOT NULL,
+    Alarm_index NVARCHAR(64),
+    Alarm NVARCHAR(64),
+    Panel NVARCHAR(64),
+    [Message] NVARCHAR(MAX),
+    Alarm_time NVARCHAR(64),
+    Acknowledged NVARCHAR(64),
+    Restored NVARCHAR(64),
+    Ddelete NVARCHAR(64)
+);
+
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'MONITORDATA')
 CREATE TABLE MONITORDATA (
     SerialNumber INT NOT NULL,

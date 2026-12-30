@@ -243,6 +243,18 @@ CREATE TABLE IF NOT EXISTS ALARMS (
     HighLimit TEXT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS ALARM_LOG (
+    SerialNumber INT NOT NULL,
+    Alarm_index TEXT,
+    Alarm TEXT,
+    Panel TEXT,
+    Message TEXT,
+    Alarm_time TEXT,
+    Acknowledged TEXT,
+    Restored TEXT,
+    Ddelete TEXT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS MONITORDATA (
     SerialNumber INT NOT NULL,
     Monitor_ID TEXT,
