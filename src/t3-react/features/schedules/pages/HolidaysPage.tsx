@@ -47,7 +47,8 @@ import {
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { API_BASE_URL } from '@t3-react/config/constants';
 import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefreshService';
-import { normalizeDates, datesToBitmap } from '@t3-react/shared/utils/holidayDates';
+import { normalizeDates, datesToBitmap, splitDates } from '@t3-react/shared/utils/holidayDates';
+import { HolidayCalendarDialog } from './HolidayCalendarDialog';
 import { T3Database } from '@db';
 import styles from './HolidaysPage.module.css';
 import { useRegisterCsvHandlers } from '@t3-react/shared/context/CsvOperationsContext';
@@ -115,15 +116,8 @@ export const HolidaysPage: React.FC = () => {
   const [savingCell, setSavingCell] = useState(false);
   // Value column: double-click -> popup list (Schedules pattern)
   const [popupCell, setPopupCell] = useState<{ holidayId: string; x: number; y: number } | null>(null);
-  // Edit column: the Edit Holiday window
-  const [editor, setEditor] = useState<{
-    holiday: HolidayPoint;
-    description: string;
-    label: string;
-    autoManual: string;
-    value: string;
-    dates: string;
-  } | null>(null);
+  // Edit column: the Holiday calendar window (desktop AnnualRout_InsertDia)
+  const [calendarHoliday, setCalendarHoliday] = useState<HolidayPoint | null>(null);
   const [sortState, setSortState] = useState<{ sortColumn: string; sortDirection: 'ascending' | 'descending' } | undefined>();
   const [sortKey, setSortKey] = useState(0);
   const prevSortRef = React.useRef<{ sortColumn: string; sortDirection: string } | undefined>();
@@ -361,7 +355,7 @@ export const HolidaysPage: React.FC = () => {
   // ---------------------------------------------------------------- writes
 
   /** Action 16 (UPDATE_WEBVIEW_LIST) - writes the whole holiday record to the panel. */
-  const writeHolidayToDevice = async (holiday: HolidayPoint): Promise<void> => {
+  const writeHolidayToDevice = async (holiday: HolidayPoint, includeDates = false): Promise<void> => {
     if (!selectedDevice) return;
     const payload: Record<string, unknown> = {
       action: 16,               // UPDATE_WEBVIEW_LIST
@@ -374,9 +368,10 @@ export const HolidaysPage: React.FC = () => {
       auto_manual: holiday.autoManual === '1' ? 1 : 0,
       value: holiday.value === '1' ? 1 : 0,
     };
-    // 46-byte day-of-year bitmap (C++ gp_DayState[panel][index]) - only sent when the
-    // row carries dates, otherwise the panel keeps whatever it has.
-    if (holiday.dates.trim()) {
+    // 46-byte day-of-year bitmap (C++ gp_DayState[panel][index]). Sent for a calendar
+    // change (even when every day was cleared) and whenever the row carries dates;
+    // a plain label edit on a row without dates leaves the panel's list alone.
+    if (includeDates || holiday.dates.trim()) {
       payload.data = datesToBitmap(holiday.dates);
     }
 
@@ -408,7 +403,12 @@ export const HolidaysPage: React.FC = () => {
   };
 
   /** One change: optimistic UI, then the device, then the database. */
-  const applyHolidayChange = async (holiday: HolidayPoint, patch: Partial<HolidayPoint>, note: string) => {
+  const applyHolidayChange = async (
+    holiday: HolidayPoint,
+    patch: Partial<HolidayPoint>,
+    note: string,
+    includeDates = false
+  ) => {
     const updated = { ...holiday, ...patch };
     const before = holidays;
 
@@ -418,7 +418,7 @@ export const HolidaysPage: React.FC = () => {
     setHolidays(prev => prev.map(h => (h.holidayId === holiday.holidayId ? updated : h)));
 
     try {
-      await writeHolidayToDevice(updated);
+      await writeHolidayToDevice(updated, includeDates);
       await saveHolidayToDatabase(updated);
       setStatus(`${updated.holidayId}: ${note} written to the device`);
     } catch (err) {
@@ -501,42 +501,26 @@ export const HolidaysPage: React.FC = () => {
     await applyHolidayChange(item, { autoManual: next }, next === '1' ? 'Auto/Manual = Manual' : 'Auto/Manual = Auto');
   };
 
-  // ── Edit Holiday window (desktop: AnnualRout_InsertDia date list) ──
-  const openHolidayEditor = (holiday: HolidayPoint) => {
+  // ── Calendar window (desktop: AnnualRout_InsertDia date list) ──
+  const openHolidayCalendar = (holiday: HolidayPoint) => {
     setPopupCell(null);
     setEditingCell(null);
-    setEditor({
-      holiday,
-      description: holiday.description,
-      label: holiday.label,
-      autoManual: holiday.autoManual,
-      value: holiday.value,
-      dates: holiday.dates,
-    });
+    setCalendarHoliday(holiday);
   };
 
-  const saveHolidayEditor = async () => {
-    const current = editor;
-    if (!current) return;
+  const saveHolidayCalendar = async (dates: string) => {
+    const holiday = calendarHoliday;
+    if (!holiday) return;
 
-    const normalized = normalizeDates(current.dates);
+    const normalized = normalizeDates(dates);
     if (normalized === null) {
-      setError('Dates must be a comma separated list of MM-DD entries, e.g. 01-01,12-25 (February 29 does not exist on the panel)');
+      setError('Dates must be a comma separated list of MM-DD entries (February 29 does not exist on the panel)');
       return;
     }
 
-    setEditor(null);
-    await applyHolidayChange(
-      current.holiday,
-      {
-        description: current.description,
-        label: current.label,
-        autoManual: current.autoManual,
-        value: current.value,
-        dates: normalized,
-      },
-      'holiday'
-    );
+    setCalendarHoliday(null);
+    if (normalized === (holiday.dates ?? '')) return;
+    await applyHolidayChange(holiday, { dates: normalized }, 'Dates', true);
   };
 
   // Render helper shared by the editable text columns (same shape as SchedulesPage.renderTextCell)
@@ -686,23 +670,35 @@ export const HolidaysPage: React.FC = () => {
           <span>Action</span>
         </div>
       ),
-      renderCell: (item) => (
-        <TableCellLayout>
-          {!isEmptyRow(item) && (
-            <Link
-              href="#"
-              title={`Edit calendar day for ${item.holidayId}`}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                openHolidayEditor(item);
-              }}
-            >
-              Edit calendar day
-            </Link>
-          )}
-        </TableCellLayout>
-      ),
+      renderCell: (item) => {
+        const dayCount = splitDates(item.dates).length;
+        return (
+          <TableCellLayout>
+            {!isEmptyRow(item) && (
+              <div className={styles.actionCell}>
+                {/* how many calendar days this holiday has */}
+                <span
+                  className={dayCount > 0 ? styles.dayCount : `${styles.dayCount} ${styles.dayCountEmpty}`}
+                  title={item.dates || 'No day selected'}
+                >
+                  {dayCount === 0 ? 'No days' : `${dayCount} day${dayCount === 1 ? '' : 's'}`}
+                </span>
+                <Link
+                  href="#"
+                  title={`Edit calendar day for ${item.holidayId}`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    openHolidayCalendar(item);
+                  }}
+                >
+                  Edit calendar
+                </Link>
+              </div>
+            )}
+          </TableCellLayout>
+        );
+      },
     }),
   ];
 
@@ -912,86 +908,15 @@ export const HolidaysPage: React.FC = () => {
         </div>
       )}
 
-      {/* Edit Holiday window (desktop: AnnualRout_InsertDia date list) */}
-      {editor && (
-        <div className={styles.modalOverlay} onMouseDown={() => setEditor(null)}>
-          <div
-            className={styles.modal}
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Edit Holiday ${editor.holiday.holidayId}`}
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <div className={styles.modalHeader}>
-              <span>Edit Holiday {editor.holiday.holidayId}</span>
-              <button className={styles.modalClose} onClick={() => setEditor(null)} aria-label="Close">×</button>
-            </div>
-            <div className={styles.modalBody}>
-              <div className={styles.modalRow}>
-                <label className={styles.modalLabel} htmlFor="holiday-full-label">Full Label</label>
-                <input
-                  id="holiday-full-label"
-                  className={styles.modalInput}
-                  type="text"
-                  maxLength={DESCRIPTION_LENGTH}
-                  value={editor.description}
-                  onChange={(e) => setEditor({ ...editor, description: e.target.value })}
-                />
-              </div>
-              <div className={styles.modalRow}>
-                <label className={styles.modalLabel} htmlFor="holiday-label">Label</label>
-                <input
-                  id="holiday-label"
-                  className={styles.modalInput}
-                  type="text"
-                  maxLength={LABEL_LENGTH}
-                  value={editor.label}
-                  onChange={(e) => setEditor({ ...editor, label: e.target.value })}
-                />
-              </div>
-              <div className={styles.modalRow}>
-                <span className={styles.modalLabel}>Auto/Manual</span>
-                <Switch
-                  checked={editor.autoManual === '1'}
-                  onChange={(_e, data) => setEditor({ ...editor, autoManual: data.checked ? '1' : '0' })}
-                  title={editor.autoManual === '1' ? 'Manual' : 'Auto'}
-                  aria-label={`Auto/Manual: ${editor.autoManual === '1' ? 'Manual' : 'Auto'}`}
-                />
-              </div>
-              <div className={styles.modalRow}>
-                <label className={styles.modalLabel} htmlFor="holiday-value">Value</label>
-                <select
-                  id="holiday-value"
-                  className={styles.modalSelect}
-                  value={editor.value === '1' ? '1' : '0'}
-                  onChange={(e) => setEditor({ ...editor, value: e.target.value })}
-                >
-                  <option value="0">OFF</option>
-                  <option value="1">ON</option>
-                </select>
-              </div>
-              <div className={styles.modalRow}>
-                <label className={styles.modalLabel} htmlFor="holiday-dates">Dates</label>
-                <input
-                  id="holiday-dates"
-                  className={styles.modalInput}
-                  type="text"
-                  placeholder="01-01,12-25"
-                  value={editor.dates}
-                  onChange={(e) => setEditor({ ...editor, dates: e.target.value })}
-                />
-              </div>
-            </div>
-            <div className={styles.modalFooter}>
-              <button className={styles.secondaryButton} onClick={() => setEditor(null)} disabled={isSaving}>
-                Cancel
-              </button>
-              <button className={styles.primaryButton} onClick={() => void saveHolidayEditor()} disabled={isSaving}>
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
+      {/* Calendar window (desktop: AnnualRout_InsertDia date list) */}
+      {calendarHoliday && (
+        <HolidayCalendarDialog
+          holidayId={calendarHoliday.holidayId}
+          dates={calendarHoliday.dates}
+          saving={isSaving}
+          onSave={(dates) => void saveHolidayCalendar(dates)}
+          onCancel={() => setCalendarHoliday(null)}
+        />
       )}
     </>
   );
