@@ -15,11 +15,15 @@ use crate::app_state::T3AppState;
 use crate::entity::t3_device::array_points;
 use crate::t3_device::action17_refresh_helper::{lookup_action17_target, normalise_action17_response};
 use crate::t3_device::ffi_sync_service::WebViewMessageType;
+use sea_orm::sea_query::Expr;
 use sea_orm::*;
 
 // Entry type constants matching C++ defines
 // ENUM_ARRAY = 11 (from ud_str.h line 22)
 const BAC_ARRAY: i32 = 11;
+
+/// Number of array records in the panel (C++ BAC_ARRAY_ITEM_COUNT).
+const ARRAY_ITEM_COUNT: i32 = 16;
 
 /// Request payload for refreshing a single array (index is optional)
 #[derive(Debug, Deserialize)]
@@ -106,9 +110,14 @@ pub async fn refresh_arrays(
         "entryType": BAC_ARRAY,  // 11 = ARRAY
     });
 
-    // Add entryIndex only if specified (omit for refresh all)
+    // Action 17 reads the inclusive range entryIndexStart..=entryIndexEnd
+    // (both default to 0, which would only read the first array).
     if let Some(idx) = payload.index {
-        refresh_json["entryIndex"] = json!(idx);
+        refresh_json["entryIndexStart"] = json!(idx);
+        refresh_json["entryIndexEnd"] = json!(idx);
+    } else {
+        refresh_json["entryIndexStart"] = json!(0);
+        refresh_json["entryIndexEnd"] = json!(ARRAY_ITEM_COUNT - 1);
     }
 
     // Call FFI function
@@ -230,7 +239,12 @@ pub async fn save_refreshed_arrays(
     }))
 }
 
-/// Save refreshed arrays to database
+/// Save refreshed arrays to database.
+///
+/// Action 17 (GET_WEBVIEW_LIST, entryType 11) returns the array records with
+/// `index`, `label` and `array_size` (C++ `Str_array_point`). The older field
+/// spellings (`arrayIndex`/`array_index`, `arraySize`) are still accepted so
+/// a payload built by an older page keeps working.
 async fn save_arrays_to_db(
     db: &DatabaseConnection,
     serial: i32,
@@ -239,17 +253,42 @@ async fn save_arrays_to_db(
     let mut saved_count = 0;
 
     for item in items {
-        // Extract array index
-        let array_index = item.get("arrayIndex")
+        // Extract array index (0-based)
+        let array_index = item
+            .get("index")
+            .or_else(|| item.get("arrayIndex"))
             .or_else(|| item.get("array_index"))
-            .and_then(|v| v.as_i64())
+            .and_then(|v| {
+                v.as_i64()
+                    .or_else(|| v.as_str().and_then(|s| s.trim().parse::<i64>().ok()))
+            })
             .map(|v| v as i32);
 
         if array_index.is_none() {
-            warn!("Skipping item without arrayIndex: {:?}", item);
+            warn!("Skipping item without array index: {:?}", item);
             continue;
         }
         let array_index = array_index.unwrap();
+
+        let label = item
+            .get("label")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string());
+        let array_size = item
+            .get("arraySize")
+            .or_else(|| item.get("array_size"))
+            .and_then(|v| {
+                v.as_i64()
+                    .or_else(|| v.as_str().and_then(|s| s.trim().parse::<i64>().ok()))
+            })
+            .map(|v| v as i32);
+        let panel = item
+            .get("pid")
+            .or_else(|| item.get("panel"))
+            .map(|v| match v {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            });
 
         // Find existing array record
         let existing_array = array_points::Entity::find()
@@ -259,20 +298,26 @@ async fn save_arrays_to_db(
             .await
             .map_err(|e| format!("Database query error: {}", e))?;
 
-        if let Some(array_model) = existing_array {
-            // Update existing record
-            let mut active_model: array_points::ActiveModel = array_model.into();
+        if existing_array.is_some() {
+            // SerialNumber alone is the entity's declared primary key, so ActiveModel::update
+            // would rewrite every ARRAYS row of the device; scope the update to this index.
+            let mut update = array_points::Entity::update_many()
+                .filter(array_points::Column::SerialNumber.eq(serial))
+                .filter(array_points::Column::ArrayIndex.eq(array_index.to_string()));
 
             // Update fields from C++ response
-            if let Some(val) = item.get("label").and_then(|v| v.as_str()) {
-                active_model.label = Set(Some(val.to_string()));
+            if let Some(val) = &label {
+                update = update.col_expr(array_points::Column::Label, Expr::value(val.clone()));
             }
-            if let Some(val) = item.get("arraySize").or_else(|| item.get("array_size")).and_then(|v| v.as_i64()) {
-                active_model.array_size = Set(Some(val as i32));
+            if let Some(val) = array_size {
+                update = update.col_expr(array_points::Column::ArraySize, Expr::value(val));
+            }
+            if let Some(val) = &panel {
+                update = update.col_expr(array_points::Column::Panel, Expr::value(val.clone()));
             }
 
             // Save to database
-            active_model.update(db).await
+            update.exec(db).await
                 .map_err(|e| format!("Failed to update array: {}", e))?;
 
             saved_count += 1;
@@ -280,11 +325,11 @@ async fn save_arrays_to_db(
             // Create new record if it doesn't exist
             let new_array = array_points::ActiveModel {
                 serial_number: Set(serial),
-                array_id: Set(None),
+                array_id: Set(Some(format!("AR{}", array_index + 1))),
                 array_index: Set(Some(array_index.to_string())),
-                panel: Set(None),
-                label: Set(item.get("label").and_then(|v| v.as_str()).map(|s| s.to_string())),
-                array_size: Set(item.get("arraySize").or_else(|| item.get("array_size")).and_then(|v| v.as_i64()).map(|v| v as i32)),
+                panel: Set(panel),
+                label: Set(label),
+                array_size: Set(array_size),
                 status: Set(None),
             };
 

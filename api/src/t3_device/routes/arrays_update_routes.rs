@@ -12,8 +12,9 @@ use serde_json::{json, Value};
 use tracing::{error, info};
 
 use crate::app_state::T3AppState;
-use crate::entity::t3_device::devices;
+use crate::entity::t3_device::{array_points, devices};
 use crate::t3_device::ffi_sync_service::WebViewMessageType;
+use sea_orm::sea_query::Expr;
 use sea_orm::*;
 
 // Entry type constants matching C++ defines
@@ -83,31 +84,41 @@ pub async fn update_array_full(
         }
     };
 
-    // Collect updated field names before moving payload
+    // Collect updated field names and build the request - only the fields that were
+    // sent are included, so an inline edit of one column leaves the rest of the record alone.
     let mut updated_fields = Vec::new();
-    if payload.label.is_some() {
-        updated_fields.push("label");
-    }
-    if payload.array_size.is_some() {
-        updated_fields.push("arraySize");
-    }
-
-    // Prepare input JSON for UPDATE_WEBVIEW_LIST action
-    // Note: C++ expects field names matching Str_array_point structure
-    let input_json = json!({
+    // C++ expects field names matching Str_array_point structure
+    let mut input_json = json!({
         "action": WebViewMessageType::UPDATE_WEBVIEW_LIST as i32,
         "panelId": panel_id,
         "serialNumber": serial,
         "entryType": BAC_ARRAY,  // 11 = ARRAY
         "entryIndex": index,
-        "label": payload.label.unwrap_or_default(),
-        "array_size": payload.array_size.unwrap_or(0),
     });
+    if let Some(v) = &payload.label {
+        updated_fields.push("label");
+        input_json["label"] = json!(v);
+    }
+    if let Some(v) = payload.array_size {
+        updated_fields.push("arraySize");
+        input_json["array_size"] = json!(v);
+    }
 
     // Call FFI function
     match call_update_ffi(WebViewMessageType::UPDATE_WEBVIEW_LIST as i32, input_json).await {
         Ok(_response) => {
             info!("Full array record updated successfully");
+
+            // Now save to database
+            match save_array_to_db(&db_connection, serial, index, &payload).await {
+                Ok(_) => {
+                    info!("Array record saved to database");
+                }
+                Err(e) => {
+                    error!("Failed to save to database (device updated successfully): {}", e);
+                }
+            }
+
             Ok(Json(json!({
                 "success": true,
                 "message": "Array point updated successfully",
@@ -115,6 +126,7 @@ pub async fn update_array_full(
                     "serialNumber": serial,
                     "arrayIndex": index,
                     "updatedFields": updated_fields,
+                    "timestamp": chrono::Utc::now().to_rfc3339()
                 }
             })))
         }
@@ -135,6 +147,55 @@ pub async fn update_array_full(
             ))
         }
     }
+}
+
+/// Save updated array to database (upsert by SerialNumber + Array_Index).
+async fn save_array_to_db(
+    db: &DatabaseConnection,
+    serial: i32,
+    index: i32,
+    payload: &UpdateArrayFullRequest,
+) -> Result<(), String> {
+    let existing = array_points::Entity::find()
+        .filter(array_points::Column::SerialNumber.eq(serial))
+        .filter(array_points::Column::ArrayIndex.eq(index.to_string()))
+        .one(db)
+        .await
+        .map_err(|e| format!("Database query error: {}", e))?;
+
+    if existing.is_some() {
+        // SerialNumber alone is the entity's declared primary key, so ActiveModel::update
+        // would rewrite every ARRAYS row of the device; scope the update to this index.
+        let mut update = array_points::Entity::update_many()
+            .filter(array_points::Column::SerialNumber.eq(serial))
+            .filter(array_points::Column::ArrayIndex.eq(index.to_string()));
+        if let Some(val) = &payload.label {
+            update = update.col_expr(array_points::Column::Label, Expr::value(val.clone()));
+        }
+        if let Some(val) = payload.array_size {
+            update = update.col_expr(array_points::Column::ArraySize, Expr::value(val));
+        }
+        update
+            .exec(db)
+            .await
+            .map_err(|e| format!("Failed to update array in database: {}", e))?;
+    } else {
+        let new_array = array_points::ActiveModel {
+            serial_number: Set(serial),
+            array_id: Set(Some(format!("AR{}", index + 1))),
+            array_index: Set(Some(index.to_string())),
+            panel: Set(None),
+            label: Set(payload.label.clone()),
+            array_size: Set(payload.array_size),
+            status: Set(None),
+        };
+        new_array
+            .insert(db)
+            .await
+            .map_err(|e| format!("Failed to insert array in database: {}", e))?;
+    }
+
+    Ok(())
 }
 
 /// Call FFI function for update operations
