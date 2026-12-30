@@ -307,6 +307,9 @@ export class T3Transport {
         case 10: // BAC_GRP / GROUP
           endIndex = 15;  // BAC_GROUP_COUNT (16 items, 0-15)
           break;
+        case 11: // ENUM_ARRAY / ARRAYS
+          endIndex = 15;  // BAC_ARRAY_ITEM_COUNT (16 items, 0-15)
+          break;
         case 12: // BAC_ALARMM / ALARM LOG
           endIndex = 15;  // BAC_ALARMLOG_COUNT (16 items, 0-15)
           break;

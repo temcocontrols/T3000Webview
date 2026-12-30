@@ -1,4 +1,17 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+/**
+ * Arrays Page - desktop parity
+ *
+ * Mirrors the desktop ARRAY window (C++ CBacnetArray.cpp):
+ * - 16 fixed rows (C++ BAC_ARRAY_ITEM_COUNT): Item | Array Name | Length | Value
+ * - Array Name = C++ label (max 9 chars, stored upper-case)
+ * - Length = C++ array_size (0-65535)
+ * - Double-click Array Name / Length to edit. Writes go to the device through
+ *   PUT /api/t3_device/arrays/:serial/:index (Action 16, entryType 11 = ENUM_ARRAY),
+ *   which also stores the row in the ARRAYS table.
+ * - Refresh reads the 16 records with Action 17 (entryType 11) and saves them.
+ */
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DataGrid,
   DataGridBody,
@@ -18,71 +31,98 @@ import {
   SearchRegular,
   ErrorCircleRegular,
   InfoRegular,
+  SaveRegular,
 } from '@fluentui/react-icons';
 import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { API_BASE_URL } from '@t3-react/config/constants';
+import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefreshService';
 import styles from './ArrayPage.module.css';
 import { useRegisterCsvHandlers } from '@t3-react/shared/context/CsvOperationsContext';
 import { exportToCsv, parseCsvFile, mapCsvToObjects } from '@t3-react/shared/utils/csvUtils';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
 import LogUtil from '@hvac/Util/LogUtil';
 
-// Array interface matching C++ CBacnetArray structure (4 columns)
-interface ArrayItem {
-  item: string;              // Item # (Column 0)
-  array_name: string;        // Array Name (Column 1 - EditBox)
-  length: string;            // Length (Column 2 - EditBox)
-  value: string;             // Value (Column 3 - Normal/ReadOnly)
+// C++ global_define.h / ud_str.h constants
+const ARRAY_ITEM_COUNT = 16;     // BAC_ARRAY_ITEM_COUNT
+const ARRAY_NAME_LENGTH = 9;     // STR_ARRAY_NAME_LENGTH
+const ARRAY_SIZE_MAX = 65535;    // uint16 array_size
+
+interface ArrayPoint {
+  serialNumber: number;
+  index: number;        // 0-based row the panel uses (C++ entry_index)
+  arrayId: string;      // AR1..AR16
+  label: string;        // Array Name
+  arraySize: string;    // Length
 }
 
-const ArrayPage: React.FC = () => {
-  const { selectedDevice, treeData, selectDevice } = useDeviceTreeStore();
+type ArrayField = 'label' | 'arraySize';
 
-  const [arrays, setArrays] = useState<ArrayItem[]>([]);
+const emptyRow = (serialNumber: number, index: number): ArrayPoint => ({
+  serialNumber,
+  index,
+  arrayId: `AR${index + 1}`,
+  label: '',
+  arraySize: '',
+});
+
+/** ARRAYS row (SQLite column names) -> page model. */
+const rowToArray = (row: any, position: number): ArrayPoint => {
+  const rawIndex = row.Array_Index ?? row.arrayIndex ?? row.array_index ?? row.index ?? position;
+  const parsedIndex = Number(rawIndex);
+  const index = Number.isFinite(parsedIndex) ? parsedIndex : position;
+  const arrayId = String(row.Array_ID ?? row.arrayId ?? `AR${index + 1}`);
+  const sizeRaw = row.Array_Size ?? row.arraySize ?? row.array_size;
+  return {
+    serialNumber: Number(row.SerialNumber ?? row.serialNumber ?? 0),
+    index,
+    arrayId,
+    label: String(row.Label ?? row.label ?? ''),
+    arraySize: sizeRaw != null && sizeRaw !== '' ? String(sizeRaw) : '',
+  };
+};
+
+const mergeArrayRows = (rows: ArrayPoint[], serialNumber: number): ArrayPoint[] => {
+  const slots = Array.from({ length: ARRAY_ITEM_COUNT }, (_, index) => emptyRow(serialNumber, index));
+  for (const row of rows) {
+    if (row.index >= 0 && row.index < ARRAY_ITEM_COUNT) {
+      slots[row.index] = { ...row, serialNumber };
+    }
+  }
+  return slots;
+};
+
+const ArrayPage: React.FC = () => {
+  const { selectedDevice, selectDevice, getFilteredDevices } = useDeviceTreeStore();
+
+  const [arrays, setArrays] = useState<ArrayPoint[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [editingCell, setEditingCell] = useState<{ index: number; field: ArrayField } | null>(null);
+  const [editValue, setEditValue] = useState('');
+  const [savingCell, setSavingCell] = useState(false);
   const [sortState, setSortState] = useState<{ sortColumn: string; sortDirection: 'ascending' | 'descending' } | undefined>();
   const [sortKey, setSortKey] = useState(0);
-  const prevSortRef = React.useRef<{ sortColumn: string; sortDirection: string } | undefined>();
+  const prevSortRef = useRef<{ sortColumn: string; sortDirection: string } | undefined>();
+  const [autoRefreshed, setAutoRefreshed] = useState(false);
+  const [dbChecked, setDbChecked] = useState(false);
+  const deviceRefreshedRef = useRef<number | null>(null);
 
-  const handleSortChange = (_e: any, newState: { sortColumn: string; sortDirection: 'ascending' | 'descending' }) => {
-    const prev = prevSortRef.current;
-    prevSortRef.current = newState;
-    if (prev?.sortColumn === newState.sortColumn && prev?.sortDirection === 'descending' && newState.sortDirection === 'ascending') {
-      setSortState(undefined);
-      setSortKey(k => k + 1);
-    } else {
-      setSortState(newState);
-    }
-  };
+  const serialNumber = selectedDevice?.serialNumber || 0;
 
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchQuery(e.target.value);
-  };
-
-  // Auto-select first device on page load if none selected
+  // Auto-select first device on page load if no device is selected
   useEffect(() => {
-    if (!selectedDevice && treeData.length > 0) {
-      const findFirstDevice = (nodes: any[]): any => {
-        for (const node of nodes) {
-          if (node.data) return node;
-          if (node.children && node.children.length > 0) {
-            const found = findFirstDevice(node.children);
-            if (found) return found;
-          }
-        }
-        return null;
-      };
-
-      const firstDeviceNode = findFirstDevice(treeData);
-      if (firstDeviceNode?.data) {
-        selectDevice(firstDeviceNode.data);
+    if (!selectedDevice) {
+      const devices = getFilteredDevices();
+      if (devices.length > 0) {
+        selectDevice(devices[0]);
       }
     }
-  }, [selectedDevice, treeData, selectDevice]);
+  }, [selectedDevice, getFilteredDevices, selectDevice]);
 
-  // Fetch arrays for selected device
+  // Fetch arrays for the selected device
   const fetchArrays = useCallback(async () => {
     if (!selectedDevice) {
       setArrays([]);
@@ -93,15 +133,21 @@ const ArrayPage: React.FC = () => {
     setError(null);
 
     try {
-      // Using generic table API (ARRAY table doesn't have entity yet)
-      const response = await fetch(`${API_BASE_URL}/api/t3_device/devices/${selectedDevice.serialNumber}/table/ARRAYS`);
+      const response = await fetch(
+        `${API_BASE_URL}/api/t3_device/devices/${selectedDevice.serialNumber}/table/ARRAYS`
+      );
 
       if (!response.ok) {
         throw new Error(`Failed to fetch arrays: ${response.statusText}`);
       }
 
       const result = await response.json();
-      setArrays(result.data || []);
+      const rows: any[] = result.data || [];
+      const mapped = rows.map((row, position) => ({
+        ...rowToArray(row, position),
+        serialNumber: selectedDevice.serialNumber,
+      }));
+      setArrays(mergeArrayRows(mapped, selectedDevice.serialNumber));
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to load arrays';
       setError(errorMessage);
@@ -109,6 +155,7 @@ const ArrayPage: React.FC = () => {
       // DON'T clear arrays on database fetch error - preserve what we have
     } finally {
       setLoading(false);
+      setDbChecked(true);
     }
   }, [selectedDevice]);
 
@@ -116,20 +163,172 @@ const ArrayPage: React.FC = () => {
     fetchArrays();
   }, [fetchArrays]);
 
-  // Handlers
-  const handleRefresh = () => {
-    fetchArrays();
+  // Reset auto-refresh state when device changes
+  useEffect(() => {
+    setAutoRefreshed(false);
+    setDbChecked(false);
+    setStatus(null);
+  }, [selectedDevice?.serialNumber]);
+
+  // Auto-refresh once per device - only when the database has no array rows yet
+  useEffect(() => {
+    if (!dbChecked || loading || !selectedDevice || autoRefreshed) return;
+    if (deviceRefreshedRef.current === selectedDevice.serialNumber) return;
+
+    const checkAndRefresh = async () => {
+      deviceRefreshedRef.current = selectedDevice.serialNumber;
+
+      if (arrays.some(row => row.label || row.arraySize)) {
+        setAutoRefreshed(true);
+        return;
+      }
+
+      try {
+        await PanelDataRefreshService.refreshAllArrays(selectedDevice.serialNumber);
+        await fetchArrays();
+        setAutoRefreshed(true);
+      } catch (err) {
+        LogUtil.Error('Auto-refresh failed:', err);
+      }
+    };
+
+    checkAndRefresh();
+  }, [dbChecked, loading, selectedDevice, autoRefreshed, fetchArrays, arrays]);
+
+  // Refresh from device (manual toolbar button)
+  const handleRefreshFromDevice = async () => {
+    if (!selectedDevice) return;
+    setRefreshing(true);
+    setError(null);
+    setStatus(null);
+
+    try {
+      await PanelDataRefreshService.refreshAllArrays(selectedDevice.serialNumber);
+      await fetchArrays();
+    } catch (err) {
+      LogUtil.Error('Refresh from device failed:', err);
+      setError(err instanceof Error ? err.message : 'Failed to refresh from device');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
-  usePageRefresh(handleRefresh);
+  usePageRefresh(handleRefreshFromDevice);
+
+  // Display the fixed 16-row grid, with optional search filtering
+  const displayArrays = useMemo(() => {
+    const rows = mergeArrayRows(arrays, serialNumber);
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return rows;
+
+    return rows.filter(row =>
+      String(row.index + 1).includes(query) ||
+      row.label.toLowerCase().includes(query) ||
+      row.arraySize.toLowerCase().includes(query)
+    );
+  }, [arrays, serialNumber, searchQuery]);
+
+  // ---------------------------------------------------------------- writes
+
+  /** One change: optimistic UI, then PUT /arrays/:serial/:index (Action 16 + ARRAYS row). */
+  const applyArrayChange = async (array: ArrayPoint, patch: Partial<ArrayPoint>, note: string) => {
+    if (!selectedDevice) return;
+    const updated = { ...array, ...patch };
+    const before = arrays;
+    const payload: Record<string, unknown> = {};
+    if (patch.label !== undefined) payload.label = patch.label;
+    if (patch.arraySize !== undefined) payload.arraySize = Number(patch.arraySize || 0);
+
+    setSavingCell(true);
+    setError(null);
+    setStatus(null);
+    setArrays(before.map(row => (row.index === updated.index ? updated : row)));
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/t3_device/arrays/${selectedDevice.serialNumber}/${updated.index}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Array update failed: ${response.status}: ${errorText}`);
+      }
+
+      setStatus(`${updated.arrayId}: ${note} written to the device`);
+    } catch (err) {
+      LogUtil.Error('Failed to update array:', err);
+      setArrays(before);
+      setError(err instanceof Error ? err.message : 'Failed to update array');
+    } finally {
+      setSavingCell(false);
+    }
+  };
+
+  // Inline edit (double-click -> input + Save)
+  const startEdit = (array: ArrayPoint, field: ArrayField) => {
+    setEditingCell({ index: array.index, field });
+    setEditValue(array[field] ?? '');
+  };
+
+  const commitEdit = async () => {
+    const cell = editingCell;
+    if (!cell) return;
+    setEditingCell(null);
+
+    const array = arrays.find(row => row.index === cell.index);
+    if (!array) return;
+    const field = cell.field;
+    const raw = editValue;
+
+    if (field === 'label') {
+      const next = raw.trim().toUpperCase();
+      if (next.length > ARRAY_NAME_LENGTH) {
+        setError(`Array Name can not be longer than ${ARRAY_NAME_LENGTH} characters`);
+        return;
+      }
+      if (next === (array.label ?? '')) return;
+      await applyArrayChange(array, { label: next }, 'Array Name');
+      return;
+    }
+
+    const next = raw.trim();
+    if (!/^\d+$/.test(next)) {
+      setError(`Length must be a value between 0 - ${ARRAY_SIZE_MAX}`);
+      return;
+    }
+    const size = Number(next);
+    if (size < 0 || size > ARRAY_SIZE_MAX) {
+      setError(`Length must be a value between 0 - ${ARRAY_SIZE_MAX}`);
+      return;
+    }
+    if (String(size) === (array.arraySize ?? '')) return;
+    await applyArrayChange(array, { arraySize: String(size) }, `Length = ${size}`);
+  };
+
+  const handleEditKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      void commitEdit();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      setEditingCell(null);
+    }
+  };
+
+  // ---------------------------------------------------------------- CSV
 
   const handleExport = () => {
     if (arrays.length === 0) return;
-    const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<ArrayItem>[] = [
-      { header: 'Item', accessor: a => a.item },
-      { header: 'Array Name', accessor: a => a.array_name },
-      { header: 'Length', accessor: a => a.length },
-      { header: 'Value', accessor: a => a.value },
+    const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<ArrayPoint>[] = [
+      { header: 'Item', accessor: a => String(a.index + 1) },
+      { header: 'Array Name', accessor: a => a.label },
+      { header: 'Length', accessor: a => a.arraySize },
+      { header: 'Value', accessor: () => '' },
     ];
     exportToCsv(arrays, csvColumns, `arrays_${selectedDevice?.serialNumber || 'export'}.csv`);
   };
@@ -137,89 +336,117 @@ const ArrayPage: React.FC = () => {
   const handleImport = async (file: File) => {
     const { headers, rows } = await parseCsvFile(file);
     if (rows.length === 0) return;
-    const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<ArrayItem>[] = [
-      { header: 'Item', accessor: a => a.item, setter: (a, v) => { a.item = v; } },
-      { header: 'Array Name', accessor: a => a.array_name, setter: (a, v) => { a.array_name = v; } },
-      { header: 'Length', accessor: a => a.length, setter: (a, v) => { a.length = v; } },
-      { header: 'Value', accessor: a => a.value, setter: (a, v) => { a.value = v; } },
+    const csvColumns: import('@t3-react/shared/utils/csvUtils').CsvColumn<ArrayPoint>[] = [
+      { header: 'Item', accessor: a => String(a.index + 1) },
+      { header: 'Array Name', accessor: a => a.label, setter: (a, v) => { a.label = v; } },
+      { header: 'Length', accessor: a => a.arraySize, setter: (a, v) => { a.arraySize = v; } },
     ];
-    const imported = mapCsvToObjects(headers, rows, csvColumns, () => ({ item: '', array_name: '', length: '', value: '' }));
-    setArrays(imported);
+    const imported = mapCsvToObjects(headers, rows, csvColumns, () => emptyRow(serialNumber, 0));
+    setArrays(imported.map((row, position) => ({ ...row, index: position, arrayId: `AR${position + 1}` })));
   };
 
   // Register CSV export/import handlers with global context (Tools menu)
   useRegisterCsvHandlers(handleExport, handleImport);
 
-  // Display arrays with empty rows when no data (show 10 empty rows)
-  const displayArrays = React.useMemo(() => {
-    let filtered = arrays;
-    if (searchQuery.trim() && arrays.length > 0) {
-      const q = searchQuery.toLowerCase();
-      filtered = arrays.filter(a =>
-        (a.item || '').toLowerCase().includes(q) ||
-        (a.array_name || '').toLowerCase().includes(q) ||
-        (a.value || '').toLowerCase().includes(q)
-      );
-    }
-    if (arrays.length === 0) {
-      return Array(18).fill(null).map(() => ({
-        item: '', array_name: '', length: '', value: '',
-      } as ArrayItem));
-    }
-    return filtered;
-  }, [arrays, searchQuery]);
-
-  // Helper to check if row is an empty placeholder
-  const isEmptyRow = (arrayItem: ArrayItem) => {
-    return !arrayItem.item && arrays.length === 0;
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(e.target.value);
   };
 
-  // Column definitions based on C++ CBacnetArray.cpp (4 columns)
-  const columns: TableColumnDefinition<ArrayItem>[] = useMemo(() => [
-    // Column 0: Item #
-    createTableColumn<ArrayItem>({
+  const handleSortChange = (_e: any, newState: any) => {
+    const prev = prevSortRef.current;
+    prevSortRef.current = newState;
+    if (prev?.sortColumn === newState.sortColumn && prev?.sortDirection === 'descending' && newState.sortDirection === 'ascending') {
+      setSortState(undefined);
+      setSortKey(k => k + 1);
+    } else {
+      setSortState(newState);
+    }
+  };
+
+  // Inline edit cell (same shape as SchedulesPage / HolidaysPage renderTextCell)
+  const renderEditCell = (item: ArrayPoint, field: ArrayField) => {
+    const isEditing = editingCell?.index === item.index && editingCell?.field === field;
+    const value = item[field] ?? '';
+    const isNumeric = field === 'arraySize';
+
+    return (
+      <TableCellLayout>
+        {isEditing ? (
+          <div className={styles.editInputContainer}>
+            <input
+              type="text"
+              className={`${styles.editInput} ${styles.flex1}`}
+              value={editValue}
+              onChange={(e) => setEditValue(e.target.value)}
+              onBlur={() => void commitEdit()}
+              onKeyDown={handleEditKeyDown}
+              autoFocus
+              disabled={savingCell}
+              maxLength={field === 'label' ? ARRAY_NAME_LENGTH : 5}
+              inputMode={isNumeric ? 'numeric' : undefined}
+              placeholder={field === 'label' ? 'Array Name' : 'Length'}
+              aria-label={field === 'label' ? 'Edit array name' : 'Edit length'}
+            />
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                void commitEdit();
+              }}
+              disabled={savingCell}
+              className={styles.saveButton}
+              title="Save"
+            >
+              <SaveRegular className={styles.iconMedium} />
+            </button>
+          </div>
+        ) : (
+          <div
+            className={styles.editableCell}
+            onDoubleClick={() => startEdit(item, field)}
+            title="Double-click to edit"
+          >
+            <Text size={200} weight="regular">{value || '\u00A0'}</Text>
+          </div>
+        )}
+      </TableCellLayout>
+    );
+  };
+
+  // Column definitions mirroring the desktop ARRAY window (CBacnetArray.cpp):
+  // Item | Array Name | Length | Value (read-only)
+  const columns: TableColumnDefinition<ArrayPoint>[] = [
+    createTableColumn<ArrayPoint>({
       columnId: 'item',
-      renderHeaderCell: () => <span>Item#</span>,
-      renderCell: (arrayItem) => (
+      compare: (a, b) => a.index - b.index,
+      renderHeaderCell: () => <span>Item</span>,
+      renderCell: (item) => (
         <TableCellLayout>
-          {!isEmptyRow(arrayItem) && arrayItem.item}
+          <span>{item.index + 1}</span>
         </TableCellLayout>
       ),
     }),
-
-    // Column 1: Array Name
-    createTableColumn<ArrayItem>({
-      columnId: 'array_name',
+    createTableColumn<ArrayPoint>({
+      columnId: 'label',
+      compare: (a, b) => a.label.localeCompare(b.label),
       renderHeaderCell: () => <span>Array Name</span>,
-      renderCell: (arrayItem) => (
-        <TableCellLayout>
-          {!isEmptyRow(arrayItem) && arrayItem.array_name}
-        </TableCellLayout>
-      ),
+      renderCell: (item) => renderEditCell(item, 'label'),
     }),
-
-    // Column 2: Length
-    createTableColumn<ArrayItem>({
-      columnId: 'length',
+    createTableColumn<ArrayPoint>({
+      columnId: 'arraySize',
+      compare: (a, b) => Number(a.arraySize || 0) - Number(b.arraySize || 0),
       renderHeaderCell: () => <span>Length</span>,
-      renderCell: (arrayItem) => (
-        <TableCellLayout>
-          {!isEmptyRow(arrayItem) && arrayItem.length}
-        </TableCellLayout>
-      ),
+      renderCell: (item) => renderEditCell(item, 'arraySize'),
     }),
-
-    // Column 3: Value (ReadOnly)
-    createTableColumn<ArrayItem>({
+    createTableColumn<ArrayPoint>({
       columnId: 'value',
       renderHeaderCell: () => <span>Value</span>,
-      renderCell: (arrayItem) => (
+      renderCell: () => (
         <TableCellLayout>
-          {!isEmptyRow(arrayItem) && arrayItem.value}
+          <Text size={200} weight="regular">{'\u00A0'}</Text>
         </TableCellLayout>
       ),
     }),
-  ], []);
+  ];
 
   // ========================================
   // RENDER: Complete Azure Portal Blade Layout
@@ -237,20 +464,22 @@ const ArrayPage: React.FC = () => {
             <div className={styles.partContent}>
 
               {/* ========================================
-                  ERROR MESSAGE (if any)
+                  ERROR / STATUS MESSAGES
                   ======================================== */}
               {error && (
-                <div style={{ marginBottom: '12px', padding: '8px 12px', backgroundColor: '#fef6f6', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <ErrorCircleRegular style={{ color: '#d13438', fontSize: '16px', flexShrink: 0 }} />
-                  <Text style={{ color: '#d13438', fontWeight: 500, fontSize: '13px' }}>
-                    {error}
-                  </Text>
+                <div className={styles.errorMessage}>
+                  <ErrorCircleRegular className={styles.iconError} />
+                  <Text className={styles.textError}>{error}</Text>
+                </div>
+              )}
+              {status && !error && (
+                <div className={styles.successMessage}>
+                  <Text size={200}>{status}</Text>
                 </div>
               )}
 
               {/* ========================================
                   TOOLBAR - Azure Portal Command Bar
-                  Matches: ext-overview-assistant-toolbar
                   ======================================== */}
               {selectedDevice && (
               <>
@@ -274,39 +503,33 @@ const ArrayPage: React.FC = () => {
                   {/* Refresh Button */}
                   <button
                     className={styles.toolbarButton}
-                    onClick={handleRefresh}
-                    disabled={loading}
-                    title="Refresh"
-                    aria-label="Refresh"
+                    onClick={handleRefreshFromDevice}
+                    disabled={refreshing}
+                    title="Refresh from Device"
+                    aria-label="Refresh from Device"
                   >
-                    <ArrowClockwiseRegular className={loading ? styles.rotating : ''} />
-                    <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
+                    <ArrowClockwiseRegular className={refreshing ? styles.rotating : ''} />
+                    <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
                   </button>
 
                   <div className={styles.toolbarSeparator} role="separator" />
 
                   {/* Info Button with Tooltip */}
-                  {selectedDevice && (
-                    <Tooltip
-                      content={`Showing arrays for ${selectedDevice.nameShowOnTree} (SN: ${selectedDevice.serialNumber}). This table displays all configured array variables for the device.`}
-                      relationship="description"
+                  <Tooltip
+                    content={`Showing arrays for ${selectedDevice.nameShowOnTree} (SN: ${selectedDevice.serialNumber}). This table displays the 16 array records read from the device.`}
+                    relationship="description"
+                  >
+                    <button
+                      className={`${styles.toolbarButton} ${styles.marginLeft8}`}
+                      title="Information"
+                      aria-label="Information about this page"
                     >
-                      <button
-                        className={`${styles.toolbarButton} ${styles.marginLeft8}`}
-                        title="Information"
-                        aria-label="Information about this page"
-                      >
-                        <InfoRegular />
-                      </button>
-                    </Tooltip>
-                  )}
+                      <InfoRegular />
+                    </button>
+                  </Tooltip>
                 </div>
               </div>
 
-              {/* ========================================
-                  HORIZONTAL DIVIDER
-                  Matches: ext-overview-hr
-                  ======================================== */}
               <div style={{ padding: '0' }}>
                 <hr className={styles.overviewHr} />
               </div>
@@ -315,7 +538,6 @@ const ArrayPage: React.FC = () => {
 
               {/* ========================================
                   DOCKING BODY - Main Content
-                  Matches: msportalfx-docking-body
                   ======================================== */}
               <div className={styles.dockingBody}>
 
@@ -340,50 +562,34 @@ const ArrayPage: React.FC = () => {
 
                 {/* Data Grid - Always show with header (even when there's an error) */}
                 {selectedDevice && !loading && (
-                  <>
-                    <DataGrid
-                      key={sortKey}
-                      items={displayArrays}
-                      columns={columns}
-                      sortable
-                      sortState={sortState}
-                      onSortChange={handleSortChange}
-                      resizableColumns
-                      resizableColumnsOptions={{ autoFitColumns: false }}
-                      style={{ width: '100%', border: '1px solid #d1d1d1', borderRadius: 0, backgroundColor: '#fff' }}
-                    >
-                      <DataGridHeader>
-                        <DataGridRow>
-                          {({ renderHeaderCell }) => (
-                            <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>
+                  <DataGrid
+                    key={sortKey}
+                    items={displayArrays}
+                    columns={columns}
+                    sortable
+                    sortState={sortState}
+                    onSortChange={handleSortChange}
+                    resizableColumns
+                    resizableColumnsOptions={{ autoFitColumns: false }}
+                    style={{ width: '100%', border: '1px solid #d1d1d1', borderRadius: 0, backgroundColor: '#fff' }}
+                  >
+                    <DataGridHeader>
+                      <DataGridRow>
+                        {({ renderHeaderCell }) => (
+                          <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>
+                        )}
+                      </DataGridRow>
+                    </DataGridHeader>
+                    <DataGridBody<ArrayPoint>>
+                      {({ item, rowId }) => (
+                        <DataGridRow<ArrayPoint> key={rowId}>
+                          {({ renderCell }) => (
+                            <DataGridCell>{renderCell(item)}</DataGridCell>
                           )}
                         </DataGridRow>
-                      </DataGridHeader>
-                      <DataGridBody<ArrayItem>>
-                        {({ item, rowId }) => (
-                          <DataGridRow<ArrayItem> key={rowId}>
-                            {({ renderCell }) => (
-                              <DataGridCell>{renderCell(item)}</DataGridCell>
-                            )}
-                          </DataGridRow>
-                        )}
-                      </DataGridBody>
-                    </DataGrid>
-
-                    {/* No Data Message - Commented out - showing empty grid instead
-                    {arrays.length === 0 && (
-                      <div style={{ marginTop: '24px', textAlign: 'center', padding: '0 20px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '8px' }}>
-                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ opacity: 0.5 }}>
-                            <path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z" fill="currentColor"/>
-                          </svg>
-                          <Text size={400} weight="semibold">No arrays found</Text>
-                        </div>
-                        <Text size={300} style={{ display: 'block', marginBottom: '16px', color: '#605e5c', textAlign: 'center' }}>This device has no configured array variables</Text>
-                      </div>
-                    )}
-                    */}
-                  </>
+                      )}
+                    </DataGridBody>
+                  </DataGrid>
                 )}
 
               </div>

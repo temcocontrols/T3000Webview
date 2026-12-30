@@ -75,6 +75,7 @@ export const EntryType = {
   DMON: 8,        // BAC_DMON (Digital Monitors)
   AMON: 9,        // BAC_AMON (Analog Monitors)
   GROUP: 10,      // BAC_GRP (Groups)
+  ARRAY: 11,      // ENUM_ARRAY (Arrays)
   ALARMM: 12,     // BAC_ALARMM (Alarm Monitors)
   ALARMS: 15,     // BAC_ALARMS (Alarm Settings)
   READ_SETTING_COMMAND: 98,  // Device Settings (Str_Setting_Info - 400 bytes)

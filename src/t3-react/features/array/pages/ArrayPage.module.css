@@ -489,3 +489,71 @@
   background-color: transparent;
   opacity: 0.6;
 }
+/* ========================================
+   Inline edit helpers + banners (desktop ARRAY parity)
+   ======================================== */
+.editInputContainer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.flex1 {
+  flex: 1;
+}
+
+.iconMedium {
+  font-size: 18px;
+}
+
+.marginLeft8 {
+  margin-left: 8px;
+}
+
+.errorMessage {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background-color: #fef6f6;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.successMessage {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background-color: #f0f9ff;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.iconError {
+  color: #d13438;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.textError {
+  color: #d13438;
+  font-weight: 500;
+  font-size: 13px;
+}
+
+@keyframes rotating {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rotating {
+  animation: rotating 1s linear infinite;
+}

@@ -18,7 +18,7 @@ import { INPUT_ANALOG_RANGES } from '@t3-shared/data/rangeTables';
 import { bitmapToDates } from '@t3-react/shared/utils/holidayDates';
 import LogUtil from '@hvac/Util/LogUtil';
 
-export type PointType = 'input' | 'output' | 'variable' | 'program' | 'schedule' | 'pidloop' | 'holiday' | 'trendlog' | 'alarm' | 'graphic';
+export type PointType = 'input' | 'output' | 'variable' | 'program' | 'schedule' | 'pidloop' | 'holiday' | 'trendlog' | 'alarm' | 'array' | 'graphic';
 
 export interface RefreshOptions {
   serialNumber: number;
@@ -129,6 +129,7 @@ export class PanelDataRefreshService {
         'trendlog': EntryType.AMON,          // BAC_AMON = 9 (Analog Monitors / Trendlogs)
         'graphic': EntryType.GROUP,          // BAC_GRP = 10
         'alarm': EntryType.ALARMM,           // BAC_ALARMM = 12 (alarm log)
+        'array': EntryType.ARRAY,            // ENUM_ARRAY = 11 (arrays)
       };
 
       const entryType = entryTypeMap[type];
@@ -390,6 +391,30 @@ export class PanelDataRefreshService {
         return 0;
       } catch (err) {
         LogUtil.Error(`[PanelDataRefreshService] Failed to save trendlogs:`, err);
+        throw err;
+      }
+    }
+
+    // Arrays: single POST to save-refreshed endpoint (persists into ARRAYS)
+    if (type === 'array') {
+      try {
+        const url = `${API_BASE_URL}/api/t3_device/arrays/${serialNumber}/save-refreshed`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: transformedItems }),
+        });
+        if (response.ok) {
+          const result = await response.json();
+          const savedCount = result.savedCount || 0;
+          LogUtil.Info(`[PanelDataRefreshService] Saved ${savedCount}/${items.length} array(s) to database`);
+          return savedCount;
+        }
+        const errorText = await response.text().catch(() => response.statusText);
+        LogUtil.Error(`[PanelDataRefreshService] array save-refreshed failed: ${errorText}`);
+        return 0;
+      } catch (err) {
+        LogUtil.Error(`[PanelDataRefreshService] Failed to save arrays:`, err);
         throw err;
       }
     }
@@ -662,6 +687,13 @@ export class PanelDataRefreshService {
       transformed.acknowledged = Number(item.acknowledged ?? 0);
       transformed.restored = Number(item.restored ?? 0);
       transformed.ddelete = Number(item.ddelete ?? 0);
+    } else if (type === 'array') {
+      // Array transformation - map C++ ENUM_ARRAY (Action 17) fields to ARRAYS columns
+      const indexValue = item.index ?? item.arrayIndex ?? 0;
+      transformed.arrayIndex = Number(indexValue);
+      transformed.label = item.label ?? '';
+      transformed.arraySize = Number(item.array_size ?? item.arraySize ?? 0);
+      transformed.panel = item.pid != null ? String(item.pid) : (item.panel ?? '');
     }
 
     return transformed;
@@ -781,6 +813,24 @@ export class PanelDataRefreshService {
    */
   static async refreshSingleTrendlog(serialNumber: number, index: number): Promise<RefreshResult> {
     return this.refreshFromDevice({ serialNumber, type: 'trendlog', index });
+  }
+
+  // =============================================================================
+  // Array Refresh Methods
+  // =============================================================================
+
+  /**
+   * Refresh all arrays for a device
+   */
+  static async refreshAllArrays(serialNumber: number): Promise<RefreshResult> {
+    return this.refreshFromDevice({ serialNumber, type: 'array' });
+  }
+
+  /**
+   * Refresh single array for a device
+   */
+  static async refreshSingleArray(serialNumber: number, index: number): Promise<RefreshResult> {
+    return this.refreshFromDevice({ serialNumber, type: 'array', index });
   }
 
   // =============================================================================
