@@ -38,6 +38,8 @@ pub struct EmailSettingsResponse {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateEmailSettingsRequest {
+    /// The SMTP server as one text: an address goes to SMTP_IP, a name to SMTP_Domain
+    /// (the table keeps both and selects with SMTP_Type, C++ `smtp_type`).
     pub smtp_server: Option<String>,
     pub smtp_port: Option<i32>,
     pub email_address: Option<String>,
@@ -46,9 +48,25 @@ pub struct UpdateEmailSettingsRequest {
     pub secure_connection_type: Option<i32>,
     pub to1_addr: Option<String>,
     pub to2_addr: Option<String>,
-    pub to3_addr: Option<String>,
-    pub to4_addr: Option<String>,
-    pub enable: Option<i32>,
+}
+
+/// True for a dotted-quad IPv4 address - what T3000 stores in SMTP_IP rather than SMTP_Domain.
+fn is_ipv4(text: &str) -> bool {
+    let parts: Vec<&str> = text.trim().split('.').collect();
+    parts.len() == 4
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.len() <= 3 && p.parse::<u16>().map(|n| n <= 255).unwrap_or(false))
+}
+
+/// The server text split the way the table stores it: (SMTP_Type, SMTP_IP, SMTP_Domain).
+fn split_smtp_server(server: &str) -> (i32, Option<String>, Option<String>) {
+    let server = server.trim().to_string();
+    if is_ipv4(&server) {
+        (0, Some(server), None)
+    } else {
+        (1, None, Some(server))
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -102,10 +120,13 @@ async fn get_email_settings(
             info!("Email settings found for device {}", serial);
             Ok(Json(json!({ "success": true, "data": record })))
         }
-        Ok(None) => Err((
-            StatusCode::NOT_FOUND,
-            format!("Email settings not found for device {}", serial),
-        )),
+        // No row yet is not an error: the page shows an empty Email tab and the first
+        // save creates the row.
+        Ok(None) => Ok(Json(json!({
+            "success": true,
+            "data": null,
+            "message": format!("No email settings stored for device {} yet", serial),
+        }))),
         Err(e) => Err((StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {}", e))),
     }
 }
@@ -130,7 +151,12 @@ async fn update_email_settings(
     if let Some(record) = existing {
         let mut m: email_alarms::ActiveModel = record.into();
 
-        if let Some(v) = payload.smtp_server        { m.smtp_server             = Set(Some(v)); }
+        if let Some(v) = payload.smtp_server {
+            let (smtp_type, smtp_ip, smtp_domain) = split_smtp_server(&v);
+            m.smtp_type = Set(Some(smtp_type));
+            m.smtp_ip = Set(smtp_ip);
+            m.smtp_domain = Set(smtp_domain);
+        }
         if let Some(v) = payload.smtp_port          { m.smtp_port               = Set(Some(v)); }
         if let Some(v) = payload.email_address      { m.email_address           = Set(Some(v)); }
         if let Some(v) = payload.user_name          { m.user_name               = Set(Some(v)); }
@@ -139,10 +165,6 @@ async fn update_email_settings(
         if let Some(v) = payload.secure_connection_type { m.secure_connection_type = Set(Some(v)); }
         if let Some(v) = payload.to1_addr           { m.to1_addr                = Set(Some(v)); }
         if let Some(v) = payload.to2_addr           { m.to2_addr                = Set(Some(v)); }
-        if let Some(v) = payload.to3_addr           { m.to3_addr                = Set(Some(v)); }
-        if let Some(v) = payload.to4_addr           { m.to4_addr                = Set(Some(v)); }
-        if let Some(v) = payload.enable             { m.enable                  = Set(Some(v)); }
-        m.updated_at = Set(Some(chrono::Utc::now().to_rfc3339()));
 
         match m.update(&db).await {
             Ok(updated) => {
@@ -160,10 +182,20 @@ async fn update_email_settings(
         }
     } else {
         // Insert new record
+        let (smtp_type, smtp_ip, smtp_domain) = match payload.smtp_server {
+            Some(server) => {
+                let (kind, ip, domain) = split_smtp_server(&server);
+                (Some(kind), ip, domain)
+            }
+            None => (None, None, None),
+        };
         let new_record = email_alarms::ActiveModel {
             serial_number:          Set(serial),
             email_id:               Set(None),
-            smtp_server:            Set(payload.smtp_server),
+            panel:                  Set(None),
+            smtp_type:              Set(smtp_type),
+            smtp_ip:                Set(smtp_ip),
+            smtp_domain:            Set(smtp_domain),
             smtp_port:              Set(payload.smtp_port),
             email_address:          Set(payload.email_address),
             user_name:              Set(payload.user_name),
@@ -171,12 +203,8 @@ async fn update_email_settings(
             secure_connection_type: Set(payload.secure_connection_type),
             to1_addr:               Set(payload.to1_addr),
             to2_addr:               Set(payload.to2_addr),
-            to3_addr:               Set(payload.to3_addr),
-            to4_addr:               Set(payload.to4_addr),
             error_code:             Set(None),
-            enable:                 Set(payload.enable),
-            created_at:             Set(Some(chrono::Utc::now().to_rfc3339())),
-            updated_at:             Set(Some(chrono::Utc::now().to_rfc3339())),
+            status:                 Set(None),
         };
 
         match new_record.insert(&db).await {

@@ -46,7 +46,10 @@ pub struct ExtioListResponse {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpsertExtioRequest {
-    pub extio_id: Option<i32>,
+    /// ExtIO_ID is a text column in the table (it holds the extio's panel/id pair).
+    pub extio_id: Option<String>,
+    pub extio_index: Option<String>,
+    pub panel: Option<String>,
     pub product_id: Option<i32>,
     pub port: Option<i32>,
     pub modbus_id: Option<i32>,
@@ -55,8 +58,8 @@ pub struct UpsertExtioRequest {
     pub input_end: Option<i32>,
     pub output_start: Option<i32>,
     pub output_end: Option<i32>,
-    pub enable: Option<i32>,
     pub extio_serial_number: Option<i32>,
+    pub status: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -136,7 +139,7 @@ async fn upsert_expansion_io(
     };
 
     // Try to find existing record by serial + extio_id
-    let existing = if let Some(eid) = payload.extio_id {
+    let existing = if let Some(eid) = payload.extio_id.clone() {
         extio_devices::Entity::find()
             .filter(extio_devices::Column::SerialNumber.eq(serial))
             .filter(extio_devices::Column::ExtioId.eq(eid))
@@ -150,7 +153,9 @@ async fn upsert_expansion_io(
     if let Some(record) = existing {
         let mut m: extio_devices::ActiveModel = record.into();
 
-        if let Some(v) = payload.product_id       { m.product_id          = Set(Some(v)); }
+        if let Some(v) = payload.extio_index       { m.extio_index         = Set(Some(v)); }
+        if let Some(v) = payload.panel             { m.panel               = Set(Some(v)); }
+        if let Some(v) = payload.product_id        { m.product_id          = Set(Some(v)); }
         if let Some(v) = payload.port              { m.port                = Set(Some(v)); }
         if let Some(v) = payload.modbus_id         { m.modbus_id           = Set(Some(v)); }
         if let Some(v) = payload.last_contact_time { m.last_contact_time   = Set(Some(v)); }
@@ -158,9 +163,8 @@ async fn upsert_expansion_io(
         if let Some(v) = payload.input_end         { m.input_end           = Set(Some(v)); }
         if let Some(v) = payload.output_start      { m.output_start        = Set(Some(v)); }
         if let Some(v) = payload.output_end        { m.output_end          = Set(Some(v)); }
-        if let Some(v) = payload.enable            { m.enable              = Set(Some(v)); }
         if let Some(v) = payload.extio_serial_number { m.extio_serial_number = Set(Some(v)); }
-        m.updated_at = Set(Some(chrono::Utc::now().to_rfc3339()));
+        if let Some(v) = payload.status            { m.status              = Set(Some(v)); }
 
         match m.update(&db).await {
             Ok(updated) => {
@@ -181,6 +185,8 @@ async fn upsert_expansion_io(
         let new_record = extio_devices::ActiveModel {
             serial_number:        Set(serial),
             extio_id:             Set(payload.extio_id),
+            extio_index:          Set(payload.extio_index),
+            panel:                Set(payload.panel),
             product_id:           Set(payload.product_id),
             port:                 Set(payload.port),
             modbus_id:            Set(payload.modbus_id),
@@ -189,10 +195,8 @@ async fn upsert_expansion_io(
             input_end:            Set(payload.input_end),
             output_start:         Set(payload.output_start),
             output_end:           Set(payload.output_end),
-            enable:               Set(payload.enable),
             extio_serial_number:  Set(payload.extio_serial_number),
-            created_at:           Set(Some(chrono::Utc::now().to_rfc3339())),
-            updated_at:           Set(Some(chrono::Utc::now().to_rfc3339())),
+            status:               Set(payload.status),
         };
 
         match new_record.insert(&db).await {
@@ -212,7 +216,7 @@ async fn upsert_expansion_io(
 /// DELETE /api/t3-device/devices/:serial/settings/expansion-io/:extio_id
 async fn delete_expansion_io(
     State(state): State<T3AppState>,
-    Path((serial, extio_id)): Path<(i32, i32)>,
+    Path((serial, extio_id)): Path<(i32, String)>,
 ) -> Result<Json<ExtioResponse>, (StatusCode, String)> {
     let db = match &state.t3_device_conn {
         Some(conn) => conn.lock().await.clone(),
@@ -221,7 +225,7 @@ async fn delete_expansion_io(
 
     let record = extio_devices::Entity::find()
         .filter(extio_devices::Column::SerialNumber.eq(serial))
-        .filter(extio_devices::Column::ExtioId.eq(extio_id))
+        .filter(extio_devices::Column::ExtioId.eq(extio_id.clone()))
         .one(&db)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {}", e)))?;
