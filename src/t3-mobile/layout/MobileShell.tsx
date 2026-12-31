@@ -98,6 +98,7 @@ const MobileShellInner: React.FC = () => {
         }
         showBack={showBack}
         onBack={handleBack}
+        onRefresh={meta.onRefresh}
         alarmCount={alarmCount}
         theme={theme}
         onToggleTheme={toggleTheme}
