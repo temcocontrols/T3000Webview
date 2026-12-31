@@ -31,6 +31,7 @@ use crate::t3_device::routes::holiday_refresh_routes::create_holiday_refresh_rou
 use crate::t3_device::routes::alarm_refresh_routes::create_alarm_refresh_routes;
 use crate::t3_device::routes::alarm_log_routes::create_alarm_log_routes;
 use crate::t3_device::routes::remote_points_refresh_routes::create_remote_points_refresh_routes;
+use crate::t3_device::routes::buildings_routes::create_buildings_routes;
 use crate::t3_device::routes::trendlog_refresh_routes::create_trendlog_refresh_routes;
 // New feature routes - Arrays, Conversion Tables, Users, Custom Units
 use crate::t3_device::routes::arrays_refresh_routes::create_arrays_refresh_routes;
@@ -63,6 +64,7 @@ pub mod alarms_update_routes;
 pub mod alarm_refresh_routes;
 pub mod alarm_log_routes;
 pub mod remote_points_refresh_routes;
+pub mod buildings_routes;
 pub mod arrays_refresh_routes;
 pub mod arrays_update_routes;
 pub mod conversion_tables_refresh_routes;
@@ -439,6 +441,7 @@ pub fn t3_device_routes() -> Router<T3AppState> {
         .merge(create_graphics_refresh_routes())  // ENABLED
         .merge(create_arrays_refresh_routes())  // ENABLED
         .merge(create_remote_points_refresh_routes())  // Network Points (entryType 18)
+        .merge(create_buildings_routes())  // Buildings list (read only, from T3000.db)
         .merge(create_conversion_tables_refresh_routes())  // ENABLED (renamed from tables)
         .merge(create_users_refresh_routes())  // ENABLED
         .merge(create_custom_units_refresh_routes())  // ENABLED

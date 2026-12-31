@@ -1,12 +1,14 @@
 /**
- * Buildings Page - Azure Portal Pattern
+ * Buildings Page - read only.
  *
- * Building configuration management interface matching C++ BuildingConfigration.cpp
- * Displays list of buildings with protocol, connection settings and paths
- * Based on standardized InputsPage structure
+ * The buildings of a T3000 installation live in the master database (T3000.db) and in the
+ * Database\Buildings\<name> folders, both owned by the desktop app: a building is added,
+ * changed or deleted in the desktop "Building Configration" page (Alt+B), never from the web.
+ * This page therefore only lists the same rows the desktop page lists - same columns, same
+ * order - and its info bar points the user at T3000 for every change.
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   DataGrid,
   DataGridHeader,
@@ -22,223 +24,138 @@ import {
 } from '@fluentui/react-components';
 import {
   ArrowClockwiseRegular,
-  AddRegular,
-  DeleteRegular,
   SearchRegular,
   ErrorCircleRegular,
+  InfoRegular,
 } from '@fluentui/react-icons';
-import { useDeviceTreeStore } from '../../devices/store/deviceTreeStore';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
-import { API_BASE_URL } from '@t3-react/config/constants';
+import {
+  BuildingConfigRow,
+  readBuildings,
+} from '../services/buildingConfigService';
 import styles from './BuildingsPage.module.css';
 
-// Types matching C++ Building_Config struct
-interface Building {
-  buildingName?: string;
-  protocol?: string;
-  deviceCount?: number;
-  onlineCount?: number;
-  offlineCount?: number;
-}
+/** Empty cells read "-", as the desktop list shows them. */
+const show = (value: string): string => (value.trim() === '' ? '-' : value);
+
+/** The columns of the desktop Building Configration list, in its order. */
+const columns: TableColumnDefinition<BuildingConfigRow>[] = [
+  createTableColumn<BuildingConfigRow>({
+    columnId: 'item',
+    compare: (a, b) => a.item - b.item,
+    renderHeaderCell: () => 'Item',
+    renderCell: (row) => (
+      <TableCellLayout>
+        {row.isDefault ? <span className={styles.defaultBadge}>Selected</span> : row.item}
+      </TableCellLayout>
+    ),
+  }),
+  createTableColumn<BuildingConfigRow>({
+    columnId: 'name',
+    compare: (a, b) => a.name.localeCompare(b.name),
+    renderHeaderCell: () => 'Building',
+    renderCell: (row) => <TableCellLayout>{show(row.name)}</TableCellLayout>,
+  }),
+  createTableColumn<BuildingConfigRow>({
+    columnId: 'protocol',
+    compare: (a, b) => a.protocol.localeCompare(b.protocol),
+    renderHeaderCell: () => 'Protocol',
+    renderCell: (row) => <TableCellLayout>{show(row.protocol)}</TableCellLayout>,
+  }),
+  createTableColumn<BuildingConfigRow>({
+    columnId: 'ipAddress',
+    compare: (a, b) => a.ipAddress.localeCompare(b.ipAddress),
+    renderHeaderCell: () => 'IP/Domain/Tel#/SerialNumber',
+    renderCell: (row) => <TableCellLayout>{show(row.ipAddress)}</TableCellLayout>,
+  }),
+  createTableColumn<BuildingConfigRow>({
+    columnId: 'ipPort',
+    compare: (a, b) => a.ipPort.localeCompare(b.ipPort),
+    renderHeaderCell: () => 'Modbus TCP Port',
+    renderCell: (row) => <TableCellLayout>{show(row.ipPort)}</TableCellLayout>,
+  }),
+  createTableColumn<BuildingConfigRow>({
+    columnId: 'comPort',
+    compare: (a, b) => a.comPort.localeCompare(b.comPort),
+    renderHeaderCell: () => 'COM Port',
+    renderCell: (row) => <TableCellLayout>{show(row.comPort)}</TableCellLayout>,
+  }),
+  createTableColumn<BuildingConfigRow>({
+    columnId: 'baudRate',
+    compare: (a, b) => a.baudRate.localeCompare(b.baudRate),
+    renderHeaderCell: () => 'Baud Rate',
+    renderCell: (row) => <TableCellLayout>{show(row.baudRate)}</TableCellLayout>,
+  }),
+  createTableColumn<BuildingConfigRow>({
+    columnId: 'buildingPath',
+    compare: (a, b) => a.buildingPath.localeCompare(b.buildingPath),
+    renderHeaderCell: () => 'Building Path',
+    renderCell: (row) => <TableCellLayout>{show(row.buildingPath)}</TableCellLayout>,
+  }),
+];
 
 export const BuildingsPage: React.FC = () => {
-  const { selectedDevice } = useDeviceTreeStore();
-  const [buildings, setBuildings] = useState<Building[]>([]);
+  const [buildings, setBuildings] = useState<BuildingConfigRow[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Auto-load on mount
-  React.useEffect(() => {
-    handleRefresh();
-  }, []);
-
-  // Refresh: reload from DB API
-  const handleRefresh = async () => {
-    setLoading(true);
+  const loadBuildings = useCallback(async () => {
     setRefreshing(true);
     setError(null);
     try {
-      const response = await fetch(`${API_BASE_URL}/api/t3_device/devices`);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = await response.json();
-      const devices = data.devices || [];
-      const buildingMap = new Map<string, { online: number; offline: number; protocols: Set<string> }>();
-      devices.forEach((d: any) => {
-        const pn = (d.productName || '').trim();
-        if (!pn || pn === '(Unknown)' || pn === 'Unknown') return; // skip hidden
-        const name = d.buildingName || d.mainBuildingName || 'Default';
-        if (!buildingMap.has(name)) {
-          buildingMap.set(name, { online: 0, offline: 0, protocols: new Set() });
-        }
-        const b = buildingMap.get(name)!;
-        if (d.isOnline === 1 || d.isOnline === true) b.online++; else b.offline++;
-        if (d.connectionType) b.protocols.add(d.connectionType);
-      });
-      setBuildings(Array.from(buildingMap.entries()).map(([name, info]) => ({
-        buildingName: name,
-        protocol: Array.from(info.protocols).join(', ') || '---',
-        deviceCount: info.online + info.offline,
-        onlineCount: info.online,
-        offlineCount: info.offline,
-      })));
+      setBuildings(await readBuildings());
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load buildings');
+      setError(err instanceof Error ? err.message : 'The buildings could not be read from T3000');
     } finally {
-      setLoading(false);
       setRefreshing(false);
+      setLoading(false);
     }
-  };
+  }, []);
 
-  usePageRefresh(handleRefresh);
+  React.useEffect(() => {
+    loadBuildings();
+  }, [loadBuildings]);
 
-  const handleAdd = () => {
-  };
+  usePageRefresh(loadBuildings);
 
-  const handleDelete = () => {
-  };
-
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchQuery(e.target.value);
-  };
-
-  // Display data with 10 empty rows when no buildings
-  const displayBuildings = React.useMemo(() => {
-    if (buildings.length === 0) {
-      return Array(18).fill(null).map((_, _index) => ({
-        id: undefined,
-        buildingName: '',
-        protocol: '',
-        ipAddress: '',
-        ipPort: '',
-        comPort: '',
-        baudRate: '',
-        buildingPath: '',
-      }));
+  const visibleBuildings = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (query === '') {
+      return buildings;
     }
-    return buildings;
-  }, [buildings]);
-
-  // Helper to identify empty rows
-  const isEmptyRow = (item: Building) => !item.id && buildings.length === 0;
-
-  // Columns definition - matches C++ BuildingConfigration columns
-  const columns: TableColumnDefinition<Building>[] = [
-    createTableColumn<Building>({
-      columnId: 'id',
-      compare: (a, b) => (a.id || 0) - (b.id || 0),
-      renderHeaderCell: () => 'Item',
-      renderCell: (item) => (
-        <TableCellLayout>
-          {!isEmptyRow(item) && (item.id || '-')}
-        </TableCellLayout>
-      ),
-    }),
-    createTableColumn<Building>({
-      columnId: 'buildingName',
-      compare: (a, b) => (a.buildingName || '').localeCompare(b.buildingName || ''),
-      renderHeaderCell: () => 'Building',
-      renderCell: (item) => (
-        <TableCellLayout>
-          {!isEmptyRow(item) && (item.buildingName || '-')}
-        </TableCellLayout>
-      ),
-    }),
-    createTableColumn<Building>({
-      columnId: 'protocol',
-      compare: (a, b) => (a.protocol || '').localeCompare(b.protocol || ''),
-      renderHeaderCell: () => 'Protocol',
-      renderCell: (item) => (
-        <TableCellLayout>
-          {!isEmptyRow(item) && (item.protocol || '-')}
-        </TableCellLayout>
-      ),
-    }),
-    createTableColumn<Building>({
-      columnId: 'ipAddress',
-      compare: (a, b) => (a.ipAddress || '').localeCompare(b.ipAddress || ''),
-      renderHeaderCell: () => 'IP/Domain/Tel#/SerialNumber',
-      renderCell: (item) => (
-        <TableCellLayout>
-          {!isEmptyRow(item) && (item.ipAddress || '-')}
-        </TableCellLayout>
-      ),
-    }),
-    createTableColumn<Building>({
-      columnId: 'ipPort',
-      compare: (a, b) => (a.ipPort || '').localeCompare(b.ipPort || ''),
-      renderHeaderCell: () => 'Modbus TCP Port',
-      renderCell: (item) => (
-        <TableCellLayout>
-          {!isEmptyRow(item) && (item.ipPort || '-')}
-        </TableCellLayout>
-      ),
-    }),
-    createTableColumn<Building>({
-      columnId: 'comPort',
-      compare: (a, b) => (a.comPort || '').localeCompare(b.comPort || ''),
-      renderHeaderCell: () => 'COM Port',
-      renderCell: (item) => (
-        <TableCellLayout>
-          {!isEmptyRow(item) && (item.comPort || '-')}
-        </TableCellLayout>
-      ),
-    }),
-    createTableColumn<Building>({
-      columnId: 'baudRate',
-      compare: (a, b) => (a.baudRate || '').localeCompare(b.baudRate || ''),
-      renderHeaderCell: () => 'Baud Rate',
-      renderCell: (item) => (
-        <TableCellLayout>
-          {!isEmptyRow(item) && (item.baudRate || '-')}
-        </TableCellLayout>
-      ),
-    }),
-    createTableColumn<Building>({
-      columnId: 'buildingPath',
-      compare: (a, b) => (a.buildingPath || '').localeCompare(b.buildingPath || ''),
-      renderHeaderCell: () => 'Building Path',
-      renderCell: (item) => (
-        <TableCellLayout>
-          {!isEmptyRow(item) && (item.buildingPath || '-')}
-        </TableCellLayout>
-      ),
-    }),
-  ];
+    return buildings.filter((row) =>
+      [row.name, row.protocol, row.ipAddress, row.ipPort, row.comPort, row.baudRate, row.buildingPath]
+        .some((value) => value.toLowerCase().includes(query))
+    );
+  }, [buildings, searchQuery]);
 
   return (
     <div className={styles.container}>
-      {/* ========================================
-          BLADE CONTENT CONTAINER
-          Matches: fxs-blade-content-container-default-details
-          ======================================== */}
       <div className={styles.bladeContentContainer}>
         <div className={styles.bladeContentWrapper}>
           <div className={styles.bladeContent}>
             <div className={styles.partContent}>
 
-              {/* ========================================
-                  ERROR MESSAGE (if any)
-                  ======================================== */}
               {error && (
                 <div className={styles.errorBanner}>
                   <ErrorCircleRegular className={styles.errorBannerIcon} />
-                  <Text className={styles.errorBannerText}>
-                    {error}
-                  </Text>
+                  <Text className={styles.errorBannerText}>{error}</Text>
                 </div>
               )}
 
-              {/* ========================================
-                  TOOLBAR - Top Actions Bar
-                  Matches: ext-overview-assistant-toolbar azc-toolbar
-                  ======================================== */}
-              {selectedDevice && (
-              <>
+              {/* Buildings belong to T3000: the page reads them, the desktop changes them. */}
+              <div className={styles.infoBanner}>
+                <InfoRegular className={styles.infoBannerIcon} />
+                <Text className={styles.infoBannerText}>
+                  Read only. To add, update or delete a building, use the T3000 desktop app &ndash;
+                  Building Configration (Alt+B).
+                </Text>
+              </div>
+
               <div className={styles.toolbar}>
                 <div className={styles.toolbarContainer}>
-                  {/* Search Input Box */}
                   <div className={styles.searchInputWrapper}>
                     <SearchRegular className={styles.searchIcon} />
                     <input
@@ -246,126 +163,73 @@ export const BuildingsPage: React.FC = () => {
                       type="text"
                       placeholder="Search buildings..."
                       value={searchQuery}
-                      onChange={handleSearchChange}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
                       spellCheck="false"
                       role="searchbox"
                       aria-label="Search buildings"
                     />
                   </div>
 
-                  {/* Refresh Button */}
                   <button
                     className={styles.toolbarButton}
-                    onClick={handleRefresh}
+                    onClick={loadBuildings}
                     disabled={refreshing}
                     aria-label="Refresh"
                   >
                     <ArrowClockwiseRegular className={refreshing ? styles.rotating : ''} />
                     <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
                   </button>
-
-                  <div className={styles.toolbarSeparator} role="separator" />
-
-                  {/* Add Button */}
-                  <button
-                    className={styles.toolbarButton}
-                    onClick={handleAdd}
-                    aria-label="Add Building"
-                  >
-                    <AddRegular />
-                    <span>Add Building</span>
-                  </button>
-
-                  <div className={styles.toolbarSeparator} role="separator" />
-
-                  {/* Delete Button */}
-                  <button
-                    className={styles.toolbarButton}
-                    onClick={handleDelete}
-                    aria-label="Delete Building"
-                  >
-                    <DeleteRegular />
-                    <span>Delete Building</span>
-                  </button>
                 </div>
               </div>
 
-              {/* ========================================
-                  HORIZONTAL DIVIDER
-                  Matches: ext-overview-hr
-                  ======================================== */}
               <div className={styles.noPaddingWrapper}>
                 <hr className={styles.overviewHr} />
               </div>
-              </>
-              )}
 
-              {/* ========================================
-                  DOCKING BODY - Main Content
-                  Matches: msportalfx-docking-body
-                  ======================================== */}
               <div className={styles.dockingBody}>
-
-                {/* Loading State */}
-                {(loading || refreshing) && (
+                {loading && (
                   <div className={styles.loadingRow}>
                     <Spinner size="tiny" />
                     <Text size={200} weight="regular">Loading buildings...</Text>
                   </div>
                 )}
 
-                {/* No Device Selected */}
-                {!selectedDevice && !loading && (
+                {!loading && visibleBuildings.length === 0 && (
                   <div className={styles.noData}>
                     <div className={styles.centerText}>
-                      <Text size={400} weight="semibold">No device selected</Text>
+                      <Text size={400} weight="semibold">
+                        {buildings.length === 0 ? 'No buildings' : 'No matching buildings'}
+                      </Text>
                       <br />
-                      <Text size={200}>Please select a device from the tree to view inputs</Text>
+                      <Text size={200}>
+                        {buildings.length === 0
+                          ? 'T3000 has no building in its Building table yet. Add one in the desktop app.'
+                          : 'No building matches the search.'}
+                      </Text>
                     </div>
                   </div>
                 )}
 
-                {/* Data Grid - Always show grid with headers */}
-                {selectedDevice && !loading && (
-                  <>
-                  <DataGrid
-                      items={displayBuildings}
-                      columns={columns}
-                      sortable
-                    >
-                      <DataGridHeader>
-                        <DataGridRow>
-                          {({ renderHeaderCell }) => (
-                            <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>
+                {!loading && visibleBuildings.length > 0 && (
+                  <DataGrid items={visibleBuildings} columns={columns} sortable>
+                    <DataGridHeader>
+                      <DataGridRow>
+                        {({ renderHeaderCell }) => (
+                          <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>
+                        )}
+                      </DataGridRow>
+                    </DataGridHeader>
+                    <DataGridBody<BuildingConfigRow>>
+                      {({ item, rowId }) => (
+                        <DataGridRow<BuildingConfigRow> key={rowId}>
+                          {({ renderCell }) => (
+                            <DataGridCell>{renderCell(item)}</DataGridCell>
                           )}
                         </DataGridRow>
-                      </DataGridHeader>
-                      <DataGridBody<Building>>
-                        {({ item, rowId }) => (
-                          <DataGridRow<Building> key={rowId}>
-                            {({ renderCell }) => (
-                              <DataGridCell>{renderCell(item)}</DataGridCell>
-                            )}
-                          </DataGridRow>
-                        )}
-                      </DataGridBody>
-                    </DataGrid>
-
-                    {/* No Data Message */}
-                    {/* {buildings.length === 0 && (
-                      <div style={{ marginTop: '24px', textAlign: 'center', padding: '0 20px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '8px' }}>
-                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ opacity: 0.5 }}>
-                            <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM12 4C16.41 4 20 7.59 20 12C20 16.41 16.41 20 12 20C7.59 20 4 16.41 4 12C4 7.59 7.59 4 12 4ZM10 8V16H14V8H10Z" fill="currentColor"/>
-                          </svg>
-                          <Text size={400} weight="semibold">No buildings found</Text>
-                        </div>
-                        <Text size={300} style={{ display: 'block', marginBottom: '16px', color: '#605e5c', textAlign: 'center' }}>No buildings configured in the system</Text>
-                      </div>
-                    )} */}
-                </>
+                      )}
+                    </DataGridBody>
+                  </DataGrid>
                 )}
-
               </div>
             </div>
           </div>

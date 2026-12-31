@@ -30,7 +30,7 @@ use std::time::Duration;
 
 use sea_orm::{
     ActiveModelTrait, ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, EntityTrait,
-    Set, Statement,
+    QueryResult, Set, Statement,
 };
 use serde::{Deserialize, Serialize};
 
@@ -288,6 +288,98 @@ async fn master_building_rows(database_dir: &Path) -> Vec<(String, bool)> {
             Some((rel, is_default))
         })
         .collect()
+}
+
+/// One row of T3000's `Building` table — what the desktop "Building Configration" page lists.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildingRow {
+    /// 1-based position, the desktop "Item" column.
+    pub item: i32,
+    /// `Main_BuildingName`: the name the master database keys a building by.
+    pub name: String,
+    pub building_name: String,
+    pub protocol: String,
+    pub ip_address: String,
+    pub ip_port: String,
+    pub com_port: String,
+    pub baud_rate: String,
+    pub building_path: String,
+    /// `Default_SubBuilding = 1`: the building T3000 starts in.
+    pub is_default: bool,
+}
+
+fn text_column(row: &QueryResult, column: &str) -> String {
+    row.try_get::<Option<String>>("", column)
+        .ok()
+        .flatten()
+        .unwrap_or_default()
+        .trim()
+        .to_string()
+}
+
+/// `Default_SubBuilding` is written as an integer by the app and as text by some
+/// of its own statements, so read whichever is there.
+fn flag_column(row: &QueryResult, column: &str) -> bool {
+    if let Ok(value) = row.try_get::<i64>("", column) {
+        return value != 0;
+    }
+    row.try_get::<String>("", column)
+        .map(|value| {
+            let value = value.trim().to_string();
+            !value.is_empty() && value != "0"
+        })
+        .unwrap_or(false)
+}
+
+/// The buildings T3000 lists in its Building Configration page.
+///
+/// Read-only, like every other read of `T3000.db` here: the desktop app owns that
+/// file and stays its only writer, so a building is added, changed or deleted in
+/// T3000 and the web page can only show what the table holds.
+pub async fn read_building_rows() -> Result<Vec<BuildingRow>, String> {
+    let dir = resolve_database_dir()
+        .ok_or_else(|| "The T3000 database folder is not available.".to_string())?;
+    let master = dir.join(MASTER_DB);
+    let rows = with_busy_retry("read Building", || async {
+        let conn = open_readonly(&sqlite_url(&master, true)).await?;
+        conn.query_all(Statement::from_string(
+            DatabaseBackend::Sqlite,
+            "SELECT Main_BuildingName, Building_Name, Protocal, Ip_Address, Ip_Port, \
+             Com_Port, Braudrate, Default_SubBuilding, Building_Path \
+             FROM Building ORDER BY rowid",
+        ))
+        .await
+        .map_err(|e| format!("{}: {}", master.display(), e))
+    })
+    .await?;
+
+    Ok(rows
+        .iter()
+        .filter_map(|row| {
+            let name = text_column(row, "Main_BuildingName");
+            if name.is_empty() {
+                return None;
+            }
+            Some(BuildingRow {
+                item: 0, // numbered below, so only the listed rows count
+                name,
+                building_name: text_column(row, "Building_Name"),
+                protocol: text_column(row, "Protocal"),
+                ip_address: text_column(row, "Ip_Address"),
+                ip_port: text_column(row, "Ip_Port"),
+                com_port: text_column(row, "Com_Port"),
+                baud_rate: text_column(row, "Braudrate"),
+                building_path: text_column(row, "Building_Path"),
+                is_default: flag_column(row, "Default_SubBuilding"),
+            })
+        })
+        .enumerate()
+        .map(|(index, mut building)| {
+            building.item = index as i32 + 1;
+            building
+        })
+        .collect())
 }
 
 /// Resolve the building database from the master `Building` table, falling back

@@ -420,3 +420,37 @@
   gap: 8px;
   padding: 12px;
 }
+
+/* Read-only notice: buildings are configured in T3000 itself. */
+.infoBanner {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background-color: #f3f9fd;
+  border: 1px solid #cfe4f7;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.infoBannerIcon {
+  color: #0078d4;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.infoBannerText {
+  color: #323130;
+  font-size: 13px;
+  flex: 1;
+}
+
+.defaultBadge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background-color: #dff6dd;
+  color: #107c10;
+  font-size: 12px;
+  font-weight: 600;
+}
