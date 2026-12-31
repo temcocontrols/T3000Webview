@@ -116,12 +116,17 @@ const MobileRangePage = React.lazy(() =>
 const MobileDevicesPage = React.lazy(() =>
   import('../../t3-mobile/pages/DevicesPageMobile').then((m) => ({ default: m.DevicesPageMobile }))
 );
-
+const MobileDashboardPage = React.lazy(() =>
+  import('../../t3-mobile/features/dashboard/pages/DashboardPageMobile').then((m) => ({
+    default: m.DashboardPageMobile,
+  }))
+);
 /**
- * `/t3000` and `/t3000/dashboard` are the phone's Home: the same route renders
- * the dashboard on a wide screen and the phone page below the mobile breakpoint.
+ * `/t3000` is the phone's Home; `/t3000/dashboard` is the phone's faceplate page.
+ * Both render the desktop dashboard on a wide screen.
  */
-const DashboardResponsive = createResponsiveRoute(DashboardPage, MobileHomePage);
+const HomeResponsive = createResponsiveRoute(DashboardPage, MobileHomePage);
+const DashboardResponsive = createResponsiveRoute(DashboardPage, MobileDashboardPage);
 
 /** `/t3000/devices` is the phone's device picker; wide screens get Discover. */
 const DevicesResponsive = createResponsiveRoute(DiscoverPage, MobileDevicesPage);
@@ -307,7 +312,7 @@ export const App: React.FC = () => {
                         index
                         element={
                           <React.Suspense fallback={<div>Loading...</div>}>
-                            <DashboardResponsive />
+                            <HomeResponsive />
                           </React.Suspense>
                         }
                       />

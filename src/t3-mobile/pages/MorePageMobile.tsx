@@ -78,7 +78,7 @@ const buildGroups = (alarmCount: number, deviceCount: number): Array<{ title: st
   {
     title: 'System',
     entries: [
-      { to: '/t3000/dashboard', label: 'Dashboard', hint: 'Site overview', icon: 'layout' },
+      { to: '/t3000/dashboard', label: 'Dashboard', hint: 'Faceplate and device state', icon: 'layout' },
       {
         to: '/t3000/devices',
         label: 'Devices',

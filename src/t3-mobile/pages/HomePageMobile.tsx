@@ -144,6 +144,27 @@ export const HomePageMobile: React.FC = () => {
       </section>
 
       <div className="section-head">
+        <h2>Dashboard</h2>
+        <Link to="/t3000/dashboard">Open</Link>
+      </div>
+      <Link className="row" to="/t3000/dashboard">
+        <span className="lead">
+          <MobileIcon name="layout" size={18} />
+        </span>
+        <span className="text">
+          <b>
+            {selectedDevice
+              ? selectedDevice.nameShowOnTree || selectedDevice.productName || `SN-${selectedDevice.serialNumber}`
+              : 'Device faceplate'}
+          </b>
+          <span>Faceplate, live state and channel readings</span>
+        </span>
+        <span className="chev">
+          <MobileIcon name="chevron" size={16} />
+        </span>
+      </Link>
+
+      <div className="section-head">
         <h2>Shortcuts</h2>
         <Link to="/t3000/more">All pages</Link>
       </div>

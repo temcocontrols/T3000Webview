@@ -12,14 +12,15 @@ import { ArrowClockwiseRegular, ArrowSwapRegular } from '@fluentui/react-icons';
 import type { DeviceInfo } from '../../../shared/types/device';
 import { deviceOptionLabel } from '../../../shared/utils/deviceTreeList';
 import { useDeviceFaceplate } from '@t3-react/shared/hooks/useDeviceFaceplate';
-import {
-  formatChannelMode,
-  formatChannelValue,
-  formatHoaPosition,
-} from '@t3-react/shared/services/faceplateBinding';
-import type { ChannelState } from '@t3-react/shared/services/faceplateBinding';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
 import { useStatusBarStore } from '@t3-react/store/statusBarStore';
+import {
+  KIND_LABEL,
+  bindingDiagnosticRows,
+  channelInfoRows,
+  deviceStateCounts,
+  formatTime,
+} from '../bindingSummary';
 import { FaceplateHost } from './FaceplateHost';
 import { faceplateAspectFor } from './DeviceFaceplate';
 import styles from './DeviceHero.module.css';
@@ -57,17 +58,6 @@ function readStoredPlateWidth(): number {
   return PLATE_DEFAULT_WIDTH;
 }
 
-function formatTime(date: Date | null): string {
-  if (!date) return '—';
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
-
-const KIND_LABEL: Record<ChannelState['kind'], string> = {
-  UI: 'Universal input',
-  DO: 'Digital output',
-  AO: 'Analog output',
-};
-
 /** One label/value row in the channel info card. */
 const InfoRow: React.FC<{ label: string; value: string; hint?: string }> = ({
   label,
@@ -81,16 +71,6 @@ const InfoRow: React.FC<{ label: string; value: string; hint?: string }> = ({
     </span>
   </div>
 );
-
-/** Every non-empty field of the bound point row, as `key=value · …`. */
-function describeRowFields(state: ChannelState): string {
-  const row = state.row;
-  if (!row) return '';
-  return Object.entries(row)
-    .filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')
-    .map(([key, value]) => `${key}=${String(value)}`)
-    .join(' · ');
-}
 
 /** Small device switcher: icon button beside the device name (or a label button when empty). */
 const DevicePicker: React.FC<{
@@ -263,19 +243,6 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
   );
 
   const diag = binding.diagnostics;
-  const diagType = diag.miniType != null
-    ? `mini_type ${diag.miniType} (${diag.miniTypeName})${diag.fw ? ` · fw ${diag.fw}` : ''}`
-    : `settings ${diag.settingsTried ? 'failed' : 'not read'} · class ${
-        diag.productClassLabel ?? '—'
-      } · name "${diag.productName ?? '—'}"`;
-  const diagModel = diag.isFallback
-    ? `unresolved → default T3-BB · ${diag.inCount} UI / ${diag.doCount} DO / ${diag.aoCount} AO`
-    : `${diag.modelLabel} · ${diag.inCount} UI / ${diag.doCount} DO / ${diag.aoCount} AO`;
-  const diagPoints = `IN ${diag.inputRows} rows${diag.inputRange ? ` (${diag.inputRange})` : ''} · OUT ${
-    diag.outputRows
-  } rows${diag.outputRange ? ` (${diag.outputRange})` : ''} · matched ${diag.channelsMatched}/${
-    diag.channelsTotal
-  }`;
   // Exact reason the faceplate model is unresolved (shown in the plate's error bar).
   const fallbackReason = diag.isFallback
     ? diag.miniType != null
@@ -284,52 +251,13 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
         ? `settings read failed: ${diag.settingsError ?? 'unknown error'}`
         : 'device settings not read'
     : null;
-  const diagRead = `${online ? '' : 'offline · '}${formatTime(diag.lastUpdated)}${
-    diag.syncing ? ' · reading…' : ''
-  }${diag.loading ? ' · loading…' : ''}${diag.error ? ` · ${diag.error}` : ''}`;
-
-  // Hover details: exactly what was read, what matched and why.
-  const diagTypeTitle = [
-    `device: SN ${device?.serialNumber ?? '—'} · productName "${diag.productName ?? '—'}"`,
-    `productClassId: ${diag.productClassLabel ?? '—'}${diag.productClassNote ? ` (${diag.productClassNote})` : ''}`,
-    `nameShowOnTree: "${diag.nameShowOnTree ?? '—'}" · showLabelName: "${diag.showLabelName ?? '—'}"`,
-    `settings read: panel ${diag.settingsTarget.panelId ?? '—'} · object ${diag.settingsTarget.objectInstance ?? '—'} → ${
-      diag.settingsOk
-        ? 'ok (400 bytes)'
-        : diag.settingsTried
-          ? `error: ${diag.settingsError ?? 'unknown'}`
-          : 'not attempted'
-    }`,
-    diag.settingsOk
-      ? `mini_type ${diag.miniType} = ${diag.miniTypeName} · fw ${diag.fw}`
-      : '',
-  ]
-    .filter(Boolean)
-    .join('\n');
-  const diagModelTitle = `rule: ${diag.rule}\n${diag.detail}\ncounts: ${diag.inCount} UI / ${diag.doCount} DO / ${diag.aoCount} AO${
-    diag.isFallback ? '\n(default T3-BB layout — the device type was not resolved)' : ''
-  }`;
-  const diagWhyTitle = `${diag.detail}\nrule: ${diag.rule}${diag.isFallback ? ' (fallback counts)' : ''}`;
-  const diagMapTitle = `UI n → input row n-1 · DO n → output row n-1 · A(do+n) → output row do+n-1\n${diag.channelMapSummary}`;
-  const diagPointsTitle = `input-points rows: ${diag.inputRows}${diag.inputRange ? ` (index ${diag.inputRange})` : ''}\noutput-points rows: ${diag.outputRows}${diag.outputRange ? ` (index ${diag.outputRange})` : ''}\nchannels with a point row: ${diag.channelsMatched}/${diag.channelsTotal}\n"—" = no reading / no point row`;
   const diagReadTitle = `last update: ${formatTime(diag.lastUpdated)}\n${online ? 'online' : 'offline'}${
     diag.loading ? ' · loading' : ''
   }${diag.syncing ? ' · reading from device' : ''}${diag.error ? `\nerror: ${diag.error}` : ''}`;
 
+  const diagRows = bindingDiagnosticRows(binding, online, device?.serialNumber ?? null);
   const selected = selectedChannel ? (binding.states[selectedChannel] ?? null) : null;
-  const selectedRowDump = selected ? describeRowFields(selected) : '';
-  const selectedValueLine = selected
-    ? (() => {
-        const raw = selected.rawValue != null ? `raw ${selected.rawValue}` : '';
-        // `formatChannelValue` already appends the units for analog channels; on digital
-        // channels the units column holds a numeric code, so it is not shown.
-        return [formatChannelValue(selected), raw].filter(Boolean).join(' · ');
-      })()
-    : '';
-  const stateList = Object.values(binding.states);
-  const outputsOnList = stateList.filter((state) => state.kind === 'DO' && state.on);
-  const alarmLampCount = stateList.filter((state) => state.alarm).length;
-  const inputsOnCount = stateList.filter((state) => state.kind === 'UI' && state.on).length;
+  const { outputsOnList, alarmLampCount, inputsOnCount } = deviceStateCounts(binding);
 
   return (
     <div className={`${styles.section} ${styles.sectionFirst}`}>
@@ -512,30 +440,12 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
                 <span className={styles.diagHint}>hover a row · click a channel</span>
               </div>
               <div className={styles.diagBody}>
-                <div className={styles.diagRow} title={diagTypeTitle}>
-                  <span className={styles.diagKey}>Type</span>
-                  <span className={styles.diagVal}>{diagType}</span>
-                </div>
-                <div className={styles.diagRow} title={diagModelTitle}>
-                  <span className={styles.diagKey}>Model</span>
-                  <span className={styles.diagVal}>{diagModel}</span>
-                </div>
-                <div className={styles.diagRow} title={diagMapTitle}>
-                  <span className={styles.diagKey}>Map</span>
-                  <span className={styles.diagVal}>{diag.channelMapSummary || '—'}</span>
-                </div>
-                <div className={styles.diagRow} title={diagPointsTitle}>
-                  <span className={styles.diagKey}>Points</span>
-                  <span className={styles.diagVal}>{diagPoints}</span>
-                </div>
-                <div className={styles.diagRow} title={diagWhyTitle}>
-                  <span className={styles.diagKey}>Why</span>
-                  <span className={styles.diagVal}>{diag.detail}</span>
-                </div>
-                <div className={styles.diagRow} title={diagReadTitle}>
-                  <span className={styles.diagKey}>Read</span>
-                  <span className={styles.diagVal}>{diagRead}</span>
-                </div>
+                {diagRows.map((row) => (
+                  <div key={row.label} className={styles.diagRow} title={row.hint}>
+                    <span className={styles.diagKey}>{row.label}</span>
+                    <span className={styles.diagVal}>{row.value}</span>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -559,78 +469,9 @@ export const DeviceHero: React.FC<DeviceHeroProps> = ({
                   </button>
                 </div>
                 <div className={styles.channelBody}>
-                  <InfoRow
-                    label="Name"
-                    value={
-                      selected.fullLabel
-                        ? selected.shortLabel && selected.shortLabel !== selected.fullLabel
-                          ? `${selected.fullLabel} (${selected.shortLabel})`
-                          : selected.fullLabel
-                        : selected.shortLabel || '—'
-                    }
-                  />
-                  <InfoRow
-                    label="Point"
-                    value={[
-                      `${selected.pointType} row ${selected.index}`,
-                      selected.id,
-                      selected.row?.inputId || selected.row?.outputId || '',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  />
-                  <InfoRow label="Value" value={selectedValueLine} />
-                  <InfoRow
-                    label="Signal"
-                    value={[
-                      selected.digitalAnalog === 0 ? 'Digital' : 'Analog',
-                      selected.rangeLabel || '',
-                      (selected.row?.rangeField ?? selected.row?.range) != null
-                        ? `range ${selected.row?.rangeField ?? selected.row?.range}`
-                        : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  />
-                  <InfoRow
-                    label="Lamp"
-                    value={
-                      selected.alarm
-                        ? `fault — ${selected.faultText ?? 'status'}`
-                        : selected.on
-                          ? 'lit'
-                          : 'off'
-                    }
-                  />
-                  <InfoRow
-                    label="Mode"
-                    value={
-                      selected.kind === 'DO'
-                        ? formatChannelMode(selected.mode)
-                        : selected.mode === 'manual'
-                          ? 'Manual'
-                          : 'Auto'
-                    }
-                  />
-                  {selected.kind === 'DO' && (
-                    <InfoRow
-                      label="HOA switch"
-                      value={`${formatHoaPosition(selected.hwSwitch)} (physical)`}
-                    />
-                  )}
-                  <InfoRow
-                    label="Write"
-                    value={
-                      selected.writable
-                        ? 'writable — click the rocker to toggle'
-                        : `read-only${selected.readOnlyReason ? ` — ${selected.readOnlyReason}` : ''}`
-                    }
-                  />
-                  {selectedRowDump ? (
-                    <InfoRow label="Row" value={selectedRowDump} hint={selectedRowDump} />
-                  ) : (
-                    <InfoRow label="Row" value="no point row cached for this channel" />
-                  )}
+                  {channelInfoRows(selected).map((row) => (
+                    <InfoRow key={row.label} label={row.label} value={row.value} hint={row.hint} />
+                  ))}
                 </div>
               </div>
             )}
