@@ -487,22 +487,10 @@ export const App: React.FC = () => {
                           </React.Suspense>
                         }
                       />
-                      <Route
-                        path="developer/sync"
-                        element={
-                          <React.Suspense fallback={<div>Loading...</div>}>
-                            <SyncConfigurationPage />
-                          </React.Suspense>
-                        }
-                      />
-                      <Route
-                        path="developer/fluentui-v9"
-                        element={
-                          <React.Suspense fallback={<div>Loading...</div>}>
-                            <FluentUIV9Page />
-                          </React.Suspense>
-                        }
-                      />
+                      {/* The developer tools moved into the Developer Tools page
+                          (`/t3000/develop`, no device tree); the old URLs land there. */}
+                      <Route path="developer/sync" element={<Navigate to="/t3000/develop/sync" replace />} />
+                      <Route path="developer/fluentui-v9" element={<Navigate to="/t3000/develop/fluentui-v9" replace />} />
                       <Route
                         path="database/config"
                         element={
@@ -698,16 +686,31 @@ export const App: React.FC = () => {
                             </React.Suspense>
                           }
                         />
+                        <Route
+                          path="sync"
+                          element={
+                            <React.Suspense fallback={<div>Loading...</div>}>
+                              <SyncConfigurationPage />
+                            </React.Suspense>
+                          }
+                        />
+                        <Route
+                          path="logs"
+                          element={
+                            <React.Suspense fallback={<div>Loading...</div>}>
+                              <LogsPage />
+                            </React.Suspense>
+                          }
+                        />
+                        <Route
+                          path="fluentui-v9"
+                          element={
+                            <React.Suspense fallback={<div>Loading...</div>}>
+                              <FluentUIV9Page />
+                            </React.Suspense>
+                          }
+                        />
                       </Route>
-                      {/* Logs - no left sidebar */}
-                      <Route
-                        path="logs"
-                        element={
-                          <React.Suspense fallback={<div>Loading...</div>}>
-                            <LogsPage />
-                          </React.Suspense>
-                        }
-                      />
                     </Route>
 
                     {/*

@@ -92,6 +92,7 @@ const FileBrowserPage = lazy(() => import('../../features/develop/pages/FileBrow
 const DatabaseViewerPage = lazy(() => import('../../features/develop/pages/DatabaseViewerPage'));
 const TransportTesterPage = lazy(() => import('../../features/develop/pages/TransportTesterPage'));
 const LogsPage = lazy(() => import('../../features/logs/pages/LogsPage'));
+const FluentUIV9Page = lazy(() => import('../../features/developer/pages/FluentUIV9Page').then(m => ({ default: m.FluentUIV9Page })));
 
 /**
  * Route configuration with metadata
@@ -310,12 +311,6 @@ export const t3000Routes: T3000Route[] = [
     element: DatabaseConfigPage,
     title: 'Database Configuration',
   },
-  // Developer routes
-  {
-    path: '/t3000/developer/sync',
-    element: SyncConfigurationPage,
-    title: 'Sync Configuration',
-  },
   // HVAC & Documentation (minimal layout in App.tsx)
   // P4: the legacy HVAC route is a redirect to /t3000/designer/hvac-schematic/:id — see
   // `router/legacyRedirects.ts`. The metadata stays so menus/shortcuts still resolve the old path.
@@ -334,7 +329,12 @@ export const t3000Routes: T3000Route[] = [
     element: ReportPage,
     title: 'Report an Issue',
   },
-  // Develop section routes
+  // Developer Tools page routes (left navigation + right panel, no device tree)
+  {
+    path: '/t3000/develop/sync',
+    element: SyncConfigurationPage,
+    title: 'Sync Configuration',
+  },
   {
     path: '/t3000/develop/files',
     element: FileBrowserPage,
@@ -354,6 +354,11 @@ export const t3000Routes: T3000Route[] = [
     path: '/t3000/develop/logs',
     element: LogsPage,
     title: 'T3000 Logs',
+  },
+  {
+    path: '/t3000/develop/fluentui-v9',
+    element: FluentUIV9Page,
+    title: 'FluentUI v9',
   },
 ];
 

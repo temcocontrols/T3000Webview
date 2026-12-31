@@ -659,72 +659,11 @@ export const helpMenu: MenuItem = {
 };
 
 /**
- * Developer Menu (Developer & Debugging Tools)
+ * Developer tools (Sync Configuration, File Browser, Database Viewer, Transport Tester,
+ * T3000 Logs, FluentUI v9) have no top-level menu: they live in the "Developer Tools" page
+ * (`/t3000/develop`, left navigation + right panel, no device tree), opened from the user
+ * avatar menu in Header.tsx.
  */
-const developerMenu: MenuItem = {
-  id: 'developer',
-  label: 'Developer',
-  type: 'submenu',
-  children: [
-    {
-      id: 'dev-sync',
-      label: 'Sync Configuration',
-      type: 'item',
-      action: () => window.location.hash = '#/t3000/developer/sync',
-      icon: 'ArrowSync',
-    },
-    {
-      id: 'dev-settings',
-      label: 'Application Settings',
-      type: 'item',
-      action: () => window.location.hash = '#/t3000/settings',
-      icon: 'Settings',
-    },
-    {
-      id: 'dev-divider-1',
-      type: 'divider',
-    },
-    {
-      id: 'dev-files',
-      label: 'File Browser',
-      type: 'item',
-      action: () => window.location.hash = '#/t3000/develop/files',
-      icon: 'FolderOpen',
-    },
-    {
-      id: 'dev-database',
-      label: 'Database Viewer',
-      type: 'item',
-      action: () => window.location.hash = '#/t3000/develop/database',
-      icon: 'Database',
-    },
-    {
-      id: 'dev-transport',
-      label: 'Transport Tester',
-      type: 'item',
-      action: () => window.location.hash = '#/t3000/develop/transport',
-      icon: 'PlugConnected',
-    },
-    {
-      id: 'dev-logs',
-      label: 'T3000 Logs',
-      type: 'item',
-      action: () => window.location.hash = '#/t3000/develop/logs',
-      icon: 'CalendarDataBar',
-    },
-    {
-      id: 'dev-divider-2',
-      type: 'divider',
-    },
-    {
-      id: 'dev-fluentui-v9',
-      label: 'FluentUI v9',
-      type: 'item',
-      action: () => window.location.hash = '#/t3000/developer/fluentui-v9',
-      icon: 'WindowDevTools',
-    },
-  ],
-};
 
 /**
  * Haystack Menu
@@ -1388,7 +1327,6 @@ export const topMenuConfig: MenuItem[] = [
   controlMenu,
   miscMenu,
   helpMenu,
-  developerMenu,
   haystackMenu,
   aiAssistantMenu,
   designMenu,

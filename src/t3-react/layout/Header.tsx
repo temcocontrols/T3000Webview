@@ -1063,14 +1063,15 @@ export const Header: React.FC<HeaderProps> = ({ showToolbar = true }) => {
                     Profile
                   </MenuItem>
                   <MenuItem
-                    icon={<SettingsRegular />}
+                    icon={<DeveloperBoardRegular />}
+                    onClick={() => navigate('/t3000/develop')}
                     style={{
                       fontSize: 'var(--t3-font-size-small)',
                       padding: '8px 16px',
                       minHeight: '32px',
                     }}
                   >
-                    Settings
+                    Developer Tools
                   </MenuItem>
                   <MenuDivider />
                   <MenuItem

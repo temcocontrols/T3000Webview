@@ -7,9 +7,12 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
+  ArrowSyncRegular,
   FolderOpenRegular,
   DatabaseRegular,
   PlugConnectedRegular,
+  DocumentBulletListRegular,
+  WindowDevToolsRegular,
   ChevronDoubleLeftRegular,
   ChevronDoubleRightRegular,
 } from '@fluentui/react-icons';
@@ -22,7 +25,14 @@ interface NavItem {
   path: string;
 }
 
+/** The developer tools - what the top "Developer" menu used to hold. */
 const navItems: NavItem[] = [
+  {
+    id: 'sync',
+    label: 'Sync Configuration',
+    icon: ArrowSyncRegular,
+    path: '/t3000/develop/sync',
+  },
   {
     id: 'files',
     label: 'File Browser',
@@ -31,15 +41,27 @@ const navItems: NavItem[] = [
   },
   {
     id: 'database',
-    label: 'Database',
+    label: 'Database Viewer',
     icon: DatabaseRegular,
     path: '/t3000/develop/database',
   },
   {
     id: 'transport',
-    label: 'Transport Message',
+    label: 'Transport Tester',
     icon: PlugConnectedRegular,
     path: '/t3000/develop/transport',
+  },
+  {
+    id: 'logs',
+    label: 'T3000 Logs',
+    icon: DocumentBulletListRegular,
+    path: '/t3000/develop/logs',
+  },
+  {
+    id: 'fluentui-v9',
+    label: 'FluentUI v9',
+    icon: WindowDevToolsRegular,
+    path: '/t3000/develop/fluentui-v9',
   },
 ];
 
