@@ -17,6 +17,25 @@ import LogUtil from '../../../../lib/t3-hvac/Util/LogUtil';
 import { getMiniTypeDisplayName } from '../../../shared/services/deviceModel';
 
 /**
+ * How long one settings read may take.
+ *
+ * The FFI bridge serialises every call behind one lock and the background sync service uses
+ * the same lock, so a read that lands behind a sync cycle (or behind a panel that has to be
+ * timed out on the bus) takes longer than the transport's 10 s default - a 10 s limit just cut
+ * the answer off and reported a timeout for a read that was still on its way.
+ */
+const SETTINGS_READ_TIMEOUT_MS = 30000;
+
+/** A transport timeout is not an error the user should have to decode. */
+function describeReadFailure(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  if (/timeout of \d+ms exceeded|ECONNABORTED/i.test(text)) {
+    return `the read timed out after ${Math.round(SETTINGS_READ_TIMEOUT_MS / 1000)} s - T3000 was busy with another device read`;
+  }
+  return text;
+}
+
+/**
  * Settings data structure matching C++ Str_Setting_Info EXACTLY
  * Based on T3000-Source/T3000/CM5/ud_str.h lines 825-918
  *
@@ -177,7 +196,10 @@ export class SettingsRefreshApi {
 
       // Call Action 17: GET_WEBVIEW_LIST with READ_SETTING_COMMAND (entryType = 98)
       // Returns single Str_Setting_Info structure (400 bytes).
-      const transport = new T3Transport({ apiBaseUrl: `${API_BASE_URL}/api` });
+      const transport = new T3Transport({
+        apiBaseUrl: `${API_BASE_URL}/api`,
+        timeout: SETTINGS_READ_TIMEOUT_MS,
+      });
       await transport.connect('ffi');
       let resp: any;
       try {
@@ -233,7 +255,7 @@ export class SettingsRefreshApi {
       LogUtil.Debug(`[SettingsRefreshApi] Refresh failed:`, error);
       return {
         success: false,
-        message: `Failed to refresh settings: ${error instanceof Error ? error.message : String(error)}`,
+        message: `Failed to refresh settings: ${describeReadFailure(error)}`,
         timestamp,
       };
     }

@@ -758,7 +758,8 @@ export const SettingsPage: React.FC = () => {
         const row = body?.data;
         if (row) {
           setEmailSettings({
-            smtp_domain: row.SMTP_Server ?? '',
+            // The table keeps the server in SMTP_IP or SMTP_Domain (SMTP_Type says which).
+            smtp_domain: row.SMTP_Domain || row.SMTP_IP || '',
             smtp_port: row.SMTP_Port ?? 0,
             email_address: row.Email_Address ?? '',
             user_name: row.User_Name ?? '',
@@ -1020,6 +1021,10 @@ export const SettingsPage: React.FC = () => {
       // Use the refreshed data directly instead of calling fetchSettings again
       if (refreshed) {
         const settings = refreshed;
+
+        // The page is disabled while there is no settings object (see the fieldset
+        // below), so the refreshed/cached copy has to be stored before anything else.
+        setSettings(settings);
 
         // Update all state with the refreshed settings
         setNetworkSettings({
@@ -1420,7 +1425,6 @@ export const SettingsPage: React.FC = () => {
         secureConnectionType:  emailSettings.secure_connection_type,
         to1Addr:               emailSettings.To1Addr,
         to2Addr:               emailSettings.To2Addr,
-        enable:                1,
       };
       const response = await fetch(
         `${API_BASE_URL}/api/t3_device/devices/${selectedDevice.serialNumber}/settings/email`,
