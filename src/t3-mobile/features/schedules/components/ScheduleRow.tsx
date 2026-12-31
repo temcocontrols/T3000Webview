@@ -1,6 +1,7 @@
 /**
- * ScheduleRow - one schedule in the list, built like the point row:
- * lead (SCH1) / title + subtitle / reading (ON/OFF) / manual switch.
+ * ScheduleRow - one schedule in the list, built like the point row: the id pill
+ * (SCH1) in front of the title, the subtitle under it, the ON/OFF reading on the
+ * right and the manual switch.
  */
 
 import React from 'react';
@@ -40,10 +41,11 @@ export const ScheduleRow: React.FC<ScheduleRowProps> = ({
     }}
     aria-label={`${scheduleId} ${title}. Open schedule`}
   >
-    <span className={manual ? 'lead warn' : 'lead'}>{scheduleId}</span>
-
     <span className="text">
-      <b>{title}</b>
+      <b>
+        <span className={manual ? 'lead id warn' : 'lead id'}>{scheduleId}</span>
+        {title}
+      </b>
       <span>{subtitle}</span>
     </span>
 

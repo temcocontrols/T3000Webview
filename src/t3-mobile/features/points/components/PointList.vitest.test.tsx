@@ -56,7 +56,7 @@ describe('PointRow', () => {
       />,
     );
     expect(html).toContain('class="row"');
-    expect(html).toContain('class="lead"');
+    expect(html).toContain('class="lead id"');
     expect(html).toContain('class="text"');
     expect(html).toContain('class="reading"');
     expect(html).toContain('22.50');
@@ -79,7 +79,7 @@ describe('PointRow', () => {
         onToggleMode={() => undefined}
       />,
     );
-    expect(html).toContain('class="lead bad"');
+    expect(html).toContain('class="lead id bad"');
     expect(html).toContain('aria-checked="true"');
     expect(html).toContain('var(--danger)');
   });

@@ -1,6 +1,7 @@
 /**
- * PointRow - one point in a list, matching the mock's `.row`:
- * lead / title + subtitle / reading + unit / manual switch. No chevron.
+ * PointRow - one point in a list: a small id pill in front of the title, the
+ * subtitle under it, the reading with its unit on the right and the manual
+ * switch. No chevron.
  */
 
 import React from 'react';
@@ -43,10 +44,11 @@ export const PointRow: React.FC<PointRowProps> = ({
     }}
     aria-label={`${pointId} ${title}. Open point`}
   >
-    <span className={alarm ? 'lead bad' : manual ? 'lead warn' : 'lead'}>{pointId}</span>
-
     <span className="text">
-      <b>{title}</b>
+      <b>
+        <span className={alarm ? 'lead id bad' : manual ? 'lead id warn' : 'lead id'}>{pointId}</span>
+        {title}
+      </b>
       <span>{subtitle}</span>
     </span>
 

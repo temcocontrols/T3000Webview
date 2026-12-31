@@ -392,6 +392,18 @@ html[data-theme="dark"] .chip[aria-pressed="true"] { color: var(--on-brand); }
 .row .lead.bad  { background: var(--danger-bg);  color: var(--danger); }
 .row .lead.warn { background: var(--warning-bg); color: var(--warning); }
 .row .lead.ok   { background: var(--success-bg); color: var(--success); }
+/* Point / schedule id (IN1, OUT12, VAR3, SCH1): the .tag pill, inline in front
+   of the title. Brand tint by default, amber for a manual override, red for an
+   alarm. */
+.row .text .lead.id {
+  display: inline-block; vertical-align: 1px; width: auto; min-width: 0; height: auto;
+  margin: 0 6px 0 0; padding: 1px 6px; border-radius: 999px;
+  background: var(--brand-tint); color: var(--brand);
+  font: 400 10.5px/14px var(--font); letter-spacing: .03em;
+  font-variant-numeric: tabular-nums;
+}
+.row .text .lead.id.warn { background: var(--warning-bg); color: var(--warning); }
+.row .text .lead.id.bad  { background: var(--danger-bg); color: var(--danger); }
 .row .text { flex: 1; min-width: 0; }
 .row .text b { display: block; font: 500 15px/20px var(--font); color: var(--fg1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .text span { display: block; font: var(--caption1); color: var(--fg3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }

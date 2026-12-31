@@ -9,7 +9,7 @@ import { getRangeLabel } from '@t3-shared/data/rangeTables';
 import { useOutputsPage } from '@t3-shared/features/outputs/hooks/useOutputsPage';
 import { useMobilePage } from '../../../layout/MobilePageContext';
 import { PointList, type PointListItem } from '../../points/components/PointList';
-import { formatValue, isManual, pointId, pointPath, rangeCode, unitLabel } from '../../points/pointKind';
+import { formatValue, isManual, pointId, pointPath, pointUnit, rangeCode } from '../../points/pointKind';
 
 export const OutputsPageMobile: React.FC = () => {
   const navigate = useNavigate();
@@ -35,13 +35,14 @@ export const OutputsPageMobile: React.FC = () => {
         const index = String(output.outputIndex ?? '');
         const analog = parseInt(String(output.digitalAnalog ?? '0'), 10) === 1;
         const range = getRangeLabel('OUTPUT', rangeCode(output), analog ? 1 : 0);
+        const unit = pointUnit('output', output);
         return {
           index,
           pointId: pointId(index, 'output'),
           title: output.fullLabel || output.label || `Output ${parseInt(index || '0', 10) + 1}`,
-          subtitle: `${analog ? 'Analog' : 'Digital'} · ${unitLabel(output.units) || '—'} · ${range}`,
+          subtitle: `${analog ? 'Analog' : 'Digital'} · ${unit || '—'} · ${range}`,
           value: formatValue(output.fValue),
-          unit: output.units,
+          unit,
           manual: isManual(output),
           analog,
         };

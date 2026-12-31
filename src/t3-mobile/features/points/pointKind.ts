@@ -7,7 +7,7 @@
  * which list hook fetches the row.
  */
 
-import { getRangeLabel, type PointKind } from '@t3-shared/data/rangeTables';
+import { getRangeLabel, getUnitSymbol, type PointKind } from '@t3-shared/data/rangeTables';
 
 export type PointKindKey = 'input' | 'output' | 'variable';
 
@@ -71,6 +71,17 @@ export const unitLabel = (units?: string): string => {
 
 export const rangeLabelFor = (kind: PointKindKey, row: Record<string, any>): string =>
   getRangeLabel(POINT_KINDS[kind].kind, rangeCode(row), digitalAnalogMode(row));
+
+/**
+ * The *Units* cell of a row: the range table's symbol (desktop `getUnitSymbol`) —
+ * the device's own `units` column holds a code ("3"), not the text the screens
+ * show. Falls back to the raw field when the range names no unit.
+ */
+export const pointUnit = (kind: PointKindKey, row: Record<string, any>): string => {
+  const symbol = getUnitSymbol(POINT_KINDS[kind].kind, rangeCode(row), digitalAnalogMode(row));
+  if (symbol && symbol !== '---') return symbol;
+  return unitLabel(row.units);
+};
 
 /** The point page for a row: it stays inside the list's own route family. */
 export const pointPath = (kind: PointKindKey, index: string): string =>
