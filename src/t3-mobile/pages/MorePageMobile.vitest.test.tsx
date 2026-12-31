@@ -40,8 +40,8 @@ describe('MorePageMobile', () => {
   it('keeps the six groups in order', async () => {
     await render();
     expect(headings()).toEqual([
-      'Monitoring',
       'Control',
+      'Monitoring',
       'Points & data',
       'Design',
       'Tooling',
@@ -56,7 +56,7 @@ describe('MorePageMobile', () => {
     expect(to.indexOf('/t3000/pidloops')).toBeLessThan(to.indexOf('/t3000/schedules'));
     expect(to.indexOf('/t3000/schedules')).toBeLessThan(to.indexOf('/t3000/holidays'));
     // Alarms keeps the top slot of Monitoring (it carries the count pill).
-    expect(to.indexOf('/t3000/alarms')).toBe(0);
+    expect(to.indexOf('/t3000/alarms')).toBeLessThan(to.indexOf('/t3000/trendlogs'));
     expect(to.indexOf('/t3000/trendlogs')).toBeLessThan(to.indexOf('/t3000/trends/chart'));
     expect(to.indexOf('/t3000/trends/chart')).toBeLessThan(to.indexOf('/t3000/fdd'));
     expect(to.indexOf('/t3000/graphics')).toBeLessThan(to.indexOf('/t3000/design'));

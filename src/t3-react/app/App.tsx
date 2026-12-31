@@ -131,6 +131,16 @@ const MobileSchedulePage = React.lazy(() =>
     default: m.SchedulePageMobile,
   }))
 );
+const MobileProgramsPage = React.lazy(() =>
+  import('../../t3-mobile/features/programs/pages/ProgramsPageMobile').then((m) => ({
+    default: m.ProgramsPageMobile,
+  }))
+);
+const MobileProgramPage = React.lazy(() =>
+  import('../../t3-mobile/features/programs/pages/ProgramPageMobile').then((m) => ({
+    default: m.ProgramPageMobile,
+  }))
+);
 /**
  * `/t3000` is the phone's Home; `/t3000/dashboard` is the phone's faceplate page.
  * Both render the desktop dashboard on a wide screen.
@@ -142,6 +152,8 @@ const DashboardResponsive = createResponsiveRoute(DashboardPage, MobileDashboard
 const DevicesResponsive = createResponsiveRoute(DiscoverPage, MobileDevicesPage);
 /** `/t3000/schedules` is the phone's schedule list; the schedule pages hang off it. */
 const SchedulesResponsive = createResponsiveRoute(SchedulesPage, MobileSchedulesPage);
+/** `/t3000/programs` is the phone's program list; the program page hangs off it. */
+const ProgramsResponsive = createResponsiveRoute(ProgramsPage, MobileProgramsPage);
 
 const loading = <div>Loading...</div>;
 
@@ -372,9 +384,16 @@ export const App: React.FC = () => {
                         path="programs"
                         element={
                           <React.Suspense fallback={<div>Loading...</div>}>
-                            <ProgramsPage />
+                            <ProgramsResponsive />
                           </React.Suspense>
                         }
+                      />
+                      {/* Phone-only program page: `/t3000/programs/3` opens one
+                          program for viewing and editing. The code editor stays on
+                          the desktop side. */}
+                      <Route
+                        path="programs/:index"
+                        element={mobileOnly(<MobileProgramPage />, '/t3000/programs')}
                       />
                       <Route
                         path="pidloops"

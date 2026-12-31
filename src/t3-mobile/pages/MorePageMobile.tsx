@@ -1,6 +1,6 @@
 /**
  * Mobile More - the mock's more.html, group for group:
- * Monitoring / Control / Points & data / Design / Tooling / System, each a
+ * Control / Monitoring / Points & data / Design / Tooling / System, each a
  * 2-column grid of `.mini` cards (icon tile + count pill, title, hint), then the
  * "wide screen" note and the app-info card. Counts are shown only where the app
  * actually knows them.
@@ -29,6 +29,15 @@ interface MoreEntry {
 
 const buildGroups = (alarmCount: number, deviceCount: number): Array<{ title: string; entries: MoreEntry[] }> => [
   {
+    title: 'Control',
+    entries: [
+      { to: '/t3000/programs', label: 'Programs', hint: 'PLC logic', icon: 'code' },
+      { to: '/t3000/pidloops', label: 'PID loops', hint: 'Setpoint control', icon: 'sliders' },
+      { to: '/t3000/schedules', label: 'Schedules', hint: 'Weekly time programs', icon: 'calendar' },
+      { to: '/t3000/holidays', label: 'Holidays', hint: 'Calendar exceptions', icon: 'flag' },
+    ],
+  },
+  {
     title: 'Monitoring',
     entries: [
       {
@@ -42,15 +51,6 @@ const buildGroups = (alarmCount: number, deviceCount: number): Array<{ title: st
       { to: '/t3000/trendlogs', label: 'Trendlogs', hint: 'Recorded history', icon: 'list' },
       { to: '/t3000/trends/chart', label: 'Trend chart', hint: 'Plot a range', icon: 'chart' },
       { to: '/t3000/fdd', label: 'Fault detection', hint: 'Rules and findings', icon: 'alert' },
-    ],
-  },
-  {
-    title: 'Control',
-    entries: [
-      { to: '/t3000/programs', label: 'Programs', hint: 'PLC logic', icon: 'code' },
-      { to: '/t3000/pidloops', label: 'PID loops', hint: 'Setpoint control', icon: 'sliders' },
-      { to: '/t3000/schedules', label: 'Schedules', hint: 'Weekly time programs', icon: 'calendar' },
-      { to: '/t3000/holidays', label: 'Holidays', hint: 'Calendar exceptions', icon: 'flag' },
     ],
   },
   {
