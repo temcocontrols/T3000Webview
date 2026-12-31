@@ -478,6 +478,8 @@ html[data-theme="dark"] .switch[aria-checked="true"]::after { background: #fff; 
 .pill.neutral { background: var(--bg5); color: var(--fg2); }
 
 /* ── key/value ────────────────────────────────────────────────────────── */
+.divider { height: 1px; background: var(--stroke2); margin: 14px 0 2px; }
+.card > .kv + .form { margin-top: 12px; }
 .kv { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--stroke2); }
 .kv:first-of-type { padding-top: 0; }
 .kv:last-of-type { border-bottom: 0; padding-bottom: 0; }

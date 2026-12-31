@@ -395,6 +395,8 @@
 .t3m .pill.warn { background: var(--warning-bg); color: var(--warning); }
 .t3m .pill.info { background: var(--brand-tint); color: var(--brand); }
 .t3m .pill.neutral { background: var(--bg5); color: var(--fg2); }
+.t3m .divider { height: 1px; background: var(--stroke2); margin: 14px 0 2px; }
+.t3m .card > .kv + .form { margin-top: 12px; }
 .t3m .kv { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--stroke2); }
 .t3m .kv:first-of-type { padding-top: 0; }
 .t3m .kv:last-of-type { border-bottom: 0; padding-bottom: 0; }

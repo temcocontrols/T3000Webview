@@ -25,14 +25,10 @@ import { API_BASE_URL } from '@t3-react/config/constants';
 import { PanelDataRefreshService } from '@t3-react/shared/services/panelDataRefreshService';
 import { useRegisterCsvHandlers } from '@t3-react/shared/context/CsvOperationsContext';
 import { exportToCsv } from '@t3-react/shared/utils/csvUtils';
-import {
-  INPUT_ANALOG_RANGES,
-  VARIABLE_ANALOG_RANGES,
-  type RangeOption,
-} from '@t3-shared/data/rangeTables';
 import LogUtil from '@hvac/Util/LogUtil';
 import { usePageRefresh } from '@t3-react/shared/hooks/usePageRefresh';
 import { useBrandText } from '@t3-react/shared/hooks/useBrandText';
+import { describePoint, type PointBook, type PointInfo } from '@t3-shared/features/pidloops/pidLoopPoints';
 import styles from './PIDLoopsPage.module.css';
 import {
   PID_AUTO,
@@ -58,57 +54,6 @@ import {
  *   A/M = Auto / Manual; Action = "-" or "+"; Der = rate / 100 ("%.2f"); Bias <= 100;
  *   Time = Hour / Min; Input / Setpoint = the referenced point's label, or "panel-IN3".
  * ------------------------------------------------------------------------------------ */
-
-interface PointInfo {
-  label: string;
-  range: number;
-  digitalAnalog: string;
-  /** Live value in device units (×1000) — what the Value column shows once the point is picked. */
-  value: number;
-  /** The record as the API returned it, needed to write the point back. */
-  raw: Record<string, any>;
-}
-
-interface PointBook {
-  inputs: Map<number, PointInfo>;
-  variables: Map<number, PointInfo>;
-}
-
-interface PointRef {
-  name: string;
-  units: string;
-}
-
-function unitText(table: RangeOption[], value: number): string {
-  const option = table.find(entry => entry.value === value);
-  const text = option?.unit ?? option?.label ?? '';
-  if (text === 'Deg.C') return '\u00b0C';
-  if (text === 'Deg.F') return '\u00b0F';
-  return text;
-}
-
-function describePoint(book: PointBook, panel: number, type: number, number: number): PointRef {
-  if (type === PID_POINT_INPUT) {
-    const point = book.inputs.get(number);
-    const label = (point?.label ?? '').trim();
-    return {
-      name: label !== '' ? label : `${panel}-IN${number + 1}`,
-      units: point && point.digitalAnalog === '1' ? unitText(INPUT_ANALOG_RANGES, point.range) : '',
-    };
-  }
-  if (type === PID_POINT_VARIABLE) {
-    const point = book.variables.get(number);
-    const label = (point?.label ?? '').trim();
-    return {
-      name: label !== '' ? label : `${panel}-VAR${number + 1}`,
-      units: point && point.digitalAnalog === '1' ? unitText(VARIABLE_ANALOG_RANGES, point.range) : '',
-    };
-  }
-  if (type === PID_POINT_OUTPUT) {
-    return { name: `${panel}-OUT${number + 1}`, units: '' };
-  }
-  return { name: '', units: '' };
-}
 
 /**
  * Turn what the user typed in the Input column into a point reference.

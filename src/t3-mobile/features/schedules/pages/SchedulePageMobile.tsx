@@ -150,7 +150,8 @@ const ScheduleDetail: React.FC<ScheduleDetailProps> = ({ index, row, onUpdate })
             aria-label="Manual mode"
             disabled={busyField === 'autoManual'}
             onClick={() => {
-              const next = autoManualCode(isAutoMode(row.autoManual) ?? true);
+              const isAuto = isAutoMode(row.autoManual) ?? true;
+              const next = autoManualCode(!isAuto);
               void write('autoManual', { autoManual: Number(next) }, { autoManual: next });
             }}
           />

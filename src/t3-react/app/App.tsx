@@ -141,6 +141,16 @@ const MobileProgramPage = React.lazy(() =>
     default: m.ProgramPageMobile,
   }))
 );
+const MobilePidLoopsPage = React.lazy(() =>
+  import('../../t3-mobile/features/pidloops/pages/PidLoopsPageMobile').then((m) => ({
+    default: m.PidLoopsPageMobile,
+  }))
+);
+const MobilePidLoopPage = React.lazy(() =>
+  import('../../t3-mobile/features/pidloops/pages/PidLoopPageMobile').then((m) => ({
+    default: m.PidLoopPageMobile,
+  }))
+);
 /**
  * `/t3000` is the phone's Home; `/t3000/dashboard` is the phone's faceplate page.
  * Both render the desktop dashboard on a wide screen.
@@ -154,6 +164,8 @@ const DevicesResponsive = createResponsiveRoute(DiscoverPage, MobileDevicesPage)
 const SchedulesResponsive = createResponsiveRoute(SchedulesPage, MobileSchedulesPage);
 /** `/t3000/programs` is the phone's program list; the program page hangs off it. */
 const ProgramsResponsive = createResponsiveRoute(ProgramsPage, MobileProgramsPage);
+/** `/t3000/pidloops` is the phone's PID loop list; the loop page hangs off it. */
+const PidLoopsResponsive = createResponsiveRoute(PIDLoopsPage, MobilePidLoopsPage);
 
 const loading = <div>Loading...</div>;
 
@@ -399,9 +411,14 @@ export const App: React.FC = () => {
                         path="pidloops"
                         element={
                           <React.Suspense fallback={<div>Loading...</div>}>
-                            <PIDLoopsPage />
+                            <PidLoopsResponsive />
                           </React.Suspense>
                         }
+                      />
+                      {/* Phone-only PID loop page: `/t3000/pidloops/3` opens one loop. */}
+                      <Route
+                        path="pidloops/:index"
+                        element={mobileOnly(<MobilePidLoopPage />, '/t3000/pidloops')}
                       />
                       <Route
                         path="graphics"

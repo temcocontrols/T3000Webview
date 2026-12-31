@@ -62,7 +62,8 @@ export const ProgramsPageMobile: React.FC = () => {
       const numeric = Number(index);
       const row = programs.find((item) => programIndexOf(item.programId) === numeric);
       if (!row) return;
-      const next = autoManualCode(isAutoMode(row.autoManual) ?? true);
+      const isAuto = isAutoMode(row.autoManual) ?? true;
+      const next = autoManualCode(!isAuto);
       await updateProgram(numeric, { autoManual: Number(next) }, { autoManual: next });
     },
     [programs, updateProgram]
