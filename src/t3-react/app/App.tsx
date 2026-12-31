@@ -121,6 +121,16 @@ const MobileDashboardPage = React.lazy(() =>
     default: m.DashboardPageMobile,
   }))
 );
+const MobileSchedulesPage = React.lazy(() =>
+  import('../../t3-mobile/features/schedules/pages/SchedulesPageMobile').then((m) => ({
+    default: m.SchedulesPageMobile,
+  }))
+);
+const MobileSchedulePage = React.lazy(() =>
+  import('../../t3-mobile/features/schedules/pages/SchedulePageMobile').then((m) => ({
+    default: m.SchedulePageMobile,
+  }))
+);
 /**
  * `/t3000` is the phone's Home; `/t3000/dashboard` is the phone's faceplate page.
  * Both render the desktop dashboard on a wide screen.
@@ -130,6 +140,8 @@ const DashboardResponsive = createResponsiveRoute(DashboardPage, MobileDashboard
 
 /** `/t3000/devices` is the phone's device picker; wide screens get Discover. */
 const DevicesResponsive = createResponsiveRoute(DiscoverPage, MobileDevicesPage);
+/** `/t3000/schedules` is the phone's schedule list; the schedule pages hang off it. */
+const SchedulesResponsive = createResponsiveRoute(SchedulesPage, MobileSchedulesPage);
 
 const loading = <div>Loading...</div>;
 
@@ -384,9 +396,16 @@ export const App: React.FC = () => {
                         path="schedules"
                         element={
                           <React.Suspense fallback={<div>Loading...</div>}>
-                            <SchedulesPage />
+                            <SchedulesResponsive />
                           </React.Suspense>
                         }
+                      />
+                      {/* Phone-only schedule page: `/t3000/schedules/3` opens the one
+                          schedule for viewing and editing. The weekly time grid stays
+                          on the desktop side. */}
+                      <Route
+                        path="schedules/:index"
+                        element={mobileOnly(<MobileSchedulePage />, '/t3000/schedules')}
                       />
                       <Route
                         path="holidays"

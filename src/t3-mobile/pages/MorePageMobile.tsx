@@ -4,6 +4,10 @@
  * 2-column grid of `.mini` cards (icon tile + count pill, title, hint), then the
  * "wide screen" note and the app-info card. Counts are shown only where the app
  * actually knows them.
+ *
+ * Entries inside each group keep the desktop page order (Programs → PID loops →
+ * Schedules → Holidays, Graphics → …), and the dock's own pages (Home, Inputs,
+ * Outputs, Variables, Dashboard) are not repeated here.
  */
 
 import React from 'react';
@@ -35,18 +39,18 @@ const buildGroups = (alarmCount: number, deviceCount: number): Array<{ title: st
         count: alarmCount ? String(alarmCount) : undefined,
         bad: alarmCount > 0,
       },
-      { to: '/t3000/fdd', label: 'Fault detection', hint: 'Rules and findings', icon: 'alert' },
       { to: '/t3000/trendlogs', label: 'Trendlogs', hint: 'Recorded history', icon: 'list' },
       { to: '/t3000/trends/chart', label: 'Trend chart', hint: 'Plot a range', icon: 'chart' },
+      { to: '/t3000/fdd', label: 'Fault detection', hint: 'Rules and findings', icon: 'alert' },
     ],
   },
   {
     title: 'Control',
     entries: [
       { to: '/t3000/programs', label: 'Programs', hint: 'PLC logic', icon: 'code' },
+      { to: '/t3000/pidloops', label: 'PID loops', hint: 'Setpoint control', icon: 'sliders' },
       { to: '/t3000/schedules', label: 'Schedules', hint: 'Weekly time programs', icon: 'calendar' },
       { to: '/t3000/holidays', label: 'Holidays', hint: 'Calendar exceptions', icon: 'flag' },
-      { to: '/t3000/pidloops', label: 'PID loops', hint: 'Setpoint control', icon: 'sliders' },
     ],
   },
   {
@@ -62,9 +66,9 @@ const buildGroups = (alarmCount: number, deviceCount: number): Array<{ title: st
   {
     title: 'Design',
     entries: [
-      { to: '/t3000/design', label: 'Design hub', hint: 'Projects and deploy state', icon: 'frame', count: 'Entry' },
-      { to: '/t3000/hvac-designer', label: 'HVAC schematic', hint: 'Equipment layout', icon: 'gauge' },
       { to: '/t3000/graphics', label: 'Graphics', hint: 'Floor plans', icon: 'image' },
+      { to: '/t3000/hvac-designer', label: 'HVAC schematic', hint: 'Equipment layout', icon: 'gauge' },
+      { to: '/t3000/design', label: 'Design hub', hint: 'Projects and deploy state', icon: 'frame', count: 'Entry' },
       { to: '/t3000/tstat10-simulator', label: 'Tstat10 simulator', hint: 'LCD preview', icon: 'screen' },
     ],
   },
@@ -73,12 +77,13 @@ const buildGroups = (alarmCount: number, deviceCount: number): Array<{ title: st
     entries: [
       { to: '/t3000/ai-chat', label: 'AI assistant', hint: 'Chat over MCP', icon: 'spark' },
       { to: '/t3000/ai-assistant/mcp', label: 'MCP server', hint: 'Tool catalogue', icon: 'server' },
+      { to: '/t3000/database/config', label: 'Database', hint: 'Trend database', icon: 'table' },
+      { to: '/t3000/develop/logs', label: 'Logs', hint: 'T3000 logs', icon: 'list' },
     ],
   },
   {
     title: 'System',
     entries: [
-      { to: '/t3000/dashboard', label: 'Dashboard', hint: 'Faceplate and device state', icon: 'layout' },
       {
         to: '/t3000/devices',
         label: 'Devices',
@@ -86,6 +91,7 @@ const buildGroups = (alarmCount: number, deviceCount: number): Array<{ title: st
         icon: 'chip',
         count: deviceCount ? String(deviceCount) : undefined,
       },
+      { to: '/t3000/array', label: 'Array', hint: 'Point array view', icon: 'table' },
       { to: '/t3000/network', label: 'Device & network', hint: 'IP, time, memory', icon: 'network' },
       { to: '/t3000/settings', label: 'Settings', hint: 'Units, theme', icon: 'gear' },
       { to: '/t3000/users', label: 'Users', hint: 'Built-in account', icon: 'user', count: '1' },
@@ -136,7 +142,8 @@ export const MorePageMobile: React.FC = () => {
 
       <div className="nav-note">
         <span>
-          Array, tables editor, database, sync, docs and logs stay on a <b>wide screen</b>.
+          Sync configuration, file browser, documentation and the tables editor stay on a{' '}
+          <b>wide screen</b>.
         </span>
       </div>
 
